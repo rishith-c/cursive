@@ -174,16 +174,20 @@ window.ready=Promise.all([
 ]).then(([run])=>{
   const time=setLive(run);
   setAsk(run);
+  const showReport=setupReports(run);
   function show(){
     if(location.hash==='#take'&&!motion.matches){
       cancelAnimationFrame(animation);
       return playTake(run,time);
     }
     if(window.seekTake){location.reload();return}
-    const live=location.hash==='#live';
-    $('#live').hidden=!live;$('#ask').hidden=live;
+    const live=location.hash==='#live',report=['#route','#summary'].includes(location.hash);
+    $('#plan').hidden=location.hash!=='#route';
+    $('#recap').hidden=location.hash!=='#summary';
+    $('#live').hidden=!live;$('#ask').hidden=live||report;
     write('time',live?time:minutes(run.startMinutes));
-    if(live)fitMetrics();else fitWord();
+    if(report)showReport(location.hash);
+    else if(live)fitMetrics();else fitWord();
     startOrb();
   }
   addEventListener('hashchange',show);

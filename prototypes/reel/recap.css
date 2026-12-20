@@ -1,0 +1,35 @@
+.report .head,.report .foot{position:absolute;left:21px;right:21px;display:flex;align-items:center;justify-content:space-between}
+.report .head{top:56px;height:44px;font-size:18px}
+.report .head>*+*,.report .foot a{color:#075837}
+.report .head a,.report .foot>*{line-height:44px}
+.report .title{position:absolute;left:17px;top:108px;font-size:98px;font-weight:500;line-height:.895;letter-spacing:-.044em;white-space:nowrap}
+.report canvas.point{position:static;width:.157em;height:.157em;margin-left:.068em}
+.report .facts{display:flex;align-items:flex-start;justify-content:space-between}
+.report .facts>div{gap:5px;align-items:flex-start;white-space:nowrap}
+.report .facts dt{font-size:15px}
+.report .facts dd{font-size:36px}
+.report .switch{position:absolute;left:20px;display:flex;gap:2px}
+.report .switch button{height:44px;padding:0 17px;border-radius:24px;font-size:16px}
+.report .switch button[aria-pressed=true]{background:#211f22;color:white}
+.report .foot{bottom:42px;min-height:62px;font-size:24px;letter-spacing:-.04em}
+#plan .title{font-size:104px;left:15px}
+#profile{top:300px;height:148px}
+#planFacts{top:463px}
+#options{top:548px}
+#courseInfo{position:absolute;left:22px;right:21px;top:613px;line-height:1.55;color:#464548;font-size:16px}
+#courseInfo>div{margin-bottom:8px}
+#courseInfo strong{font-weight:540;color:var(--ink)}
+#start{display:flex;justify-content:space-between;width:100%;align-items:center;font-size:40px;letter-spacing:-.044em;color:var(--ink)}
+#start span{display:grid;place-items:center;width:66px;height:66px;border-radius:50%;background:#110c10}
+#start span:before{content:"";border:solid transparent;border-width:12px 0 12px 20px;border-left-color:white;margin-left:5px}
+#recap .title{top:115px;font-size:112px;font-variant-numeric:tabular-nums}
+#averages{top:244px}
+#trace{top:324px;height:169px;cursor:ew-resize;touch-action:none}
+#reading{position:absolute;left:0;top:502px;width:100%;text-align:center;font-size:15px;color:#484548;font-variant-numeric:tabular-nums}
+#analysis{top:540px}
+#breakdown{top:601px}
+#breakdown dd{font-size:31px}
+#breakdown .best{color:#075837}
+#breakdown.zones dd{font-size:24px}
+#insight{position:absolute;left:21px;right:20px;top:687px;font-size:17px;line-height:1.4;color:#484548}
+#insight strong{color:#110c10;font-weight:530}

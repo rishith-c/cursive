@@ -30,7 +30,13 @@ async function render(){
     await page.evaluate(()=>window.ready);
     const liveOnly=process.argv.includes('--live');
     const click=name=>page.getByRole('button',{name,exact:true}).click({timeout:2200});
-    for(const [view,n] of [['live',860],['ask',300]]){
+    const reports=process.argv.includes('--reports');
+    const views=reports?[['route',55],['summary',947]]:[['live',860],['ask',300]];
+    for(const [view,n] of views){
+      if(reports){
+        await page.evaluate(name=>location.hash=name,view);
+        await page.locator(view==='route'?'#plan':'#recap').waitFor({state:'visible'});
+      }
       if(liveOnly&&view!=='live')continue;
       if(view==='ask'){
         await page.evaluate(()=>location.hash='ask');
@@ -49,7 +55,57 @@ async function render(){
       for(const [id,left,top,right,bottom] of boxes){
         if(left<12||right>381||bottom>830||top<48)errors.push('Out of bounds '+id);
       }
-      if(view==='live'){
+      if(reports){
+        const checks=await page.evaluate(()=>{
+          const root=document.querySelector('.report:not([hidden])');
+          const rect=node=>node.getBoundingClientRect();
+          const issues=[];
+          const check=condition=>{if(!condition)issues.push('Spacing in '+root.id)};
+          const baselines=[];
+          for(const list of root.querySelectorAll('dl')){
+            const row=[];
+            let right=0;
+            for(const group of list.children){
+              const dd=group.querySelector('dd'),dt=group.querySelector('dt');
+              const mark=document.createElement('span');
+              mark.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+              dd.append(mark);row.push(rect(mark).top);mark.remove();
+              check(rect(group).left-right>7&&rect(group).right<382);
+              check(rect(dt).height<22&&rect(dt).top-rect(dd).bottom>=4);
+              right=rect(group).right;
+            }
+            check(new Set(row).size===1);baselines.push(row);
+          }
+          let bottom=0;
+          for(const child of root.children){
+            const box=rect(child);
+            if(box.left<0||box.right>393.1||box.top<bottom||box.bottom>824)
+              issues.push([child.id||child.className,box.toJSON(),bottom]);
+            bottom=box.bottom;
+          }
+          for(const el of root.querySelectorAll('dt,dd,button,#courseInfo>div,#reading')){
+            if(rect(el).height>Math.ceil(parseFloat(getComputedStyle(el).lineHeight))+1&&el.tagName!=='BUTTON')
+              issues.push('Wrapped '+el.innerText);
+          }
+          return {issues,baselines};
+        });
+        console.log(view,checks);errors.push(...checks.issues);
+        if(view==='route'){
+          await click('Other routes');
+          assert.match(await page.locator('#courseInfo').innerText(),/Lake Circuit/);
+          await click('Details');
+          await page.getByRole('link',{name:'Start run'}).click();
+          await page.getByRole('button',{name:'Pause'}).waitFor({timeout:2500});
+        }else{
+          await click('Heart rate zones');
+          assert.match(await page.locator('#breakdown').innerText(),/16:28/);
+          await click('Splits');
+          await page.locator('#trace').press('ArrowRight');
+          assert.equal(await page.locator('#trace').getAttribute('aria-valuenow'),'72');
+          await page.getByRole('link',{name:'Done'}).click();
+          await page.getByRole('link',{name:'Find route'}).waitFor({timeout:2500});
+        }
+      }else if(view==='live'){
         const [a,b]=['miles','pace'].map(id=>boxes.find(row=>row[0]===id));
         if(a[1]!==20||b[1]-a[3]<50||b[3]>374)errors.push('Metric alignment');
         const baselines=await page.evaluate(()=>{
@@ -95,10 +151,10 @@ async function render(){
         await page.emulateMedia({reducedMotion:'reduce'});
         await page.getByRole('link',{name:'Find route'}).click();
         await page.evaluate(()=>window.ready);
-        await page.getByRole('button',{name:'Start run'}).waitFor({timeout:2500});
+        await page.getByRole('link',{name:'Start run'}).waitFor({timeout:2500});
       }
     }
-    if(liveOnly){assert.deepEqual(errors,[]);return}
+    if(liveOnly||reports){assert.deepEqual(errors,[]);return}
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.goto('http://localhost/flow.html?manual#take');
     await page.evaluate(()=>window.ready);

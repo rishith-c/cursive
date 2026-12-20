@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cursive · Ask and Live</title>
 <link rel="stylesheet" href="flow-fonts.css">
+<link rel="stylesheet" href="recap.css">
 <style>
 *{box-sizing:border-box}
 :root{--paper:#f7f3f4;--ink:#110c10;--forest:#0b6b45;--grey:#615f62}
@@ -87,10 +88,31 @@ h1 canvas{position:relative;width:.157em;height:.157em;margin-left:.065em}
 <div><dt>Recovery</dt><dd id="recovery"></dd></div>
 <div><dt>This week · mi</dt><dd id="week"></dd></div>
 </dl>
-<a id="find" href="report.html#route">Find route <svg aria-hidden="true" width="26" height="20"><path d="M1 10H24M15 1L24 10 15 19" stroke="currentColor" stroke-width="2.3" fill="none"/></svg></a>
+<a id="find" href="#route">Find route <svg aria-hidden="true" width="26" height="20"><path d="M1 10H24M15 1L24 10 15 19" stroke="currentColor" stroke-width="2.3" fill="none"/></svg></a>
+</section>
+<section hidden id="plan" class="report" aria-label="Route">
+  <div class="head"><a href="#ask" id="park"></a><a id="map" target="_blank" rel="noopener noreferrer">Map ↗</a></div>
+  <div class="title"><div id="first"></div><div><span id="last"></span><canvas width="96" height="96" class="point"></canvas></div></div>
+  <canvas id="profile" width="1179" height="444" aria-label="Elevation along the route"></canvas>
+  <dl class="facts" id="planFacts"></dl>
+  <div role="group" class="switch" id="options"><button aria-pressed="true">Details</button><button aria-pressed="false">Other routes</button></div>
+  <div id="courseInfo"></div>
+  <div class="foot"><a href="#live" id="start">Start run <span></span></a></div>
+</section>
+<section hidden id="recap" class="report" aria-label="Summary">
+  <div class="head"><span id="resultName"></span><span id="distance"></span></div>
+  <div class="title"><span id="time"></span><canvas width="96" height="96" class="point"></canvas></div>
+  <dl class="facts" id="averages"></dl>
+  <canvas id="trace" width="1179" height="507" aria-label="Run at selected distance" role="slider" tabindex="0"></canvas>
+  <div id="reading"></div>
+  <div role="group" class="switch" id="analysis"><button aria-pressed="true">Splits</button><button aria-pressed="false">Heart rate zones</button></div>
+  <dl class="facts" id="breakdown"></dl>
+  <div id="insight"></div>
+  <div class="foot"><button id="share">Share</button><a href="#ask">Done</a></div>
 </section>
 </main>
 <script src="orb.js"></script>
 <script src="take.js"></script>
+<script src="recap.js"></script>
 <script src="flow.js"></script>
 </html>
