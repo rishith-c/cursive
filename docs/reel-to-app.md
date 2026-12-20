@@ -1,0 +1,46 @@
+# The reel, shot by shot, as Cursive
+
+Rishith's instruction (2026-12-19): break the reel down frame by frame and copy it for the UI. This file is the design. Copy composition, scale, timing and easing. Use our own words, data, colours and artwork; never ElevenLabs' or Bezier's name, logo or texture files.
+
+## What the reel does that we did not
+
+- One thing on screen: a word, the orb, and at most one small line under it. No cards, panels, stat rows, stock photo backgrounds, or text over photos.
+- The word is huge: on the phone it spans the width between 20 pt margins.
+- The orb is alive: a moving, blurred, richly coloured texture with a dotted mesh inside. It is never a flat dot.
+- The background is flat, near-white `#FAF6F6` or near-black `#08070A`. Colour floods the full screen for a moment, then leaves.
+- Screens never fade into each other. A circle grows out of the orb and text inverts exactly at its edge.
+- Words change by rolling letter by letter in perspective. The letters that stay do not move.
+
+## Shot map
+
+| Reel frames | Reel | Cursive screen | What it does |
+|---|---|---|---|
+| 1-26 | White strand waveform on black | **Listening** | The strands are your voice, live from the microphone |
+| 27-40 | Waveform collapses to a white disc that floods | Listening to Ask | You stopped talking |
+| 40-80 | "Wait." with the orb as the full stop | **Ask:** "Run." | What it understood |
+| 80-105 | Orb slides into the word as a letter | "Run." becomes "3.0 mi" and the orb is the zero | Distance understood |
+| 105-180 | "Slower": the o pulls away and leaves a long shaded trail | **Distance control** | Drag the zero: the trail stretches and 3.0 becomes 3.5, 4.0 |
+| 180-235 | Black disc opens from the orb, text inverts | Confirm | Tap the orb |
+| 235-325 | Orb fills the centre, dotted mesh inside, thin strands behind, three small choices below | **Route** | The mesh is the route's real terrain; the choices are Run, Ride, Hike, or three routes |
+| 325-430 | Pill slides and stretches; its colour floods the screen with contour lines and a serif italic word | Change activity | Run is green, Ride is red-orange, Hike is violet dusk. The lines are real map contours |
+| 430-500 | Flood shrinks back to the orb, the word inverts across its edge | Route chosen | Name of the place across the orb |
+| 500-560 | "Go." on black, orb full stop, strands, tiny meter with [whispers] | **Ready:** "Go." with [easy] | The small meter is today's effort, from sleep and heart rate |
+| 560-585 | Rings burst out of the full stop | Start | Tap Go |
+| 735-780 | The O fills the screen and becomes a ring | Start to Live | |
+| 751-870 | Ring loosens into a ribbon loop | **Live run** | The loop is your route's shape. It flows at your cadence and its colour is your effort. One huge number in the middle: 1.42. Swipe changes which number |
+| 870-905 | Loop opens into a wave crossed by a red line and a waveform | **Stats** | The wave is your run; the red line is where you are looking. Drag it to read pace, heart rate or climb |
+| 905-990 | "Type it." typed at the red line | Summary: "Ran it." | Typed as the trip saves |
+| 925-960 | "Type" rolls over to "Hear" in blue serif italic | "Ran it." rolls to "Felt *easy*." | How it felt; tap to correct it |
+| 990-1045 | The red line splits into two bars | **Pause** | The live line splits into the two pause bars |
+
+On the live screen the main number is at least 96 pt, with at least 7:1 contrast, and pause is a large target.
+
+## Working method
+
+1. Rebuild the reel's own still at the named frame first, at the same position and scale, next to the original. Only when the two match in weight, size, spacing, texture and colour depth, swap in our content.
+2. Then match the motion, frame number against frame number at 60 fps, with the easings in [reel-analysis.md](reel-analysis.md).
+3. Compare by overlay, not by memory. Send the lead the pair: reel on the left, ours on the right.
+
+## Type
+
+One neo-grotesque, medium weight, tight tracking, and one sharp serif italic for a single feeling word. Choose by overlaying letterforms on frames 60, 260, 365 and 590. A tiny monospace only for the [easy] meter label.

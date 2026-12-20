@@ -34,6 +34,8 @@ The app is native SwiftUI and launches on iPhone. Treat these as screens to desi
 - Design and UI thinking uses Astra 6.3 (`gpt-6.3-astra`) and no other model.
 - Deleting work, spending money and publishing need the OK of the person whose laptop it is.
 
+**The design is [docs/reel-to-app.md](docs/reel-to-app.md). Where anything below differs from it, that file wins.**
+
 ## Look: the bar is "could ship from Apple or ElevenLabs today"
 
 The reference is this reel: https://www.instagram.com/share/GxzYM_YaT . Every designer watches it and reads [docs/reel-analysis.md](docs/reel-analysis.md) (timing and easing measured from all 1,200 frames). Take its craft: huge confident type, lots of empty space, one object that survives every change, bursts of colour in the midst of white, exact easing. Do not copy its logo, words or artwork.
@@ -49,6 +51,8 @@ The reference is this reel: https://www.instagram.com/share/GxzYM_YaT . Every de
 ### Rejected on 2026-12-19, never bring back
 
 - The smooth mannequin runner, or any AI-looking person.
+- Any runner figure, including the ribbon runner. The route loop is the moving thing on a run.
+- Stock photo backgrounds with text over them, frosted cards stacked on photos, rows of three stats, a black pill button at the bottom of every screen.
 - The glass bubble and the shiny forest marble.
 - Anything that reads as AI generated: perfect stock light, plastic skin, fake gloss, glow, purple gradients, rows of identical rounded cards, small caps labels above headings.
 
