@@ -23,6 +23,11 @@ async function render(){
       await pause.waitFor({timeout:3000});
       assert.equal((await page.locator('canvas').boundingBox()).width,393);
       if(!process.env.TEST_ONLY)await page.screenshot({path:path.join(out,id+'-live.png')});
+      if(id==='wander'){
+        await page.mouse.click(185,425);
+        if(!process.env.TEST_ONLY)await page.screenshot({path:path.join(out,'wander-home.png')});
+        await page.mouse.click(185,425);
+      }
       await pause.click();
       await page.getByRole('button',{name:'Resume'}).click({timeout:3000});
       if(id==='night'){

@@ -35,7 +35,7 @@ const race={
     label(c,'14s',10,253,216,p.ink,'left',355);
     label(c,'Ahead of your 30:30 target',22,303,23,p.ink);
     c.save();c.translate(0,313);race.landscape(c,{w,h:198,t});c.restore();
-    label(c,'You',205,370,16,p.ink);label(c,'Ghost',205,467,16,'#410204');
+    label(c,'You',205,370,16,p.ink);label(c,'Target',190,482,18,'#190104','right');
     label(c,'15:40',18,580,70,p.ink);label(c,'To finish',22,609,17,p.ink);
     label(c,'9:55',373,580,56,p.ink,'right');label(c,'Pace · /mi',372,609,17,p.ink,'right');
     for(const [i,[v,k]] of [['1.42','Miles'],['14:12','Elapsed'],['148','Bpm']].entries()){

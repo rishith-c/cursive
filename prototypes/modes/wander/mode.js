@@ -1,5 +1,7 @@
 import {label} from '../../reel/engine.js';
+let details=false;
 const wander={
+  onTap(){details=!details},
   id:'wander',name:'Wander',palette:{paper:'#f7f3f4',ink:'#110c10',muted:'#615f62',accent:'#ec4511',now:'#ec4511'},
   heroes:[],facts:[],title:'Wander',status:'',cue:'',detail:'',
   ask:{word:'Wander',facts:[['Clear','Sky'],['56°F','Air'],['4 mph','Wind']]},
@@ -18,6 +20,16 @@ const wander={
     c.restore();
   },
   live(c,{t,palette:p}){
+    if(details){
+      label(c,'Home',181,169,123,p.ink,'center',311,true);
+      label(c,'1.2 mi',23,286,48,p.ink);label(c,'24:00',371,286,48,p.ink,'right');
+      label(c,'Walked',24,315,17,p.muted);label(c,'Elapsed',370,315,17,p.muted,'right');
+      c.save();c.translate(0,344);wander.landscape(c,{h:276,t});c.restore();
+      label(c,'Retrace your walk',22,696,33,p.ink);
+      label(c,'About 24 min back',22,733,19,p.muted);
+      label(c,'Demo · Out and back',22,789,15,p.muted);
+      return;
+    }
     label(c,'Drift',185,229,158,p.ink,'center',330,true);
     c.translate(0,268);wander.landscape(c,{h:450,t});
   }

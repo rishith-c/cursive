@@ -21,7 +21,12 @@ function texture(){
     const x=i/256-1,y=j/256-1,z=Math.sqrt(Math.max(0,1-x*x-y*y));
     const light=x*Math.sin(angle)-z*Math.cos(angle);
     let n=0;
-    for(let k=4;k<=256;k*=2)n+=(noise(x*k+z,y*k)-.5)/Math.pow(k,.22);
+    // Sample projected surface normals on three planes, so the poles have
+    // no singularity and the far limb foreshortens naturally.
+    for(let k=4;k<=256;k*=2){
+      const v=x*x*noise(y*k+11,z*k+31)+y*y*noise(z*k+15,x*k-49)+z*z*noise(x*k+27.4,y*k+41.2);
+      n+=(v-.5)/Math.pow(k,.22);
+    }
     const level=light<0?16+7*n:Math.min(255,(222+94*n)*Math.pow(light,.18));
     img.data.set([level*.96,level*.98,level+6,255],(512*j+i)*4);
   }
@@ -38,7 +43,7 @@ const night={
     const cx=186,y=h*.61;
     const beam=c.createRadialGradient(cx,y,0,cx,y,189);
     beam.addColorStop(0,'#cfdeff78');beam.addColorStop(.47,'#25397442');beam.addColorStop(1,'#00000000');
-    c.fillStyle=beam;c.fillRect(0,0,w,h);
+    c.fillStyle=beam;c.fillRect(0,y-189,w,378);
     const silver=c.createLinearGradient(0,0,w,0);
     for(const [x,k] of [[0,'#000000'],[.25,'#283247'],[.472,'#ffffff'],[.62,'#a6c6ff'],[.83,'#23375e'],[1,'#000000']])silver.addColorStop(x,k);
     strands(c,{color:silver,line:(x,u)=>{

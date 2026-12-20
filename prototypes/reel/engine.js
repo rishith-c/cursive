@@ -67,7 +67,7 @@ function paint(c,mode,screen,t,paused){
     label(c,mode.detail,21,798,17,p.muted,'left',258);
   }
   if(screen==='live'){
-    circle(c,338,774,35,p.ink);c.fillStyle=p.paper;
+    circle(c,338,774,35,p.control||p.ink);c.fillStyle=p.symbol||p.paper;
     if(paused)c.fill(new Path2D('M331 762L350 774L331 786Z'));
     else{c.fillRect(329,763,6,22);c.fillRect(341,763,6,22)}
   }
@@ -124,6 +124,12 @@ export async function boot(){
     draw();
   }
   window.onhashchange=show;
+  canvas.onclick=()=>{
+    if(view!=='live'||!mode.onTap)return;
+    mode.onTap();draw();
+  };
+  canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')canvas.click()};
+  canvas.tabIndex=mode.onTap?0:-1;
   go.onclick=()=>location.hash='live';
   pause.onclick=()=>{paused=!paused;pause.ariaLabel=paused?'Resume':'Pause';draw()};
   async function advance(direction){
