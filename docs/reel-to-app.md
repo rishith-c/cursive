@@ -27,6 +27,32 @@ Rishith likes the cover of an "ESG report": a pure white page, one real dried tu
 - **Type:** tall, narrow, regular weight, tight tracking and leading, two short lines stacked, usually low and left. It replaces the wide grotesque in the reel. Start from Archivo (SIL OFL) at a narrow width. The serif italic stays for a single feeling word.
 - **Live run:** the ribbon loop takes its colours and fine veins from the same petal or leaf.
 
+## The look is the ElevenLabs reel, copied exactly (2026-12-19, newest, wins over everything below)
+
+Rishith: the fonts and layout look AI made. Make it nicer and dreamier, an exact copy of the reel's look. The narrow Archivo type, the hairline tables and the annual-report styling are **out**. Keep the information, change how it is shown. Never use ElevenLabs' name, logo, words or footage.
+
+**Type, matched by overlay on the frames.** Two families only:
+- A medium-weight, normal-width grotesk with tight tracking, as in "Wait." (frame 55) and "Type it." (884). Never condensed.
+- A high-contrast italic serif for the one emotional word on a screen, as in "Plus près." (367), "Go?" (612) and the blue "Hear" (947). One per screen at most.
+- Figures in the grotesk, tabular. Small labels in the grotesk too, sentence case.
+
+**Colour:** warm paper `#F7F3F4`, not pure white. Ink `#110C10`. Where the reel is blue, red or violet, ours is a living green: deep `#06281A`, forest `#0B6B45`, leaf `#3FAE6A`, pale `#CFEBD3`, with the reel's red line `#F44426` for "now". A dark version `#04060A` for night runs, as in frame 523.
+
+**The parts to copy:**
+| Reel | In Cursive |
+|---|---|
+| Living orb, cloudy light moving inside, fine dotted contour (300, 461) | The assistant and your effort: its colour and speed follow heart rate. The full stop in the headline is the same orb, small (55) |
+| Type changes colour exactly where the orb crosses it (461) | The change from Ask to Route, and from Go to Live |
+| Translucent ribbons of fine lines (300, 523, 694) | The hills. Real elevation sets the height |
+| Pearl ribbon ring (751) | The material of the 3D runner: pearl glass with soft coloured light in green |
+| Soft rings opening (562) | Go |
+| Flowing contour lines over colour (367) | The map and the route's terrain |
+| Pill choices, dark when selected (300, 461) | Run, Ride, Hike, and every choice in the app |
+| Red line and waveform (860, 947) | Now, splits and the heart-rate trace |
+| Haze around the orb, letters that fold and blur (612, 183) | Every change of state |
+
+**Information without tables:** one hero number or word, then facts as short, loose groups of plain type with generous space, a number large and its label small and grey under it. More facts come on a swipe or a pull of the sheet, not by shrinking type. No hairline grids, no boxes.
+
 ## Rishith's latest direction (2026-12-19), wins over everything else here
 
 - He likes the Ask and Route look: pure white, tall narrow type, the backlit leaf.
