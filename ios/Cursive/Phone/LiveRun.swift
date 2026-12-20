@@ -1,0 +1,240 @@
+import CoreLocation
+import CoreMotion
+import Observation
+import UserNotifications
+
+/// A run in progress: the real one from the phone's sensors, or the Demo replayed from run.json.
+@MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate {
+    let id = UUID(), name: String, target: Double, units: Units, start = Date.now
+    private(set) var guide: Guide?
+    private(set) var recorder: Recorder
+    private(set) var now = Date.now
+    private(set) var accuracy: Double?
+    private(set) var reached = false
+    let demo: DemoFile?
+    static let demoSpeed = 20.0
+
+    @ObservationIgnored private let location = CLLocationManager()
+    @ObservationIgnored private let altimeter = CMAltimeter()
+    @ObservationIgnored private let pedometer = CMPedometer()
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var heardAt = Date.distantPast
+    @ObservationIgnored private var barometer = false
+    @ObservationIgnored private var warned: Double?
+    @ObservationIgnored private var demoTime = 0.0
+    @ObservationIgnored var say: (String) -> Void = { _ in }
+    @ObservationIgnored var keep: (Run) -> Void = { _ in }
+    private(set) var demoRun: Run?
+
+    init(name: String, target: Double, route: Route?, units: Units, demo: DemoFile?) {
+        self.name = name; self.target = target; self.units = units; self.demo = demo
+        guide = route.map(Guide.init)
+        recorder = Recorder(start: start)
+        super.init()
+        demoRun = demo?.run
+    }
+
+    func begin(health: Health) {
+        if demo == nil {
+            location.delegate = self
+            location.desiredAccuracy = kCLLocationAccuracyBest
+            location.activityType = .fitness
+            location.pausesLocationUpdatesAutomatically = false
+            if [.authorizedWhenInUse, .authorizedAlways].contains(location.authorizationStatus) {
+                location.allowsBackgroundLocationUpdates = true   // keeps recording with the screen off
+                location.showsBackgroundLocationIndicator = true
+                location.startUpdatingLocation()
+            }
+            if CMAltimeter.isRelativeAltitudeAvailable() {
+                altimeter.startRelativeAltitudeUpdates(to: .main) { @Sendable [weak self] data, _ in
+                    guard let h = data?.relativeAltitude.doubleValue else { return }
+                    Task { @MainActor in self?.barometer = true; self?.recorder.rise(to: h, noise: 1) }
+                }
+            }
+            if CMPedometer.isCadenceAvailable() {
+                pedometer.startUpdates(from: start) { @Sendable [weak self] data, _ in
+                    let steps = data?.currentCadence.map { $0.doubleValue * 60 }
+                    Task { @MainActor in self?.recorder.cadence = steps }
+                }
+            }
+            tasks.append(Task { [weak self] in
+                for await (beats, at) in health.heartRate(from: .now) {
+                    guard let self else { return }
+                    self.recorder.heart = beats; self.heardAt = at
+                }
+            })
+        }
+        tasks.append(Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(self?.demo == nil ? 1 : 0.1))
+                guard let self else { return }
+                self.tick()
+            }
+        })
+    }
+
+    private func tick() {
+        let before = now
+        now = .now
+        if demo != nil {
+            if !demoPaused { demoTime = min(demoRun!.seconds, demoTime + now.timeIntervalSince(before) * Self.demoSpeed) }
+        } else {
+            // An old reading is not your heart rate now.
+            if now.timeIntervalSince(heardAt) > 60 { recorder.heart = nil }
+            recorder.tick(at: now)
+            if Int(now.timeIntervalSince(start)) % 60 == 0, recorder.distance > 50 { keep(run) }   // survives a crash
+        }
+        announce()
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        MainActor.assumeIsolated {
+            for l in locations {
+                accuracy = l.horizontalAccuracy
+                let fix = Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy)
+                recorder.add(fix)
+                if !barometer, l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, noise: 4) }
+                if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { guide?.update(fix.point) }
+            }
+        }
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+
+    // MARK: Pause, home, finish
+
+    private var demoPaused = false
+    var paused: Bool { demo == nil ? recorder.paused : demoPaused }
+    func toggle() {
+        if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: .now) } else { recorder.pause(at: .now) }
+    }
+
+    /// Swaps the route for the way back to where you started.
+    func goHome() async -> Bool {
+        guard demo == nil, let first = recorder.samples.first(where: { $0.point != nil })?.point, let here = recorder.samples.last(where: { $0.point != nil })?.point,
+              let way = await Routes.join([here, first]) else { return false }
+        guide = Guide(way); warned = nil
+        return true
+    }
+
+    /// Stops every sensor and returns what was recorded.
+    func finish() -> Run {
+        if !paused, demo == nil { recorder.pause(at: .now) }
+        tasks.forEach { $0.cancel() }
+        location.stopUpdatingLocation(); altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates()
+        return demoRun ?? run
+    }
+    private var run: Run { Run(id: id, start: start, name: name, target: target, samples: recorder.samples) }
+
+    // MARK: What the screen shows
+
+    private var demoIndex: Int { demoRun!.samples.lastIndex { $0.t <= demoTime + 0.01 } ?? 0 }
+    var current: Sample { demo == nil ? recorder.samples.last! : demoRun!.samples[demoIndex] }
+    var seconds: Double { demo == nil ? recorder.elapsed(at: now) : demoTime }
+    var distance: Double { current.d }
+    var left: Double { max(0, target - distance) }
+    /// Seconds per metre right now.
+    var pace: Double? {
+        if let demo { return demoIndex == 0 ? nil : demo.samples[demoIndex][1] / 1609.344 }
+        return paused ? nil : recorder.pace(at: now)
+    }
+    var averagePace: Double? { distance >= 50 ? seconds / distance : nil }
+    var finishTime: Date? {
+        if let demo { return Calendar.current.startOfDay(for: now) + Double(demo.startMinutes) * 60 + demoRun!.seconds }
+        return averagePace.map { now + left * $0 }
+    }
+    var next: (turn: Turn, metres: Double)? {
+        if let demo {
+            // The file holds one turn, written for its sample at 1.42 miles.
+            let at = Double(demo.liveSample) * demo.milesPerSample * 1609.344 + demo.turn.feet * 0.3048
+            return at > distance ? (Turn(along: at, way: demo.turn.direction == "Right" ? .right : .left, road: demo.turn.road), at - distance) : nil
+        }
+        return guide?.off == true ? nil : guide?.next
+    }
+
+    func value(_ m: Metric) -> (String?, String) {
+        let u = units
+        switch m {
+        case .distance: return (hasDistance ? u.distance(distance) : nil, hasDistance ? "Distance · \(u.short)" : "No GPS yet")
+        case .pace: return (pace.map(u.pace), "Pace · /\(u.short)")
+        case .time: return (clock(seconds), "Time")
+        case .heart:
+            let h = demo == nil ? recorder.heart : current.heart
+            return (h.map { String(Int($0.rounded())) }, h == nil ? "No heart rate yet" : "Heart rate · bpm")
+        case .climb:
+            let c = demo == nil ? recorder.climb : current.climb
+            return (c.map { String(u.height($0)) }, c == nil ? "No climb yet" : "Climb · \(u.climb)")
+        case .remaining: return (u.distance(left), "Remaining · \(u.short)")
+        case .cadence:
+            let c = demo == nil ? recorder.cadence : current.cadence
+            return (c.map { String(Int($0.rounded())) }, c == nil ? "No cadence yet" : "Cadence · steps/min")
+        case .averagePace: return (averagePace.map(u.pace), "Average · /\(u.short)")
+        case .lastSplit:
+            let whole = Run(start: start, name: "", samples: soFar).splits(u.metres).last { $0.metres >= u.metres - 0.01 }
+            return (whole.map { clock(Double($0.seconds)) }, whole == nil ? "No split yet" : "Last \(u == .miles ? "mile" : "kilometre")")
+        case .gps:
+            if demo != nil { return ("\(Int(Self.demoSpeed))×", "Demo speed") }
+            return (accuracy.map { "±\(u.height($0))" }, accuracy == nil ? "No GPS yet" : "GPS · \(u.climb)")
+        case .sleep, .resting, .week: return (nil, "")
+        }
+    }
+    private var hasDistance: Bool { demo != nil || accuracy != nil || distance > 0 }
+    private var soFar: [Sample] { demo == nil ? recorder.samples : Array(demoRun!.samples[...demoIndex]) }
+
+    /// Heights for the hills. Ahead of you is level on a real run, because the phone does not know it.
+    var scene: Scene {
+        if let demo { return Scene(heights: demo.samples.map { $0[0] }, at: demoIndex) }
+        let total = max(target, distance, 1), n = 150, s = recorder.samples
+        var i = 0, heights: [Double] = []
+        for k in 0...n {
+            let d = total * Double(k) / Double(n)
+            while i < s.count - 1, s[i].d < d { i += 1 }
+            heights.append((s[i].height ?? 0) / 0.3048)
+        }
+        return Scene(heights: heights, at: Int((distance / total * Double(n)).rounded()))
+    }
+
+    /// What moves a world: only measured values, zero when not known.
+    var world: WorldInput {
+        let s = soFar, last = s.last!, back = s.last { $0.d <= last.d - 50 }
+        var slope = 0.0
+        if let back, let a = back.height, let b = last.height { slope = (b - a) / (last.d - back.d) }
+        let side = next.map { n in n.metres > 80 || n.turn.way == .straight ? 0 : (n.turn.way == .left ? -1 : 1) * (1 - n.metres / 80) } ?? 0
+        return WorldInput(speed: Float(paused ? 0 : pace.map { 1 / $0 } ?? 0), heart: Float(current.heart ?? recorder.heart ?? 0), slope: Float(slope), turn: Float(side))
+    }
+
+    /// The facts the assistant may use. Every number it says has to be in here.
+    var facts: String {
+        ([.distance, .remaining, .pace, .averagePace, .time, .heart, .climb, .cadence] as [Metric]).map { m in
+            let (v, label) = value(m)
+            return v.map { "\(label): \($0)" } ?? label
+        }.joined(separator: "\n") + "\nTarget: \(units.distance(target)) \(units.short)"
+    }
+    var summary: String {
+        guard distance >= 50 else { return "You have only just started." }
+        var s = "\(units.distance(distance, 1)) \(units.long) in \(clock(seconds))"
+        if let p = averagePace { s += ", averaging \(units.pace(p))" }
+        return s + (left > 0 ? ". \(units.distance(left, 1)) to go." : ".")
+    }
+
+    // MARK: Turns and the finish, spoken and as notifications
+
+    private func announce() {
+        guard !paused else { return }
+        if let n = next, n.metres < 60, warned != n.turn.along {
+            warned = n.turn.along
+            let way = n.turn.way == .left ? "Left" : n.turn.way == .right ? "Right" : "Straight on"
+            tell("\(way) in \(units.height(n.metres)) \(units == .miles ? "feet" : "metres")", n.turn.road)
+        }
+        if !reached, left <= 0 {
+            reached = true
+            tell("\(units.distance(target, 1)) \(units.long)", "That is your run. Keep going, or finish when you like.")
+        }
+    }
+    private func tell(_ title: String, _ body: String) {
+        say("\(title). \(body)")
+        guard demo == nil else { return }
+        let c = UNMutableNotificationContent()
+        c.title = title; c.body = body
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+    }
+}

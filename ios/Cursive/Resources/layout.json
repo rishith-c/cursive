@@ -1,0 +1,789 @@
+{
+  "points": [
+    393,
+    852
+  ],
+  "scale": 2,
+  "fonts": {
+    "headline": "Geist",
+    "weight": 500,
+    "displayTracking": -0.044,
+    "bodyTracking": -0.022,
+    "bodyWeight": 440,
+    "italic": "STIX Two Text",
+    "italicWeight": 400
+  },
+  "type": {
+    "headingLine": 0.94,
+    "body": 22,
+    "bodyLine": 1.24,
+    "choice": 23,
+    "cta": 22,
+    "secondary": 17,
+    "small": 16,
+    "numeral": 85
+  },
+  "colors": {
+    "paper": "#f7f3f4",
+    "ink": "#110c10",
+    "muted": "#555157",
+    "accent": "#0b6b45",
+    "red": "#f44426",
+    "ctaText": "#ffffff"
+  },
+  "controls": {
+    "back": [
+      14,
+      53,
+      54,
+      48
+    ],
+    "bottom": [
+      24,
+      738,
+      345,
+      62
+    ],
+    "skip": [
+      94,
+      677,
+      205,
+      48
+    ],
+    "indicator": [
+      130,
+      838,
+      133,
+      5
+    ],
+    "radius": 32,
+    "margin": 24,
+    "bodyWidth": 345,
+    "choiceHeight": 58,
+    "choiceStep": 72,
+    "pillHeight": 46,
+    "pillRadius": 23,
+    "check": 23,
+    "slider": [
+      24,
+      471,
+      345,
+      48
+    ],
+    "units": [
+      81,
+      557,
+      231,
+      46
+    ],
+    "distance": [
+      24,
+      329,
+      345,
+      105
+    ],
+    "modeName": [
+      8,
+      447,
+      377,
+      124
+    ],
+    "modeFont": 120,
+    "modeArrows": [
+      [
+        17,
+        451,
+        50,
+        54
+      ],
+      [
+        326,
+        451,
+        50,
+        54
+      ]
+    ],
+    "modeState": [
+      23,
+      595,
+      347,
+      34
+    ],
+    "keep": [
+      54,
+      646,
+      285,
+      41
+    ],
+    "modeCounter": [
+      61,
+      690,
+      271,
+      27
+    ],
+    "goalY": 385,
+    "extra": {
+      "backFont": 30,
+      "arrowFont": 38,
+      "distanceFont": 62,
+      "textInput": [
+        24,
+        543,
+        345,
+        60
+      ],
+      "voiceHint": [
+        28,
+        646,
+        337,
+        26
+      ],
+      "answer1": [
+        33,
+        559,
+        147,
+        58
+      ],
+      "answer2": [
+        213,
+        559,
+        147,
+        58
+      ],
+      "waveform": [
+        25,
+        468,
+        343,
+        51
+      ],
+      "stroke": 2,
+      "spacing": 5,
+      "caret": 3,
+      "lettersPerSecond": 14,
+      "voiceFont": 23,
+      "timing": {
+        "listen": 2000,
+        "think": 1000,
+        "answer": 950
+      },
+      "hold": [
+        80.5,
+        105,
+        232,
+        232
+      ],
+      "beadSize": 17,
+      "beadGap": 7,
+      "goalSize": 37,
+      "goalItalicSize": 45,
+      "heroSizeFactor": 620
+    }
+  },
+  "motion": {
+    "fps": 60,
+    "wake": {
+      "frames": 19,
+      "curve": [
+        0.43,
+        0.3,
+        0.52,
+        1
+      ],
+      "haptic": "soft once",
+      "holdMs": 1250
+    },
+    "travel": {
+      "frames": 34,
+      "curve": [
+        0.52,
+        0.12,
+        0.58,
+        0.79
+      ]
+    },
+    "fold": {
+      "frames": 26,
+      "curve": [
+        0.2,
+        0.7,
+        0.28,
+        1
+      ],
+      "perspective": 520,
+      "angle": 66,
+      "blur": 5
+    },
+    "sweep": {
+      "frames": 27,
+      "curve": [
+        0.46,
+        0.13,
+        0.75,
+        0.9
+      ],
+      "radius": 670
+    },
+    "rings": {
+      "frames": 32,
+      "curve": [
+        0.56,
+        0.15,
+        0.84,
+        0.71
+      ],
+      "gap": 2.5
+    },
+    "reducedDuration": 0,
+    "permission": {
+      "pulseSeconds": 0.86,
+      "cadence": 168,
+      "ringSeconds": 1.45,
+      "dropSeconds": 0.67
+    }
+  },
+  "art": {
+    "strands": 72,
+    "stroke": 0.65,
+    "waveHeight": 22,
+    "waveLength": 63,
+    "phasePerSecond": 0.58,
+    "orbHaloScale": 1.63,
+    "haloOpacity": 0.14,
+    "orbPixels": 768,
+    "meshMinimumRadius": 65,
+    "orbNotation": "centerX, centerY, radius. For Wait, Hello and Run align the dot to the measured last glyph plus 0.065 em and one radius above the baseline. For distance follow slider progress.",
+    "titleNotation": "left, top, font size, centered",
+    "ribbonNotation": "centerY, amplitude",
+    "meshReveal": [
+      0.15,
+      0.38
+    ],
+    "shadowStrength": 0.14,
+    "mode": {
+      "surfaceY": 108,
+      "rayCount": 24,
+      "moonLightRadius": 176,
+      "beadRadius": 8.5
+    }
+  },
+  "modes": [
+    {
+      "name": "Run",
+      "paper": "#f7f3f4",
+      "ink": "#110c10",
+      "muted": "#46544b",
+      "accent": "#0b6b45",
+      "shadow": "#06281a",
+      "light": "#b5f5c5",
+      "available": true
+    },
+    {
+      "name": "Night",
+      "paper": "#04060a",
+      "ink": "#f7f3f4",
+      "muted": "#bcc7dd",
+      "accent": "#aebfed",
+      "shadow": "#121829",
+      "light": "#f4f5fa",
+      "available": false
+    },
+    {
+      "name": "Swim",
+      "paper": "#063999",
+      "ink": "#ffffff",
+      "muted": "#e0f4ff",
+      "accent": "#7ddfff",
+      "shadow": "#021465",
+      "light": "#dbffff",
+      "available": false
+    },
+    {
+      "name": "Ride",
+      "paper": "#110f09",
+      "ink": "#fbfdba",
+      "muted": "#ebe9c0",
+      "accent": "#fcfc38",
+      "shadow": "#383308",
+      "light": "#ffffd9",
+      "available": false
+    },
+    {
+      "name": "Hike",
+      "paper": "#ffb47a",
+      "ink": "#25120b",
+      "muted": "#58321c",
+      "accent": "#ad3d05",
+      "shadow": "#f14008",
+      "light": "#fff4b9",
+      "available": false
+    },
+    {
+      "name": "Trail",
+      "paper": "#283421",
+      "ink": "#fff4df",
+      "muted": "#ebe8c9",
+      "accent": "#ef9362",
+      "shadow": "#364f2b",
+      "light": "#efa360",
+      "available": false
+    },
+    {
+      "name": "Snow",
+      "paper": "#e9ecfb",
+      "ink": "#241845",
+      "muted": "#4e4879",
+      "accent": "#6745a7",
+      "shadow": "#6451b0",
+      "light": "#ffffff",
+      "available": false
+    },
+    {
+      "name": "Climb",
+      "paper": "#8f341a",
+      "ink": "#fff1df",
+      "muted": "#ffe4c9",
+      "accent": "#ffb077",
+      "shadow": "#70210a",
+      "light": "#ffe3c3",
+      "available": false
+    },
+    {
+      "name": "Paddle",
+      "paper": "#004849",
+      "ink": "#efffff",
+      "muted": "#d1efeb",
+      "accent": "#64cebd",
+      "shadow": "#00565d",
+      "light": "#ebfffb",
+      "available": false
+    },
+    {
+      "name": "Surf",
+      "paper": "#b6f1dd",
+      "ink": "#052925",
+      "muted": "#154f49",
+      "accent": "#067465",
+      "shadow": "#015c53",
+      "light": "#ffffff",
+      "available": false
+    },
+    {
+      "name": "Race",
+      "paper": "#bb1809",
+      "ink": "#fff7ec",
+      "muted": "#ffe4d6",
+      "accent": "#ffd287",
+      "shadow": "#7d0413",
+      "light": "#ffdb3f",
+      "available": false
+    },
+    {
+      "name": "Wander",
+      "paper": "#fff3e7",
+      "ink": "#231313",
+      "muted": "#653f2c",
+      "accent": "#ff5411",
+      "shadow": "#f04411",
+      "light": "#fff3bb",
+      "available": false
+    }
+  ],
+  "distance": {
+    "miles": 3,
+    "min": 0.5,
+    "max": 15,
+    "step": 0.5,
+    "kilometersPerMile": 1.609344,
+    "midpoint": 3,
+    "unit": "locale"
+  },
+  "goals": [
+    "Feel better",
+    "Go further",
+    "Get faster",
+    "See new places"
+  ],
+  "steps": [
+    {
+      "number": 1,
+      "id": "wait",
+      "headline": "Wait",
+      "title": [
+        22,
+        343,
+        146,
+        false
+      ],
+      "orb": [
+        354,
+        448,
+        12
+      ],
+      "ribbon": null,
+      "body": "",
+      "bodyY": 0,
+      "next": "Continue",
+      "permission": null
+    },
+    {
+      "number": 2,
+      "id": "hello",
+      "headline": "Hello",
+      "title": [
+        21,
+        395,
+        131,
+        false
+      ],
+      "orb": [
+        346,
+        494,
+        11
+      ],
+      "ribbon": [
+        240,
+        33
+      ],
+      "body": "Say where you want to go and how far, and Cursive plans the route.",
+      "bodyY": 566,
+      "next": "Let’s go",
+      "permission": null
+    },
+    {
+      "number": 3,
+      "id": "mode",
+      "headline": "What moves you?",
+      "title": [
+        0,
+        99,
+        34,
+        true
+      ],
+      "orb": [
+        196.5,
+        301,
+        121
+      ],
+      "ribbon": [
+        288,
+        34
+      ],
+      "body": "",
+      "bodyY": 0,
+      "next": "Continue",
+      "permission": null
+    },
+    {
+      "id": "speak",
+      "number": 3,
+      "headline": "Hold the orb",
+      "body": "Say where you want to go.",
+      "bodyY": 465,
+      "title": [
+        20,
+        376,
+        56,
+        false
+      ],
+      "next": "Try an example",
+      "permission": null,
+      "orb": [
+        196.5,
+        221,
+        116
+      ],
+      "ribbon": [
+        217,
+        24
+      ]
+    },
+    {
+      "id": "listen",
+      "number": 3,
+      "headline": "A three-mile\nrun",
+      "body": "",
+      "bodyY": 465,
+      "title": [
+        21,
+        257,
+        59,
+        false
+      ],
+      "next": "Finish speaking",
+      "permission": null,
+      "orb": [
+        105,
+        167,
+        65
+      ],
+      "ribbon": [
+        172,
+        22
+      ]
+    },
+    {
+      "id": "think",
+      "number": 3,
+      "headline": "Three miles",
+      "body": "",
+      "bodyY": 465,
+      "title": [
+        21,
+        337,
+        60,
+        false
+      ],
+      "next": "Continue",
+      "permission": null,
+      "orb": [
+        198,
+        183,
+        34
+      ],
+      "ribbon": [
+        180,
+        8
+      ]
+    },
+    {
+      "id": "question",
+      "number": 3,
+      "headline": "Hills or flat?",
+      "body": "",
+      "bodyY": 465,
+      "title": [
+        21,
+        323,
+        63,
+        false
+      ],
+      "next": "Continue",
+      "permission": null,
+      "orb": [
+        197,
+        180,
+        92
+      ],
+      "ribbon": [
+        184,
+        14
+      ]
+    },
+    {
+      "id": "answer",
+      "number": 3,
+      "headline": "Flat",
+      "body": "",
+      "bodyY": 465,
+      "title": [
+        20,
+        322,
+        100,
+        false
+      ],
+      "next": "Continue",
+      "permission": null,
+      "orb": [
+        312,
+        232,
+        35
+      ],
+      "ribbon": [
+        231,
+        13
+      ]
+    },
+    {
+      "id": "suggestion",
+      "number": 3,
+      "headline": "Laurel Loop",
+      "body": "3 miles · 30 min · Flat",
+      "bodyY": 465,
+      "title": [
+        20,
+        357,
+        61,
+        false
+      ],
+      "next": "Continue",
+      "permission": null,
+      "orb": [
+        66,
+        211,
+        23
+      ],
+      "ribbon": [
+        207,
+        60
+      ]
+    },
+    {
+      "number": 4,
+      "id": "distance",
+      "headline": "How far\nis easy?",
+      "title": [
+        21,
+        115,
+        68,
+        false
+      ],
+      "orb": [
+        196.5,
+        495,
+        13
+      ],
+      "ribbon": [
+        495,
+        26
+      ],
+      "body": "",
+      "bodyY": 0,
+      "next": "Continue",
+      "permission": null
+    },
+    {
+      "number": 5,
+      "id": "goal",
+      "headline": "What for?",
+      "title": [
+        20,
+        279,
+        73,
+        false
+      ],
+      "orb": [
+        197,
+        176,
+        64
+      ],
+      "ribbon": [
+        175,
+        14
+      ],
+      "body": "",
+      "bodyY": 0,
+      "next": "Continue",
+      "permission": null
+    },
+    {
+      "number": 6,
+      "id": "location",
+      "headline": "Location",
+      "title": [
+        20,
+        403,
+        78,
+        false
+      ],
+      "orb": [
+        196,
+        261,
+        27
+      ],
+      "ribbon": [
+        252,
+        62
+      ],
+      "body": "Use your location to draw a route from here and measure how far you go.",
+      "bodyY": 515,
+      "next": "Allow location",
+      "permission": "location"
+    },
+    {
+      "number": 7,
+      "id": "health",
+      "headline": "Health",
+      "title": [
+        20,
+        394,
+        100,
+        false
+      ],
+      "orb": [
+        197,
+        240,
+        71
+      ],
+      "ribbon": [
+        239,
+        22
+      ],
+      "body": "Heart rate, sleep and past workouts help estimate recovery. Your health data stays on this phone.",
+      "bodyY": 515,
+      "next": "Connect Health",
+      "permission": "health"
+    },
+    {
+      "number": 8,
+      "id": "motion",
+      "headline": "Motion",
+      "title": [
+        20,
+        395,
+        100,
+        false
+      ],
+      "orb": [
+        136,
+        235,
+        66
+      ],
+      "ribbon": [
+        295,
+        23
+      ],
+      "body": "Count your steps per minute so you can follow your cadence as you run.",
+      "bodyY": 515,
+      "next": "Allow motion",
+      "permission": "motion"
+    },
+    {
+      "number": 8,
+      "id": "notifications",
+      "headline": "Notifications",
+      "title": [
+        21,
+        413,
+        55,
+        false
+      ],
+      "orb": [
+        166,
+        218,
+        85
+      ],
+      "ribbon": [
+        248,
+        16
+      ],
+      "body": "Get alerts only for turns and when your run is finished.",
+      "bodyY": 516,
+      "next": "Allow notifications",
+      "permission": "notifications"
+    },
+    {
+      "number": 9,
+      "id": "run",
+      "headline": "Run",
+      "title": [
+        22,
+        390,
+        168,
+        false
+      ],
+      "orb": [
+        354,
+        510,
+        13
+      ],
+      "ribbon": [
+        229,
+        29
+      ],
+      "body": "Start with {distance} from here.",
+      "bodyY": 593,
+      "next": "Open Cursive",
+      "permission": null
+    }
+  ]
+}
