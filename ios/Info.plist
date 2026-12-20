@@ -20,7 +20,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cursive uses your location to find routes from where you are, and to record your run, also with the screen off.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Hold the ball and say what you want. Cursive listens only while you do, and keeps no sound.</string>
+	<string>Hold the orb and say what you want. Cursive listens only while you do, and keeps no sound.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion counts your steps and measures how far you climb.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

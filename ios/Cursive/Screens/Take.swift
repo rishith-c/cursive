@@ -22,6 +22,7 @@ struct TakeView: View {
     @State private var arrived = false
     @State private var metres = 0.0
     @State private var busy = false
+    @State private var asking: Task<Void, Never>?
     @FocusState private var typing: Bool
 
     private let layout = Layout.it
@@ -86,7 +87,7 @@ struct TakeView: View {
 
     private func show(_ id: String) { show(layout.steps.firstIndex { $0.id == id }!) }
     private func show(_ i: Int) {
-        busy = false
+        busy = false; asking?.cancel()
         sweep { index = i }
     }
     /// The next page opens out of the ball, from wherever it is at that moment.
@@ -97,7 +98,10 @@ struct TakeView: View {
     }
     private func next() {
         note = nil
-        if step.id == "run" { app.preferences.onboarded = true; Task { await app.refresh() }; return app.go(.ask) }
+        if step.id == "run" {
+            app.preferences.onboarded = true; Task { await app.refresh() }
+            return app.go(.ask)
+        }
         show(index + 1)
     }
     private func back() {
@@ -121,7 +125,7 @@ struct TakeView: View {
         guard !busy else { return }
         busy = true
         let asked = step.id
-        Task {
+        asking = Task {
             switch step.permission {
             case "location": await app.whereabouts.ask()
             case "health": await app.health.ask()
@@ -148,7 +152,7 @@ struct TakeView: View {
         Task {
             let text = await app.ear.stop()
             guard step.id == "listen" else { return }
-            if text.isEmpty { note = app.ear.problem ?? "I did not hear anything. Hold the ball while you speak."; show("speak") } else { think(text) }
+            if text.isEmpty { note = app.ear.problem ?? "I did not hear anything. Hold the orb while you speak."; show("speak") } else { think(text) }
         }
     }
     private func think(_ text: String) {
@@ -242,8 +246,8 @@ struct TakeView: View {
         if step.id == "mode" {
             Letters(text: world.name, size: min(layout.controls.modeFont, layout.controls.extra.heroSizeFactor / CGFloat(world.name.count))).foregroundStyle(ink).at(layout.controls.modeName).offset(y: 16 * k)
             Text(world.ready ? "Ready now" : "Coming soon").text(layout.type.secondary).foregroundStyle(soft).at(layout.controls.modeState)
-            Text("Turn to explore · Tap the ball to keep").text(layout.type.small).foregroundStyle(soft).lineLimit(1).at(layout.controls.keep)
-        } else if !text.isEmpty {
+            Text("Turn to explore · Tap the orb to keep").text(layout.type.small).foregroundStyle(soft).lineLimit(1).at(layout.controls.keep)
+        } else if !text.isEmpty, !typing {
             Text(text).text(layout.type.body, 440).lineSpacing(1).foregroundStyle(soft)
                 .at(layout.controls.margin, step.bodyY, layout.controls.bodyWidth, 130)
         }
@@ -256,8 +260,8 @@ struct TakeView: View {
                     .foregroundStyle(ink).at(0, 0, 1, size * 0.94, t.centred ? .center : .leading)
             }
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel(headline.replacing("\n", with: " ")).accessibilityAddTraits(.isHeader)
         .at(t.x, t.y + size * Layout.drop, Layout.page.width - 2 * t.x, size * 0.94 * CGFloat(rows.count), t.centred ? .top : .topLeading)
+        .accessibilityElement(children: .ignore).accessibilityLabel(headline.replacing("\n", with: " ")).accessibilityAddTraits(.isHeader)
     }
     private var text: String {
         let d = distanceText(app.preferences.easy)
@@ -293,7 +297,7 @@ struct TakeView: View {
                     .text(layout.type.body).foregroundStyle(ink).focused($typing).submitLabel(.go).onSubmit(useTyped).frame(maxHeight: .infinity)
                 soft.frame(height: 1)
             }
-            .at(x.textInput)
+            .at(typing ? [x.textInput[0], 466, x.textInput[2], 50] : x.textInput)      // above the keyboard
             hint(note ?? Assistant.engine)
             if !talking { skip("Skip for now") { show("distance") } }
         case "listen": hint(example ? "Example" : "Listening on this phone")
@@ -387,13 +391,15 @@ struct TakeView: View {
             }.onEnded { _ in Ball.shared.held = false })
         }
         .at(c.slider)
-        .accessibilityElement().accessibilityLabel("Easy distance").accessibilityValue(distanceText(easy * units.metres))
-        .accessibilityAdjustableAction { setEasy(easy + ($0 == .increment ? 0.5 : -0.5)) }
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { easy }, set: setEasy), in: layout.distance.min...layout.distance.max, step: layout.distance.step) { Text("Easy distance") }
+                .accessibilityValue(distanceText(easy * units.metres))
+        }
         Pills(names: ["Miles", "Kilometres"], chosen: Binding(get: { units == .miles ? 0 : 1 }, set: { i in
             let d = easy
             app.preferences.units = i == 0 ? .miles : .kilometres
             app.preferences.easy = nearest(d * (i == 0 ? 1000 : 1609.344))
-            }))
+            }), ink: ink, page: page)
         .at(c.units)
     }
 

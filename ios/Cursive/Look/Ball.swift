@@ -23,14 +23,14 @@ import SwiftUI
     private var place = SIMD3<Double>.zero, speed = SIMD3<Double>.zero      // x, y, radius in points
     private var light = green, goal = green
     private var old = Color.black, page = Color.black
-    private var opened = Date.distantPast, burst = false, last = CACurrentMediaTime()
+    private var opened = Date.distantPast, burst: Color?, last = CACurrentMediaTime()
     private var time = 2.4, voice = 0.0, thought = 0.0, flash = 0.0
 
     /// A new page opens out of the ball. Call it in the same turn as the change of screen. A burst of colour can lead it.
-    func open(burst: Bool = false) {
+    func open(burst: Color? = nil) {
         if place != .zero { Self.origin = CGPoint(x: place.x, y: place.y) }
         old = page; opened = .now; self.burst = burst
-        if burst { flare() }
+        if burst != nil { flare() }
     }
     func rest(in box: CGRect) {
         guard box.width > 0 else { return }
@@ -67,12 +67,10 @@ import SwiftUI
         }
         guard place.z > 0.3 else { return }
         let seconds = still ? 10 : Date.now.timeIntervalSince(opened), far = Self.reach * scale + 20
-        let front = Self.sweep.value(seconds) * far, inner = burst ? Self.sweep.value(seconds - 0.2) * far : front
+        let front = Self.sweep.value(seconds) * far, inner = burst == nil ? front : Self.sweep.value(seconds - 0.2) * far
         let pixels = { (p: CGPoint) in SIMD2<Float>(Float(p.x * scale), Float(p.y * scale)) }
-        var band = goal.colour.display
-        band.w = burst ? 1 : 0
         Shader.draw(Shader.pipeline("ball", in: "Ball", vertex: "rays"), Input(
-            colour: SIMD4<Float>(Float(light.x), Float(light.y), Float(light.z), 0), old: old.display, page: page.display, band: band,
+            colour: SIMD4<Float>(Float(light.x), Float(light.y), Float(light.z), 0), old: old.display, page: page.display, band: burst?.display ?? .zero,
             centre: pixels(CGPoint(x: place.x, y: place.y)), from: pixels(Self.origin), size: pixels(CGPoint(x: size.width, y: size.height)),
             radius: Float(max(0.5, place.z) * scale), front: Float(front), inner: Float(inner),
             time: Float(time.truncatingRemainder(dividingBy: 3600)), voice: Float(voice), thinking: Float(thought), understood: Float(flash)), vertices: 2160, in: view)
@@ -120,11 +118,16 @@ struct BallView: UIViewRepresentable {
 /// Marks where the ball rests on a screen, and the colour of its light and of the page.
 struct BallSpot: View {
     var light = Ball.green, page = Color.paper
+    @State private var scheme: ColorScheme?
     var body: some View {
         Color.clear.allowsHitTesting(false).accessibilityHidden(true)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Ball.shared.rest(in: $0) }
             .onChange(of: [light.colour, page], initial: true) { Ball.shared.glow(light, on: page) }
-            .preferredColorScheme(page.isDark ? .dark : .light)
+            .preferredColorScheme(scheme)
+            .task(id: page) {       // the status bar changes when the sweep has passed it
+                try? await Task.sleep(for: .seconds(0.4))
+                if !Task.isCancelled { scheme = page.isDark ? .dark : .light }
+            }
     }
 }
 /// The ball as the full stop of a headline.

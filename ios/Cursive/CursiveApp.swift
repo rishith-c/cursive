@@ -15,7 +15,7 @@ struct Root: View {
     var body: some View {
         ZStack {
             BallView(calm: app.live != nil)
-            ZStack { screen }.frame(maxWidth: .infinity, maxHeight: .infinity).id(app.screen.id).transition(still ? .identity : .opening).zIndex(Double(app.turns))
+            ZStack { screen }.frame(maxWidth: .infinity, maxHeight: .infinity).id(app.screen.id).transition(still ? .identity : .opening).zIndex(Double(app.turns + 1))      // always over the ball
         }
         .ignoresSafeArea()
         .task(id: phase) { if phase == .active { await app.refresh() } }

@@ -67,7 +67,7 @@ private struct Inner: View {
         }
         .text(16).foregroundStyle(mode.muted).buttonStyle(.plain).at(21, 53, 351, 44)
 
-        Pills(names: names, chosen: $chosen, size: 19, padding: 21).at(0, 539, 393, 44, .center)
+        Pills(names: names, chosen: $chosen, size: 19, padding: 21, ink: mode.ink, page: mode.paper).at(0, 539, 393, 44, .center)
         if mode.ready {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(facts.indices, id: \.self) { i in Fact(value: facts[i].0, label: facts[i].1, centred: true).frame(maxWidth: .infinity) }

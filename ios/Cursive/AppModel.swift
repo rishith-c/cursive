@@ -66,7 +66,7 @@ struct Preferences: Codable {
         runs = files.compactMap { try? JSONDecoder().decode(Run.self, from: Data(contentsOf: $0)) }.sorted { $0.start > $1.start }
     }
 
-    func go(_ next: Screen, burst: Bool = false) {
+    func go(_ next: Screen, burst: Color? = nil) {
         Ball.shared.open(burst: burst)
         withAnimation(Ball.sweep.animation) { turns += 1; screen = next }
     }
@@ -158,7 +158,7 @@ struct Preferences: Codable {
         live.begin(health: health)
         self.live = live
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-        go(.live, burst: true)
+        go(.live, burst: Color(hex: run.world.light))
     }
     func finishRun() {
         guard let live else { return }
@@ -253,14 +253,12 @@ struct Preferences: Codable {
 }
 
 enum Permissions {
-    /// Reading the step counter once makes iOS show its Motion question. The reading can come back before the answer does.
+    /// Reading the step counter once makes iOS show its Motion question. Waits for the answer, not for the reading.
     static func motion() async {
-        guard CMPedometer.isStepCountingAvailable() else { return }
         let pedometer = CMPedometer()
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            pedometer.queryPedometerData(from: .now - 60, to: .now) { @Sendable _, _ in c.resume() }
-        }
-        while CMPedometer.authorizationStatus() == .notDetermined { try? await Task.sleep(for: .milliseconds(150)) }
+        pedometer.queryPedometerData(from: .now - 60, to: .now) { @Sendable _, _ in }
+        while CMPedometer.authorizationStatus() == .notDetermined, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
+        withExtendedLifetime(pedometer) {}
     }
     static func notifications() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
 }

@@ -93,7 +93,7 @@ extension Color {
         self.init(.sRGB, red: Double(v >> 16) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
     }
     static let paper = Color(hex: "#f7f3f4"), ink = Color(hex: "#110c10"), grey = Color(hex: "#555157")
-    static let forest = Color(hex: "#075837"), now = Color(hex: "#f44426"), pill = Color(hex: "#211f22")
+    static let forest = Color(hex: "#075837"), now = Color(hex: "#f44426")
 }
 
 // MARK: Type
@@ -166,14 +166,15 @@ struct Pills: View {
     var names: [String]
     @Binding var chosen: Int
     var size: CGFloat = 16, padding: CGFloat = 17
+    var ink = Color.ink, page = Color.paper
     @Namespace private var space
     var body: some View {
         HStack(spacing: 2 * k) {
             ForEach(names.indices, id: \.self) { i in
                 Button { withAnimation(.timingCurve(0.66, 0, 0.44, 0.93, duration: 0.46)) { chosen = i } } label: {
-                    Text(names[i]).text(size).lineLimit(1).foregroundStyle(i == chosen ? .white : .ink)
+                    Text(names[i]).text(size).lineLimit(1).foregroundStyle(i == chosen ? page : ink)
                         .padding(.horizontal, padding * k).frame(height: 44 * k)
-                        .background { if i == chosen { Capsule().fill(Color.pill).matchedGeometryEffect(id: "pill", in: space) } }
+                        .background { if i == chosen { Capsule().fill(ink).matchedGeometryEffect(id: "pill", in: space) } }
                         .contentShape(Capsule())
                 }
                 .accessibilityAddTraits(i == chosen ? .isSelected : [])

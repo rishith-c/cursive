@@ -15,8 +15,9 @@ import UserNotifications
     static let demoSpeed = 20.0
 
     @ObservationIgnored private let location = CLLocationManager()
-    @ObservationIgnored private let altimeter = CMAltimeter()
-    @ObservationIgnored private let pedometer = CMPedometer()
+    /// Made only for a real run: making them is enough for iOS to ask about Motion.
+    @ObservationIgnored private lazy var altimeter = CMAltimeter()
+    @ObservationIgnored private lazy var pedometer = CMPedometer()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var barometer = false
@@ -120,7 +121,8 @@ import UserNotifications
     func finish() -> Run {
         if !paused, demo == nil { recorder.pause(at: .now) }
         tasks.forEach { $0.cancel() }
-        location.stopUpdatingLocation(); altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates()
+        location.stopUpdatingLocation()
+        if demo == nil, CMPedometer.authorizationStatus() == .authorized { altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates() }
         return demoRun ?? run
     }
     private var run: Run { Run(id: id, start: start, name: name, target: target, samples: recorder.samples) }
