@@ -67,3 +67,5 @@ The reference is this reel: https://www.instagram.com/share/GxzYM_YaT . Every de
 - Own branch per agent, small commits, merge to `main` often. Edit files with your edit tool so the file locks work.
 - Say "done" only after running it. Say what you did not check.
 - Never commit the join code, API keys or anyone's location data.
+
+Modes: the twelve modes, what makes each one its own, and who makes which are in `docs/modes.md`.
