@@ -14,9 +14,11 @@ The join code is not in this file because it is a password. Rishith sends it pri
    It prints the join code. The code stays the same if you restart the hub.
 2. Open a second terminal:
 
-       cd ~/Developer/duo-app && claude -w rishith-claude
+       cd ~/Developer/duo-app && claude
 
-   Accept the folder trust prompt.
+   Accept the folder trust prompt, then type `/exit`. This is needed only once. Now start Claude on its own branch:
+
+       claude -w rishith-claude
 3. Open a third terminal. Codex gets its own copy of the code, so it never shares files with Claude:
 
        cd ~/Developer/duo-app
@@ -41,9 +43,11 @@ Needs git, python3 and openssl, plus Claude Code and Codex signed in to his own 
    It should say `Connected as mario`.
 3. Open a terminal:
 
-       cd ~/duo-app && claude -w mario-claude
+       cd ~/duo-app && claude
 
-   Accept the folder trust prompt.
+   Accept the folder trust prompt, then type `/exit`. This is needed only once. Now start Claude on its own branch:
+
+       claude -w mario-claude
 4. Open another terminal:
 
        cd ~/duo-app
