@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "team": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec python3 \"$(git rev-parse --show-toplevel)/.team/team.py\" mcp"
+      ]
+    }
+  }
+}
