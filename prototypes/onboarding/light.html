@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cursive · Light</title>
+<style>
+body{margin:0;display:grid;min-height:100dvh;place-items:center;background:#050609}
+button{padding:0;border:0;background:transparent;display:block;cursor:pointer;touch-action:none}
+canvas{display:block;width:min(100vw,46.12676dvh);aspect-ratio:393/852}
+</style>
+<button aria-label="Press to brighten, release to switch between dark and paper"><canvas width="786" height="1704"></canvas></button>
+<script type="module">
+import {createLight} from './light.js';
+window.ready=createLight(document.querySelector('canvas')).then(light=>{
+  const button=document.querySelector('button');
+  let paper=0;
+  button.onpointerdown=()=>light.set({voiceLevel:1,thinking:1,understood:0,colour:[.02,.82,.71]});
+  button.onpointercancel=button.onpointerleave=()=>light.set({voiceLevel:0,thinking:0,understood:0,colour:[.012,.92,.44]});
+  button.onclick=()=>{paper=1-paper;light.set({voiceLevel:0,thinking:0,understood:paper,paper,colour:[.012,.92,.44]})};
+});
+</script>
+</html>
