@@ -21,6 +21,7 @@ function createOrb() {
     precision highp float;
     out vec4 fragColor;
     uniform int palette;
+    uniform float phase;
     float hash(vec2 p) {
       vec3 h=fract(vec3(p.xyx)*vec3(.1031,.0984,.1123));
       h+=dot(h,h.yzx+31.21);
@@ -54,6 +55,9 @@ function createOrb() {
       } else if (palette==1) {
         a=vec3(.001,.053,.048); b=vec3(.005,.22,.155);
         c=vec3(.07,.72,.416); d=vec3(.81,1.,.63);
+      } else if (palette==3) {
+        a=vec3(.006,.072,.064); b=vec3(.024,.205,.142);
+        c=vec3(.096,.648,.368); d=vec3(.83,1.,.84);
       } else {
         a=vec3(.155,.002,.018); b=vec3(.61,.024,.012);
         c=vec3(1.,.153,.026); d=vec3(1.,.782,.32);
@@ -65,6 +69,7 @@ function createOrb() {
       p.y=-p.y;
       float r=length(p);
       vec2 q=p*(.86+.14*r*r);
+      q+=.19*vec2(sin(phase+1.3*q.y)-sin(1.3*q.y),cos(phase+q.x)-cos(q.x));
       vec2 shift=vec2(clouds(q*2.5+5.),clouds(2.7*q-4.));
       q+=.26*shift;
       float marble=clouds(q*3.9+shift*.8);
@@ -82,22 +87,35 @@ function createOrb() {
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
   const color = gl.getUniformLocation(program,'palette');
+  const clock = gl.getUniformLocation(program,'phase');
   const surfaces = new Map();
-  return (ctx,x,y,r,tint,mesh=false) => {
-    if (!surfaces.has(tint)) {
+  let dots;
+  return (ctx,x,y,r,tint,mesh=false,phase=0) => {
+    if (surfaces.get(tint)?.phase!==phase) {
       gl.uniform1i(color,tint);
+      gl.uniform1f(clock,phase);
       gl.drawArrays(gl.TRIANGLES,0,3);
-      const image=document.createElement('canvas');
-      image.width=image.height=1024;
+      const image=surfaces.get(tint)?.image || document.createElement('canvas');
+      if(image.width!==1024)image.width=image.height=1024;
       image.getContext('2d').drawImage(target,0,0);
-      surfaces.set(tint,image);
+      surfaces.set(tint,{image,phase});
     }
     ctx.save();
     ctx.translate(x,y);ctx.scale(r,r);
     ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.clip();
     ctx.imageSmoothingQuality='high';
-    ctx.drawImage(surfaces.get(tint),-1,-1,2,2);
-    if(mesh) terrain(ctx);
+    ctx.drawImage(surfaces.get(tint).image,-1,-1,2,2);
+    if(mesh){
+      if(!dots){
+        dots=document.createElement('canvas');
+        dots.width=dots.height=1024;
+        const d=dots.getContext('2d');
+        d.setTransform(512,0,0,512,512,512);
+        terrain(d);
+      }
+      ctx.rotate(.07*Math.sin(phase));
+      ctx.drawImage(dots,-1,-1,2,2);
+    }
     ctx.restore();
   };
 }

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cursive · Ask and Live</title>
+<link rel="stylesheet" href="flow-fonts.css">
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f7f3f4;--ink:#110c10;--forest:#0b6b45;--grey:#615f62}
+body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#e6e5e3;color:var(--ink);font:500 17px/1 Geist,sans-serif;letter-spacing:-.025em}
+main{width:393px;height:852px;background:var(--paper);position:relative;overflow:hidden;transform-origin:center}
+section,canvas{position:absolute;inset:0;width:100%;height:100%}
+canvas{pointer-events:none}
+button,a{border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;padding:0;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--forest);outline-offset:4px}
+header{position:absolute;top:20px;left:47px;right:35px;display:flex;justify-content:space-between;font-size:17px;font-weight:620;z-index:1}
+main:after{content:"";position:absolute;width:134px;height:5px;border-radius:4px;bottom:9px;left:129px;background:var(--ink)}
+#course{position:absolute;top:73px;left:21px;right:21px;display:flex;align-items:center;justify-content:space-between}
+#route:before{display:inline-block;content:"";width:8px;height:8px;margin:0 8px 2px 0;background:var(--forest);border-radius:50%}
+#finish{font-size:16px;color:#095839}
+dl{padding:0;margin:0;position:absolute;left:20px;right:20px;display:grid;grid-template-columns:165px 165px;justify-content:space-between}
+dl>div{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:7px}
+dt,.sub{font-size:16px;letter-spacing:-.016em;color:var(--grey);font-weight:440;line-height:1.2}
+dd{margin:0;font-size:41px;line-height:1;letter-spacing:-.044em;white-space:nowrap}
+.data,dd,time{font-variant-numeric:tabular-nums}
+.period{display:inline-block;width:.132em;height:.132em;border-radius:100%;background:currentColor;margin:0 .041em 0 .063em}
+#top{top:109px}
+#top>div{gap:3px}
+#top dd{font-size:80px;line-height:1.06}
+#top dt{margin-left:3px}
+#details{top:567px;row-gap:24px}
+#details>div{gap:4px}
+#details dt{margin-left:2px}
+#turn{position:absolute;top:742px;left:19px;display:flex;align-items:center;gap:13px;height:65px}
+#instruction{font-size:29px;letter-spacing:-.04em;line-height:1.25}
+#street{display:block;margin-top:3px;font-size:17px}
+#pause{position:absolute;right:20px;top:740px;width:70px;height:70px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+#pause:before{content:"";width:8px;height:23px;border:solid white;border-width:0 6px}
+#pause[aria-label=Resume]:before{width:0;height:0;margin-left:5px;border:solid transparent;border-width:13px 0 13px 21px;border-left-color:white}
+h1{position:absolute;left:0;top:373px;width:100%;height:148px;display:flex;align-items:baseline;justify-content:center;font-size:152px;line-height:1;font-weight:500;letter-spacing:-.044em;margin:0}
+h1 canvas{position:relative;width:.157em;height:.157em;margin-left:.065em}
+#choices{position:absolute;top:539px;left:0;right:0;display:flex;justify-content:center;gap:4px}
+#choices button{height:44px;padding:0 21px;font-size:19px;letter-spacing:-.027em;border-radius:24px;display:flex;align-items:center;gap:9px}
+#choices button[aria-pressed=true]{background:#211f22;color:white}
+#choices button[aria-pressed=true]:before{content:"";width:17px;height:18px;background:linear-gradient(currentColor 0 0) left center/1.6px 6px,linear-gradient(currentColor 0 0) 25% center/1.6px 12px,linear-gradient(currentColor 0 0) center/1.6px 18px,linear-gradient(currentColor 0 0) 75% center/1.6px 10px,linear-gradient(currentColor 0 0) right center/1.6px 5px;background-repeat:no-repeat}
+#context{top:647px;grid-template-columns:auto auto auto;left:26px;right:26px}
+#context>div{align-items:center}
+#context dd{font-size:36px}
+#context dt{font-size:15px}
+em{font:italic 400 19px/1 'STIX Two Text';color:#075837}
+#find{position:absolute;left:50%;transform:translateX(-50%);top:751px;font-size:23px;letter-spacing:-.035em;height:50px;color:#074b32;display:flex;align-items:center;gap:10px}
+</style>
+<main>
+<header><time></time>
+<svg width="70" height="16" viewBox="0 0 70 16" aria-hidden="true">
+<path fill="currentColor" d="M1 14V9h3v5zm5 0V7h3v7zm5 0V4h3v10zm5 0V2h3v12z"/>
+<path d="M24 6q7-6 14 0M27 9q4-3.5 8 0M30 12q1-1 2 0" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"/>
+<rect x="44" y="2" width="23" height="12" rx="3" fill="none" stroke="currentColor" opacity=".55"/>
+<rect x="46" y="4" width="18" height="8" rx="1.5"/><path d="M69 6v4" stroke="currentColor" stroke-width="1.5"/>
+</svg></header>
+<section id="live" hidden>
+<canvas id="hills" width="1179" height="2556"></canvas>
+<div id="course"><span id="route"></span><span id="finish"></span></div>
+<dl id="top">
+<div><dt>Distance · mi</dt><dd id="miles"></dd></div>
+<div><dt>Current pace · min/mi</dt><dd id="pace"></dd></div>
+</dl>
+<dl id="details">
+<div><dt>Elapsed</dt><dd id="elapsed"></dd></div>
+<div><dt>Heart rate · bpm</dt><dd id="heart"></dd></div>
+<div><dt>Climb · ft</dt><dd id="climb"></dd></div>
+<div><dt>Remaining · mi</dt><dd id="remaining"></dd></div>
+</dl>
+<div id="turn">
+<svg width="39" height="42" viewBox="0 0 39 42" aria-hidden="true"><path d="M5 38V21Q5 14 12 14H33M22 3L33 14 22 25" fill="none" stroke="#0b6b45" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div><span id="instruction"></span><span id="street" class="sub"></span></div>
+</div>
+<button id="pause" aria-label="Pause"></button>
+</section>
+<section id="ask" hidden>
+<canvas id="air" width="1179" height="2556"></canvas>
+<h1><span id="word">Run</span><canvas id="stop" width="100" height="100" aria-label="."></canvas></h1>
+<div id="choices" role="group" aria-label="Activity">
+<button aria-pressed="true">Run</button><button aria-pressed="false">Ride</button><button aria-pressed="false">Hike</button>
+</div>
+<dl id="context">
+<div><dt><em id="weather"></em></dt><dd id="temperature"></dd></div>
+<div><dt>Recovery</dt><dd id="recovery"></dd></div>
+<div><dt>This week · mi</dt><dd id="week"></dd></div>
+</dl>
+<a id="find" href="report.html#route">Find route <svg aria-hidden="true" width="26" height="20"><path d="M1 10H24M15 1L24 10 15 19" stroke="currentColor" stroke-width="2.3" fill="none"/></svg></a>
+</section>
+</main>
+<script src="orb.js"></script>
+<script src="flow.js"></script>
+</html>

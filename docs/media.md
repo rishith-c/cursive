@@ -10,6 +10,10 @@
 - [Archivo](https://github.com/google/fonts/tree/main/ofl/archivo) by Omnibus-Type and [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) by Jeremy Tribby are SIL OFL 1.1. The matched reel typography uses Inter, credited below. The font notices and licenses accompany the embedded typefaces.
 - The comparison tool reads Rishith’s local reference images for private review. The prototype contains no reference frames, cover artwork or third-party logos.
 
+## Live and Ask type study
+
+The local prototype in `prototypes/reel/flow.html` embeds the Latin variable subsets of [Geist](https://cdn.jsdelivr.net/npm/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2) by the Geist Project Authors and [STIX Two Text Italic](https://cdn.jsdelivr.net/npm/@fontsource-variable/stix-two-text/files/stix-two-text-latin-wght-italic.woff2) by the STIX Fonts Project Authors. Both are distributed under the SIL Open Font License 1.1. Their notices and licenses are included in `flow-fonts.css`. Reel images are only used in private comparison sheets.
+
 ## Home to Start (superseded local study)
 
 The offline study in `prototypes/home/index.html` embeds the following assets.
