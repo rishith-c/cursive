@@ -277,7 +277,8 @@ def codex_window(cwd):
         return subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
     pid = parent_agent("codex")
     if "app-server" in sh("ps", "-o", "args=", "-p", str(pid)):
-        for p in sh("pgrep", "-x", "codex").split():
+        rows = [r.split(None, 1) for r in sh("ps", "-axo", "pid=,comm=").splitlines()]   # pgrep hides our ancestors
+        for p in [r[0] for r in rows if len(r) == 2 and os.path.basename(r[1].strip()) == "codex"]:
             if ("n" + os.path.realpath(cwd) in sh("lsof", "-a", "-p", p, "-d", "cwd", "-Fn").splitlines()
                     and "app-server" not in sh("ps", "-o", "args=", "-p", p)):
                 return int(p), False
