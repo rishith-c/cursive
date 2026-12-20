@@ -27,11 +27,31 @@ Rishith likes the cover of an "ESG report": a pure white page, one real dried tu
 - **Type:** tall, narrow, regular weight, tight tracking and leading, two short lines stacked, usually low and left. It replaces the wide grotesque in the reel. Start from Archivo (SIL OFL) at a narrow width. The serif italic stays for a single feeling word.
 - **Live run:** the ribbon loop takes its colours and fine veins from the same petal or leaf.
 
-## What Rishith has approved (2026-12-19)
+## Rishith's latest direction (2026-12-19), wins over everything else here
 
-- **Liked:** Ask ("Run." with the leaf) and Route (the loop lit in the veins, "Laurel Loop").
-- **Must change:** Distance (the stretched 0 alone on white). **Probably change too:** Go and Live, the two black screens.
-- So the still look is the huge backlit leaf on pure white with tall narrow type low and left, on every screen. The still compositions in the shot map below for Distance, Go and Live no longer apply; the reel's motion does.
+- He likes the Ask and Route look: pure white, tall narrow type, the backlit leaf.
+- **Do not repeat the leaf.** It appears large on Ask only, and as a smaller part of Route. No other screen shows it.
+- **Show much more information.** Every screen answers the runner's real questions, with lots of statistics.
+
+### How to show a lot and stay premium
+
+- Set it like the inside pages of a fine annual report: one very large number or phrase, then a dense, exact grid of small type on hairlines. Big against small does the work, with strict alignment and white space around groups.
+- The data is the picture: elevation, pace, heart rate and splits drawn large and precisely, edge to edge, in green, near-black and one warm accent. The reel's waveform, ribbon and red scrub line are the language for these charts.
+- Still banned: card boxes, rows of three identical stats, icons beside every label, photo backgrounds, glow.
+- Frosted glass only for things that float: the map controls and the pull-up sheet.
+
+### What each screen must show
+
+| Screen | Content |
+|---|---|
+| **Ask** | The phrase and leaf, plus: weather now and the best hour to go, how recovered you are and why (sleep, resting heart rate), miles this week against your usual, next calendar event |
+| **Route** | Name, distance, time, climb, steepest part, surface, shade, weather while you are out, water and toilets, finish time; full elevation profile; a real map one tap away; two other routes to compare |
+| **Go** | Target pace and heart-rate zone, first turn, GPS and watch status, the big Go |
+| **Live** | Distance huge; time, current and average pace, heart rate and zone, climb, cadence, distance left, finish time; next turn; elevation profile with your position. Swipe for splits, then map |
+| **Summary** | Splits for every mile; pace, heart rate and climb on one shared axis with the scrub line; bests; effort against your usual; what to do tomorrow |
+| **Progress** | Weeks and months, trends for pace at the same heart rate, time in zones, shoes' mileage |
+
+Live keeps its three most important numbers readable at arm's length, with at least 7:1 contrast. Numbers must agree with each other: distance, time and pace have to multiply out.
 
 ## Shot map
 
