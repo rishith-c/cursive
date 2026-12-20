@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome to Cursive</title>
+<link rel="stylesheet" href="../reel/flow-fonts.css">
+<style>
+*{box-sizing:border-box}
+body{display:grid;place-items:center;background:#19181a;margin:0;min-height:100dvh}
+main{position:relative;overflow:hidden;isolation:isolate;touch-action:pan-y}
+#stage{position:absolute;inset:0;transform-origin:0 0;background:var(--paper);color:var(--ink);font-family:Geist,sans-serif}
+canvas,#content,#field{position:absolute;inset:0;width:100%;height:100%}
+#content>*{position:absolute;margin:0}
+#content{pointer-events:none}
+button,input{pointer-events:auto;cursor:pointer;font:inherit;color:inherit;background:none;padding:0;border:0;letter-spacing:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button:disabled{cursor:default}
+#orb{position:absolute;touch-action:none}
+h1{white-space:pre;outline:none}
+p{color:var(--muted)}
+input[type=range]{opacity:0}
+input[type=range]:focus-visible{opacity:.9;accent-color:var(--ink)}
+#bar{position:absolute;background:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main>
+<div id="stage">
+<div id="field"></div>
+<canvas id="waves" aria-hidden="true"></canvas>
+<div id="orb"><canvas aria-hidden="true"></canvas></div>
+<div id="content" aria-live="polite"></div>
+<div id="bar"></div>
+</div>
+</main>
+<script src="../reel/orb.js"></script>
+<script type="module" src="onboarding.js"></script>
+</html>
