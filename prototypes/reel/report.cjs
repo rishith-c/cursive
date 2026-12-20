@@ -18,6 +18,17 @@ async function render(){
     const views=process.argv.slice(2);
     for(const view of views.length?views:['live','route','summary','ask']){
       await page.evaluate(name=>screen(name),view);
+      if(view==='live'){
+        const aligned=await page.evaluate(()=>{
+          const ink=(x,w)=>{
+            const pixels=c.getImageData(x*3,94*3,w*3,93*3).data;
+            let count=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]<80)count++;
+            return count;
+          };
+          return ink(22,154)>18000&&ink(208,162)>18000&&!ink(0,15)&&!ink(380,13);
+        });
+        if(!aligned)throw Error('Live metrics escaped their columns');
+      }
       await page.screenshot({path:path.join(out,view+'.png')});
       if(view==='live'){
         await page.getByRole('button',{name:'Pause'}).click();

@@ -84,24 +84,74 @@ function pair(y,l,v,r,z){
   label(l,22,y,17,410,gray);right(v,177,y,19,535);
   label(r,204,y,17,410,gray);right(z,371,y,19,535);
 }
+function bigMetric(value,x,baseline,width){
+  c.save();c.textAlign='left';c.font='415 144px Archivo';c.letterSpacing='-4.896px';
+  const ink=c.measureText(value);
+  c.translate(x,baseline);
+  c.scale(width/(ink.actualBoundingBoxLeft+ink.actualBoundingBoxRight),1);
+  label(value,ink.actualBoundingBoxLeft,0,144,415,black,'left',-.034);
+  c.restore();
+}
+function silkHills(){
+  const marker=at/(rows.length-1)*W,ground=486;
+  const profile=rows.map(row=>row[0]);
+  // Reconstruct the terrain at several spatial scales. All strands pass
+  // through the same distance and height at the runner's foot.
+  function sample(x,sigma){
+    let sum=0,weight=0;
+    const center=x/W*(profile.length-1);
+    for(let i=Math.max(0,Math.floor(center-4*sigma));i<=Math.min(profile.length-1,center+4*sigma);i++){
+      const w=Math.exp(-.5*Math.pow((i-center)/sigma,2));
+      sum+=profile[i]*w;weight+=w;
+    }
+    return sum/weight;
+  }
+  const layers=[2.3,5.7,10.8].map(sigma=>{
+    const anchor=sample(marker,sigma);
+    return Array.from({length:W+1},(_,x)=>sample(x,sigma)-anchor);
+  });
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const palette=c.createLinearGradient(0,0,W,0);
+  for(const [x,col] of [[0,'#76aa47'],[.19,'#046643'],[.39,'#003b25'],[.49,'#0c582f'],[.67,'#7baf4f'],[.87,'#288050'],[1,'#b9ce6b']])palette.addColorStop(x,col);
+  // Wind displacement is perpendicular to the course. The red rule never
+  // shifts horizontally and the secondary folds collapse at contact.
+  for(let i=0;i<=106;i++){
+    const u=i/106,p=new Path2D();
+    for(let x=0;x<=W;x++){
+      const d=x-marker,free=1-Math.exp(-Math.pow(d/45,2));
+      const h=u<.5?mix(layers[0][x],layers[1][x],u*2):mix(layers[1][x],layers[2][x],u*2-1);
+      const sweep=18*Math.sin(x*.033-u*3.7)+10*Math.sin(x*.057+u*5.2);
+      const y=ground-h*(1.65-u*.83)+free*(u*19+sweep+12*Math.sin(u*4.6-x*.022));
+      if(x===0)p.moveTo(x,y);else p.lineTo(x,y);
+    }
+    c.globalAlpha=.049+.24*Math.pow(Math.cos(u*4.7+.2),6);
+    stroke(p,palette,.76);
+  }
+  c.globalAlpha=1;
+  box(marker-.8,ground-24,1.6,75,warm);
+  disk(marker,ground,5.4,'white');disk(marker,ground,3.6,warm);
+  label(Math.round(profile[at])+' ft',marker+8,ground+47,15,520,warm);
+  // Crop marks for the incoming transparent render. No placeholder athlete.
+  const a=ground-260;
+  stroke('M88 '+(a+12)+'v-12h12 M272 '+a+'h12v12 M88 462v12h12 M272 474h12v-12','#9ca89f',.8);
+  label('Runner · 260 pt',marker,345,15,420,gray,'center');
+}
 function live(){
   const now=metrics(0,at),sample=rows[at],left=total.miles-now.miles;
   const eta=run.startMinutes+(now.time+now.pace*left)/60;
   const zone=run.zones.filter(b=>sample[2]>=b).length;
   base(run.startMinutes+now.time/60,'Live, '+now.miles+' miles, '+duration(now.time)+', '+duration(sample[1])+' per mile');
-  disk(26,78,4.2,paused?warm:green);label(paused?'Paused':run.route,38,84,20,500);
-  right('Finish '+clock(eta)+' am',371,84,17,475,green);bar(98,22,371,black,1);
-  const end=hero(now.miles.toFixed(2),14,250,203,-.043);
-  label('mi',end+10,250,45,425);
-  bar(271);
-  label('Elapsed',22,296,17,435,gray);
-  label('Current pace /mi',204,296,17,435,gray);
-  hero(duration(now.time),19,354,72,-.042);hero(duration(sample[1]),201,354,72,-.042);
-  elevation(371,145,at);
-  pair(568,'Avg. pace',duration(now.pace)+' /mi','Heart rate',sample[2]+' bpm');
-  pair(601,'Climb',now.climb+' ft','Zone',zone+' of 5');
-  pair(634,'Remaining',left.toFixed(2)+' mi','Cadence',sample[3]+' spm');
-  bar(647,22,371,black,1);
+  disk(26,71,4.2,paused?warm:green);label(paused?'Paused':run.route,38,77,19,500);
+  right('Finish '+clock(eta)+' am',371,77,17,475,green);
+  bigMetric(now.miles.toFixed(2),21,189,159);
+  bigMetric(duration(sample[1]),207,189,165);
+  label('Distance · mi',22,212,17,450,gray);
+  label('Current pace · min/mi',207,212,17,450,gray);
+  silkHills();
+  pair(573,'Elapsed',duration(now.time),'Heart rate',sample[2]+' bpm · Z'+zone);
+  pair(605,'Avg. pace',duration(now.pace)+' /mi','Climb',now.climb+' ft');
+  pair(637,'Remaining',left.toFixed(2)+' mi','Cadence',sample[3]+' spm');
+  bar(650,22,371,black,1);
   stroke('M26 719V699Q26 691 34 691H54M44 681L54 691L44 701',green,3.5);
   label(run.turn.direction+' in '+run.turn.feet+' ft',72,701,35,515,black,'left',-.014);
   label(run.turn.road,73,726,19,410,gray);
