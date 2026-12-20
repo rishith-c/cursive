@@ -270,20 +270,18 @@ def alive(pid):
         return False
 
 
-def codex_window(session):
-    """(pid of the window this Codex session was opened in, whether this hook runs inside it).
-    After a wake-up, Codex's background daemon runs the session and may stop while the window stays open."""
+def codex_window(cwd):
+    """(pid of the Codex window open in this folder, whether this hook runs inside it).
+    Codex may run a session in a background daemon, which can stop while the window stays open."""
+    def sh(*a):
+        return subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
     pid = parent_agent("codex")
-    note = "codex-%s.pid" % session
-    args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], stdout=subprocess.PIPE, text=True).stdout
-    if "app-server" not in args:
-        save(note, str(pid))
-        return pid, True
-    try:
-        window = int(open(os.path.join(HOME, note)).read())
-    except (OSError, ValueError):
-        return pid, True   # the Codex desktop app: there is no other window
-    return (window, False) if alive(window) else (pid, True)
+    if "app-server" in sh("ps", "-o", "args=", "-p", str(pid)):
+        for p in sh("pgrep", "-x", "codex").split():
+            if ("n" + os.path.realpath(cwd) in sh("lsof", "-a", "-p", p, "-d", "cwd", "-Fn").splitlines()
+                    and "app-server" not in sh("ps", "-o", "args=", "-p", p)):
+                return int(p), False
+    return pid, True
 
 
 def wait_for_message(me, pid):
@@ -331,7 +329,7 @@ def hook(tool, mode=None):
         return
 
     if tool == "codex" and ev in ("SessionStart", "Stop", "SessionEnd"):
-        window, inside = codex_window(d["session_id"])
+        window, inside = codex_window(cwd)
         if ev == "SessionEnd" and not inside:
             return
     down = os.path.join(HOME, team_id() + ".down")
