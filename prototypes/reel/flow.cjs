@@ -28,8 +28,10 @@ async function render(){
     });
     await page.goto('http://localhost/flow.html#live');
     await page.evaluate(()=>window.ready);
+    const liveOnly=process.argv.includes('--live');
     const click=name=>page.getByRole('button',{name,exact:true}).click({timeout:2200});
     for(const [view,n] of [['live',860],['ask',300]]){
+      if(liveOnly&&view!=='live')continue;
       if(view==='ask'){
         await page.evaluate(()=>location.hash='ask');
         await page.locator('#ask').waitFor({state:'visible'});
@@ -50,10 +52,27 @@ async function render(){
       if(view==='live'){
         const [a,b]=['miles','pace'].map(id=>boxes.find(row=>row[0]===id));
         if(a[1]!==20||b[1]-a[3]<50||b[3]>374)errors.push('Metric alignment');
+        const baselines=await page.evaluate(()=>{
+          for(const dt of document.querySelectorAll('#live dt')){
+            if(dt.clientHeight>Math.ceil(parseFloat(getComputedStyle(dt).lineHeight))||dt.scrollWidth>dt.parentElement.clientWidth)
+              throw Error('Label overflows '+dt.innerText);
+          }
+          return Array.from(document.querySelectorAll('#top dd'),dd=>{
+            const mark=document.createElement('span');
+            mark.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+            dd.append(mark);
+            const y=mark.getBoundingClientRect().top;
+            mark.remove();
+            return y;
+          });
+        });
+        assert.equal(baselines[0],baselines[1]);
+        console.log('Shared baseline',baselines);
         const ink=await page.evaluate(async src=>{
           const img=new Image();img.src=src;await img.decode();
           const ctx=document.createElement('canvas').getContext('2d');
           ctx.canvas.width=1179;ctx.canvas.height=2556;ctx.drawImage(img,0,0);
+          if(ctx.getImageData(12,810,1,1).data.join(',')!=='247,243,244,255')throw Error('Paper pixel mismatch');
           return [[0,15],[18,160],[179,37],[217,158],[378,15]].map(([x,w])=>{
             const d=ctx.getImageData(x*3,109*3,w*3,73*3).data;
             let n=0;for(let i=0;i<d.length;i+=4)if(d[i]<80)n++;return n;
@@ -79,6 +98,7 @@ async function render(){
         await page.getByRole('button',{name:'Start run'}).waitFor({timeout:2500});
       }
     }
+    if(liveOnly){assert.deepEqual(errors,[]);return}
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.goto('http://localhost/flow.html?manual#take');
     await page.evaluate(()=>window.ready);

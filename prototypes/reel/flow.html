@@ -25,9 +25,9 @@ dd{margin:0;font-size:41px;line-height:1;letter-spacing:-.044em;white-space:nowr
 .data,dd,time{font-variant-numeric:tabular-nums}
 .period{display:inline-block;width:.132em;height:.132em;border-radius:100%;background:currentColor;margin:0 .041em 0 .063em}
 #top{top:109px;grid-template-columns:151px 151px}
-#top>div{gap:3px}
+#top>div{gap:3px;justify-content:flex-end}
 #top dd{font-size:80px;line-height:1.06}
-#top dt{margin-left:3px}
+#top dt{margin-left:3px;white-space:nowrap}
 #details{top:567px;row-gap:24px}
 #details>div{gap:4px}
 #details dt{margin-left:2px}
@@ -62,7 +62,7 @@ h1 canvas{position:relative;width:.157em;height:.157em;margin-left:.065em}
 <div id="course"><span id="route"></span><span id="finish"></span></div>
 <dl id="top">
 <div><dt>Distance · mi</dt><dd id="miles"></dd></div>
-<div><dt>Current pace · min/mi</dt><dd id="pace"></dd></div>
+<div><dt>Pace · /mi</dt><dd id="pace"></dd></div>
 </dl>
 <dl id="details">
 <div><dt>Elapsed</dt><dd id="elapsed"></dd></div>
