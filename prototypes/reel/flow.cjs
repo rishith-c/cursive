@@ -50,8 +50,10 @@ async function render(){
       const png=await page.screenshot();
       const frame=fs.readFileSync('.concepts/reel/frames/'+String(n).padStart(5,'0')+'.jpg');
       const pair=await page.evaluate(compare,{reference:'data:image/jpeg;base64,'+frame.toString('base64'),screen:'data:image/png;base64,'+png.toString('base64')});
-      fs.writeFileSync(path.join(out,view+'.png'),png);
-      fs.writeFileSync(path.join(out,view+'-pair.png'),Buffer.from(pair,'base64'));
+      if(!process.env.TEST_ONLY){
+        fs.writeFileSync(path.join(out,view+'.png'),png);
+        fs.writeFileSync(path.join(out,view+'-pair.png'),Buffer.from(pair,'base64'));
+      }
       for(const [id,left,top,right,bottom] of boxes){
         if(left<12||right>381||bottom>830||top<48)errors.push('Out of bounds '+id);
       }

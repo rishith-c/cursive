@@ -25,6 +25,19 @@ async function render(){
       if(!process.env.TEST_ONLY)await page.screenshot({path:path.join(out,id+'-live.png')});
       await pause.click();
       await page.getByRole('button',{name:'Resume'}).click({timeout:3000});
+      if(id==='night'){
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await page.evaluate(()=>location.hash='ask');
+        await page.getByRole('button',{name:'Turn orb to change mode'}).click({timeout:3000});
+        await page.waitForURL('**/modes.html?mode=race#ask',{timeout:3000});
+        await page.waitForFunction(()=>document.querySelector('canvas').ariaLabel.startsWith('Race'));
+        await page.evaluate(()=>new Promise(resolve=>{
+          const start=performance.now();
+          const tick=now=>now-start>700?resolve():requestAnimationFrame(tick);
+          requestAnimationFrame(tick);
+        }));
+        await page.emulateMedia({reducedMotion:'reduce'});
+      }
       assert.deepEqual(errors,[]);
       console.log(id,'Ask, Live, Pause and Resume passed');
     }

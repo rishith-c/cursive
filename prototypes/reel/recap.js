@@ -63,7 +63,7 @@ function setupReports(run){
     const lines=alt?run.alternates.map(r=>[r.name,r.miles+' mi · '+r.minutes+' min · '+r.climb+' ft up']):[
       [forecast.now+'–'+forecast.end+'°F',run.surface.split(',')[0]+' · '+run.shadePercent+'% shade'],
       ['Steepest grade',steep.toFixed(1)+'% at '+((slopes.indexOf(steep)+1)*step).toFixed(1)+' mi'],
-      ['Water at '+run.water.toLowerCase(),'Restrooms '+run.restrooms.replace(' and mile ',' + ')+' mi']
+      ['Water at '+run.water.toLowerCase(),'Restrooms at '+run.restrooms.toLowerCase()]
     ];
     for(const [lead,detail] of lines){
       const row=document.createElement('div'),bold=document.createElement('strong');
@@ -98,7 +98,7 @@ function setupReports(run){
     const points=values.map(v=>y+height*(reverse?(v-lo):(hi-v))/(hi-lo||1));
     c.strokeStyle=color;
     for(let j=58;j>=0;j--){
-      const u=j/58,sigma=.16+u*6;
+      const u=j/58,sigma=1.6+u*6;
       c.beginPath();
       for(let i=0;i<values.length;i++){
         let sum=0,den=0;
@@ -110,11 +110,17 @@ function setupReports(run){
         const yy=sum/den+u*height*(.19+.16*Math.sin(x*.04-3*u));
         if(i)c.lineTo(x,yy);else c.moveTo(x,yy);
       }
-      c.globalAlpha=j===0?.86:.036+.16*Math.pow(Math.cos(u*4.1),6);
-      c.lineWidth=j===0?1.15:.63;c.stroke();
+      c.globalAlpha=.044+.2*Math.pow(Math.cos(u*4.1),6);
+      c.lineWidth=.73;c.stroke();
     }
     c.globalAlpha=1;
-    return points;
+    return points.map((_,i)=>{
+      let v=0,n=0;
+      for(let k=Math.max(0,i-8);k<=Math.min(i+8,points.length-1);k++){
+        const a=Math.exp(-.5*((k-i)/1.6)**2);v+=a*points[k];n+=a;
+      }
+      return v/n;
+    });
   }
   const ctx=id=>{
     const c=$(id).getContext('2d');c.setTransform(3,0,0,3,0,0);
@@ -128,14 +134,16 @@ function setupReports(run){
   function select(k){
     index=Math.max(1,Math.min(samples.length-1,k));
     trace.ariaValueNow=String(index);
-    const x=393*index/(samples.length-1),c=ctx('#trace');
+    const x=90+303*index/(samples.length-1),c=ctx('#trace');
     if(!channels){
       const bg=chart.getContext('2d');bg.scale(3,3);
       channels=[ribbon(bg,samples.map(a=>a[1]),6,35,'#0b6b45',true),
         ribbon(bg,samples.map(a=>a[2]),62,34,'#06281a'),
         ribbon(bg,gain,117,33,'#258f54')];
     }
-    c.drawImage(chart,0,0,393,169);
+    c.drawImage(chart,90,0,303,169);
+    c.fillStyle='#494548';c.font='450 14px Geist';
+    ['Pace','Heart rate','Climb'].forEach((name,i)=>c.fillText(name,16,34+i*54));
     c.fillStyle='#f44426';c.fillRect(x-1,0,2,169);
     c.strokeStyle='#f7f3f4';c.lineWidth=1.4;
     for(const points of channels){
@@ -147,7 +155,7 @@ function setupReports(run){
   }
   function scrub(e){
     const rect=trace.getBoundingClientRect();
-    select(Math.round((samples.length-1)*(e.clientX-rect.left)/rect.width));
+    select(Math.round((samples.length-1)*((e.clientX-rect.left)*393/rect.width-90)/303));
   }
   trace.onpointerdown=e=>{trace.setPointerCapture(e.pointerId);scrub(e)};
   trace.onpointermove=e=>{if(trace.hasPointerCapture(e.pointerId))scrub(e)};
@@ -161,7 +169,7 @@ function setupReports(run){
     const point=$(isRoute?'#plan .point':'#recap .point');
     orb??=createOrb();
     orb(point.getContext('2d'),48,48,48,3);
-    if(isRoute)ribbon(ctx('#profile'),samples.map(a=>a[0]),5,100,'#096840');
+    if(isRoute)ribbon(ctx('#profile'),samples.map(a=>a[0]),21,90,'#096840');
     else{
       write('time',minutes(run.startMinutes+Math.floor(seconds/60)));
       select(index);

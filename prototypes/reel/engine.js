@@ -87,12 +87,38 @@ export async function boot(){
   };
   let mode=await load(new URLSearchParams(location.search).get('mode')||'run');
   await Promise.all([document.fonts.load('500 80px Geist'),document.fonts.load('italic 400 80px "STIX Two Text"')]);
-  let paused=false,t=0,last=0,view;
+  let paused=false,t=0,last=0,view,transfer,drag,busy=false;
   function draw(){
-    paint(c,mode,view,t,paused);
+    if(transfer&&view==='ask'){
+      const p=Math.min(1,(performance.now()-transfer.start)/650);
+      const u=p*p*(3-2*p);
+      paint(c,transfer.old,view,t,paused);
+      c.save();
+      c.beginPath();c.arc(196.5,218,u*675,0,Math.PI*2);c.clip();
+      paint(c,mode,view,t,paused);c.restore();
+      // Retain both materials at the boundary while the incoming pigment
+      // moves across the orb on a soft, undulating edge.
+      const b=transfer.brush;
+      b.clearRect(0,0,250,250);
+      material(b,transfer.old,125,125,125,t);
+      b.globalCompositeOperation='destination-in';
+      for(let y=0;y<250;y+=2){
+        const x=350*u-50+Math.sin(y*.047+u*5)*22;
+        const g=b.createLinearGradient(x-23,0,x+23,0);
+        g.addColorStop(0,'transparent');g.addColorStop(1,'black');
+        b.fillStyle=g;b.fillRect(0,y,250,2);
+      }
+      b.globalCompositeOperation='source-over';
+      c.drawImage(b.canvas,71.5,93,250,250);
+      if(p===1)transfer=null;
+    }else paint(c,mode,view,t,paused);
+    if(drag&&view==='ask'){
+      c.save();c.translate(196.5,218);c.rotate(drag.dx/92);material(c,mode,0,0,125,t);c.restore();
+    }
     canvas.ariaLabel=[mode.name,view,...(view==='live'?[...mode.heroes,...mode.facts,mode.cue]:mode.ask.facts)].join(' · ');
   }
   function show(){
+    transfer=null;paused=false;pause.ariaLabel='Pause';
     view=location.hash==='#ask'?'ask':'live';
     pause.hidden=view!=='live';turn.hidden=go.hidden=!pause.hidden;
     draw();
@@ -100,13 +126,28 @@ export async function boot(){
   window.onhashchange=show;
   go.onclick=()=>location.hash='live';
   pause.onclick=()=>{paused=!paused;pause.ariaLabel=paused?'Resume':'Pause';draw()};
-  turn.onclick=async()=>{
+  async function advance(direction){
+    if(busy||transfer)return;
+    busy=true;
     for(let j=1;j<ids.length;j++){
-      const id=ids[(ids.indexOf(mode.id)+j)%ids.length];
-      try{mode=await load(id)}catch(e){if(e instanceof TypeError)continue;throw e}
+      const id=ids[(ids.indexOf(mode.id)+j*direction+ids.length)%ids.length];
+      const old=mode;
+      try{mode=await load(id)}catch(e){if(e instanceof TypeError)continue;busy=false;throw e}
+      if(!reduce.matches){
+        const layer=document.createElement('canvas');layer.width=layer.height=500;
+        const brush=layer.getContext('2d');brush.scale(2,2);
+        transfer={old,start:performance.now(),brush};
+      }
       history.replaceState(null,'','?mode='+id+'#ask');draw();break;
     }
-  };
+    busy=false;
+  }
+  turn.onpointerdown=e=>{turn.setPointerCapture(e.pointerId);drag={start:e.clientX,dx:0}};
+  turn.onpointermove=e=>{if(drag){drag.dx=e.clientX-drag.start;draw()}};
+  turn.onpointercancel=()=>{drag=null;draw()};
+  turn.onpointerup=()=>{const dx=drag?.dx||0;drag=null;advance(dx>20?-1:1)};
+  turn.onclick=e=>{if(!e.detail)advance(1)};
+  turn.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key))advance(e.key==='ArrowRight'?1:-1)};
   function tick(now){
     if(!paused&&!reduce.matches){t+=Math.min(.08,(now-last)/1000);draw()}
     last=now;requestAnimationFrame(tick);
