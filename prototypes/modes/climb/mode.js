@@ -1,3 +1,5 @@
+import {makeWorld} from './world.js';
+let world,details=false;
 import {circle,label} from '../../reel/engine.js';
 // Manually marked hold positions for this demonstration.
 const holds=[[45,775],[103,706],[164,632],[122,541],[72,460],[137,373],[101,279],[165,181],[88,96],[137,8]];
@@ -31,18 +33,21 @@ const climb={
     }
     c.restore();
   },
-  live(c,{t,w,h,palette:p}){
-    const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#a44022');g.addColorStop(1,'#481518');
-    c.fillStyle=g;c.fillRect(0,0,w,h);
-    climb.landscape(c,{w,h,t});
-    const right=(v,y,size,color=p.ink)=>label(c,v,371,y,size,color,'right',174);
-    right('Pitch 1 · Demo',71,18);right('5.10',187,83);right('Grade',217,18,p.muted);
-    right('38 ft',325,64);right('Height',353,18,p.muted);
-    right('0:24',462,57);right('Rest',488,18,p.muted);
-    for(const [i,[v,k]] of climb.facts.slice(0,3).entries()){
-      const y=562+i*57;right(v,y,28);label(c,k,203,y,16,p.muted);
+  immersive:true,
+  get details(){return details},
+  onTap(){details=!details},
+  live(c,{t,w,h,paused}){
+    world??=makeWorld();
+    world.frame(c,t);
+    if(!details)return;
+    const g=c.createLinearGradient(0,425,0,750);
+    g.addColorStop(0,'transparent');g.addColorStop(1,'#160d0a');
+    c.fillStyle=g;c.fillRect(0,425,w,h-425);
+    label(c,paused?'Paused':'Pitch 1 · Demo',21,605,27,'white');
+    for(const [i,[v,k]] of climb.facts.entries()){
+      const x=21+(i%2)*146,y=681+Math.floor(i/2)*88;
+      label(c,v,x,y,34,'white');label(c,k,x,y+24,16,'white');
     }
-    label(c,'Holds entered by hand',22,805,17,p.ink);
   }
 };
 export default climb;

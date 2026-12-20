@@ -1,5 +1,5 @@
 // One persistent sphere. Use createLight(canvas).set() from the host.
-// The Metal port uses the same N, refract, chord and 42 midpoint samples.
+// The Metal port uses the same N, refract, chord and three drifting layers.
 // The fragment returns display RGB, so target a non-sRGB unorm surface.
 export async function createLight(canvas){
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true});
