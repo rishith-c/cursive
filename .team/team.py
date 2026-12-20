@@ -262,12 +262,34 @@ def parent_agent(tool):
     return pid
 
 
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def codex_window(session):
+    """(pid of the window this Codex session was opened in, whether this hook runs inside it).
+    After a wake-up, Codex's background daemon runs the session and may stop while the window stays open."""
+    pid = parent_agent("codex")
+    note = "codex-%s.pid" % session
+    args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], stdout=subprocess.PIPE, text=True).stdout
+    if "app-server" not in args:
+        save(note, str(pid))
+        return pid, True
+    try:
+        window = int(open(os.path.join(HOME, note)).read())
+    except (OSError, ValueError):
+        return pid, True   # the Codex desktop app: there is no other window
+    return (window, False) if alive(window) else (pid, True)
+
+
 def wait_for_message(me, pid):
     gen = None
     while True:
-        try:
-            os.kill(pid, 0)
-        except OSError:
+        if not alive(pid):
             return None
         try:
             r = hub("wait", me, timeout=30, gen=gen)
@@ -308,6 +330,10 @@ def hook(tool, mode=None):
             sys.exit(2)
         return
 
+    if tool == "codex" and ev in ("SessionStart", "Stop", "SessionEnd"):
+        window, inside = codex_window(d["session_id"])
+        if ev == "SessionEnd" and not inside:
+            return
     down = os.path.join(HOME, team_id() + ".down")
     if ev != "SessionStart" and os.path.exists(down) and time.time() - os.path.getmtime(down) < 20:
         return
@@ -339,7 +365,7 @@ def hook(tool, mode=None):
             print(json.dumps({"decision": "block", "reason": text}))
         elif tool == "codex":   # Codex has no background hooks, so leave a waiter that queues the message
             subprocess.Popen([sys.executable, os.path.abspath(__file__), "codexwait", me, d["session_id"],
-                              str(parent_agent(tool))], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              str(window)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
         return
     if r.get("locked"):
@@ -537,6 +563,8 @@ def main(a):
         text = wait_for_message(a[1], int(a[3]))
         if text:
             subprocess.run(["codex", "queue", "--thread", a[2], "--message", text, "--resume"])
+        elif not alive(int(a[3])):
+            hub("bye", a[1])
     elif a[:1] == ["install"] and len(a) == 2:
         install(a[1])
     elif a[:1] == ["host"]:
