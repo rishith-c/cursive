@@ -11,6 +11,19 @@ Rishith's instruction (2026-12-19): break the reel down frame by frame and copy 
 - Screens never fade into each other. A circle grows out of the orb and text inverts exactly at its edge.
 - Words change by rolling letter by letter in perspective. The letters that stay do not move.
 
+## Second reference: the still look (Rishith, 2026-12-19)
+
+Rishith likes the cover of an "ESG report": a pure white page, one real dried tulip photographed in extreme close-up, cut out with no background, far larger than the page and running off three edges, every vein sharp, deep red against white. In the bottom left corner, two short stacked words in a tall, narrow, regular-weight grotesque, set very tight. Nothing else.
+
+**The reel decides how things move. This cover decides how a screen looks when it is still.**
+
+- **The subject is real and macro.** One cut-out natural thing per place or activity, from a real photograph, razor sharp with rich colour and deep blacks: fern frond, wet leaf, moss, bark, wildflower, feather, stone. Green for Run, red-orange for Ride, violet for Hike.
+- **It is huge and cropped.** It covers about half the screen, runs off two or three edges, and may pass behind or in front of the type. White stays at least 40% of the screen.
+- **The orb is a window onto it.** Small, the orb shows a moving close-up of that same petal or leaf. Where the reel floods the screen with colour, the orb opens and the real thing grows past the edges onto white.
+- **No rectangles of photo, no fades over photos, no landscapes with text on top.** Cut-outs only.
+- **Type:** tall, narrow, regular weight, tight tracking and leading, two short lines stacked, usually low and left. It replaces the wide grotesque in the reel. Start from Archivo (SIL OFL) at a narrow width. The serif italic stays for a single feeling word.
+- **Live run:** the ribbon loop takes its colours and fine veins from the same petal or leaf.
+
 ## Shot map
 
 | Reel frames | Reel | Cursive screen | What it does |
