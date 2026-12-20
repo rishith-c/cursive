@@ -66,6 +66,7 @@ function paint(c,mode,screen,t,paused){
     label(c,mode.cue,21,771,29,p.ink,'left',260);
     label(c,mode.detail,21,798,17,p.muted,'left',258);
   }
+  if(mode.immersive&&screen==='live'&&!mode.details){c.restore();return}
   if(screen==='live'){
     circle(c,338,774,35,p.control||p.ink);c.fillStyle=p.symbol||p.paper;
     if(paused)c.fill(new Path2D('M331 762L350 774L331 786Z'));
@@ -89,6 +90,7 @@ export async function boot(){
   await Promise.all([document.fonts.load('500 80px Geist'),document.fonts.load('italic 400 80px "STIX Two Text"')]);
   let paused=false,t=0,last=0,view,transfer,drag,busy=false;
   function draw(){
+    pause.hidden=view!=='live'||(mode.immersive&&!mode.details);
     if(transfer&&view==='ask'){
       const p=Math.min(1,(performance.now()-transfer.start)/650);
       const u=p*p*(3-2*p);
@@ -115,7 +117,7 @@ export async function boot(){
     if(drag&&view==='ask'){
       c.save();c.translate(196.5,218);c.rotate(drag.dx/92);material(c,mode,0,0,125,t);c.restore();
     }
-    canvas.ariaLabel=[mode.name,view,...(view==='live'?[...mode.heroes,...mode.facts,mode.cue]:mode.ask.facts)].join(' · ');
+    canvas.ariaLabel=[mode.name,view,...(view==='live'?[...mode.heroes,...mode.facts,mode.cue]:mode.ask.facts),mode.immersive?'Demo, tap for controls':''].join(' · ');
   }
   function show(){
     transfer=null;paused=false;pause.ariaLabel='Pause';

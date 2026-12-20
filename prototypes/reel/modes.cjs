@@ -19,6 +19,10 @@ async function render(){
       await page.goto('http://localhost/reel/modes.html?mode='+id+'#ask');
       await page.evaluate(()=>window.ready);
       await page.getByRole('button',{name:'Start'}).click({timeout:3000});
+      if(id==='snow'){
+        await page.waitForFunction(()=>document.querySelector('canvas').ariaLabel.includes('live'));
+        await page.mouse.click(195,412);
+      }
       const pause=page.getByRole('button',{name:'Pause'});
       await pause.waitFor({timeout:3000});
       assert.equal((await page.locator('canvas').boundingBox()).width,393);

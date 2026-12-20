@@ -1,3 +1,5 @@
+import {makeWorld} from './world.js';
+let world,details=false;
 import {label,circle} from '../../reel/engine.js';
 const snow={
   id:'snow',name:'Snow',title:'Run 4',status:'Demo',cue:'Downhill',detail:'Time on lift excluded',
@@ -26,19 +28,23 @@ const snow={
     circle(c,curve(finish),finish,11,'white');circle(c,curve(finish),finish,7,'#6031d3');
     c.restore();
   },
-  live(c,{t,w,h,palette:p}){
-    const g=c.createLinearGradient(0,40,w,645);
-    g.addColorStop(0,'#ffffff');g.addColorStop(.57,'#f3f2ff');g.addColorStop(1,'#c3b6fc');
-    c.fillStyle=g;c.fillRect(0,0,w,h);
-    c.save();c.translate(0,70);snow.landscape(c,{w,h:626,t});c.restore();
-    label(c,'Run 4',20,82,29,p.ink);label(c,'Demo',371,59,16,p.muted,'right');
-    label(c,'24',10,249,158,p.ink,'left',192);label(c,'Speed · mph',22,284,19,p.muted);
-    label(c,'3,740',19,425,55,p.ink);label(c,'Vertical · ft',22,457,18,p.muted);
+  immersive:true,
+  get details(){return details},
+  onTap(){details=!details},
+  live(c,{t,paused}){
+    world??=makeWorld();
+    world.frame(c,t);
+    if(!details)return;
+    c.save();
+    const g=c.createLinearGradient(0,300,0,825);
+    g.addColorStop(0,'rgba(9,18,30,0)');g.addColorStop(.42,'rgba(9,18,30,.84)');g.addColorStop(1,'#061121');
+    c.fillStyle=g;c.fillRect(0,300,393,552);
+    label(c,paused?'Paused':'Run 4',22,617,32,'white');label(c,'Demo',370,617,18,'white','right');
     for(const [i,[v,k]] of snow.facts.entries()){
-      const x=22+174*(i%2),y=568+Math.floor(i/2)*94;
-      label(c,v,x,y,37,p.ink);label(c,k,x,y+27,16,p.muted);
+      const x=22+181*(i%2),y=684+Math.floor(i/2)*89;
+      label(c,v,x,y,32,'white');label(c,k,x,y+24,15,'white');
     }
-    label(c,snow.cue,22,765,35,p.ink);label(c,snow.detail,22,795,17,p.muted);
+    c.restore();
   }
 };
 export default snow;
