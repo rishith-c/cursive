@@ -46,13 +46,15 @@ import UserNotifications
                 location.showsBackgroundLocationIndicator = true
                 location.startUpdatingLocation()
             }
-            if CMAltimeter.isRelativeAltitudeAvailable() {
+            // Someone who skipped Motion is not asked over a run that has begun.
+            let motion = CMPedometer.authorizationStatus() == .authorized
+            if motion, CMAltimeter.isRelativeAltitudeAvailable() {
                 altimeter.startRelativeAltitudeUpdates(to: .main) { @Sendable [weak self] data, _ in
                     guard let h = data?.relativeAltitude.doubleValue else { return }
                     Task { @MainActor in self?.barometer = true; self?.recorder.rise(to: h, noise: 1) }
                 }
             }
-            if CMPedometer.isCadenceAvailable() {
+            if motion, CMPedometer.isCadenceAvailable() {
                 pedometer.startUpdates(from: start) { @Sendable [weak self] data, _ in
                     let steps = data?.currentCadence.map { $0.doubleValue * 60 }
                     Task { @MainActor in self?.recorder.cadence = steps }

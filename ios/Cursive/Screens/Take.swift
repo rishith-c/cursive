@@ -455,7 +455,7 @@ private struct Bead: View {
     @Environment(\.k) var k
     var mode: Mode, size: CGFloat
     var body: some View {
-        Circle().fill(RadialGradient(colors: [Color(hex: mode.world.light), mode.accent, Color(hex: mode.world.shadow)], center: UnitPoint(x: 0.32, y: 0.27), startRadius: 0, endRadius: size * 0.8 * k))
+        Circle().fill(mode.accent)
             .frame(width: size * k, height: size * k).accessibilityLabel("\(mode.name), kept")
     }
 }
