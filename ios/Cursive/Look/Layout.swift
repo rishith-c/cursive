@@ -148,7 +148,8 @@ extension View {
 /// A large number with its small grey label under it. A missing value is said, not filled in.
 struct Fact: View {
     @Environment(\.k) var k
-    var value: String?, label: String, size: CGFloat = 36, small: CGFloat = 15, gap: CGFloat = 5
+    var value: String?
+    var label: String, size: CGFloat = 36, small: CGFloat = 15, gap: CGFloat = 5
     var centred = false, colour = Color.ink, muted = Color.grey
     var body: some View {
         VStack(alignment: centred ? .center : .leading, spacing: gap * k) {
