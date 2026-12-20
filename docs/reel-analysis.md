@@ -86,19 +86,19 @@ Unless stated otherwise, use 1× local scale, no additional blur, simultaneous o
 
 | Frames | ms | Property and travel | Curve and secondary motion |
 |---|---:|---|---|
-| 295–322 | 450 | Pointer first peeks in near (309,295), lands near (284,260). | F x from 297 (.00,.20,.49,.94). E press 320–326, 100 ms to about 0.8×, release 326–332, 100 ms to 1×, both (.3,0,.3,1). |
+| 291–322 | 517 | Pointer first peeks in near (312,303), lands near (284,260). | E tip (.18,.53,.43,1). E press 320–326, 100 ms to about 0.8×, release 326–332, 100 ms to 1×, both (.3,0,.3,1). |
 | 308–354 | 767 | Selection centre x192 → 270. Width about 80 → 98 → 84. | F x (.66,0,.44,.93). Stretch leads centre. Colour switches locally through 327–333. |
 | 306–333 | 450 | Outer sphere R92 → 160, 1.74×, y122 → 123. | F through 325 (.60,.09,.84,.62), F right edge 311–333 (.56,.13,.76,.50). These are overlapping descriptions of one acceleration. |
 | 322–333 | 183 | Warm inset (270,193) R6 → (269,123) R160, constrained by outer disc. | F effective radius (.12,0,.63,.60). Centre travels about 70 up. Soft 5–10 px band. Its lower edge catches the outer edge first. |
 | 333–356 | 383 | Warm disc R160 → at least 325, crosses bottom corners last. | F (.27,.25,.63,.83). White lines change from a dot mesh to long contours. |
 | 335–359 | 400 | Italic phrase gains about 165 green-channel levels on the left. First edge x80 → about 97. | F local contrast (.23,.04,.42,1). Right trails about 9–11 frames. Slight tilt levels out. |
-| 356–398 | 700 | Italic block drifts about (+19,−6), with contour ridges flowing underneath. | E (.36,.05,.63,.90). Continuous ridge phase E linear, no page translation. |
+| 356–398 | 700 | Italic block drifts about (+19,−6), with contour ridges flowing underneath. | E (.36,.05,.63,.90). The contours move independently of the type. |
 | 365–407 | 700 | Pointer tip (290,261) → (353,260) via (318,256). | F x (.49,.06,.59,.92). Shrinks 401–407, recovers 407–413, 100 ms each, about 0.8×, same press curve. |
 | 390–438 | 800 | Selection centre x270 → 349, width about 84 → 96 → 73. | F x (.65,0,.41,.99). It becomes dark at the passing edge around 424–429. |
 | 391–415 | 400 | Italic phrase fades and slides about 30 px right. Upper ink peak 252 → 62 in green. | F peak (.52,0,.55,.63). Right thins first. |
 | 399–461 | 1,033 | Warm field retreats to a disc. R325 → 94 near (270,120). | F (.42,.51,.29,1). R242 at 413, 156 at 425, 111 at 437. Edge narrows from about 4 to 1 px. |
 | 412–459 | 783 | Five glyphs scale up from small marks near y143. Centre glyph ink height 2 → about 63 from 413. Group spans x93–448 at rest. | F middle height (.25,1,.47,1). About 1–2 frames per onset, more pronounced phase lag in growth. Middle rises about 18 px. |
-| 408–450 | 700 | Pointer drifts down-right approximately (+30,+32) and fades. | E (.39,.05,.31,1). Mostly gone by 440. |
+| 408–460 | 867 | Pointer drifts down-right approximately (+30,+32) and fades. | E (.39,.05,.31,1). Mostly gone by 440. A faint trace survives through 459. |
 | 462–489 | 450 | Characters shrink, drop and converge on the moving disc. Left region loses ink 462–477, right 470–485, 250 ms each. Last white traces persist to about 489. | F regional ink loss (.83,.37,.87,1) and (.76,.25,.79,.80). About 8 frames offset. Individual baselines descend roughly 15–30 px with 3–6 px smear. |
 | 462–501 | 650 | Selector centre y255 → about 282 and fades under the new footer. | E (.55,.05,.40,1). Residue at 498. |
 | 461–528 | 1,117 | Red disc centre (270,123) → (370,169), width 188 → 26, 0.14×. First lifts to y116 at 480. | F x (.63,0,.27,1), width (.66,.21,.18,1), y from 480 (.47,.35,.21,1). The 7 px lift anticipates the travel. |
@@ -113,6 +113,16 @@ Unless stated otherwise, use 1× local scale, no additional blur, simultaneous o
 | 645–672 | 450 | Curved mark contracts from about 95 to 29 wide, becomes a straight upright stroke. Italic pair thickens and straightens. | E (.47,.02,.36,1). Outer hook pulls left about 50 px. White rim appears around the dot about 666–674, 133 ms, about 3 px thick. |
 | 654–726 | 1,200 | Thin nested outlines spread outward to the frame edges behind the solid letters, about 140 px left and 150 right. | E (.22,.62,.46,1) for spread. Repeated contours about 9–13 px apart at 694. Fade during 705–726, 350 ms, E (.45,0,.55,1). |
 | 672–700 | 467 | Heavy first letter recoils inward, x124 → 142 with the dot near 370. | F (.51,0,.50,.95). Reverses into the next enlargement. |
+
+**Background motion.** The long waves bend around their anchor. Here are repeatable measurements of that secondary motion. The first three use the strongest local ridge against a vertically smoothed copy. The last two track the lower extent above a brightness of 22 within x8–139. These are local displacements, so applying them as whole-layer pans would give the wrong result.
+
+| Frames | ms | Feature and vertical travel | Curve |
+|---|---:|---|---|
+| 279–296 | 283 | Thin blue strand at x105, y112 → 105 | F (.54,1,.78,1) |
+| 296–330 | 567 | Same strand turns down, y105 → 122 | F (.27,0,.96,1) |
+| 353–405 | 867 | Bright contour on warm field at x18, y87 → 111. Lower contours crowd upward at the same time. | F (.33,.57,.60,1) |
+| 495–531 | 600 | Left smoky ribbon opens down, y144 → 180 | F (.10,0,.51,1) |
+| 531–561 | 500 | Same edge rises, y180 → 143, then the violet front overtakes it | F (.27,0,.55,.39) |
 
 **The lower waveform repeats with a different envelope.** Its outside ends expand symmetrically and the label rises into the same narrow baseline band. Actual bar heights keep varying inside the envelope. Use measured audio levels for a working meter. A cubic controls the reveal only.
 
