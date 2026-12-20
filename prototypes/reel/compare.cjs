@@ -1,7 +1,8 @@
 // Run with Node and Playwright from the project root. The reference files stay local.
 const fs=require('node:fs'),path=require('node:path');
 const { chromium }=require('playwright');
-const out=path.resolve('.concepts/v3');
+const options=process.argv.includes('--options');
+const out=path.resolve(options?'.concepts/v4':'.concepts/v3');
 const frames=[60,150,300,540,790];
 const names=['ask','distance','route','go','live'];
 const imageURL=filename=>'data:image/'+path.extname(filename).slice(1).replace('jpg','jpeg')+';base64,'+fs.readFileSync(filename,'base64');
@@ -19,6 +20,22 @@ async function review(){
     });
     await page.goto('http://localhost/index.html');
     await page.evaluate(()=>window.ready);
+    if(options){
+      const studies=await page.evaluate(()=>Object.keys(variants));
+      for(const id of studies){
+        const data=await page.evaluate(name=>{variant(name);return canvas.toDataURL()},id);
+        write(id,data);
+        if(id.startsWith('live-')){
+          const pause=page.getByRole('button',{name:'Pause',exact:true});
+          const {width,height}=await pause.boundingBox();
+          if(width<64||height<64)throw Error('Pause target too small');
+          await pause.click();
+          await page.getByRole('button',{name:'Resume',exact:true}).click();
+          console.log(id,width,height,'pause/resume checked');
+        }
+      }
+      return;
+    }
     for(const id of [0,2,1,3,4]){
       const reference=imageURL('.concepts/reel/frames/'+String(frames[id]).padStart(5,'0')+'.jpg');
       const cover=(id===0||id===2)?imageURL('.concepts/refs/esg-cover.webp'):null;

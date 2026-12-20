@@ -38,20 +38,28 @@ function plantPoint(x,y,r,lit=false) {
   c.save();
   c.beginPath();c.arc(x,y,r,0,PI*2);c.clip();
   if(lit){
-    c.drawImage(leaf,1725+27*sin(lightPhase),2229,355,355,x-r,y-r,r*2,r*2);
-    c.globalCompositeOperation='screen';c.globalAlpha=.41+.08*sin(lightPhase);
+    c.drawImage(leaf,1290+14*sin(lightPhase),1810,285,285,x-r,y-r,r*2,r*2);
+    c.globalCompositeOperation='screen';
+    const light=c.createLinearGradient(x-r*.7,y+r,x+r*.7,y-r);
+    light.addColorStop(0,'#a1dc2944');light.addColorStop(.49,'#356c1400');light.addColorStop(1,'#c2fb4c80');
+    rect(x-r,y-r,r*2,r*2,light);
+    c.globalAlpha=.13+.04*sin(lightPhase);
     orb(c,x,y,r,1,r>25);
   }else c.drawImage(leaf,1390,1800,450,450,x-r,y-r,r*2,r*2);
   c.restore();
 }
 // Trace in native photographic coordinates, before the camera crop. Each
 // curve goes around the fenestration and rejoins the petiole at (493,768).
-function veins(progress=1){
+function veins(progress=1,remaining=false){
   const d='M493 768 C501 731 505 697 512 662 Q513 655 502 649 C404 597 326 529 289 448 Q264 393 286 350 Q299 328 312 316 C298 409 352 492 420 518 C444 527 454 510 442 492 C397 449 363 384 340 283 Q388 227 480 189 C527 252 528 374 526 487 C525 578 517 666 493 768 Z';
   c.save();c.lineJoin='round';c.lineCap='round';c.globalCompositeOperation='screen';
   const curve=document.createElementNS('http://www.w3.org/2000/svg','path');
   curve.setAttribute('d',d);
   const len=curve.getTotalLength();
+  if(remaining){
+    path(d,'#d8ff9e55',1.45);
+    c.setLineDash([1,5]);path(d,'#fbffd6ab',1.7);
+  }
   c.setLineDash([len*progress,len+1]);
   for(const [width,color] of [[26,'#8be91b0a'],[15,'#a3e43218'],[8,'#d6fd473d'],[4,'#edff875c']])path(d,color,width);
   const g=c.createLinearGradient(280,360,530,670);
@@ -60,8 +68,7 @@ function veins(progress=1){
   c.restore();
   if(progress>0&&progress<1){
     const tip=curve.getPointAtLength(progress*len);
-    field(tip.x,tip.y,25,'#f6ffb9ca','#ebff3100',1050,1107);
-    c.fillStyle='#fff';c.beginPath();c.arc(tip.x,tip.y,3.7,0,2*PI);c.fill();
+    bead(tip.x,tip.y,remaining?14:7);
   }
   for(const r of [8,4]){c.beginPath();c.arc(493,768,r,0,PI*2);c.fillStyle=r===8?'#fbffd0':dark;c.fill()}
 }
@@ -282,10 +289,12 @@ function paint(shot,study=false){
   canvas.toggleAttribute('data-study',study);
   c.scale(3,3);c.imageSmoothingQuality='high';
   rect(0,0,w,h,shot>=3?dark:study?paper:'#fff');
-  [ask,distance,route,go,live][shot](study,w,h);
+  if(shot===1)distance(study);
+  else [ask,distance,route,go,live][shot](study,w,h);
   canvas.setAttribute('aria-label',['Run.','3.0 miles','Laurel Loop, 3.0 miles. Run, Ride, Hike','Go. Easy effort','1.42 miles. Pause.'][shot]);
 }
 function select(){
+  if(typeof variant==='function' && variant(location.hash.slice(1)))return;
   paint(Math.max(0,names.indexOf(location.hash.slice(1))),new URLSearchParams(location.search).has('study'));
 }
 window.ready=Promise.all([document.fonts.load('510 120px Grotesk'),document.fonts.load('405 120px Archivo'),
