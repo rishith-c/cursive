@@ -69,3 +69,5 @@ The reference is this reel: https://www.instagram.com/share/GxzYM_YaT . Every de
 - Never commit the join code, API keys or anyone's location data.
 
 Modes: the twelve modes, what makes each one its own, and who makes which are in `docs/modes.md`.
+
+Live screens are full-screen textured 3D worlds: read `docs/worlds.md`, it wins over the other look documents.
