@@ -42,7 +42,7 @@ If you already have the repo: `git fetch`, then `git switch rishith-ios` and `gi
 
 ## Do not commit your signing
 
-Step 3 changes `ios/Cursive.xcodeproj/project.pbxproj` with your team and bundle id. Keep those changes on your Mac. Before you pull, set them aside with:
+Step 3 changes `ios/Cursive.xcodeproj/project.pbxproj` with your team and bundle id. Keep those changes on your Mac. Before you pull, throw them away (this undoes every local change to that file):
 
 ```sh
 git restore ios/Cursive.xcodeproj/project.pbxproj
