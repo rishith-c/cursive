@@ -1,9 +1,44 @@
 import MetalKit
 import SwiftUI
 
-/// What a world knows about the run. The same layout as the uniforms in its .metal file:
+/// Metal source from a text file, compiled once on the phone.
+@MainActor enum Shader {
+    static let device = MTLCreateSystemDefaultDevice()
+    static let queue = device?.makeCommandQueue()
+    private static var made: [String: MTLRenderPipelineState] = [:]
+    /// One triangle that covers the view.
+    private static let page = """
+
+    vertex float4 wholePage(uint i [[vertex_id]]) { return float4(float2((i << 1) & 2, i & 2) * 2. - 1., 0., 1.); }
+    """
+    /// The fragment function `name` in `file`.txt.
+    static func pipeline(_ name: String, in file: String) -> MTLRenderPipelineState? {
+        if let p = made[name] { return p }
+        guard let device, let url = Bundle.main.url(forResource: file, withExtension: "txt"), let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        do {
+            let library = try device.makeLibrary(source: source + page, options: nil), d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = library.makeFunction(name: "wholePage")
+            d.fragmentFunction = library.makeFunction(name: name)
+            d.colorAttachments[0].pixelFormat = .bgra8Unorm
+            made[name] = try device.makeRenderPipelineState(descriptor: d)
+        } catch { assertionFailure("\(file): \(error)") }
+        return made[name]
+    }
+    static func draw<Input>(_ pipeline: MTLRenderPipelineState?, _ input: Input, in view: MTKView) {
+        guard let pipeline, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let buffer = queue?.makeCommandBuffer(), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        e.setRenderPipelineState(pipeline)
+        withUnsafeBytes(of: input) { e.setFragmentBytes($0.baseAddress!, length: MemoryLayout<Input>.stride, index: 0) }
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        e.endEncoding()
+        buffer.present(drawable)
+        buffer.commit()
+    }
+}
+
+/// What a world knows about the run. The same layout as the uniforms in its source file:
 ///   struct WorldInput { float time, speed, heart, slope, turn, still; float2 size; };
-/// `fragment half4 name(float4 position [[position]], constant WorldInput &in [[buffer(0)]])`
+/// `fragment float4 name(float4 position [[position]], constant WorldInput &in [[buffer(0)]])`
 struct WorldInput {
     var time: Float = 0      // seconds, stops with the run
     var speed: Float = 0     // metres per second
@@ -20,11 +55,11 @@ struct WorldView: UIViewRepresentable {
     var function: String, input: WorldInput, paused: Bool
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        view.colorPixelFormat = .bgra8Unorm_srgb
+        let view = MTKView(frame: .zero, device: Shader.device)
+        view.colorPixelFormat = .bgra8Unorm
         view.delegate = context.coordinator
         view.isUserInteractionEnabled = false
-        context.coordinator.prepare(view, function)
+        context.coordinator.pipeline = Shader.pipeline(function, in: function)
         return view
     }
     func updateUIView(_ view: MTKView, context: Context) {
@@ -41,32 +76,17 @@ struct WorldView: UIViewRepresentable {
 
     @MainActor final class Renderer: NSObject, MTKViewDelegate {
         var input = WorldInput()
-        private var queue: MTLCommandQueue?, pipeline: MTLRenderPipelineState?, last = CACurrentMediaTime()
+        var pipeline: MTLRenderPipelineState?
+        private var last = CACurrentMediaTime()
 
-        func prepare(_ view: MTKView, _ function: String) {
-            guard let device = view.device, let library = device.makeDefaultLibrary() else { return }
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = library.makeFunction(name: "worldPage")
-            d.fragmentFunction = library.makeFunction(name: function)
-            d.colorAttachments[0].pixelFormat = view.colorPixelFormat
-            pipeline = try? device.makeRenderPipelineState(descriptor: d)
-            queue = device.makeCommandQueue()
-        }
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
         func draw(in view: MTKView) {
             let now = CACurrentMediaTime()
             let time = view.isPaused ? clock : clock + Float(min(0.1, now - last))
             last = now; clock = time
-            guard let pipeline, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-                  let buffer = queue?.makeCommandBuffer(), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
             input.time = time
             input.size = [Float(view.drawableSize.width), Float(view.drawableSize.height)]
-            e.setRenderPipelineState(pipeline)
-            e.setFragmentBytes(&input, length: MemoryLayout<WorldInput>.stride, index: 0)
-            e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            e.endEncoding()
-            buffer.present(drawable)
-            buffer.commit()
+            Shader.draw(pipeline, input, in: view)
         }
         private var clock: Float = 0
     }

@@ -1,7 +1,7 @@
 #include <metal_stdlib>
-#include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
+// Metal source, compiled by the phone when it is first needed (Look/World.swift), so Xcode needs no Metal Toolchain.
 // The cloudy light inside the orb. A port of prototypes/reel/orb.js.
 
 static float hash(float2 p) {
@@ -33,8 +33,11 @@ static float beam(float2 p, float2 centre, float2 axis, float2 spread) {
     return exp(-dot(b, b));
 }
 
-[[ stitchable ]] half4 orb(float2 position, float2 size, float phase, float3 a, float3 b, float3 c, float3 d) {
-    float2 p = position / size * 2. - 1.;
+struct OrbInput { float4 a, b, c, d; float2 size; float phase; };
+
+fragment float4 orb(float4 position [[position]], constant OrbInput &in [[buffer(0)]]) {
+    float phase = in.phase;
+    float2 p = position.xy / in.size * 2. - 1.;
     float r = length(p);
     float2 q = p * (.86 + .14 * r * r);
     q += .19 * float2(sin(phase + 1.3 * q.y) - sin(1.3 * q.y), cos(phase + q.x) - cos(q.x));
@@ -49,11 +52,6 @@ static float beam(float2 p, float2 centre, float2 axis, float2 spread) {
     t -= .19 * smoothstep(.50, .98, r) + .13 * smoothstep(.46, .89, p.x);
     t += .16 * beam(q, float2(-.62, -.60), float2(.78, -.626), float2(.45, .095));
     t += .038 * (hash((p + 1.) * 512.) - .5);
-    float3 colour = mix(mix(mix(a, b, smoothstep(.0, .38, t)), c, smoothstep(.28, .74, t)), d, smoothstep(.66, 1.05, t));
-    return half4(half3(colour), 1.);
-}
-
-// One triangle that covers the screen, for the worlds in Look/World.swift.
-vertex float4 worldPage(uint i [[vertex_id]]) {
-    return float4(float2((i << 1) & 2, i & 2) * 2. - 1., 0., 1.);
+    float3 colour = mix(mix(mix(in.a.xyz, in.b.xyz, smoothstep(.0, .38, t)), in.c.xyz, smoothstep(.28, .74, t)), in.d.xyz, smoothstep(.66, 1.05, t));
+    return float4(colour, 1.);
 }

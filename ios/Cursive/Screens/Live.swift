@@ -17,7 +17,7 @@ struct LiveView: View {
     private struct Inner: View {
         @Environment(\.k) private var k
         var app: AppModel, live: LiveRun, mode: Mode
-        @State private var page = 1           // 0: two numbers only, 1: four more, 2: another four
+        @State private var page = 0           // 0: two numbers only, 1: four more, 2: another four
         @State private var talking = false
         @State private var pressed: Date?
 

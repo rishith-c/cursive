@@ -1,3 +1,4 @@
+import MetalKit
 import SwiftUI
 
 /// What an orb is made of. Each mode picks one.
@@ -20,7 +21,7 @@ struct OrbFace: View {
             case let .cloud(a, b, c, d):
                 // Everything in the shader repeats every turn, so the phase stays small and exact.
                 let p = phase.truncatingRemainder(dividingBy: 2 * .pi)
-                Circle().fill(ShaderLibrary.orb(.float2(s), .float(p), .float3(a.x, a.y, a.z), .float3(b.x, b.y, b.z), .float3(c.x, c.y, c.z), .float3(d.x, d.y, d.z)))
+                Cloud(input: .init(a: .init(a, 0), b: .init(b, 0), c: .init(c, 0), d: .init(d, 0), phase: Float(p))).clipShape(Circle())
                     .overlay { if mesh { Image(decorative: dots, scale: 1).resizable().rotationEffect(.radians(0.07 * sin(phase))).clipShape(Circle()) } }
             case let .moon(light, accent, shadow):
                 Circle().fill(RadialGradient(colors: [light, accent], center: UnitPoint(x: 0.37, y: 0.27), startRadius: r * 0.12, endRadius: r))
@@ -31,6 +32,35 @@ struct OrbFace: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// The cloudy light, drawn by Orb.txt on every change of phase.
+private struct Cloud: UIViewRepresentable {
+    struct Input { var a, b, c, d: SIMD4<Float>, size = SIMD2<Float>.zero, phase: Float }
+    var input: Input
+    func makeUIView(context: Context) -> Face {
+        let v = Face(frame: .zero, device: Shader.device)
+        v.colorPixelFormat = .bgra8Unorm
+        v.isPaused = true; v.enableSetNeedsDisplay = true; v.autoResizeDrawable = false
+        v.isUserInteractionEnabled = false
+        return v
+    }
+    func updateUIView(_ v: Face, context: Context) { v.input = input; v.setNeedsDisplay() }
+
+    final class Face: MTKView {
+        var input: Input?
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            // Steps of 64 pixels: an orb that breathes must not need a new buffer on every frame.
+            let side = max(64, (bounds.width * traitCollection.displayScale / 64).rounded(.up) * 64)
+            if drawableSize.width != side { drawableSize = CGSize(width: side, height: side); setNeedsDisplay() }
+        }
+        override func draw(_ rect: CGRect) {
+            guard var input else { return }
+            input.size = SIMD2(repeating: Float(drawableSize.width))
+            Shader.draw(Shader.pipeline("orb", in: "Orb"), input, in: self)
+        }
     }
 }
 

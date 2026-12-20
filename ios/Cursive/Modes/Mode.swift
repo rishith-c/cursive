@@ -18,7 +18,7 @@ struct Mode: Identifiable, Sendable {
     var world: Layout.World
     var material: Material
     var ask: [Metric] = [], heroes: [Metric] = [], facts: [Metric] = [], more: [Metric] = []
-    /// The fragment function of this mode's full-screen 3D world (docs/worlds.md), in a .metal file beside it. See Look/World.swift.
+    /// The fragment function of this mode's full-screen 3D world (docs/worlds.md), in a .txt of the same name beside it. See Look/World.swift.
     var world3D: String?
     /// Ribbons, for a mode whose world is not made yet.
     var landscape: (@Sendable (inout GraphicsContext, Scene) -> Void)?
