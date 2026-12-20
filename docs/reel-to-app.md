@@ -27,6 +27,12 @@ Rishith likes the cover of an "ESG report": a pure white page, one real dried tu
 - **Type:** tall, narrow, regular weight, tight tracking and leading, two short lines stacked, usually low and left. It replaces the wide grotesque in the reel. Start from Archivo (SIL OFL) at a narrow width. The serif italic stays for a single feeling word.
 - **Live run:** the ribbon loop takes its colours and fine veins from the same petal or leaf.
 
+## What Rishith has approved (2026-12-19)
+
+- **Liked:** Ask ("Run." with the leaf) and Route (the loop lit in the veins, "Laurel Loop").
+- **Must change:** Distance (the stretched 0 alone on white). **Probably change too:** Go and Live, the two black screens.
+- So the still look is the huge backlit leaf on pure white with tall narrow type low and left, on every screen. The still compositions in the shot map below for Distance, Go and Live no longer apply; the reel's motion does.
+
 ## Shot map
 
 | Reel frames | Reel | Cursive screen | What it does |
