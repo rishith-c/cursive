@@ -12,24 +12,27 @@ import SwiftUI
     vertex float4 wholePage(uint i [[vertex_id]]) { return float4(float2((i << 1) & 2, i & 2) * 2. - 1., 0., 1.); }
     """
     /// The fragment function `name` in `file`.txt.
-    static func pipeline(_ name: String, in file: String) -> MTLRenderPipelineState? {
+    static func pipeline(_ name: String, in file: String, vertex: String = "wholePage") -> MTLRenderPipelineState? {
         if let p = made[name] { return p }
         guard let device, let url = Bundle.main.url(forResource: file, withExtension: "txt"), let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         do {
             let library = try device.makeLibrary(source: source + page, options: nil), d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = library.makeFunction(name: "wholePage")
+            d.vertexFunction = library.makeFunction(name: vertex)
             d.fragmentFunction = library.makeFunction(name: name)
             d.colorAttachments[0].pixelFormat = .bgra8Unorm
             made[name] = try device.makeRenderPipelineState(descriptor: d)
         } catch { assertionFailure("\(file): \(error)") }
         return made[name]
     }
-    static func draw<Input>(_ pipeline: MTLRenderPipelineState?, _ input: Input, in view: MTKView) {
+    static func draw<Input>(_ pipeline: MTLRenderPipelineState?, _ input: Input, vertices: Int = 3, in view: MTKView) {
         guard let pipeline, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let buffer = queue?.makeCommandBuffer(), let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         e.setRenderPipelineState(pipeline)
-        withUnsafeBytes(of: input) { e.setFragmentBytes($0.baseAddress!, length: MemoryLayout<Input>.stride, index: 0) }
-        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        withUnsafeBytes(of: input) {
+            e.setVertexBytes($0.baseAddress!, length: MemoryLayout<Input>.stride, index: 0)
+            e.setFragmentBytes($0.baseAddress!, length: MemoryLayout<Input>.stride, index: 0)
+        }
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertices)
         e.endEncoding()
         buffer.present(drawable)
         buffer.commit()

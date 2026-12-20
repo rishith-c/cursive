@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SummaryView: View {
     var app: AppModel, run: Run, demo: Bool
-    var body: some View { Page(paper: .paper) { Inner(app: app, run: run, demo: demo ? app.demo : nil, trace: run.trace()) } }
+    var body: some View { Page { Inner(app: app, run: run, demo: demo ? app.demo : nil, trace: run.trace()) } }
 
     private struct Inner: View {
         @Environment(\.k) private var k
@@ -45,7 +45,7 @@ struct SummaryView: View {
 
         private var title: some View {
             let time = clock(run.seconds), size = Face.fit(time, 112, in: 330)
-            return HStack(alignment: .firstTextBaseline, spacing: size * 0.068 * k) { Text(time).hero(size).foregroundStyle(Color.ink).fixedSize(); Stop(size: size) }
+            return HStack(alignment: .firstTextBaseline, spacing: size * 0.068 * k) { Letters(text: time, size: size).foregroundStyle(Color.ink); Stop(size: size) }
                 .accessibilityElement(children: .ignore).accessibilityLabel("Time \(time)").accessibilityAddTraits(.isHeader)
                 .at(17, 115, 360, 100, .leading)
         }
@@ -67,7 +67,7 @@ struct SummaryView: View {
         @ViewBuilder private var chart: some View {
             let rows = rows, i = min(at, trace.count - 1), p = trace[i], x = 393 * CGFloat(i) / CGFloat(trace.count - 1)
             ForEach(rows.indices, id: \.self) { n in
-                Trace(values: rows[n].values, height: rows[n].height, colour: Color(hex: rows[n].colour), reversed: rows[n].reversed).equatable().at(0, rows[n].y, 393, rows[n].height * 1.5)
+                Trace(values: rows[n].values, height: rows[n].height, colour: Color(hex: rows[n].colour), reversed: rows[n].reversed).equatable().drawn(after: 0.3 + 0.15 * Double(n)).at(0, rows[n].y, 393, rows[n].height * 1.5)
             }
             Art { c in
                 c.fill(Path(CGRect(x: x - 1, y: 324, width: 2, height: 169)), with: .color(.now))

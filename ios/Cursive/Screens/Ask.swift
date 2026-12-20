@@ -11,15 +11,20 @@ struct AskView: View {
     private var mode: Mode { modes[min(chosen, modes.count - 1)] }
 
     var body: some View {
-        Page(paper: .paper) {
-            ZStack(alignment: .topLeading) { ZStack(alignment: .topLeading) { face }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).id(mode.id).transition(still ? .identity : .opening()).zIndex(Double(turns)) }
+        Page {
+            BallSpot(light: mode.light, page: mode.paper).at(71.5, 93, 250, 250)
+            ZStack(alignment: .topLeading) {
+                AskWord(mode: mode).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id(mode.id).transition(still ? .identity : .opening).zIndex(Double(turns))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Inner(app: app, mode: mode, names: modes.map(\.name), chosen: Binding(get: { chosen }, set: { i in
-                turns += 1
-                withAnimation(still ? nil : Layout.it.motion.sweep.animation) { chosen = i }
+                guard i != chosen else { return }
+                turns += 1; Ball.shared.open()
+                withAnimation(still ? nil : Ball.sweep.animation) { chosen = i }
             }))
         }
     }
-    @ViewBuilder private var face: some View { mode.paper.padding(-300); AskWord(mode: mode) }
 }
 
 private struct AskWord: View {
@@ -28,8 +33,8 @@ private struct AskWord: View {
     var body: some View {
         let size = min(170, 170 * 337 / (Face.width(mode.name, 170) + 170 * 0.222))
         HStack(alignment: .firstTextBaseline, spacing: size * 0.065 * k) {
-            Text(mode.name).hero(size).foregroundStyle(mode.ink).fixedSize()
-            Clock { OrbFace(material: mode.material, phase: drift($0)) }.frame(width: size * 0.157 * k, height: size * 0.157 * k)
+            Letters(text: mode.name, size: size).foregroundStyle(mode.ink)
+            Circle().fill(mode.accent).frame(width: size * 0.157 * k, height: size * 0.157 * k)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(mode.name).accessibilityAddTraits(.isHeader)
         .at(0, 384, 393, 148, .center)
@@ -43,11 +48,6 @@ private struct Inner: View {
     @State private var pressed: Date?
 
     var body: some View {
-        Clock { now in
-            let t = drift(now)
-            Art { c in c.glow(196.5, 218, 125, mode.accent) }
-            Placed(x: 196.5, y: 218, w: 250, h: 250) { OrbFace(material: mode.material, phase: t) }
-        }
         Color.clear.contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if pressed == nil { pressed = .now } }.onEnded { _ in pressed = nil })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.2).onEnded { _ in if app.demo == nil { app.go(.talk(held: true)) } })

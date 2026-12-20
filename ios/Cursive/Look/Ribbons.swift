@@ -56,16 +56,6 @@ struct Trace: View, Equatable {
     }
 }
 
-extension GraphicsContext {
-    /// The light the orb gives off onto the page.
-    mutating func glow(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ colour: Color) {
-        let reach = r * 2.1
-        fill(Path(CGRect(x: x - reach, y: y - reach, width: 2 * reach, height: 2 * reach)), with: .radialGradient(
-            Gradient(stops: [.init(color: colour.opacity(0.5), location: 0.46), .init(color: colour.opacity(0.17), location: 0.65), .init(color: colour.opacity(0), location: 1)]),
-            center: CGPoint(x: x, y: y), startRadius: 0, endRadius: reach))
-    }
-}
-
 /// A route drawn from its real points, as the ribbon loop from the design.
 struct Loop: View {
     var points: [Point], box: CGRect
@@ -85,4 +75,18 @@ struct Loop: View {
             }
         }
     }
+}
+
+/// The line is drawn from left to right when it appears.
+private struct Drawn: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var done = 0.0
+    var after: Double
+    func body(content: Content) -> some View {
+        content.mask { Rectangle().padding(-40).scaleEffect(x: still ? 1 : done, anchor: .leading) }
+            .onAppear { withAnimation(.timingCurve(0.52, 0.12, 0.58, 0.79, duration: 0.95).delay(after)) { done = 1 } }
+    }
+}
+extension View {
+    func drawn(after: Double = 0.35) -> some View { modifier(Drawn(after: after)) }
 }

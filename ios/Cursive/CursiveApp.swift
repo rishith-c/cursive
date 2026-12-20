@@ -3,20 +3,21 @@ import SwiftUI
 @main struct CursiveApp: App {
     @State private var app = AppModel()
     var body: some SwiftUI.Scene {
-        WindowGroup { Root(app: app).preferredColorScheme(.light).persistentSystemOverlays(.automatic) }
+        WindowGroup { Root(app: app).persistentSystemOverlays(.automatic) }
     }
 }
 
-/// One screen at a time. Each new one opens out of the orb.
+/// One screen at a time over the one ball. Each new one opens out of it.
 struct Root: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
     var app: AppModel
     var body: some View {
         ZStack {
-            screen.id(app.screen.id).transition(still ? .identity : .opening(x: app.opening.x, y: app.opening.y)).zIndex(Double(app.turns))
+            BallView(calm: app.live != nil)
+            ZStack { screen }.frame(maxWidth: .infinity, maxHeight: .infinity).id(app.screen.id).transition(still ? .identity : .opening).zIndex(Double(app.turns))
         }
-        .background(Color.paper)
+        .ignoresSafeArea()
         .task(id: phase) { if phase == .active { await app.refresh() } }
     }
     @ViewBuilder private var screen: some View {

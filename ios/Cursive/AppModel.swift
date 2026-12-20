@@ -40,7 +40,6 @@ struct Preferences: Codable {
     }
     private(set) var screen: Screen
     private(set) var turns = 0
-    private(set) var opening = CGPoint(x: 196.5, y: 218)
     var preferences: Preferences { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(preferences), forKey: "preferences") } }
     private(set) var runs: [Run] = []
     private(set) var today = Today()
@@ -67,9 +66,9 @@ struct Preferences: Codable {
         runs = files.compactMap { try? JSONDecoder().decode(Run.self, from: Data(contentsOf: $0)) }.sorted { $0.start > $1.start }
     }
 
-    func go(_ next: Screen, from point: CGPoint = CGPoint(x: 196.5, y: 218)) {
-        opening = point
-        withAnimation(.timingCurve(0.52, 0.07, 0.66, 0.84, duration: 0.45)) { turns += 1; screen = next }
+    func go(_ next: Screen, burst: Bool = false) {
+        Ball.shared.open(burst: burst)
+        withAnimation(Ball.sweep.animation) { turns += 1; screen = next }
     }
     func refresh() async { if live == nil, preferences.onboarded { today = await health.today(runs: runs) } }
 
@@ -158,7 +157,8 @@ struct Preferences: Codable {
         live.keep = { [weak self] in self?.save($0) }
         live.begin(health: health)
         self.live = live
-        go(.live, from: CGPoint(x: 339, y: 777))
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        go(.live, burst: true)
     }
     func finishRun() {
         guard let live else { return }
@@ -253,13 +253,14 @@ struct Preferences: Codable {
 }
 
 enum Permissions {
-    /// Reading the step counter once makes iOS show its Motion question.
+    /// Reading the step counter once makes iOS show its Motion question. The reading can come back before the answer does.
     static func motion() async {
         guard CMPedometer.isStepCountingAvailable() else { return }
         let pedometer = CMPedometer()
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
             pedometer.queryPedometerData(from: .now - 60, to: .now) { @Sendable _, _ in c.resume() }
         }
+        while CMPedometer.authorizationStatus() == .notDetermined { try? await Task.sleep(for: .milliseconds(150)) }
     }
     static func notifications() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
 }

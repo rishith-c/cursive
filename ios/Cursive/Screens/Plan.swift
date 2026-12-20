@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PlanView: View {
     var app: AppModel
-    var body: some View { Page(paper: .paper) { if let plan = app.plan { Inner(app: app, plan: plan) } } }
+    var body: some View { Page { if let plan = app.plan { Inner(app: app, plan: plan) } } }
 
     private struct Inner: View {
         @Environment(\.k) private var k
@@ -23,9 +23,9 @@ struct PlanView: View {
 
             headline
             if let heights = plan.heights {
-                Trace(values: heights, height: 100, colour: Color(hex: "#096840")).equatable().at(0, 305, 393, 148)
+                Trace(values: heights, height: 100, colour: Color(hex: "#096840")).equatable().drawn().at(0, 305, 393, 148)
             } else if let route = plan.route {
-                Loop(points: route.points, box: CGRect(x: 60, y: 318, width: 273, height: 122))
+                Loop(points: route.points, box: CGRect(x: 60, y: 318, width: 273, height: 122)).drawn()
             }
             HStack(alignment: .top) {
                 ForEach(plan.facts.indices, id: \.self) { i in
@@ -68,7 +68,7 @@ struct PlanView: View {
             return VStack(alignment: .leading, spacing: 0) {
                 ForEach(rows.indices, id: \.self) { i in
                     HStack(alignment: .firstTextBaseline, spacing: size * 0.068 * k) {
-                        Text(rows[i]).hero(size).foregroundStyle(Color.ink).fixedSize()
+                        Letters(text: rows[i], size: size, delay: 0.14 + 0.12 * Double(i)).foregroundStyle(Color.ink).id(rows[i])
                         if i == rows.count - 1 { Stop(size: size) }
                     }
                     .frame(height: size * 0.895 * k)

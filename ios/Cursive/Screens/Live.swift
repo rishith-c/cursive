@@ -6,7 +6,7 @@ struct LiveView: View {
     private var mode: Mode { app.run }
 
     var body: some View {
-        Page(paper: mode.paper) { Inner(app: app, live: live, mode: mode) }
+        Page { Inner(app: app, live: live, mode: mode) }
             .background { if let world = mode.world3D { WorldView(function: world, input: live.world, paused: live.paused).ignoresSafeArea() } }
             .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
             .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -72,8 +72,10 @@ struct LiveView: View {
 
         /// The orb stays on a run: hold it to ask something.
         private var talk: some View {
-            Clock { OrbFace(material: mode.material, phase: drift($0, talking ? 3 : 0.51)) }
+            BallSpot(light: mode.light, page: mode.paper)
                 .frame(width: (talking ? 40 : 30) * k, height: (talking ? 40 : 30) * k).frame(width: 46 * k, height: 48 * k).contentShape(Rectangle())
+                .onAppear { Ball.shared.level = { [ear = app.ear] in talking ? ear.level : 0 } }
+                .onDisappear { Ball.shared.level = { 0 } }
                 .gesture(DragGesture(minimumDistance: 0)
                     .onChanged { _ in if pressed == nil { pressed = .now; talking ? answer() : listen() } }
                     .onEnded { _ in if talking, let p = pressed, Date.now.timeIntervalSince(p) > 0.4 { answer() }; pressed = nil })

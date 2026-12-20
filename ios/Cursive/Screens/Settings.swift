@@ -28,6 +28,7 @@ struct SettingsView: View {
             .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Back") { app.go(.ask) } } }
             .navigationTitle("Settings")
         }
+        .preferredColorScheme(.light)
     }
     private var licences: String {
         ["Geist-OFL", "STIXTwoText-OFL"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } }.joined(separator: "\n\n\n")

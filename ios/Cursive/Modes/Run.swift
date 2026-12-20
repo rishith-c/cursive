@@ -2,7 +2,7 @@ import SwiftUI
 
 extension Mode {
     static func run(_ world: Layout.World) -> Mode {
-        Mode(world: world, material: .leaf,
+        Mode(world: world,
              ask: [.sleep, .resting, .week],
              heroes: [.distance, .pace],
              facts: [.time, .heart, .climb, .remaining],

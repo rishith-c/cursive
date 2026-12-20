@@ -58,9 +58,8 @@ func bundled<T: Decodable>(_ name: String) -> T {
 
 extension EnvironmentValues { @Entry var k: CGFloat = 1 }
 
-/// The scaled page. Its background runs to the edges of the phone.
+/// The scaled page. It is clear: the ball and the colour of the page are behind it.
 struct Page<Content: View>: View {
-    var paper: Color
     @ViewBuilder var content: Content
     var body: some View {
         GeometryReader { g in
@@ -70,7 +69,6 @@ struct Page<Content: View>: View {
                 .environment(\.k, k)
                 .position(x: g.size.width / 2, y: g.size.height / 2)
         }
-        .background(paper)
         .ignoresSafeArea()
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
@@ -156,7 +154,7 @@ struct Fact: View {
     var centred = false, colour = Color.ink, muted = Color.grey
     var body: some View {
         VStack(alignment: centred ? .center : .leading, spacing: gap * k) {
-            Text(value ?? "–").hero(size).foregroundStyle(value == nil ? muted : colour).minimumScaleFactor(0.5).contentTransition(.numericText())
+            Text(value ?? "–").hero(size).foregroundStyle(value == nil ? muted : colour).minimumScaleFactor(0.5).contentTransition(.numericText()).animation(.snappy, value: value)
             Text(label).text(small, 440).foregroundStyle(muted).lineLimit(1)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(value ?? "Not known")
@@ -207,40 +205,24 @@ struct BackButton: View {
     }
 }
 
-/// A circle that opens from a point. The new screen shows inside it, so type changes colour exactly at its edge.
+/// The circle that a new page opens in. New words show inside it and old words outside it, so both change exactly at its edge.
 private struct Opening: Shape {
-    var open: Double, x: CGFloat, y: CGFloat
+    var open: Double, inside: Bool
     var animatableData: Double { get { open } set { open = newValue } }
     func path(in r: CGRect) -> Path {
-        if open >= 1 { return Path(r.insetBy(dx: -2000, dy: -2000)) }
-        let k = min(r.width / Layout.page.width, r.height / Layout.page.height)
-        let c = CGPoint(x: r.midX + (x - Layout.page.width / 2) * k, y: r.midY + (y - Layout.page.height / 2) * k)
-        let radius = hypot(max(c.x, r.width - c.x), max(c.y, r.height - c.y)) * open
-        return Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius))
+        let all = r.insetBy(dx: -2000, dy: -2000), radius = (Ball.reach + 10) * open
+        let circle = CGRect(x: Ball.origin.x - radius, y: Ball.origin.y - radius, width: 2 * radius, height: 2 * radius)
+        if inside { return open >= 1 ? Path(all) : Path(ellipseIn: circle) }
+        return Path { p in if open < 1 { p.addRect(all); p.addEllipse(in: circle) } }
     }
 }
 private struct Open: ViewModifier {
-    var open: Double, x: CGFloat, y: CGFloat
-    func body(content: Content) -> some View { content.clipShape(Opening(open: open, x: x, y: y)) }
-}
-private struct Stay: ViewModifier {
-    var amount: Double
-    func body(content: Content) -> some View { content.opacity(amount) }
+    var open: Double, inside: Bool
+    func body(content: Content) -> some View { content.clipShape(Opening(open: open, inside: inside), style: FillStyle(eoFill: true)) }
 }
 extension AnyTransition {
-    /// Opens out of the orb over the old screen, which stays until it is covered.
-    static func opening(x: CGFloat = 196.5, y: CGFloat = 218) -> AnyTransition {
-        .asymmetric(insertion: .modifier(active: Open(open: 0, x: x, y: y), identity: Open(open: 1, x: x, y: y)),
-                    removal: .modifier(active: Stay(amount: 0.99), identity: Stay(amount: 1)))
-    }
-    /// Words fold up into place.
-    static var fold: AnyTransition {
-        .asymmetric(insertion: .modifier(active: Fold(amount: 1), identity: Fold(amount: 0)), removal: .identity)
-    }
-}
-private struct Fold: ViewModifier {
-    var amount: Double
-    func body(content: Content) -> some View {
-        content.rotation3DEffect(.degrees(66 * amount), axis: (1, 0, 0), perspective: 0.7).blur(radius: 5 * amount).opacity(1 - amount)
+    static var opening: AnyTransition {
+        .asymmetric(insertion: .modifier(active: Open(open: 0, inside: true), identity: Open(open: 1, inside: true)),
+                    removal: .modifier(active: Open(open: 1, inside: false), identity: Open(open: 0, inside: false)))
     }
 }
