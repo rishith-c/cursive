@@ -40,6 +40,15 @@ Rishith likes the cover of an "ESG report": a pure white page, one real dried tu
 - Still banned: card boxes, rows of three identical stats, icons beside every label, photo backgrounds, glow.
 - Frosted glass only for things that float: the map controls and the pull-up sheet.
 
+### Live, revised by Rishith (after seeing the information version)
+
+- Pace and distance are the two huge numbers, side by side or stacked, about equal.
+- **A 3D person made of fading liquid glass runs on the screen, at your pace.** This replaces the earlier ban on runner figures, for this figure only. It has to look like a film render, never like AI.
+- The hills become dreamy and wavy: long soft flowing strands, like silk in slow wind, that the runner moves over. The real elevation still sets their height.
+- Keep the other facts, smaller. Keep the next turn and the big pause button.
+
+**The runner:** a real, anatomically correct body, a real recorded human run, physically based glass. Clear at the leading edges, frosting and then dissolving into strands behind, which join the hills. Lit softly from behind on white, with green picked up from the hills. Running clothes and shoes as glass folds, hair, a real face turned away or softened. No smooth mannequin head, no bubble, no rainbow edge, no neon.
+
 ### What each screen must show
 
 | Screen | Content |
