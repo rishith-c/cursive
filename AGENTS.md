@@ -12,6 +12,19 @@ You say what you want in plain words and it does it:
 
 It picks a real route from where you are, the weather, how you feel and what your day looks like, shows real photos of it, then guides and records it with rich stats.
 
+**Goal: beat Strava.** Someone who uses both should delete Strava. Strava starts after you have decided what to do; Cursive starts with what you want and does the rest.
+
+## iOS: design for it from the start
+
+The app is native SwiftUI and launches on iPhone. Treat these as screens to design, not extras:
+- **Live Activity and Dynamic Island:** distance, pace and the next turn without unlocking the phone.
+- **Apple Watch:** start, pause and glance at a run from the wrist.
+- **Siri, Shortcuts and the Action button:** "Take me on a 3 mile run" without opening the app.
+- **Widgets:** today's suggested route on the Home and Lock Screen.
+- **HealthKit:** heart rate, sleep and past workouts, with permission, to judge how hard today should be.
+- **WeatherKit and MapKit:** weather-aware timing and real maps.
+- **Haptics:** turn cues you can feel without looking.
+
 ## People and roles
 
 - Rishith and Mario own the product and decide. They work on two laptops.
