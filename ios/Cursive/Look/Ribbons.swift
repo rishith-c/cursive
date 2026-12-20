@@ -56,21 +56,14 @@ struct Trace: View, Equatable {
     }
 }
 
-/// The thin fan that passes behind the orb on Ask, with the green haze around it.
-func air(_ c: inout GraphicsContext, _ phase: Double, accent: Color) {
-    c.fill(Path(CGRect(x: -40, y: 0, width: 473, height: 443)), with: .radialGradient(
-        Gradient(stops: [.init(color: accent.opacity(0.2), location: 0), .init(color: accent.opacity(0.09), location: 0.66), .init(color: accent.opacity(0), location: 1)]),
-        center: CGPoint(x: 191, y: 219), startRadius: 55, endRadius: 200))
-    for i in 0...90 {
-        let u = Double(i) / 90, wind = 16 * sin(phase + 2 * u) - 16 * sin(2 * u)
-        var p = Path()
-        p.move(to: CGPoint(x: -4, y: 197 + 68 * u + wind))
-        p.addCurve(to: CGPoint(x: 147, y: 195 + 68 * u), control1: CGPoint(x: 45, y: 219 + 46 * u - wind), control2: CGPoint(x: 62, y: 149 + 38 * u + wind))
-        p.addCurve(to: CGPoint(x: 397, y: 170 + 72 * u + wind), control1: CGPoint(x: 262, y: 297 - 116 * u), control2: CGPoint(x: 303, y: 149 + 108 * u - wind))
-        c.opacity = 0.036 + 0.30 * pow(abs(cos(.pi * u)), 14)
-        c.stroke(p, with: .color(accent), lineWidth: 0.55)
+extension GraphicsContext {
+    /// The light the orb gives off onto the page.
+    mutating func glow(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ colour: Color) {
+        let reach = r * 2.1
+        fill(Path(CGRect(x: x - reach, y: y - reach, width: 2 * reach, height: 2 * reach)), with: .radialGradient(
+            Gradient(stops: [.init(color: colour.opacity(0.5), location: 0.46), .init(color: colour.opacity(0.17), location: 0.65), .init(color: colour.opacity(0), location: 1)]),
+            center: CGPoint(x: x, y: y), startRadius: 0, endRadius: reach))
     }
-    c.opacity = 1
 }
 
 /// A route drawn from its real points, as the ribbon loop from the design.

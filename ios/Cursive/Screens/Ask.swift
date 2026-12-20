@@ -12,7 +12,7 @@ struct AskView: View {
 
     var body: some View {
         Page(paper: .paper) {
-            ZStack(alignment: .topLeading) { face.id(mode.id).transition(still ? .identity : .opening()).zIndex(Double(turns)) }
+            ZStack(alignment: .topLeading) { ZStack(alignment: .topLeading) { face }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).id(mode.id).transition(still ? .identity : .opening()).zIndex(Double(turns)) }
             Inner(app: app, mode: mode, names: modes.map(\.name), chosen: Binding(get: { chosen }, set: { i in
                 turns += 1
                 withAnimation(still ? nil : Layout.it.motion.sweep.animation) { chosen = i }
@@ -32,7 +32,7 @@ private struct AskWord: View {
             Clock { OrbFace(material: mode.material, phase: drift($0)) }.frame(width: size * 0.157 * k, height: size * 0.157 * k)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(mode.name).accessibilityAddTraits(.isHeader)
-        .at(0, 373, 393, 148, .center)
+        .at(0, 384, 393, 148, .center)
     }
 }
 
@@ -45,8 +45,8 @@ private struct Inner: View {
     var body: some View {
         Clock { now in
             let t = drift(now)
-            Art { c in air(&c, t, accent: mode.accent) }
-            Placed(x: 196.5, y: 218, w: 250, h: 250) { OrbFace(material: mode.material, phase: t, mesh: true) }
+            Art { c in c.glow(196.5, 218, 125, mode.accent) }
+            Placed(x: 196.5, y: 218, w: 250, h: 250) { OrbFace(material: mode.material, phase: t) }
         }
         Color.clear.contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if pressed == nil { pressed = .now } }.onEnded { _ in pressed = nil })
@@ -67,13 +67,12 @@ private struct Inner: View {
         }
         .text(16).foregroundStyle(mode.muted).buttonStyle(.plain).at(21, 53, 351, 44)
 
-        Pills(names: names, chosen: $chosen, size: 19, padding: 21).at(0, 539, 393, 44)
-            .colorMultiply(.white)
+        Pills(names: names, chosen: $chosen, size: 19, padding: 21).at(0, 539, 393, 44, .center)
         if mode.ready {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(facts.indices, id: \.self) { i in Fact(value: facts[i].0, label: facts[i].1, centred: true).frame(maxWidth: .infinity) }
             }
-            .at(12, 647, 369, 80, .top)
+            .at(12, 640, 369, 80, .top)
             Button { app.demo == nil ? app.showPlan(Request()) : app.showDemoPlan() } label: {
                 HStack(spacing: 10 * k) {
                     Text(app.demo == nil ? "Find a \(app.units.distance(app.suggestion, 1)) \(app.units.short) route" : "Find route").text(23).lineLimit(1)

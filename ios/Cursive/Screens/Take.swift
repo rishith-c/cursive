@@ -5,6 +5,7 @@ struct TakeView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var phase
+    @Environment(\.k) private var k
     var app: AppModel, talking: Bool, held = false
 
     @State private var index = 0
@@ -33,7 +34,10 @@ struct TakeView: View {
     var body: some View {
         Page(paper: .paper) {
             ZStack(alignment: .topLeading) {
-                words.id("\(step.id) \(mode)").transition(still ? .identity : .opening(x: step.orb[0], y: step.orb[1])).zIndex(Double(turns))
+                // One page, so the circle clips the page and not each word in its own box.
+                ZStack(alignment: .topLeading) { words }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id("\(step.id) \(mode)").transition(still ? .identity : .opening(x: step.orb[0], y: step.orb[1])).zIndex(Double(turns))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .zIndex(0)
@@ -125,7 +129,7 @@ struct TakeView: View {
         spoken = text; note = nil
         show("think")
         Task {
-            async let least: Void? = try? await Task.sleep(for: .seconds(layout.controls.extra.timing.think))
+            async let least: Void? = try? await Task.sleep(for: .milliseconds(layout.controls.extra.timing.think))
             let r = await Assistant.understand(text, today: app.todayFacts)
             _ = await least
             guard step.id == "think" else { return }
@@ -143,7 +147,7 @@ struct TakeView: View {
         answer = a.text
         show("answer")
         Task {
-            try? await Task.sleep(for: .seconds(still ? 0.4 : layout.controls.extra.timing.answer))
+            try? await Task.sleep(for: .milliseconds(still ? 400 : layout.controls.extra.timing.answer))
             if step.id == "answer" { if example { metres = a.metres; show("suggestion") } else { settle(a.metres) } }
         }
     }
@@ -159,10 +163,10 @@ struct TakeView: View {
         spoken = "A three-mile run"
         show("listen")
         Task {
-            try? await Task.sleep(for: .seconds(layout.controls.extra.timing.listen))
+            try? await Task.sleep(for: .milliseconds(layout.controls.extra.timing.listen))
             guard example, step.id == "listen" else { return }
             spoken = "Three miles"; show("think")
-            try? await Task.sleep(for: .seconds(layout.controls.extra.timing.think))
+            try? await Task.sleep(for: .milliseconds(layout.controls.extra.timing.think))
             guard example, step.id == "think" else { return }
             question = Question(text: "Hills or flat?", answers: [.init(text: "Hills", metres: 3 * 1609.344), .init(text: "Flat", metres: 3 * 1609.344)])
             show("question")
@@ -205,7 +209,7 @@ struct TakeView: View {
         else { Color.paper.padding(-300) }
         TimelineView(.animation(minimumInterval: 0.05, paused: !(example && step.id == "listen"))) { _ in title }
         if step.id == "mode" {
-            Text(world.name).hero(min(layout.controls.modeFont, layout.controls.extra.heroSizeFactor / CGFloat(world.name.count))).foregroundStyle(world.ink).at(layout.controls.modeName)
+            Text(world.name).hero(min(layout.controls.modeFont, layout.controls.extra.heroSizeFactor / CGFloat(world.name.count))).foregroundStyle(world.ink).at(layout.controls.modeName).offset(y: 16 * k)
             Text(world.ready ? "Ready now" : "Coming soon").text(layout.type.secondary).foregroundStyle(world.muted).at(layout.controls.modeState)
             Text("Turn to explore · Tap the orb to keep").text(layout.type.small).foregroundStyle(world.muted).lineLimit(1).at(layout.controls.keep)
         } else if !text.isEmpty {
@@ -223,8 +227,8 @@ struct TakeView: View {
         .transition(.fold)
         .id(step.id)
         .animation(still ? nil : layout.motion.fold.animation, value: index)
-        .accessibilityElement(children: .ignore).accessibilityLabel(headline).accessibilityAddTraits(.isHeader)
-        .at(t.x, t.y, Layout.page.width - 2 * t.x, size * 0.94 * CGFloat(rows.count), t.centred ? .top : .topLeading)
+        .accessibilityElement(children: .ignore).accessibilityLabel(headline.replacing("\n", with: " ")).accessibilityAddTraits(.isHeader)
+        .at(t.x, t.y + size * Layout.drop, Layout.page.width - 2 * t.x, size * 0.94 * CGFloat(rows.count), t.centred ? .top : .topLeading)
     }
     private var text: String {
         let d = distanceText(app.preferences.easy)
@@ -342,7 +346,7 @@ struct TakeView: View {
     }
     @ViewBuilder private var distance: some View {
         let c = layout.controls
-        Text(distanceText(easy * units.metres)).hero(c.extra.distanceFont).foregroundStyle(Color.ink).at(c.distance).accessibilityHidden(true)
+        Text(distanceText(easy * units.metres)).hero(c.extra.distanceFont).foregroundStyle(Color.ink).at(c.distance).offset(y: -12 * k).accessibilityHidden(true)
         GeometryReader { g in
             Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 let p = min(1, max(0, v.location.x / g.size.width)), s = layout.distance
@@ -366,11 +370,17 @@ struct TakeView: View {
     /// Where the orb rests in this step.
     private var target: [CGFloat] {
         var o = step.orb
+        switch step.id {
+        case "listen": o = [196.5, 160, 78]
+        case "think", "question", "answer", "suggestion": o = [196.5, 190, 92]
+        case _ where step.permission != nil: o = [196.5, 225, 100]
+        default: break
+        }
         if ["wait", "hello", "run"].contains(step.id) {
             let t = step.title, size = lines(step.headline).size, f = Face.font(size, 500, italic: false)
             let up = CTFontGetAscent(f), down = CTFontGetDescent(f)
             o[0] = t.x + Face.width(step.headline, size) + o[2] + size * (0.065 + 0.044)
-            o[1] = t.y + (size * 0.94 - up - down) / 2 + up - o[2]
+            o[1] = t.y + size * Layout.drop + (size * 0.94 - up - down) / 2 + up - o[2]
         }
         if step.id == "distance" { o[0] = layout.controls.slider[0] + layout.controls.slider[2] * position(easy) }
         return o
@@ -384,15 +394,13 @@ struct TakeView: View {
 
     private var orb: some View {
         Clock { now in
-            let t = still ? 0 : drift(now, layout.art.phasePerSecond), e = still ? 1 : max(0, now.timeIntervalSince(shown))
-            let o = moved(pose(now), t, e)
-            Art { c in draw(&c, o, t, e) }
-            Placed(x: o.x, y: o.y, w: o.r * 2 * o.sx, h: o.r * 2 * o.sy) {
-                OrbFace(material: world.material, phase: t, mesh: o.r > layout.art.meshMinimumRadius).rotationEffect(.degrees(drag * 0.66))
+            let t = still ? 0 : drift(now, layout.art.phasePerSecond), o = pose(now)
+            let r = o[2] * (step.id == "listen" ? 1 + 0.12 * (example ? 0.5 + 0.5 * sin(t * 6) : app.ear.level) : 1)
+            Art { c in
+                if step.id == "distance" { c.fill(Path(CGRect(x: 24, y: 494, width: 345, height: 2)), with: .color(.grey)) }
+                c.glow(o[0], o[1], r, world.accent)
             }
-            if step.id == "notifications" {
-                Placed(x: 261, y: 165, w: 60, h: 60) { OrbFace(material: .leaf, phase: t) }
-            }
+            Placed(x: o[0], y: o[1], w: r * 2, h: r * 2) { OrbFace(material: world.material, phase: t).rotationEffect(.degrees(drag * 0.66)) }
         }
         .overlay(alignment: .topLeading) { handle }
     }
@@ -419,92 +427,6 @@ struct TakeView: View {
                 .accessibilityAction { step.id == "speak" ? listen() : finishSpeaking() }
                 .at(80, 105, 233, 233)
         }
-    }
-
-    private typealias Shape = (x: CGFloat, y: CGFloat, r: CGFloat, sx: CGFloat, sy: CGFloat)
-    /// Its own movement in each step: bouncing for Motion, beating for Health, dropping in for Location, stretching with your voice.
-    private func moved(_ p: [CGFloat], _ t: Double, _ e: Double) -> Shape {
-        var s: Shape = (p[0], p[1], p[2], 1, 1)
-        let m = layout.motion.permission
-        switch step.id {
-        case "motion":
-            let b = abs(sin(e * .pi * m.cadence / 60))
-            s.y = 273 - 102 * b; s.sy = 0.73 + 0.43 * b; s.sx = 1.75 - s.sy * 0.74
-        case "health": s.r *= 1 + 0.17 * pow(cos(.pi * e / m.pulseSeconds), 10)
-        case "listen":
-            let v = example ? 0.5 + 0.5 * sin(t * 6) : app.ear.level
-            s.sx = 1.1 + 0.39 * v; s.sy = 0.91 - 0.16 * v
-        case "think": s.x += 29 * sin(t * 3.8)
-        case "answer": s.sx = 1 + 0.23 * cos(t * 4)
-        case "location": s.y -= 87 * pow(1 - min(1, e / m.dropSeconds), 2)
-        default: break
-        }
-        return s
-    }
-
-    private func draw(_ c: inout GraphicsContext, _ o: Shape, _ t: Double, _ e: Double) {
-        let art = layout.art, green = Color(hex: "#0b6b45")
-        if step.id == "location" {
-            for j in 0..<43 {
-                let j = Double(j)
-                c.stroke(Path { p in
-                    p.addLines(stride(from: -40.0, through: 434, by: 3).map { k in
-                        let a = (k - 196) / 65
-                        return CGPoint(x: k, y: 185 + 3.5 * j + 36 * sin(a + j * 0.045 + t * 0.2) + 13 * cos(1.9 * a + j * 0.09))
-                    })
-                }, with: .color(Color(hex: "#086940").opacity(0.46)), lineWidth: 0.68)
-            }
-            c.stroke(Path { $0.move(to: CGPoint(x: o.x, y: o.y)); $0.addLine(to: CGPoint(x: o.x, y: 326)) }, with: .color(.now), lineWidth: 2.4)
-            c.disc(o.x, 326, 5, .color(.now))
-        } else if step.id == "suggestion" {
-            let drawn = exampleLoop.trimmedPath(from: 0, to: min(1, e * 1.17))
-            var line = c
-            for _ in 0..<29 { line.stroke(drawn, with: .color(green.opacity(0.26)), lineWidth: 0.96); line.translateBy(x: 0.29, y: -0.26) }
-        } else if let ribbon = step.ribbon, world.backdrop == nil {
-            let halo = o.r * art.orbHaloScale
-            c.fill(Path(CGRect(x: o.x - halo, y: o.y - halo, width: 2 * halo, height: 2 * halo)), with: .radialGradient(
-                Gradient(colors: [world.accent.opacity(art.haloOpacity), world.accent.opacity(0)]), center: CGPoint(x: o.x, y: o.y), startRadius: 0, endRadius: halo))
-            let moon = world.id == "night" ? GraphicsContext.Shading.radialGradient(Gradient(colors: [.white, Color(hex: "#cfefff"), .clear]), center: CGPoint(x: o.x, y: o.y), startRadius: 48, endRadius: 176) : .color(world.accent)
-            for j in 0..<art.strands {
-                let s = Double(j) / Double(art.strands)
-                var p = Path()
-                for (n, k) in stride(from: -40.0, through: 434, by: 3).enumerated() {
-                    let wave = sin(k / art.waveLength + t + s * 3.7) + 0.46 * sin(k / 35 - t - s * 3)
-                    let rest = step.id == "distance" ? 1 - exp(-pow((k - o.x) / 46, 2)) : 1
-                    var y = ribbon[0] + ribbon[1] * wave * rest
-                    if step.id == "health" {
-                        let z = k - (80 + (e * 300).truncatingRemainder(dividingBy: 345))
-                        y += 75 * exp(-pow(z / 18, 2)) * sin(z * 0.23)
-                    }
-                    n == 0 ? p.move(to: CGPoint(x: k, y: y)) : p.addLine(to: CGPoint(x: k, y: y))
-                }
-                c.opacity = 0.048 + 0.2 * pow(cos(s * 4.7), 6)
-                c.stroke(p, with: moon, lineWidth: art.stroke)
-            }
-            c.opacity = 1
-        }
-        if ["listen", "think", "answer", "question"].contains(step.id) {
-            let b = layout.controls.extra, w = b.waveform, p = step.id == "think" ? 0.75 : 0.29 + 0.14 * sin(t * 3)
-            let x = w[0] + w[2] * p, loud = step.id == "listen" && !example ? 0.25 + 0.75 * app.ear.level : 1
-            c.fill(Path(CGRect(x: x, y: w[1], width: b.caret, height: w[3])), with: .color(.now))
-            for k in stride(from: b.spacing, to: w[2] * (1 - p), by: b.spacing) {
-                let h = max(1, loud * w[3] * (0.35 + 0.58 * pow(sin(k * 0.22 + t * 8), 2)) * pow(1 - k / (w[2] * (1 - p)), 2))
-                c.fill(Path(CGRect(x: x + k, y: w[1] + (w[3] - h) / 2, width: b.stroke, height: h)), with: .color(.ink))
-            }
-        }
-        if step.id == "notifications" {
-            let p = min(1, e / layout.motion.permission.ringSeconds)
-            for k in 0..<3 { c.ring(261, 165, 33 + p * Double(35 + 18 * k), green.opacity(0.11 + 0.59 * (1 - p)), 1.25) }
-        }
-        if step.id == "think" { for j in 1...3 { c.ring(o.x, o.y, o.r + 12 * CGFloat(j) + sin(t + Double(j)) * 6, green.opacity(0.33), 1.3) } }
-    }
-}
-
-private let exampleLoop = Path { p in
-    p.move(to: CGPoint(x: 66, y: 211))
-    for (a, b, c) in [((24, 158), (92, 76), (147, 133)), ((205, 195), (256, 77), (320, 141)), ((382, 204), (327, 282), (266, 245)), ((173, 189), (198, 311), (115, 290)), ((83, 283), (66, 254), (66, 211))]
-        as [((Double, Double), (Double, Double), (Double, Double))] {
-        p.addCurve(to: CGPoint(x: c.0, y: c.1), control1: CGPoint(x: a.0, y: a.1), control2: CGPoint(x: b.0, y: b.1))
     }
 }
 

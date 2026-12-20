@@ -13,7 +13,7 @@ enum Material: Sendable {
 
 /// The orb at one moment. The caller owns the clock.
 struct OrbFace: View {
-    var material: Material, phase: Double, mesh = false
+    var material: Material, phase: Double
     var body: some View {
         GeometryReader { g in
             let s = g.size, r = s.width / 2
@@ -22,7 +22,6 @@ struct OrbFace: View {
                 // Everything in the shader repeats every turn, so the phase stays small and exact.
                 let p = phase.truncatingRemainder(dividingBy: 2 * .pi)
                 Cloud(input: .init(a: .init(a, 0), b: .init(b, 0), c: .init(c, 0), d: .init(d, 0), phase: Float(p))).clipShape(Circle())
-                    .overlay { if mesh { Image(decorative: dots, scale: 1).resizable().rotationEffect(.radians(0.07 * sin(phase))).clipShape(Circle()) } }
             case let .moon(light, accent, shadow):
                 Circle().fill(RadialGradient(colors: [light, accent], center: UnitPoint(x: 0.37, y: 0.27), startRadius: r * 0.12, endRadius: r))
                     .overlay { Ellipse().fill(shadow).frame(width: r * 1.72, height: r * 2.4).offset(x: -r).frame(width: 2 * r, height: 2 * r).clipShape(Circle()) }
@@ -72,7 +71,7 @@ struct Clock<Content: View>: View {
     var paused = false
     @ViewBuilder var content: (Date) -> Content
     var body: some View {
-        TimelineView(.animation(paused: paused || still || !shown || phase != .active)) { content($0.date) }
+        TimelineView(.animation(paused: paused || still || !shown || phase != .active)) { t in ZStack(alignment: .topLeading) { content(t.date) } }
             .onAppear { shown = true }.onDisappear { shown = false }
     }
 }
@@ -88,25 +87,3 @@ struct Stop: View {
         Clock { OrbFace(material: .leaf, phase: drift($0)) }.frame(width: size * 0.157 * k, height: size * 0.157 * k)
     }
 }
-
-/// A folded field of fine dots, drawn once. Its slopes press the dots into bright creases.
-private let dots: CGImage = {
-    let c = CGContext(data: nil, width: 1024, height: 1024, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-    c.translateBy(x: 512, y: 512); c.scaleBy(x: 512, y: -512)
-    for j in -42...42 {
-        for i in -39...39 {
-            let u = Double(i) / 32, v = Double(j) / 34, r = hypot(u, v)
-            if r > 1.12 { continue }
-            let a = atan2(v, u)
-            let fold = 0.084 * sin(5 * a + 0.33) + 0.033 * sin(9 * a - 0.28) + 0.041 * cos(3 * a)
-            let k = 0.99 - 0.126 * r * r + fold * r, ridge = exp(-pow((r - 0.94) / 0.13, 2))
-            let x = u * k + 0.05 * sin(6 * v + 1.5 * u) + 0.026 * cos(9 * u - 3 * v)
-            let y = v * k + 0.064 * cos(u * 5 + v * 2) + 0.04 * sin(7 * u - 1.6 * v) + ridge * (0.086 * sin(6 * u + v * 2.6) + 0.045 * cos(11 * u - v * 2))
-            let alpha = min(1, max(0, (0.34 + 0.5 * ridge + 0.13 * cos(u * 6 + v * 2)) * min(1, (1.12 - r) * 7))), s = 0.0038 + 0.0011 * ridge
-            c.setFillColor(red: 243 / 255, green: 1, blue: 253 / 255, alpha: alpha)
-            c.fillEllipse(in: CGRect(x: x - s, y: y - s, width: 2 * s, height: 2 * s))
-        }
-    }
-    return c.makeImage()!
-}()

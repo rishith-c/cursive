@@ -17,7 +17,8 @@ struct Layout: Decodable, Sendable {
     struct World: Decodable, Sendable { var name, paper, ink, muted, accent, shadow, light: String, available: Bool }
     struct Controls: Decodable, Sendable {
         struct Extra: Decodable, Sendable {
-            struct Timing: Decodable, Sendable { var listen, think, answer: Double }
+            /// Milliseconds.
+            struct Timing: Decodable, Sendable { var listen, think, answer: Int }
             var distanceFont, voiceFont, goalSize, goalItalicSize, heroSizeFactor, beadSize, beadGap, spacing, caret, stroke: CGFloat
             var textInput, voiceHint, answer1, answer2, waveform: [CGFloat], timing: Timing
         }
@@ -45,6 +46,8 @@ struct Layout: Decodable, Sendable {
     var controls: Controls, motion: Motion, art: Art, distance: Distance, type: Sizes
     var modes: [World], steps: [Step]
 
+    /// The approved pictures set headlines this much lower than layout.json says, in parts of the type size.
+    static let drop: CGFloat = 0.17
     static let page = CGSize(width: 393, height: 852)
     static let it: Layout = bundled("layout")
 }
@@ -209,6 +212,7 @@ private struct Opening: Shape {
     var open: Double, x: CGFloat, y: CGFloat
     var animatableData: Double { get { open } set { open = newValue } }
     func path(in r: CGRect) -> Path {
+        if open >= 1 { return Path(r.insetBy(dx: -2000, dy: -2000)) }
         let k = min(r.width / Layout.page.width, r.height / Layout.page.height)
         let c = CGPoint(x: r.midX + (x - Layout.page.width / 2) * k, y: r.midY + (y - Layout.page.height / 2) * k)
         let radius = hypot(max(c.x, r.width - c.x), max(c.y, r.height - c.y)) * open

@@ -19,7 +19,7 @@ struct PlanView: View {
                 Spacer()
                 if plan.route != nil || plan.map != nil { Button("Map") { if let u = plan.map { open(u) } else { map = true } }.foregroundStyle(Color.forest) }
             }
-            .text(18).lineLimit(1).buttonStyle(.plain).at(62, 55, 310, 44)
+            .text(18).lineLimit(1).buttonStyle(.plain).at(68, 55, 304, 44, .leading)
 
             headline
             if let heights = plan.heights {
@@ -33,7 +33,7 @@ struct PlanView: View {
                     if i < plan.facts.count - 1 { Spacer(minLength: 4) }
                 }
             }
-            .at(20, 463, 353, 70, .top)
+            .at(20, 457, 353, 70, .top)
             if !plan.others.isEmpty || !plan.otherLines.isEmpty { Pills(names: ["Details", "Other routes"], chosen: $tab).at(20, 548, 353, 44, .leading) }
             VStack(alignment: .leading, spacing: 9 * k) {
                 if tab == 0 { ForEach(plan.details.indices, id: \.self) { line(plan.details[$0]) } }
@@ -74,7 +74,7 @@ struct PlanView: View {
                     .frame(height: size * 0.895 * k)
                 }
             }
-            .accessibilityElement(children: .ignore).accessibilityLabel(plan.name).accessibilityAddTraits(.isHeader)
+            .accessibilityElement(children: .ignore).accessibilityLabel(plan.name.replacing("\n", with: " ")).accessibilityAddTraits(.isHeader)
             .at(15, 108, 363, 190)
         }
         /// Two lines: a name breaks at its last space.

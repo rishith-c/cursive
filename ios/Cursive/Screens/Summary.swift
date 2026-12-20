@@ -19,7 +19,7 @@ struct SummaryView: View {
                 Spacer()
                 Text(run.metres > 0 ? "\(units.distance(run.metres)) \(units.short)" : "No distance").foregroundStyle(Color.forest)
             }
-            .text(18).lineLimit(1).at(21, 56, 351, 44)
+            .text(18).lineLimit(1).at(21, 56, 351, 44, .leading)
             title
             HStack(alignment: .top) {
                 Fact(value: run.pace.map(units.pace), label: "Avg pace · /\(units.short)")
