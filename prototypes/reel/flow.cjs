@@ -49,12 +49,12 @@ async function render(){
       }
       if(view==='live'){
         const [a,b]=['miles','pace'].map(id=>boxes.find(row=>row[0]===id));
-        if(a[1]!==20||a[3]>186||b[1]<207||b[3]>374)errors.push('Metric alignment');
+        if(a[1]!==20||b[1]-a[3]<50||b[3]>374)errors.push('Metric alignment');
         const ink=await page.evaluate(async src=>{
           const img=new Image();img.src=src;await img.decode();
           const ctx=document.createElement('canvas').getContext('2d');
           ctx.canvas.width=1179;ctx.canvas.height=2556;ctx.drawImage(img,0,0);
-          return [[0,15],[18,170],[193,12],[207,168],[378,15]].map(([x,w])=>{
+          return [[0,15],[18,160],[179,37],[217,158],[378,15]].map(([x,w])=>{
             const d=ctx.getImageData(x*3,109*3,w*3,73*3).data;
             let n=0;for(let i=0;i<d.length;i+=4)if(d[i]<80)n++;return n;
           });
@@ -78,6 +78,40 @@ async function render(){
         await page.evaluate(()=>window.ready);
         await page.getByRole('button',{name:'Start run'}).waitFor({timeout:2500});
       }
+    }
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto('http://localhost/flow.html?manual#take');
+    await page.evaluate(()=>window.ready);
+    const previews=[];
+    for(const index of [26,110,180,287,385,484,502,553,779]){
+      const state=await page.evaluate(n=>{
+        window.seekTake(n);
+        const c=document.querySelector('#hills').getContext('2d');
+        const pixels=c.getImageData(0,545*3,1179,22*3).data;
+        for(let i=3;i<pixels.length;i+=4)if(pixels[i])throw Error('Terrain crosses into the metrics');
+        const dot=c.getImageData(558,1458,1,1).data;
+        if(dot[0]!==244||dot[1]!==68)throw Error('Contact moved');
+        return ['#miles','#pace','#word','#rideWord','#stop'].map(id=>{
+          const rect=document.querySelector(id).getBoundingClientRect();
+          return [Math.round(rect.left),Math.round(rect.right)];
+        });
+      },index);
+      console.log('Timeline',index,state);
+      if(process.argv.includes('--preview'))previews.push((await page.screenshot({type:'jpeg',quality:80,scale:'css'})).toString('base64'));
+      if(index>550)assert(state[1][1]<380&&state[1][0]-state[0][1]>=48);
+    }
+    if(previews.length){
+      const sheet=await page.evaluate(async frames=>{
+        const el=document.createElement('canvas');
+        el.width=789;el.height=1704;
+        const ctx=el.getContext('2d');
+        for(const [i,data] of frames.entries()){
+          const im=new Image();im.src='data:image/jpeg;base64,'+data;await im.decode();
+          ctx.drawImage(im,i%3*263,Math.floor(i/3)*568,262,567);
+        }
+        return el.toDataURL('image/jpeg',.86);
+      },previews);
+      console.log(sheet);
     }
     assert.deepEqual(errors,[]);
     console.log('Both views passed bounds, interaction and motion checks');

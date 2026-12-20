@@ -24,7 +24,7 @@ dt,.sub{font-size:16px;letter-spacing:-.016em;color:var(--grey);font-weight:440;
 dd{margin:0;font-size:41px;line-height:1;letter-spacing:-.044em;white-space:nowrap}
 .data,dd,time{font-variant-numeric:tabular-nums}
 .period{display:inline-block;width:.132em;height:.132em;border-radius:100%;background:currentColor;margin:0 .041em 0 .063em}
-#top{top:109px}
+#top{top:109px;grid-template-columns:151px 151px}
 #top>div{gap:3px}
 #top dd{font-size:80px;line-height:1.06}
 #top dt{margin-left:3px}
@@ -47,7 +47,6 @@ h1 canvas{position:relative;width:.157em;height:.157em;margin-left:.065em}
 #context>div{align-items:center}
 #context dd{font-size:36px}
 #context dt{font-size:15px}
-em{font:italic 400 19px/1 'STIX Two Text';color:#075837}
 #find{position:absolute;left:50%;transform:translateX(-50%);top:751px;font-size:23px;letter-spacing:-.035em;height:50px;color:#074b32;display:flex;align-items:center;gap:10px}
 </style>
 <main>
@@ -84,7 +83,7 @@ em{font:italic 400 19px/1 'STIX Two Text';color:#075837}
 <button aria-pressed="true">Run</button><button aria-pressed="false">Ride</button><button aria-pressed="false">Hike</button>
 </div>
 <dl id="context">
-<div><dt><em id="weather"></em></dt><dd id="temperature"></dd></div>
+<div><dt id="weather"></dt><dd id="temperature"></dd></div>
 <div><dt>Recovery</dt><dd id="recovery"></dd></div>
 <div><dt>This week · mi</dt><dd id="week"></dd></div>
 </dl>
@@ -92,5 +91,6 @@ em{font:italic 400 19px/1 'STIX Two Text';color:#075837}
 </section>
 </main>
 <script src="orb.js"></script>
+<script src="take.js"></script>
 <script src="flow.js"></script>
 </html>
