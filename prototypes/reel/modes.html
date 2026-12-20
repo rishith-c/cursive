@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cursive</title>
+<link rel="stylesheet" href="flow-fonts.css">
+<style>
+body{background:#171519;margin:0;display:grid;place-items:center;min-height:100dvh}
+main{position:relative;width:min(100vw,46.12676dvh,393px);aspect-ratio:393/852}
+canvas{display:block;width:100%;touch-action:none}
+button{position:absolute;border:0;background:transparent;cursor:pointer;border-radius:50%}
+button:focus-visible{outline:3px solid #418eed}
+#pause{right:5%;bottom:5%;width:18%;height:8.5%}
+#turn{width:64%;height:30%;left:18%;top:11%;touch-action:none}
+#go{bottom:5%;left:20%;width:60%;height:9%}
+</style>
+<main>
+<canvas width="1179" height="2556" role="img"></canvas>
+<button hidden id="turn" aria-label="Turn orb to change mode"></button>
+<button hidden id="go" aria-label="Start"></button>
+<button hidden id="pause" aria-label="Pause"></button>
+</main>
+<script src="orb.js"></script>
+<script type="module">import {boot} from './engine.js';window.ready=boot()</script>
+</html>
