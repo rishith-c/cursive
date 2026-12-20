@@ -18,6 +18,9 @@ Rishith likes the cover of an "ESG report": a pure white page, one real dried tu
 **The reel decides how things move. This cover decides how a screen looks when it is still.**
 
 - **The subject is real and macro.** One cut-out natural thing per place or activity, from a real photograph, razor sharp with rich colour and deep blacks: fern frond, wet leaf, moss, bark, wildflower, feather, stone. Green for Run, red-orange for Ride, violet for Hike.
+- **The plant is chosen (Rishith, 2026-12-19: "perfect"):** the backlit monstera leaf, https://images.unsplash.com/photo-1775149723915-94270cef3d66 . Every plant after it matches its light: lit from behind so the leaf glows, deep green with near-black veins, a thin warm edge where light comes through, pure white around it.
+- **Dreamy light.** Light slowly moves through the leaf as if the sun were shifting behind it, with a very soft bloom into the white at the edges only. The veins stay sharp. No glow outlines, no sparkles, no lens flare.
+- Every earlier look (concepts 1 to 6, the forest photo screens, the ribbon runner) is gone. Do not reuse any part of it.
 - **It is huge and cropped.** It covers about half the screen, runs off two or three edges, and may pass behind or in front of the type. White stays at least 40% of the screen.
 - **The orb is a window onto it.** Small, the orb shows a moving close-up of that same petal or leaf. Where the reel floods the screen with colour, the orb opens and the real thing grows past the edges onto white.
 - **No rectangles of photo, no fades over photos, no landscapes with text on top.** Cut-outs only.
