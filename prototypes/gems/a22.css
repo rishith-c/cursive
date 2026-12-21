@@ -1,0 +1,29 @@
+body.board main{grid-template-columns:repeat(2,393px)}
+.relief{height:328px;border-radius:0;mask-image:linear-gradient(black 78%,transparent)}
+.return22{position:absolute;left:24px;top:56px;background:#ffffffb0;backdrop-filter:blur(20px);border-radius:50%}
+.details22{margin:0 24px;position:relative}
+.details22 p{margin-top:4px}
+.open22{position:absolute;right:0;top:0;font-weight:550;gap:4px}
+.visitList{margin:16px 0 20px}
+.outing{height:68px;width:100%;text-align:left;gap:12px;position:relative}
+.outing+.outing,.times22>*+*{border-top:1px solid var(--line)}
+.outing img{width:48px;height:48px;object-fit:cover;border-radius:14px}
+.outing small{margin-top:2px;color:#45484b;font:400 15px/20px Inter}
+.outing span:last-child{text-align:right;margin-left:auto;font-weight:580}
+.outing[aria-pressed=true] b,.outing[aria-pressed=true] span:last-child{font-weight:720}
+.difference b{display:block;margin-bottom:8px}
+.difference div{display:grid;grid-template-columns:91px 1fr 92px;align-items:center;gap:8px;height:30px;font-size:15px}
+.difference span:last-child{text-align:right}
+.difference i{height:6px;background:var(--ink);border-radius:4px}
+.difference p{margin-top:12px}
+.elevation{height:60px;margin-top:24px;border-radius:0;background:linear-gradient(90deg,transparent var(--from),#142b480a var(--from) var(--to),transparent var(--to))}
+.read22{font-size:15px;font-weight:550}
+.times22{margin-top:20px}
+.times22>*{display:grid;grid-template-columns:103px 72px 86px 84px;align-items:center;text-align:right;width:100%;height:64px;gap:0}
+.times22>:first-child{font-size:15px;color:#50545b;height:40px}
+.times22>*>:first-child{text-align:left}
+.times22 button b{font-weight:inherit}
+.times22>:last-child{margin-top:12px;border-color:var(--ink);font-weight:450}
+.times22 button{position:relative}
+.times22 button[aria-pressed=true]{font-weight:620}
+.outing[aria-pressed=true]:before,.times22 button[aria-pressed=true]:before{content:"";position:absolute;left:-12px;width:3px;height:24px;background:var(--ink);border-radius:2px}
