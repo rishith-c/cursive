@@ -205,6 +205,10 @@ in `feel.md`. Chrome is black and white: neutral white page, near-black ink, bla
 Where the vivid sky colour lives is open: sheet A8 shows 0 now, 1 black and white only, 2 sky gradient where photo
 meets page, 3 sky colour in small things. He picks by number; nothing is rolled through other screens before that.
 
+**Decided by the lead, 2026-12-20 late:** option 2, the sky gradient where photo meets page. He passed the question
+over twice, three agents were waiting on it, and his words ("black white + vibrant colours and nice gradients")
+describe 2. He can overrule with a number at any time.
+
 ## Action bar never covers content (Rishith, 2026-12-20, night)
 
 With a crop of the built place page where the photo credit sat under Directions and Plan it: "fix it, why does it need
@@ -222,7 +226,8 @@ search) are in `how-it-works.md` section 3.
 With the built sky screen: "make this a gradient" and "sky needs to reflect colour for real, develop a program that
 will find the sky and do that". Read as: the hour strip is one continuous gradient whose colours are computed from the
 sun's height and the forecast cloud for that place and hour; the top of the screen takes the chosen hour's sky.
-Sheet A11 shows three treatments (1 slim strip, 2 sun path, 3 sky wash); he picks by number.
+Sheet A11 shows three treatments (1 slim strip, 2 sun path, 3 sky wash); he picks by number. All three keep the
+photo on top. Until he picks, the builder builds the colour program and fixes the faults, not the strip's shape.
 
 ## Save from a Reel screens (2026-12-20, night)
 

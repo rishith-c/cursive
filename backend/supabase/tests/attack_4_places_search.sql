@@ -38,8 +38,8 @@ begin
   r := r || E'\n08 kinds waterfall and view: '||coalesce(t,'nothing')||' (want Vexlor Falls, Vexlor Point)';
   select (array_agg(name order by score desc))[1] into t from public.search_places('vexlor', 0, -140, 20, null, false);
   r := r || E'\n09 "vexlor": top = '||coalesce(t,'nothing')||' (want Vexlor High Peak)';
-  select (array_agg(name order by score desc))[1] into t from public.search_places('vexlor', 0, -140, 20, null, true);
-  r := r || E'\n10 "vexlor", hidden first: top = '||coalesce(t,'nothing')||' (want Vexlor Hot Spring)';
+  select (array_agg(name||', known '||known::text order by score desc))[1] into t from public.search_places('vexlor', 0, -140, 20, null, true);
+  r := r || E'\n10 "vexlor", hidden first: top = '||coalesce(t,'nothing')||' (want a place with known false)';
   select count(*) into n from public.search_places(null, 0, -140, 20, null, false, true);
   r := r || E'\n11 photo only: '||n||' (want 3)';
   select count(*) into n from public.search_places('%', 0, -140); r := r || E'\n12 only a wildcard, with a position, falls back to nearby: '||n||' (want 8)';
@@ -52,6 +52,9 @@ begin
   select count(*) into n from public.get_places((select array_agg('t:1'::text) from generate_series(1,60)) || array['t:6']); r := r || E'\n18 get_places ignores ids past 50: '||n||' (want 1)';
   begin perform * from public.search_places(null, 137.92, -140); r := r || E'\n19 impossible position: ALLOWED (want refused)';
   exception when others then r := r || E'\n19 impossible position: refused (want refused)'; end;
+  select count(*) into n from public.search_places('mount', 0, -140, 20); r := r || E'\n21 a common word alone stays inside the radius: '||n||' (want 1)';
+  select (array_agg(name order by score desc))[1] into t from public.search_places('mt quillabirx');
+  r := r || E'\n22 "mt" is read as mount, no position: top = '||coalesce(t,'nothing')||' (want Mount Quillabrix)';
   begin loop k := k + 1; exit when k > 70; perform * from public.search_places('vexlor'); end loop; r := r || E'\n20 70 more calls in a minute: ALLOWED (want stopped)';
   exception when others then r := r || E'\n20 flood stopped by "'||sqlerrm||'" before 70 more calls: '||(k < 70)::text||' (want slow down, true)'; end;
   execute 'reset role';

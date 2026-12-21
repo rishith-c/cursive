@@ -5,7 +5,7 @@ safe: rows are updated in place.
 
 Usage: python3 build_sql.py OUT   ->  OUT/sql/NN_US-XX[_k].sql and OUT/manifest.json
 """
-import glob, json, os, re, sys, urllib.parse
+import glob, json, math, os, re, sys, urllib.parse
 from enrich_photos import commons_name, load
 
 LIMIT = 3 * 1024 * 1024
@@ -20,6 +20,22 @@ def lit(v):
     if isinstance(v, (int, float)): return repr(v)
     return "'" + str(v).replace("'", "''") + "'"
 
+def base(name):
+    return re.sub(r"\s*\(.*?\)\s*", " ", name).strip().lower()
+
+def drop_duplicates(rows, wd, ph):
+    """The map often holds one place twice (a node and an outline, or a sub-area in brackets). Of places of the same
+    kind with the same name less than 1 km apart, keep one: with a photo first, then with a Wikidata entry."""
+    def rank(r):
+        t = r["tags"]; f = wd.get(t.get("wikidata", ""), {}).get("file")
+        return (0 if (f and ph.get(f)) else 1, 0 if "wikidata" in t else 1, len(r["name"]), r["id"])
+    kept, groups = [], {}
+    for r in sorted(rows, key=rank):
+        g = groups.setdefault((r["kind"], base(r["name"])), [])
+        near = any(math.hypot((r["lat"] - k["lat"]) * 111.0, (r["lon"] - k["lon"]) * 111.0 * math.cos(math.radians(r["lat"]))) < 1.0 for k in g)
+        if not near: g.append(r); kept.append(r)
+    return kept
+
 def main():
     out = sys.argv[1]
     wd, ph = load(os.path.join(out, "wikidata.json")), load(os.path.join(out, "photos.json"))
@@ -28,8 +44,10 @@ def main():
     seen, manifest, n_file = set(), {"regions": {}, "kinds": {}, "with_photo": 0, "known": 0, "total": 0, "files": []}, 0
     for path in sorted(glob.glob(os.path.join(out, "raw", "*.jsonl"))):
         region = os.path.basename(path)[:-6]; vals = []
-        for l in open(path):
-            r = json.loads(l)
+        raw = [json.loads(l) for l in open(path)]
+        rows = drop_duplicates(raw, wd, ph)
+        manifest["duplicates_dropped"] = manifest.get("duplicates_dropped", 0) + len(raw) - len(rows)
+        for r in rows:
             if r["id"] in seen: continue
             seen.add(r["id"]); t = r["tags"]
             w = wd.get(t.get("wikidata", ""), {})
@@ -50,14 +68,14 @@ def main():
         for k, c in enumerate(chunks):
             n_file += 1
             name = f"{n_file:03d}_{region}" + (f"_{k + 1}" if len(chunks) > 1 else "") + ".sql"
-            body = ""
+            body = f"delete from public.places where region = {lit(region)};\n" if k == 0 else ""
             for i in range(0, len(c), 500):
                 body += f"insert into public.places {COLS} values\n" + ",\n".join(c[i:i + 500]) + UPSERT
             if k == len(chunks) - 1: body += f"select private.score_places({lit(region)});\n"
             open(os.path.join(out, "sql", name), "w").write(body); manifest["files"].append(name)
     for old in glob.glob(os.path.join(out, "sql", "*.old")): os.remove(old)
     json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"), indent=1)
-    print(json.dumps({k: manifest[k] for k in ("total", "with_photo", "known", "kinds")}), len(manifest["files"]), "files")
+    print(json.dumps({k: manifest[k] for k in ("total", "duplicates_dropped", "with_photo", "known", "kinds")}), len(manifest["files"]), "files")
 
 if __name__ == "__main__":
     main()

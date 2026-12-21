@@ -63,7 +63,7 @@ every name, distance, time and height comes from a tool afterwards.
 ### 3.2 Where places come from
 | Source | Holds | State |
 |---|---|---|
-| **Places database** (Supabase) | Named peaks, volcanoes, viewpoints, waterfalls, hot springs, geysers, arches, caves, beaches and lighthouses from OpenStreetMap, with a licence-checked photo where one exists. Counts: on 2026-12-20, 37,286 places in nine western states (AZ, CA, ID, MT, NV, OR, UT, WA, WY): 30,078 peaks, 2,580 viewpoints, 1,451 waterfalls, 1,044 beaches, 552 geysers, 475 volcanoes, 346 caves, 334 hot springs, 307 arches, 119 lighthouses. 1,270 have a photo we may show; 690 are marked known. California alone: 8,908 | **live**; the other 41 states are being pulled |
+| **Places database** (Supabase) | Named peaks, volcanoes, viewpoints, waterfalls, hot springs, geysers, arches, caves, beaches and lighthouses from OpenStreetMap, with a licence-checked photo where one exists. Counts: on 2026-12-20, 51,095 places in 14 states (AK, AZ, CA, CO, HI, ID, MT, NM, NV, OR, TX, UT, WA, WY), after 412 duplicates were dropped: 42,216 peaks, 3,356 viewpoints, 1,707 waterfalls, 1,413 beaches, 653 volcanoes, 533 geysers, 417 caves, 333 hot springs, 309 arches, 158 lighthouses. Only 1,264 (2.5%) have a photo we may show; 689 are marked known. California alone: 8,834 | **live**; the other 36 states are being pulled |
 | Apple Maps (MapKit) | Named places, cafés, parking, drive and walk times | built |
 | Curated photos | Hero photos chosen by eye, with credit | built |
 | Your saves and trips | What you kept or did | built on the phone |
@@ -102,15 +102,24 @@ it; closures, seasons and trail conditions are not in the data. The place page m
 The app must show two credits: "© OpenStreetMap contributors" and, on each photo, its author and licence.
 Today the app still asks OpenStreetMap's public server live (`OSM.swift`); `search_places` replaces that.
 
+Known weak spots, seen in real results on 2026-12-20:
+- The map's tags are sometimes wrong: near San Francisco a hotel bar and a rooftop lounge are tagged as viewpoints,
+  and a park fountain as a waterfall. Nothing filters these yet; a "has a height, a photo or a Wikidata entry" bar
+  for city viewpoints is the likely fix.
+- "Hidden" only means "few Wikipedia language editions", so a small city hill counts as hidden.
+- Ten stored photos were opened: all ten load and show the place; two are poor pictures (one through a plane
+  window, one a far ridge with antennas). Photo quality is not judged by the loader.
+
 ### 3.3 Ranking
 Stage 1, on the server, in `search_places(q, near_lat, near_lon, radius_km, kinds, hidden_first, photo_only, lim)`
 (live, tested):
-1. Words: exact name, then start of name, then inside the name, then close spelling ("tamalpias" finds Mount
-   Tamalpais).
+1. Words: close spellings are found with the trigram index, then each typed word is matched to its best word in
+   the name by edit distance (same word 1, start of a word 0.95). "mt" reads as "mount"; common words (mount,
+   peak, point...) do not decide the match when other words remain.
 2. Distance: inside the asked radius (1 to 500 km) when there are no words; a nearer match ranks higher when
    there are.
-3. Score: with words, 55% name match, 25% quality, 20% nearness. Without words, 65% quality, 35% nearness.
-   "Hidden first" lifts places that are not known.
+3. Score: with words, 70% name match, 15% quality, 15% nearness. Without words, 65% quality, 35% nearness.
+   "Hidden first" lifts places that are not known and lowers known ones.
 4. At most 30 rows a call and 60 calls a minute for one person. `get_places(ids)` returns up to 50 places by id
    for Saved and plans.
 
@@ -133,17 +142,22 @@ invite link. Partial handles and wildcards return nothing (tested, section 11).
 
 ### 3.6 Not stored
 Recent searches and suggestions stay on the phone. A place search sends its words and your position to
-`search_places` for that one call. The function uses them and keeps neither: the only thing written is the time
+`search_places` for that one call, in the body of a POST, never in a web address. The function uses them and keeps neither: the only thing written is the time
 of the call, for the 60-a-minute limit, and that is deleted after an hour. The on-device model still reads the
 sentence on the phone; only the place words go out.
 
 ### 3.7 Tests for search
 - 30 fixed sentences with the kind of place each must return first.
 - 10 misspelled names that must still find the place.
-- Stage 1 answers in under 300 ms on the server. Measured once on the real data, inside the database: "near me"
-  2 to 55 ms, a name 17 to 146 ms, a misspelled name 330 ms on the first call. Not yet measured from a phone.
-- Attack test 4 (`backend/supabase/tests/attack_4_places_search.sql`, 20 checks): no account, no direct table
-  access, caps on radius, rows and calls, wildcard and bad input. All pass.
+- Twenty misspelled or shortened names were tried from San Francisco on the real data (2026-12-20). Nineteen put
+  the right place first ("mount shatsa", "yosemtie falls", "mt ranier", "half doem", "pikes peek"...); "old
+  faithfull" puts California's Old Faithful geyser first and Yellowstone's second.
+- Stage 1 answers in under 300 ms on the server. Measured once, inside the database, 51,095 places: a name or a
+  misspelling 3 to 231 ms, the bare word "falls" 284 ms. A common word alone with no position ("mount") scans
+  every name and took 1.5 s before it was limited to the radius; with no position it is still slow. Not yet
+  measured from a phone or under load.
+- Attack test 4 (`backend/supabase/tests/attack_4_places_search.sql`, 22 checks): no account, no direct table
+  access, caps on radius, rows and calls, wildcard and bad input, misspelling, common word alone. All pass.
 - With the network off, Saved and the last results still open.
 - A wish with no match says so plainly and offers the nearest fit; it never invents a place.
 
@@ -356,8 +370,10 @@ The normal paths were tested in the same runs and still work: accept a real requ
 read chat, save your own trip, earn a patch for it, save a Reel link, upload your own avatar, report a message,
 make a first plan, make a second one as Pro, delete your own account.
 
-Supabase's own checker shows only intended warnings: the four functions above are meant to be called by
-signed-in people.
+Supabase's own checker shows only intended warnings (checked 2026-12-20 after the places migration): six functions
+that signed-in people are meant to call (`delete_account`, `find_profile`, `join_plan`, `rotate_invite`,
+`search_places`, `get_places`) and one notice that `places` has row security on with no policy, which is the
+point: nobody reads that table directly.
 
 ### 11.3 Standing rules for every change
 1. A new table gets row-level security and its rules in the same migration, and a line in the attack test.
@@ -395,7 +411,7 @@ This is a list of what was **not** tested. Nothing here says the app has no hole
 |---|---|---|
 | 1 | Finish the white-base screens and the button and colour pick | Astra, app builder |
 | 2 | Database: `saves`, `blocks`, `reports`, Pro, `delete_account`, storage buckets: **done, live**. Migrations and the attack test saved under `backend/supabase/` | lead |
-| 3 | Places database and `search_places`: **done, live**. In the app: call it in place of `OSM.swift`, cache results and saved places for offline, show both credits | lead (done), app builder |
+| 3 | Places database and `search_places`: **done, live**. In the app, after sign-in exists (row 4, since search needs an account): call it in place of `OSM.swift`, cache results and saved places for offline, show both credits | lead (done), app builder |
 | 4 | Connect the app: sign in, profile, friends, plans, chat, votes, list, Realtime | app builder |
 | 5 | Share extension: save from a Reel, then the one run on a real iPhone | app builder, Rishith's phone |
 | 6 | Block, report, delete account in the app | app builder |

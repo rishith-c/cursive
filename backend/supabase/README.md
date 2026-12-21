@@ -16,6 +16,8 @@ stored for that version (`supabase_migrations.schema_migrations`), named `<versi
 | `20261221051119_find_profile_case_and_cleanup_job.sql` | Handle search ignores case; a job every 10 minutes deletes stale live locations and old invite-link tries |
 | `20261221051723_saves_blocks_reports_pro_storage.sql` | Saved places, block and report, Pro held by the server, the free plan limit, account deletion, private file storage |
 | `20261221052609_block_leaves_plans_private_home_area.sql` | A block removes the guest from the other person's plan; home area moves to `profile_private` |
+| `20261221053924_places_database.sql` | The places table (no direct access), its scoring, `search_places`, `get_places`, the call limit |
+| `20261221060311_search_places_ranking.sql` | Search fixes from real misspellings: edit-distance word match, name match weighs 70%, common words, "mt" as mount |
 
 `tests/` holds the attack tests. Each one makes three test accounts, has one of them try to break in, and
 reports what happened.
