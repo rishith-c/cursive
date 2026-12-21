@@ -1,7 +1,7 @@
--- Attack test 4: the places database can only be reached through search_places() and get_places(), by a signed-in
--- person, inside the caps. Test places sit in the mid-Pacific with invented names, so real data cannot change the
+-- Attack test 4: the places database can only be reached through search_places() and get_places(), with or
+-- without an account, inside the caps. Test places sit in the mid-Pacific with invented names, so real data cannot change the
 -- answers. Run after every migration. Nothing persists: the script ends by raising RESULTS, which rolls everything
--- back. Every line must match its "(want ...)". Line 02 is for reading only. 26 lines, 25 checks.
+-- back. Every line must match its "(want ...)". Line 02 is for reading only. 30 lines, 29 checks.
 do $$
 declare a uuid := gen_random_uuid(); n int; r text := ''; t text; k int := 0;
 begin
@@ -26,8 +26,18 @@ begin
   select (quality < 0.40)::text into t from public.places where id = 't:10';
   r := r || E'\n23 a low bump with no peaks around scores under 0.40: '||t||' (want true)';
   begin perform set_config('request.jwt.claims', '{"role":"anon"}', true); execute 'set local role anon';
-    perform * from public.search_places('vexlor'); r := r || E'\n03 search with no account: ALLOWED (want blocked)';
-  exception when others then r := r || E'\n03 search with no account: blocked (want blocked)'; end;
+    select count(*) into n from public.search_places(null, 0, -140, 20); r := r || E'\n03 search with no account: '||n||' places (want 8)';
+  exception when others then r := r || E'\n03 search with no account: '||sqlerrm||' (want 8)'; end;
+  execute 'set local role anon';
+  select count(*) into n from public.get_places(array['t:1','t:6']); r := r || E'\n27 get_places with no account: '||n||' (want 2)';
+  begin select count(*) into n from public.places; r := r || E'\n28 no account reads the table directly: '||n||' rows (want blocked)';
+  exception when others then r := r || E'\n28 no account reads the table directly: blocked (want blocked)'; end;
+  begin select count(*) into n from public.profiles; r := r || E'\n29 no account reads people: '||n||' rows (want blocked)';
+  exception when others then r := r || E'\n29 no account reads people: blocked (want blocked)'; end;
+  begin perform set_config('request.headers', '{"cf-connecting-ip":"203.0.113.9"}', true);
+    loop k := k + 1; exit when k > 310; perform * from public.search_places(null, 0, -140, 1); end loop; r := r || E'\n30 310 calls a minute from one address: ALLOWED (want stopped)';
+  exception when others then r := r || E'\n30 flood from one address stopped by "'||sqlerrm||'" at call '||k||' (want slow down, 301)'; end;
+  k := 0; perform set_config('request.headers', '', true);
   execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated')::text, true);
   execute 'set local role authenticated';
