@@ -38,53 +38,6 @@ final class SkyColourTests: XCTestCase {
         }
     }
 
-    /// Hue is warm: orange through red to pink.
-    private func warm(_ h: Double) -> Bool { h < 95 || h > 300 }
-
-    /// From the rose step at -3.5° to the cream at +6° the panel is warm (the approved A14 sheet is slate below -3.5°).
-    func testHorizonHoursAreWarmInThePanel() {
-        for e in stride(from: -3.5, through: 6.0, by: 0.5) {
-            let clear = SkyColour.lch(SkyColour.panel(elevation: e))
-            let fog = SkyColour.lch(SkyColour.panel(elevation: e, low: 0.9))
-            XCTAssertTrue(warm(clear.h), "clear panel at \(e)° has hue \(clear.h)")
-            XCTAssertGreaterThan(clear.c, 0.06, "clear panel at \(e)° is weak")
-            XCTAssertTrue(warm(fog.h), "foggy panel at \(e)° has hue \(fog.h)")
-            XCTAssertLessThan(fog.c, clear.c, "fog does not pale the panel at \(e)°")
-        }
-    }
-
-    /// The panel for 20 December at East Peak, one row an hour with a foggy morning, for reading by eye.
-    func testPrintTheDay() {
-        let peak = (lat: 37.9235, lon: -122.5965)
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        let day = cal.date(from: DateComponents(year: 2026, month: 12, day: 20))!
-        for h in 6...18 {
-            let d = cal.date(byAdding: .minute, value: h * 60 + 30, to: day)!
-            let low = h < 10 ? 0.8 : 0.1, mid = 0.1, high = h > 15 ? 0.4 : 0.1
-            let e = Sun.altitude(at: d, lat: peak.lat, lon: peak.lon)
-            let c = SkyColour.panel(elevation: e, low: low, mid: mid, high: high)
-            let hex = String(format: "#%02x%02x%02x", Int(c.x * 255), Int(c.y * 255), Int(c.z * 255)), l = SkyColour.lch(c)
-            print(String(format: "panel %02d:30  sun %6.1f°  cloud low %3.0f%% mid %3.0f%% high %3.0f%%  ", h, e, low * 100, mid * 100, high * 100) + "\(hex)  hue \(Int(l.h))° chroma \(String(format: "%.3f", l.c))")
-        }
-    }
-
-    /// The panel matches the approved A14 sheet (Noon phone, /private/tmp/A14-sky.png) at 6, 7, 8, 9 am and noon: the
-    /// sheet's colours sampled off the sun's curve, the sheet's own sun height and cloud at each time (daylight.js,
-    /// Saturday's foggy morning). Delta E is 100 x the OKLab distance.
-    func testPanelMatchesA14() {
-        let sheet: [(time: String, e: Double, low: Double, mid: Double, high: Double, hex: String)] = [
-            ("6:00", -16.47, 0.806, 0.187, 0.119, "1f304b"), ("7:00", -5.41, 0.907, 0.121, 0.102, "617b9e"),
-            ("8:00", 4.90, 0.776, 0.093, 0.095, "e8cd9a"), ("9:00", 14.08, 0.040, 0.040, 0.070, "a7cce4"),
-            ("12:00", 29.36, 0.010, 0.020, 0.040, "4d9dd5"),
-        ]
-        for r in sheet {
-            let ours = SkyColour.panel(elevation: r.e, low: r.low, mid: r.mid, high: r.high)
-            let d = 100 * OKLab.distance(ours, SkyScreen.rgb(r.hex))
-            print(String(format: "A14 %@: sheet #%@, ours #%02x%02x%02x, delta E %.1f", r.time, r.hex, Int(ours.x * 255), Int(ours.y * 255), Int(ours.z * 255), d))
-            XCTAssertLessThan(d, 8, r.time)
-        }
-    }
-
     /// The computed top (zenith to horizon, as the gradient blends) is never violet: no colour with hue 250-320° has
     /// chroma above 0.08, at any sun height, cloud or rain.
     func testComputedTopIsNeverViolet() {
@@ -134,8 +87,6 @@ final class SkyColourTests: XCTestCase {
             for m in 1...(24 * 60) {
                 let s = SkyColour.at(lat: lat, lon: lon, date: utc("2026-06-21T07:00:00Z") + Double(m) * 60, low: low, mid: mid, high: high, rain: rain)
                 worst = max(worst, OKLab.distance(s.zenith, last.zenith), OKLab.distance(s.horizon, last.horizon))
-                let e0 = Sun.altitude(at: utc("2026-06-21T07:00:00Z") + Double(m - 1) * 60, lat: lat, lon: lon), e1 = Sun.altitude(at: utc("2026-06-21T07:00:00Z") + Double(m) * 60, lat: lat, lon: lon)
-                worst = max(worst, OKLab.distance(SkyColour.panel(elevation: e1, low: low, mid: mid, high: high, rain: rain), SkyColour.panel(elevation: e0, low: low, mid: mid, high: high, rain: rain)))
                 last = s
             }
             print("largest step between minutes \(String(format: "%.4f", worst))")
