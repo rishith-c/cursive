@@ -1,0 +1,68 @@
+/* A12 uses the original option 2 recipe in buttons.css. The baseline columns
+   keep their old styles and both tickets have the approved A10 invitation. */
+.board .path12{gap:16px}
+.path12 figure{grid-template-rows:36px 852px;margin:0}
+.board .path12 .option-0:not(:first-child){margin-left:24px}
+.path12 .option-0 figcaption{font-weight:550;color:#49505a}
+body:not(.board) .path12 figure{display:block}
+.path12 .option-2 .a7.a6 :is(nav button,.news,.stack,.destination span,.weather,.flight span){color:var(--ink)}
+.path12 .option-2 .a7.a6 .symbol:not(form button){background:#ffffffad}
+.path12 .option-2 .a7.a6 .diffuse:after{background:rgb(252 252 250 / .66)}
+.path12 .option-2 .a7.a6 nav{box-shadow:0 2px 16px #0b0c0e14}
+.path12 .option-2 .a7.a6 .paper{border-color:#0b0c0e38}
+.path12 .option-2 .stub{border-color:#0b0c0e66}
+
+/* Five horizontal samples across the final 48 pt of the cropped photo.
+   path12.cjs checks these against the source JPEGs, before the legibility
+   tint. Interpolate laterally so the light stays on the side it came from. */
+.path12 .option-2 .discover{--edge-tones:#7590af,#5c83a8,#8c9aaf,#b1abb2,#b7afb6}
+.path12 .option-2 .place{--edge-tones:#bbb6b8,#bfbabc,#bbb6b9,#b9b5b8,#b0adb0}
+.path12 .option-2 .ticket{--edge-tones:#d6a34d,#d69655,#726564,#4f586c,#525e76}
+.path12 [data-edge="2"] .a6.full .pane:after{
+ background:
+  linear-gradient(rgb(252 252 250 / .08),rgb(252 252 250 / .32) 72px,rgb(252 252 250 / .74) 160px,var(--paper) 260px),
+  linear-gradient(to right,var(--edge-tones));
+ mask-image:linear-gradient(transparent,black 68px);
+ filter:saturate(1.38);
+}
+.path12 [data-edge="2"] .ticket.a6.full .pane:after{
+ mask-image:linear-gradient(transparent,black 48px);
+}
+/* Protect the location and system text on the two high-detail photo tops. */
+.path12 .option-2 :is(.discover,.ticket).a7.a6 .hero:after{
+ background:linear-gradient(rgb(252 252 250 / .38) 0, rgb(252 252 250 / .30) 80px,transparent 140px)
+}
+/* The floating controls have no backing panel. End scrolling content above
+   their hit regions. Trim noninteractive row padding, never the hit regions. */
+.path12 .option-2 .a7 .feed{bottom:109px;padding-bottom:12px}
+.path12 .option-2 .a7 section{bottom:148px}
+.path12 .option-2 .a7.place section{top:460px}
+.path12 .option-2 .credits,.path12 .option-2 .weather{height:20px}
+.path12 .option-2 .flight{height:144px}
+.path12 .option-2 .paper{mask-position:left 0 top -12px,right 0 top -12px;mask-size:51% calc(100% + 12px)}
+/* A13. Option 1 inherits A8. Option 2 is the photo-only A12. For 3,
+   change the opening photo and blend its edge through the sunrise palette. */
+.board .path13{display:grid;grid-template-columns:repeat(3,393px);gap:24px}
+.path12 [data-edge="3"] .discover{--crop:540px;--shift:-91px;--focus:28%;--edge-tones:#e48646,#f0a05a,#f7c38d,#f7cea3,#f1a863}
+.path12 [data-edge="3"] .place{--crop:654px;--shift:0px;--focus:0%;--edge-tones:#fbc24c,#fdce63,#fdc95c,#fdc254,#fdbf50}
+.path12 [data-edge="3"] .ticket{--crop:360px;--shift:-124px;--focus:50%;--edge-tones:#aa503e,#af5a41,#b3684c,#bb6744,#b7583b}
+.path12 [data-edge="3"] .a7.a6.full .hero img{
+ height:var(--crop);top:var(--shift);object-position:var(--focus) center;filter:none
+}
+.path12 [data-edge="3"] .a7.a6.full .hero:after{background:transparent}
+.path12 [data-edge="3"] .a7.a6.full .pane:after{
+ background:
+   linear-gradient(transparent,var(--lift,rgb(252 252 250 / .12)) 48px,rgb(252 252 250 / .35) 100px,rgb(252 252 250 / .78) 164px,rgb(252 252 250 / .96) 216px,var(--paper) 260px),
+   radial-gradient(ellipse 105% 108px at 82% 92px,var(--coral),transparent 92%),
+   linear-gradient(transparent,var(--horizon) 92px,var(--rose) 210px),
+   linear-gradient(to right,var(--edge-tones));
+ mask-image:linear-gradient(transparent,#0003 12px,#000c 40px,black 64px)
+}
+.path12 [data-edge="3"] .ticket.a7.a6.full .pane:after{
+ --lift:rgb(252 252 250 / .27);
+ mask-image:linear-gradient(transparent,#0006 12px,#000e 32px,black 48px)
+}
+@media(prefers-reduced-transparency:reduce){
+ .path12 .option-2 article.a7.a6.full .hero .pane:after{background:var(--paper);filter:none;mask-image:none}
+ .path12 .option-2 .a7.a6 nav,.path12 .option-2 .a7.a6 .symbol:not(form button){background:var(--paper)}
+}

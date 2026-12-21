@@ -29,11 +29,47 @@ function mountA7(p,id){
  p.querySelectorAll('.land canvas').forEach(c=>drawTerrain(c))
  if(gestures[id])gestures[id](p)
  installGlass(p,edges[id])
+ if(!board&&['path12','path13'].includes(params.get('set'))){
+   const changed=['discover','place','ticket'].includes(id)
+   main.className=changed?'buttons path12':''
+   if(changed){
+     const sample=document.createElement('figure')
+     applyEdge(sample,p,params.get('set')==='path13'?Number(params.get('look')||3):2)
+     main.append(sample)
+     sample.append(p)
+   }
+ }
+}
+const edgeNames=['White base','Moment','Photo','Photo + moment']
+function applyEdge(sample,phone,look){
+ sample.className=look?'option-2':'option-0'
+ sample.dataset.edge=look
+ if(look!==3)return
+ const [photo,credit]=phone.matches('.place')?['gold','Taisia Karaseva']:
+   phone.matches('.ticket')?['sun','Ronan Furuta']:['fog','Cedric Letsch']
+ el(phone,'.hero img').src='photos/'+photo+'.jpg'
+ if(phone.matches('.place'))el(phone,'.credits').lastChild.textContent='Photo by '+credit
+}
+function edgeSheet(set){
+ const compare=set==='path13'
+ main.className='buttons path12'+(compare?' path13':'')
+ for(const [id,title] of [['discover','Discover'],['place','Place'],['ticket','Plan']]){
+   for(const look of compare?[1,2,3]:[0,2]){
+     const sample=document.createElement('figure'),label=document.createElement('figcaption')
+     label.textContent=compare?look+'  '+edgeNames[look]+'  ·  '+title:title+'  ·  '+(look?'Sky gradient':'White base')
+     mount(id,null)
+     const phone=main.lastElementChild
+     applyEdge(sample,phone,look)
+     sample.append(label,phone)
+     main.append(sample)
+   }
+ }
 }
 function startA7(){
  Object.assign(screens,views)
  if(params.get("set")==="daylight")return daylight.review()
  if(!board)return show(location.hash.slice(1))
+ if(['path12','path13'].includes(params.get('set')))return edgeSheet(params.get('set'))
  if(['reel','qr'].includes(params.get('set')))return reviewSheets(params.get('set'))
  if(params.get('set')==='buttons'){
    main.className='buttons'

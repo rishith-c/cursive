@@ -1,5 +1,15 @@
 # Cursive · hidden gems
 
+**A13 edge colour** · [Nine-phone sheet](../../.concepts/gems/A13-edges.png) · [Live comparison](a7.html?sheet&set=path13) · [A12 reference pairs](../../.concepts/gems/A12-path.png)
+
+1. [Moment](a7.html?set=path13&look=1) uses A8 option 2 and the sunrise palette for the best hour at East Peak.
+2. [Photo](a7.html?set=path13&look=2) samples the last 48 pt of the visible crop in five equal sections, from left to right. Each section fades towards the same neutral paper. This is also the updated side of [A12](a7.html?sheet&set=path12).
+3. [Photo + moment](a7.html?set=path13&look=3) uses [licensed sunrise illustrations](../../docs/media.md) by Cedric Letsch, Taisia Karaseva and Ronan Furuta. The edge colours blend into the sunrise palette before fading to paper. Use [Place](a7.html?set=path13&look=3#place) or [Plan](a7.html?set=path13&look=3#ticket) to jump straight to either example.
+
+The colour stops and photo crops are in `path12.css` and the shared controls are in `buttons.css`. All new variants leave 24 pt above the floating controls. The historical white-base phones on A12 retain their original clearance and low contrast on the city and ticket title. Both sides use the chosen A10 QR ticket with an inert demo link.
+
+Run `node prototypes/gems/path12.cjs --a13 --preview` with Chrome, Playwright, sharp and pngjs. Omit `--a13` for A12. Check the previews in `/private/tmp` before rerunning without `--preview`. The renderer checks crop samples, visible text contrast, tap targets, the space above controls and the final PNG against the review.
+
 **A11 sky preview** · [Four screens and Add](a7.html?sheet&set=daylight) · [Slim strip](a7.html?set=daylight&look=1) · [Sun path](a7.html?set=daylight&look=2) · [Sky wash](a7.html?set=daylight&look=3)
 
 Drag the timeline or use the left and right arrows for one-minute changes. The three directions use an illustrative January sky over Mount Tamalpais, with sunrise at 7:26 AM, sunset at 5:05 PM and low cloud clearing by 9 AM on Saturday. The timeline extends an hour beyond civil twilight on both ends. Sky colours use estimated sun elevation and sample cloud layers. The licensed photos illustrate changing conditions. Use this time previews the choice without creating a plan. Run `node prototypes/gems/daylight.cjs` with Chrome, Playwright and pngjs to write `/private/tmp/A11-sky.png` and check control geometry, time, day and place-label contrast.
@@ -8,7 +18,7 @@ Drag the timeline or use the left and right arrows for one-minute changes. The t
 
 Try [finding a place](a7.html#finding), [the carousel](a7.html#swipe), [the floating card](a7.html#floating), [manual search](a7.html#manual), [Saved](a7.html#reelSaved) and [empty Saved](a7.html#reelEmpty). The comparison shows a keyboard illustration. The single-screen version uses a text input. Search filters four local examples. The Reel, source links, save confirmations, forecasts and link-only action are simulated. Plan it opens the existing East Peak example. No Instagram data is fetched. The [landscapes and portraits](../../docs/media.md) are licensed illustrations.
 
-The QR proposal uses a locally generated ReportLab version 2-L symbol with an inert sample URI. Only A10 option 1 uses it. Run `node prototypes/gems/reel.cjs` with Chrome, Playwright and pngjs to check the flows and write `A9-reel.png` and `A10-ticket.png` to `/private/tmp` for review.
+The selected QR ticket uses a locally generated ReportLab version 2-L symbol with an inert sample URI. A10 option 0 preserves the previous design for comparison. Run `node prototypes/gems/reel.cjs` with Chrome, Playwright and pngjs to check the flows and write `A9-reel.png` and `A10-ticket.png` to `/private/tmp` for review.
 
 **A8 colour review** · [Eight-phone sheet](../../.concepts/gems/A8-buttons.png) · [Scrub the four skies](a7.html?sheet&set=buttons) · [Restored white path](a7.html?sheet&set=path)
 
