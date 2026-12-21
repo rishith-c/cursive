@@ -85,12 +85,12 @@ class Reloads(unittest.TestCase):
         self.load("sql"); self.load("sql_wiki")
         self.assertEqual(self.db.execute("select count(*) from public.places where name = 'Sylvan Beach'").fetchone()[0], 1)
         self.assertEqual(self.db.execute("select sitelinks, known, source from public.places where id = 'osm:node/2'").fetchone(), (6, 1, "osm"))
+        self.assertEqual(self.db.execute("select kind from public.places where id = 'wd:Q3'").fetchone()[0], "peak")
 
     def test_a_shared_name_reaches_the_osm_row(self):
         row = dict(WIKI_ROWS[1], label="Sylvan Beach (La Porte)")
         self.write_wiki([WIKI_ROWS[0], row]); self.build(); self.load("sql"); self.load("sql_wiki")
         self.assertEqual(self.db.execute("select name from public.places where id = 'osm:node/2'").fetchone()[0], "Sylvan Beach (La Porte)")
-        self.assertEqual(self.db.execute("select kind from public.places where id = 'wd:Q3'").fetchone()[0], "peak")
 
     def test_the_old_delete_would_have_removed_them(self):
         """The check can fail: the delete as it was before, with no source, takes the wiki rows with it."""
