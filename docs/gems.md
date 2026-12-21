@@ -192,3 +192,21 @@ Places and photos come from Apple MapKit points of interest and Look Around. The
 - **Swift agent:** the engine (gems, photos, the free limit, StoreKit), then Plan it, CloudKit accounts, friends, widgets and the Live Activity.
 - **rishith-claude-lead:** the plan, reviews, integration, phone installs, and the App Store listing.
 - Rishith decides the look, the prices and the name, and creates the App Store Connect record himself.
+
+## Seats screen removed (Rishith, 2026-12-20, night)
+
+With a crop of the Ride together car picker: "remove this feature bro". The car and seat picker is out of the app and
+out of the designs. This replaces "Seats screen: keep the drawn car" above. The plan flow skips straight past it.
+
+## Buttons and colour: black and white, with vivid sky colour (Rishith, 2026-12-20, night)
+
+His words: "black white + vibrant colours and nice gradients we might be chilling", at the (Not Boring) Weather level
+in `feel.md`. Chrome is black and white: neutral white page, near-black ink, black main button, white button on a photo.
+Where the vivid sky colour lives is open: sheet A8 shows 0 now, 1 black and white only, 2 sky gradient where photo
+meets page, 3 sky colour in small things. He picks by number; nothing is rolled through other screens before that.
+
+## Action bar never covers content (Rishith, 2026-12-20, night)
+
+With a crop of the built place page where the photo credit sat under Directions and Plan it: "fix it, why does it need
+to overlap like this". Rule: the last row of a page rests at least 24 pt above the floating bar, and scrolling content
+fades out before it reaches the buttons. Still no strip, hairline or blur band behind the bar.

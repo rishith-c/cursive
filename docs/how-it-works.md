@@ -1,0 +1,376 @@
+# How Cursive works (2026-12-20)
+
+The whole working app on one page: what each part does, how search works, how a Reel becomes a saved place,
+what the database holds and how it is locked. It agrees with `stack.md` (parts), `gems.md` (decisions),
+`pricing.md` (free and Pro) and `feel.md` (how it feels); where this page is newer, this page wins.
+
+State words used below:
+- **built**: in the app on branch `gems`, runs on the phone.
+- **live**: in the Supabase database now, and tested today.
+- **planned**: designed here, not made yet.
+- **blocked**: needs Rishith (money or his accounts).
+
+Two things stand between today and "anyone can use it":
+1. The app is **not connected to the database yet**. Everything social (accounts, invites, chat) is live on the
+   server and waiting for the app.
+2. The **paid Apple Developer account** ($99 a year). Without it there is no WeatherKit in a release build, no push,
+   no Sign in with Apple, no TestFlight and no real purchases.
+
+## 1. The loop
+
+1. **Ask.** Say the view you want: "a peak above the clouds for sunrise, under an hour away".
+2. **Find.** One answer first, ready to plan, then more like it.
+3. **Check the sky.** The best hour this week, with an honest chance.
+4. **Plan.** Leave time, drive, walk, parking, a coffee stop, what to bring.
+5. **Invite.** One link. Friends vote on the time, claim what to bring, chat.
+6. **Go.** The app tracks the outing and shows who is on the way.
+7. **Keep it.** A ticket, a patch, a short film to post.
+
+A second door into step 2: **share a Reel from Instagram** and the place in it is saved (section 4).
+
+## 2. The parts
+
+| Part | What it does | State |
+|---|---|---|
+| iPhone app (Swift 6, SwiftUI) | Every screen, search, planning, tracking, purchases | built, 5,900 lines |
+| Share extension `CursiveShare` | Receives a link from Instagram's share sheet and saves the place | planned |
+| Supabase database (Postgres) | Accounts, friends, plans, chat, votes, seats, lists, live location, trips, patches, saves, blocks, reports, Pro | live, 19 tables |
+| Supabase Realtime | Pushes plan changes to everyone in the plan | tables published, app not connected |
+| Supabase Storage | Avatars and trip photos: private buckets, one folder per person. Place packs (public files) | private buckets live; packs planned |
+| Edge Functions | Purchase check, push, sky alerts | planned, blocked on the Apple account |
+| A small web page | Opens invite links, falls back to the App Store | blocked on a web address |
+
+No server of our own and no paid AI calls. The on-device Apple model reads the sentence; facts come from tools.
+
+## 3. Search
+
+Search is the product. One field, always in reach, and it answers four kinds of question.
+
+| You type | It does | Where the answer comes from |
+|---|---|---|
+| A wish: "above the clouds for my Insta" | Finds places that fit, ranks them, picks the hour | place pack, sky, sun |
+| A name: "Mount Tam", "tamalpias" (typo) | Goes straight to the place | place pack, then Apple Maps |
+| A kind: "waterfalls", "hot springs near me" | Lists the nearest good ones | place pack |
+| A person: "@maya" | Shows that one person, only on an exact handle | database, `find_profile` |
+
+It also searches your own things on the phone: **saved places** (with "From Reels"), **plans** and **trips**.
+
+### 3.1 Reading the sentence (built)
+Apple's on-device model turns the sentence into a typed wish: kind of place, mood, when, who with, how far.
+If the model is not on the phone, a keyword parser fills the same fields. The model never supplies a fact:
+every name, distance, time and height comes from a tool afterwards.
+
+### 3.2 Where places come from
+| Source | Holds | State |
+|---|---|---|
+| **Place pack** | Peaks, viewpoints, waterfalls from OpenStreetMap, credit shown. California today: 7,607 places (6,321 peaks, 874 viewpoints, 412 waterfalls) | pulled; not in the app yet |
+| Apple Maps (MapKit) | Named places, cafés, parking, drive and walk times | built |
+| Curated photos | Hero photos chosen by eye, with credit | built |
+| Your saves and trips | What you kept or did | built on the phone |
+
+**Change from `stack.md`: a place pack is a file, not a database table.** The whole of California is about 1 MB.
+It ships inside the app; other regions download as packs from Supabase Storage. Reasons:
+- Search works with no account, no signal and no wait. On a trailhead that matters.
+- What you search for never leaves the phone.
+- Nobody can scrape our place data through an API, and there is no search endpoint to flood.
+- It removes PostGIS, a search function and its rate limit: three parts fewer.
+- Region packs are already a Pro feature ("offline packs") in `pricing.md`.
+
+Today the app asks OpenStreetMap's public server live (`OSM.swift`). That server refuses heavy use, so the pack
+replaces it before launch. Still to pull: hot springs, beaches, swimming spots, lakes.
+
+### 3.3 Ranking (planned; the parts marked built exist)
+Stage 1, on the phone, no network, target under 100 ms for 150,000 places:
+1. Keep places inside the asked distance (a box around you, then true distance).
+2. Match the words: exact name, then start of name, then any word, then close spelling (two letters off).
+3. Score each: fits the wish's kind · how hidden it is (`Hidden.swift`, built) · height above its surroundings
+   (`Terrain.swift`, built) · has a real photo.
+
+Stage 2, for the top 20 only:
+4. Drive time from Apple Maps (built in `Planner.swift`).
+5. The sky at the asked moment (section 8), cached per 5 km and hour.
+6. Sun position: is the view lit, is the sun in frame (`Sun.swift`, built).
+
+The first result is shown as **one answer, ready to plan** (`Answer.swift`, built). The list comes second.
+
+### 3.4 Filters
+Distance or drive time · kind · effort (walk length, climb) · moment (sunrise, sunset, golden hour, night) ·
+sky (above the clouds, clear). A filter is shown only where the data really backs it. "Dog friendly" or
+"free parking" appear only on places that carry that tag; we never guess.
+
+### 3.5 People
+There is no list of users to browse. You find a person only by typing their exact handle, or by opening their
+invite link. Partial handles and wildcards return nothing (tested, section 11).
+
+### 3.6 Not stored
+Recent searches and suggestions stay on the phone. No search text is sent to our server.
+
+### 3.7 Tests for search
+- 30 fixed sentences with the kind of place each must return first.
+- 10 misspelled names that must still find the place.
+- Stage 1 under 100 ms on an iPhone 17, measured, with the network off.
+- A wish with no match says so plainly and offers the nearest fit; it never invents a place.
+
+## 4. Save from a Reel
+
+**What it is:** you see a place in a Reel, tap Share, tap Cursive, and the place is in your saved list with its
+sky forecast and a "Plan it" button. Any Instagram post link works the same way.
+(The other direction, posting your trip film to Reels or Stories, is the share feature in section 7.)
+
+### 4.1 The flow
+1. In Instagram: Share, then Cursive. The share extension opens as a small sheet over Instagram.
+2. It takes the link, removes the tracking part and checks it is an Instagram post or Reel.
+3. It reads the link's public preview, the same title and description Messages shows for a pasted link.
+   That text holds the caption and the account name.
+4. It looks for a place in the caption: text after a pin emoji, "at ...", hashtags, place-like names.
+   On phones with Apple's model, the model picks the candidates; otherwise simple rules do.
+5. It searches those names in the place pack and Apple Maps and shows up to three matches, each with Cursive's
+   own photo of the place.
+6. **You confirm.** Tap the right one, or "None of these" to type the name, or "Save the link only".
+   Cursive never saves a place you did not confirm.
+7. Done in the sheet; you stay in Instagram. Next time Cursive opens, the place is under Saved, marked
+   "From a Reel", with a link back to the Reel.
+
+After that it is a normal saved place: best hour this week, "Plan it", and (Pro) an alert when the sky is right.
+That is the hook: **a Reel you liked turns into a morning you actually go.**
+
+### 4.2 What was checked today, and what was not
+| Fact | Result |
+|---|---|
+| Instagram's public embed endpoint works with no key | **Yes**, tested. But it returns only an embed box: no caption, no author, no picture. Not useful here |
+| A public post's page carries caption and author in its link-preview tags, with no sign-in | **Yes**, tested once from this Mac on a public post |
+| The same for a Reel, fetched from an iPhone | **Not tested** |
+| What Instagram hands the share sheet (a link, or text with a link in it) | **Not tested.** The extension accepts both |
+| The Apple model can run inside a share extension (memory limit) | **Not tested.** The rules-only path works without it |
+| App Groups on a free Apple ID | **Not tested** |
+
+All four untested lines need one run on a real iPhone. If the preview cannot be read (private account, a login
+wall, no signal), the flow drops to "type the place" and still saves. It works from the link alone.
+
+### 4.3 Rules
+- No video, frame or thumbnail is downloaded or kept. The saved place shows Cursive's own licensed photo.
+- No Instagram sign-in, no reading of anything behind a login, no posting to Instagram.
+- One request per save, made by the phone because its owner tapped Share. No server of ours touches Instagram.
+- Only `instagram.com` post and Reel links pass the check. TikTok, YouTube Shorts and Maps links can use the
+  same door later by adding their hosts.
+- Risk to know: Instagram's terms forbid automated collection. Reading one link preview on a tap is what every
+  messaging app does, but Meta can still change or block it. The link-only path keeps the feature alive if so.
+
+### 4.4 Build notes
+- New target: a Share Extension. Activation rule: one web URL, or text.
+- The extension and the app share one small inbox file through an App Group. The extension only appends to it.
+- Fetch limits: 5 seconds, stop reading at the end of the page's head, 1.5 MB cap.
+- Saved fields: place id, name, position, kind, the Reel's link, source "instagram", date. On the phone first;
+  copied to the `saves` table when signed in.
+- Screens Astra draws: the share sheet (finding, three matches, none found), Saved with the "From a Reel" mark,
+  the empty Saved state that teaches the gesture.
+
+## 5. Accounts and people
+
+| Piece | How | State |
+|---|---|---|
+| Sign in | Six-digit email code (Supabase Auth). Sign in with Apple after the paid account | server live, app planned |
+| Using the app signed out | Search, place pages, sky, saving and planning alone all work. An account is asked for only at the first invite | planned |
+| Profile | Handle, name, photo, home area. Visible to you, your friends and requests, and people in a plan with you | live |
+| Friends | Request by exact handle or from a shared plan; the other side accepts | live |
+| Crews | Named groups of friends for one-tap invites | live |
+| Block and report | A block ends the friendship and hides each person's profile, trips, files, chat messages and live position from the other, and closes that person's invite links. A report keeps a server-made copy of the message; only Rishith reads reports, in the Supabase dashboard. Apple requires both for an app with chat | server live, buttons planned |
+| Delete account | One button calls `delete_account()`: the account and every row tied to it are gone (tested: 0 rows left). The app must first delete the person's files through the Storage API; the database is not allowed to | server live, button planned |
+
+The session token lives in the Keychain, never in plain settings.
+
+## 6. Group plans
+
+A plan is one outing: place, moment, steps. Its owner shares a link.
+
+| In the plan you are | You can |
+|---|---|
+| **Invited** (opened the link) | See the place, the time options and who is in. Nothing else |
+| **Active** (said in or maybe) | Chat, vote, claim items on the bring list |
+| **Going** (said in) | Also share and see live locations on the day |
+| **Out** (said no, or removed) | See nothing. The link lets you come back as invited |
+
+- **Invite link:** a random 12-character code in the link is the key. Twenty tries an hour per account, closed a
+  day after the outing, 40 people at most, and the owner can replace the code if a link leaks. All live.
+- **The short code drawn on the ticket ("TAM-72") cannot be the key:** it is guessable. The ticket shows a QR of
+  the link instead. Astra to redraw.
+- **Chat:** 2,000 characters a message, 30 messages a minute per person. Live.
+- **Live location:** off until you turn it on for that plan. Only people who are going see it. A position older
+  than 30 minutes is hidden, removed by a job every 10 minutes, removed when you say no or leave, and removed
+  18 hours after the outing's start. Live.
+- **Live updates:** Supabase Realtime, one channel per plan, same access rules as the tables. Planned in the app.
+- **Car seats: removed** (Rishith, 2026-12-20: "remove this feature"). No Ride together screen. The two unused tables `plan_cars` and `plan_seats` go in the next migration.
+
+## 7. Going, and what you keep
+
+| Piece | How | State |
+|---|---|---|
+| Tracking | GPS, motion and (if allowed) Health on the phone. Works with the screen off | built |
+| Trip | Distance, climb, route, photos. Visible to friends or private; the place can be hidden | built on phone, table live |
+| Patch | One per place. The server gives it only for a trip of your own to that place | rule live |
+| Ticket | The plan as a card with the route | built |
+| Trip film and share cards | 9:16 film from the 3D terrain and your photos, for Reels and Stories | planned |
+| Calendar | Apple's event editor, filled in | built |
+
+A person can still record a trip they did not take; that only decorates their own profile, so it is accepted.
+
+## 8. The sky
+
+For each hour: `score = low cloud - mid cloud - half of high cloud - rain chance`. Standing above the clouds
+needs thick low cloud, clear sky above it, and a summit high enough above where you start. The result is
+**good, fair or poor, with the reason in words, and always "a chance, not a promise"** (`Sky.swift`, built).
+
+- Release builds read WeatherKit. **Blocked** on the paid account.
+- Debug builds read Open-Meteo, which is not allowed in a commercial app, so it is compiled out of releases.
+- Sky alerts for saved places (Pro): an hourly job checks saved places per 5 km cell and sends a push. Planned.
+
+## 9. Money
+
+- Prices and what is free: `pricing.md`. Purchases use StoreKit 2 on the phone (built).
+- Free limit: one plan a week. **The server enforces it now** (live): a second plan in seven days is refused
+  unless `entitlements` says the person is Pro, and deleting a plan does not give the slot back.
+- `entitlements` is a table only the server can write; a person can read only their own row (live).
+- Planned, blocked on the Apple account: Apple notifies an Edge Function of every purchase and renewal; the
+  function checks Apple's signature and writes `entitlements`. Until that exists nobody can become Pro on the
+  server, which is right, because real purchases need the same Apple account.
+- For testing: give a test account Pro with one row in `entitlements` from the Supabase dashboard.
+- "Who is Pro" is never a column a user can write. That mistake is on the list in section 11.
+
+## 10. The database today
+
+Project `cursive`, us-west-1, free plan. Five migrations: `cursive_core`, `group_plan`, `harden_access`,
+`find_profile_case_and_cleanup_job`, `saves_blocks_reports_pro_storage`. Every table has row-level security;
+signed-out callers have no rights at all.
+
+| Table | Read | Write |
+|---|---|---|
+| `profiles` | you, friends and requests, plan-mates | your own row; name, handle, photo, home area only |
+| `friendships` | the two people | requester creates as pending; addressee can only accept |
+| `crews`, `crew_members` | owner and members | owner |
+| `plans` | owner, anyone not out | owner; never the owner or code columns |
+| `plan_members` | members; your own row | join through the link; change your own answer only |
+| `plan_options`, `plan_votes` | members | active members |
+| `messages` | active members | active members, as themselves |
+| `plan_items` | active members | active members; your own claim |
+| `plan_cars`, `plan_seats` | unused: the seats feature was removed; to drop | |
+| `plan_locations` | people going, fresh rows only | your own row, while going |
+| `trips` | you; friends if you allow; plan-mates | you; a plan can be attached only if you are in it |
+| `patches` | you and friends | you, with a trip of your own to that place |
+| `saves` | you | you; 2,000 at most; links must be https |
+| `blocks` | the one who blocked | the one who blocked |
+| `reports` | nobody in the app | anyone, as themselves, 20 a day; the quoted text is filled by the server |
+| `entitlements` | your own row | the server only |
+| files: `avatars`, `trip-photos` | you; people who can see your profile or trips; never someone blocked | your own folder only; images only, 2 MB and 8 MB |
+
+Functions people can call: `join_plan(code)`, `rotate_invite(plan)`, `find_profile(handle)`, `delete_account()`.
+Each checks who is calling. Job: `cursive-cleanup` every 10 minutes. Still to add: a public bucket for place packs,
+the funnel `events` table, and the Edge Functions.
+
+## 11. Security
+
+### 11.1 What went wrong in other AI-built apps, and our answer
+| Failure seen in the wild | Cursive |
+|---|---|
+| Database rules off or too loose. The Lovable case (CVE-2025-48757), Moltbook: 1.5M tokens and 35,000 emails exposed | Rules on all 19 tables, and **tested by attacking them**, not by looking at a setting |
+| Rules exist but nobody tried to break them | The attack test below runs after every database change |
+| A secret key shipped inside the app | Only the publishable key is in the app, and its file is not in git. The secret key will exist only inside Edge Functions |
+| Storage left public (the Tea app: 72,000 images) | Private buckets, one folder per person, images only, size caps (live, tested). Only place packs will be public |
+| Anyone can change fields they should not ("make me admin", "make me Pro") | Updates are limited to named columns per table. Pro is server-written only |
+| No limits: floods, guessing | Limits on chat, friend requests and invite codes are live. Sign-up limits: section 11.4 |
+| Reading other people's rows by changing an id | Tested for every table below |
+| Trusting the app | Every rule is enforced in the database. The app is treated as hostile |
+
+### 11.2 The attack test
+Three test accounts are made inside one transaction: a victim, an attacker and a helper. The attacker tries
+37 things, then 34 more against the newer tables; then everything is rolled back, so no test data stays.
+Run on 2026-12-20, before and after the fix:
+
+| Attack | Before | After |
+|---|---|---|
+| Turn someone else's friend request into an accepted friendship with the victim, then read their private trips | **worked** | blocked |
+| Open an invite link and read chat and live locations without accepting | **worked** | blocked |
+| Say no to a plan and keep watching live locations | **worked** | blocked |
+| List every profile in the app | **worked** | blocked (own row only) |
+| Attach a trip to a stranger's plan | **worked** | blocked |
+| Give yourself a patch with no trip | **worked** | blocked |
+| Signed-out read or write of anything | blocked | blocked |
+| Post in a chat you are not in, or as someone else | blocked | blocked |
+| Edit or delete another person's plan, trip or profile | blocked | blocked |
+| Take over a plan, move yourself into another plan | blocked | blocked |
+| Empty a table | allowed by grant, not reachable | blocked |
+| Guess invite codes | unlimited | stopped at 20 an hour |
+| Flood a chat | unlimited | stopped at 30 a minute |
+| Find people by partial handle or wildcard | n/a | nothing returned |
+| Delete an account: rows left behind | 0 | 0 |
+| Make yourself Pro; make a second free plan; delete a plan and make another | n/a | blocked |
+| Plant a save in someone's list; read their saves; save a non-https link | n/a | blocked |
+| Read reports; forge the quoted text; report as someone else; report a message from a chat you are not in | n/a | blocked |
+| Upload into someone's folder; read a stranger's files | n/a | blocked |
+| After being blocked: see their trip, profile, files, messages; send a request; open their invite link | n/a | blocked |
+| Create a block in someone else's name; see who blocked you | n/a | blocked |
+
+The normal paths were tested in the same runs and still work: accept a real request, join by link, say in and
+read chat, save your own trip, earn a patch for it, save a Reel link, upload your own avatar, report a message,
+make a first plan, make a second one as Pro, delete your own account.
+
+Supabase's own checker shows only intended warnings: the four functions above are meant to be called by
+signed-in people.
+
+### 11.3 Standing rules for every change
+1. A new table gets row-level security and its rules in the same migration, and a line in the attack test.
+2. Updates are granted by column. No "update everything".
+3. Functions that run with owner rights set an empty search path, check the caller, and are closed to signed-out callers.
+4. No secret in the app, the repo, a log or a chat. The publishable key only.
+5. Anything that costs money or sends something to a person has a limit.
+6. Nothing from the app is trusted: prices, Pro, ids, times.
+7. Private files get short-lived links. No public bucket for anything a person made.
+
+### 11.4 Not covered yet
+This is a list of what was **not** tested. Nothing here says the app has no holes.
+- The app is not connected, so the real sign-in, the Keychain storage and Realtime with a real phone are untested.
+- The storage rules were tested in the database, not yet with a real upload from a phone.
+- Edge Functions do not exist yet.
+- After an account is deleted its files stay in storage unless the app deleted them first (seen in the test).
+- Sign-up abuse: the email-code limits and bot check are settings in the Supabase dashboard. **Rishith to check
+  them** (Auth, Rate Limits, and turn on the bot check).
+- Chat has block and report on the server; no word filter, and the buttons are not in the app yet.
+- No outside person has tested any of this. Worth doing once before launch.
+
+## 12. Privacy
+- Location is asked for at first use and only while using the app. Live location is a separate switch per plan.
+- Health data is read only and never leaves the phone.
+- Searches stay on the phone. A saved Reel keeps only its link.
+- No analytics vendor. Funnel counts (ask, plan, invite, paywall, trial, paid) go to one table of our own, without
+  search text or positions. Planned.
+- Before review: privacy manifest, App Privacy labels, in-app account deletion.
+
+## 13. Build order from here
+| # | Work | Who |
+|---|---|---|
+| 1 | Finish the white-base screens and the button and colour pick | Astra, app builder |
+| 2 | Database: `saves`, `blocks`, `reports`, Pro, `delete_account`, storage buckets: **done, live**. Migrations and the attack test saved under `backend/supabase/` | lead |
+| 3 | Place pack inside the app; search stage 1 and its tests | app builder |
+| 4 | Connect the app: sign in, profile, friends, plans, chat, votes, seats, list, Realtime | app builder |
+| 5 | Share extension: save from a Reel, then the one run on a real iPhone | app builder, Rishith's phone |
+| 6 | Block, report, delete account in the app | app builder |
+| 7 | After the Apple account: WeatherKit, push, Sign in with Apple, purchase check on the server, TestFlight | all |
+| 8 | Trip film and share cards | app builder |
+
+## 14. Needs Rishith
+- Apple Developer Program, $99 a year. Most of step 7 waits on it.
+- A web address for invite links, about $12 a year.
+- Supabase Pro, $25 a month, before launch (the free plan pauses after a week idle).
+- The Supabase sign-up limits and bot check (section 11.4).
+- One test of the Reel share on his iPhone once the extension exists.
+- Final prices (`pricing.md`). A Meta app id only for the Stories sticker.
+
+## Sources for section 11.1
+- [The Register: Lovable-hosted app exposed 18K users](https://www.theregister.com/2026/02/27/lovable_app_vulnerabilities)
+- [Superblocks: the Lovable vulnerability explained](https://www.superblocks.com/blog/lovable-rls-breach)
+- [CVE-2025-48757](https://feedly.com/cve/CVE-2025-48757)
+- [The Next Web: Lovable left projects exposed for 48 days](https://thenextweb.com/news/lovable-vibe-coding-security-crisis-exposed)
+- [SecurityWeek: vibe-coded apps riddled with exploitable flaws](https://www.securityweek.com/vibe-coded-apps-riddled-with-exploitable-security-flaws/)
+- [Cloud Security Alliance: AI-generated vulnerabilities at scale](https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-codegen-vulnerability-debt-2026)
+- [NowSecure: OWASP flaws in AI-generated code and mobile apps](https://www.nowsecure.com/blog/2026/05/19/what-owasp-vulnerabilities-in-ai-generated-code-mean-for-mobile-app-security/)
+
+The breach figures above come from news reports and vendor posts, not from our own checking.
