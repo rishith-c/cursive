@@ -63,7 +63,44 @@ A place without a great photo ranks lower, because the photo is the product.
 4. No photo: the place is not shown in the feed.
 Pick the photo by sharpness, size, sky and colour, never a random first result. Cache on the phone.
 
-## Accounts and friends, with no server bill
+## Chosen look: A, light (Rishith, 2026-12-20)
+The photo fades into a soft white page. Reference: `.concepts/gems/A.png` and `prototypes/gems/` on branch rishith-codex. B and C are dropped. Dark mode can come later as a setting.
+
+## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
+
+Goal: $10K a month. At $29.99 a year that is about 4,000 paying members, so the app must spread through friends and look worth paying for at first sight.
+
+### Look: his references (pictures in `.concepts/refs/` of duo-app-codex)
+- **Real, high-quality photos with soft blur.** Text and controls sit on blurred, tinted photo (ref-photo-blur-overlay, ref-blur-dial). Round frosted buttons.
+- **Faces.** Friends appear as photo circles, like story rings, at the top of Discover and on the map (ref-cutout-faces-bold).
+- **One bold object.** Big confident type and a cut-out object with depth (ref-cutout-faces-bold): for us, the patch and the 3D mountain.
+- **The globe of people** (ref-airbnb-globe-friends, ref-photo-globe-interaction): a 3D globe or terrain with friends' faces and their photos on the places they went.
+- **The dial** (ref-blur-dial): a ring of fine tick marks over blurred colour. This is our Sky Dial (below).
+- Still light, calm, airy. Still no orb, no stock controls, no AI-made images.
+
+### Type
+Roc Grotesque (his idea) needs a paid app licence, and Adobe Fonts does not allow putting it inside an app, so it is a money decision for Rishith. Free faces with the same wide, friendly character that may be shipped in an app: **Bricolage Grotesque** (headings, OFL) with **Instrument Sans** or **Hanken Grotesk** (text, OFL). Astra shows a specimen of three pairings on real screens and Rishith picks.
+
+### Premium features (new)
+1. **3D terrain.** Every plan opens on Apple's 3D map (realistic elevation, satellite): the camera flies the route from the car park to the summit before you go. On the trip, your position moves on the 3D mountain.
+2. **Trip film.** After the trip the app replays the flight with your real route and your photos pinned where you took them, and exports it as a short vertical video for Stories. This is the share that sells the app.
+3. **Friends map.** A 3D globe and terrain with friends' faces on the places they have been. Tap a face for their trips and patches. "Discover where to go from people you know."
+4. **Story rings.** Friends' newest trips as photo circles at the top of Discover.
+5. **Sky Dial.** A 24-hour ring: sunrise, sunset, golden hour, and for each hour the chance of being above the clouds. Drag around the dial to choose when to go. It is the signature control of the plan page.
+6. **Above-the-clouds alerts.** "East Peak looks good for tomorrow at 6:50. Maya and Eli are free." One tap makes the plan.
+7. **Live together.** On a trip, friends in the plan see each other on the 3D map, and friends at home can follow (opt in, ends with the trip).
+8. **Plan chat** with a vote on the day and car seats ("2 seats left in Maya's car").
+9. **Patch passport.** Embroidered patches per place, seasonal sets (Winter 2027), and a year recap.
+10. **Secret spots.** Pins only friends can see. "Gatekeep" hides the place name on shared cards.
+11. **Scout.** Each Thursday, three ready plans for the weekend built from the weather and what your friends liked.
+12. Offline packs, widgets, Live Activity, Siri.
+
+Free keeps: Discover, 3 gems a day, 1 plan a week with 2 people, patches. Pro adds: unlimited plans and people, Sky Dial alerts, trip film without watermark, friends map history, Scout, offline, secret spots.
+
+### Accounts and friends now run on Supabase (replaces CloudKit)
+Project `cursive` (ref hkcdejhruhvtzzsunhnr, us-west-1, free plan) in Rishith's Supabase. Tables with row-level security: profiles, friendships, plans, plan_members, messages, trips, patches; `join_plan(code)` for invite links; realtime on messages and plan_members. Sign-in: email code now; Sign in with Apple and Google when the paid Apple Developer account exists (Apple requires its own sign-in beside Google). The URL and publishable key live in `ios/Config/Backend.xcconfig`, which git ignores.
+
+## Accounts and friends (old, see Supabase above), with no server bill
 - Sign in with Apple only.
 - CloudKit: a public database for profiles and friend codes, and shared zones for plans and logs. No server for us to run or pay for.
 - Add friends from contacts, by friend code or by link.
