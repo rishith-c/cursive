@@ -26,6 +26,8 @@ import XCTest
         make.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "ticket"]
         make.launch()
         XCTAssertTrue(make.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 240), "no plan was made")
+        // The wish picks its place by the hour's sky (East Peak or Mount Davidson today), so read it off the ticket.
+        let place = make.staticTexts["frostCaption"].firstMatch.label
         make.terminate()
 
         let app = XCUIApplication()
@@ -33,7 +35,7 @@ import XCTest
         let plans = app.buttons["Plans"].firstMatch
         XCTAssertTrue(plans.waitForExistence(timeout: 120), "no Plans tab")
         plans.tap()
-        XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 10), "the plan's place is not on Plans")
+        XCTAssertTrue(app.staticTexts[place].firstMatch.waitForExistence(timeout: 10), "\(place), the plan's place, is not on Plans")
         let countdown = app.staticTexts["countdown"].firstMatch
         XCTAssertTrue(countdown.exists, "no countdown")
         XCTAssertTrue(countdown.label.hasPrefix("In "), "countdown reads \(countdown.label)")
@@ -58,7 +60,7 @@ import XCTest
         }
         print("plans: behind the top of the word bar within \(worst) of paper")
         XCTAssertLessThanOrEqual(worst, 0.06, "a plan shows behind the word bar")
-        app.staticTexts["East Peak"].firstMatch.tap()
+        app.staticTexts[place].firstMatch.tap()
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 10), "a tap did not open the ticket")
     }
 }
