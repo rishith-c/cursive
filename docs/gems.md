@@ -114,6 +114,18 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
   navy fill, sunrise orange on the route line only; no tinted panels or coloured grounds.
 - **Seats screen: keep the drawn car (Rishith: "This is chill, just fix the font and colour").** Labels on the
   normal type scale, car body paper white with an ink outline, windows a pale navy tint, on the paper base.
+- **Approved as drawn: the first white-base preview (`docs/white-base-approved.jpg`).** Rishith on Discover:
+  "pretty good". On the place and sky phones: "except for buttons and colour it's cinematic". So that picture is
+  the reference as drawn (pale photo tops, dark ink titles on the frost, pages settling to paper). The lead's
+  later notes asking for more vivid tops and white header text are withdrawn. **Only buttons and colour are
+  open**; options are drawn on sheet A8 for him to pick by number.
+- **No strip behind the pill bar (Rishith on the built app: "Remove the OS chin if we have this pill
+  navigation").** The Discover, Plans, You pill floats alone; content scrolls under it to the bottom edge. No
+  band, no hairline. Same for the action buttons.
+- **What reads as AI-made, checked against web write-ups (2026-12-20; practitioner posts, not research):** the
+  tool's default font everywhere, cream page grounds, purple or blue gradients, three equal boxes, generic copy,
+  motion for its own sake. Applied here: a neutral white is one of the colour options; real place names and
+  numbers stay; one filled button per screen. The font pair (Manrope and Inter) stays because he picked it.
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
