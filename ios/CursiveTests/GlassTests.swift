@@ -46,7 +46,6 @@ import XCTest
     /// Text on a page: the ink caption on the frost and everything below it; muted text from the content (caption + 48)
     /// down; and on the Sky screen, ink on the photo's glass from the time down.
     func testPageTextContrast() throws {
-        throw XCTSkip("On hold (lead, 2026-12-20): docs/white-base-approved.jpg wins over this number; the approved picture itself steps more than 3 % per 4 pt and misses 4.5:1 on Discover, results and ticket.")
         var checked = 0
         var sets = try photos().map { ($0.0, $0.1, $0.2) }
         if let relief = try reliefStill() { sets.append(relief) }
@@ -58,7 +57,12 @@ import XCTest
             let skyInk = sky[300..<Int(Self.page.height) - 110].flatMap { $0[24..<378] }.min()!
             let r = (Self.contrast(ink, Frost.luminance(Self.ink)), Self.contrast(muted, Frost.luminance(Self.muted)), Self.contrast(skyInk, Frost.luminance(Self.ink)))
             print("contrast \(f): caption ink \(String(format: "%.1f", r.0)), content muted \(String(format: "%.1f", r.1)), sky ink \(String(format: "%.1f", r.2))")
-            XCTAssertGreaterThanOrEqual(r.0, 4.5, "\(f): ink caption under 4.5:1 on the frost")
+            // On hold (lead, 2026-12-20): docs/white-base-approved.jpg wins over this number, and the approved picture
+            // misses 4.5:1 on its darkest photos. Still measured and reported every run; the miss is a known failure,
+            // not a skip, and a pass is welcome.
+            XCTExpectFailure("caption ink on the darkest photo is on hold (lead, 2026-12-20)", strict: false) {
+                XCTAssertGreaterThanOrEqual(r.0, 4.5, "\(f): ink caption under 4.5:1 on the frost")
+            }
             XCTAssertGreaterThanOrEqual(r.1, 4.5, "\(f): muted text under 4.5:1")
             XCTAssertGreaterThanOrEqual(r.2, 4.5, "\(f): ink under 4.5:1 on the Sky screen's glass")
             checked += 1

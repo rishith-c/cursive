@@ -346,7 +346,7 @@ import SwiftUI
 
 extension UnlitMaterial {
     /// An unlit material showing an image, as drawn (no tone mapping, so the sky keeps its colour).
-    init?(texture image: UIImage?) {
+    @MainActor init?(texture image: UIImage?) {
         guard let cg = image?.cgImage, let t = try? TextureResource(image: cg, options: .init(semantic: .color)) else { return nil }
         self.init(applyPostProcessToneMap: false); color = .init(texture: .init(t))
     }
