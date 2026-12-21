@@ -44,7 +44,7 @@ Python standard library only.
 Usage: python3 find_photos.py OUT [--near LAT,LON,KM ...] [--regions US-CA,US-TX] [--limit N] [--gap SECONDS] [--cache FILE]
                                   [--redo] [--wikivoyage]
        python3 find_photos.py OUT --report [--near LAT,LON,KM,NAME ...]
-With no --near and no --regions: every place. Places given by --near come first.
+With no --near and no --regions: every place. Places given by --near come first. --limit N: the first N of them.
 Reads OUT/raw/*.jsonl, OUT/wikidata.json, OUT/photos.json, OUT/aliases.json.
 Writes OUT/photos2.json {place id: [pictures]} and OUT/photos2.progress.json.
 """
@@ -523,8 +523,8 @@ def main():
     order = lambda rs: sorted(rs, key=lambda r: hashlib.sha1(r["id"].encode()).hexdigest())      # fixed shuffle
     first = [r for lat, lon, d, _ in circles for r in order([r for r in good if km(lat, lon, r["lat"], r["lon"]) <= d])]
     rest = order([r for r in good if (r["region"] in regions or not (regions or circles))])
-    todo = [r for r in dict((r["id"], r) for r in first + rest).values() if a.redo or r["id"] not in done]
-    if a.limit: todo = todo[:a.limit]
+    todo = list(dict((r["id"], r) for r in first + rest).values())
+    todo = [r for r in (todo[:a.limit] if a.limit else todo) if a.redo or r["id"] not in done]
     api = Api(pr.get("requests"), pr.get("refusals"), a.cache)
     finder = Finder(api, load(os.path.join(a.out, "wikidata.json")), load(os.path.join(a.out, "aliases.json")), rows, a.wikivoyage)
     print(f"{len(rows)} places read, {len(done)} done before, {len(todo)} to do now", flush=True)
