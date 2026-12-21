@@ -13,7 +13,9 @@ struct PlaceView: View {
     @State private var building = false
     @State private var exploring = false
     @State private var buildAfterPro = false
-    @State private var problem: String?
+    /// The drive there and the car park, once Apple Maps has answered; `asked` when it has, with or without them.
+    @State private var legs: Legs?
+    @State private var asked = false
     @AppStorage("pro shown after first plan") private var proShown = false
 
     var body: some View {
@@ -31,17 +33,17 @@ struct PlaceView: View {
                  })) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
-                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
+                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, 8) }
                 VStack(alignment: .leading, spacing: 4) {
                     if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
-                    KitFact(icon: "car", title: "\(gem.distance) away", detail: "Drive time and parking come with the plan")
+                    KitFact(icon: "car", title: "\(gem.distance) away", detail: drive)
+                    if let park = legs?.parkingName { KitFact(icon: "parkingsign", title: "Parking nearby", detail: park) }
                     if let place, let last = place.lastVisit {
                         KitFact(icon: "checkmark.circle", title: "Been here \(place.visits.count) time\(place.visits.count == 1 ? "" : "s")",
                                 detail: "Last \(last.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
                 .padding(.top, 24)
-                if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 12) }
                 // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
                 // tap target.
                 ViewThatFits(in: .horizontal) {
@@ -60,6 +62,15 @@ struct PlaceView: View {
         .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
         .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: gem.shot) }
+        .task {
+            if let here = await Here.now() {
+                var found = await Planner.travel(to: gem, from: here)
+                legs = found
+                found.parkingName = await Planner.parking(for: gem, found)
+                legs = found
+            }
+            asked = true
+        }
         .task {
             #if DEBUG
             if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
@@ -84,9 +95,15 @@ struct PlaceView: View {
 
     /// What the page leads with: the reason to go, from facts only.
     private var heading: String {
-        if sky != nil { return "Above the clouds" }
+        if let sky, sky.chance != .poor { return "Above the clouds" }
         if let height = gem.height { return "The view from \(height)" }
         return gem.area.map { "\(gem.kind.noun.capitalized) in \($0)" } ?? gem.kind.noun.capitalized
+    }
+
+    /// "53 min drive", or nothing when Apple Maps has no way there.
+    private var drive: String? {
+        if let s = legs?.driveSeconds { return "\(Int((s / 60).rounded(.up))) min drive" }
+        return asked || legs != nil ? nil : "Checking the drive…"
     }
 
     private var report: URL {
