@@ -37,15 +37,16 @@ struct PlaceView: View {
                 }
                 .padding(.top, 20)
                 if let problem { Text(problem).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 12) }
-                HStack {
-                    Link("Report a problem", destination: report)
-                    Spacer(minLength: 16)
+                VStack(alignment: .leading, spacing: 6) {
                     if let credit = gem.shot?.shortCredit {
                         if let page = gem.shot?.page { Link(credit, destination: page) } else { Text(credit) }
                     }
+                    HStack(spacing: 6) {
+                        Link("Report a problem", destination: report)
+                        if gem.candidate.osm { Text("·"); Text(OSM.credit) }
+                    }
                 }
-                .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.85).padding(.top, 22)
-                if gem.candidate.osm { Text(OSM.credit).font(Kit.tiny).foregroundStyle(Kit.muted).padding(.top, 4) }
+                .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.85).padding(.top, 28).padding(.bottom, 12)
             }
         }
         .safeAreaInset(edge: .bottom) {

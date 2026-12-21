@@ -13,7 +13,8 @@ struct Answer: Sendable {
 }
 
 @MainActor enum Asker {
-    static func answer(_ wish: Wish, byModel: Bool, here: CLLocation, pro: Bool, finder: GemFinder, sky: SkySource = AppleSky()) async -> Answer {
+    static func answer(_ wish: Wish, byModel: Bool, here: CLLocation, pro: Bool, finder: GemFinder, sky: SkySource? = nil) async -> Answer {
+        let source = sky ?? Sky.live
         var answer = Answer(wish: wish, byModel: byModel)
         var kinds = wish.kinds
         if !pro {
@@ -37,7 +38,7 @@ struct Answer: Sendable {
         let ground = here.verticalAccuracy > 0 ? here.altitude : 0
         var calls: [(Gem, SkyCall)] = [], weatherFailed = false
         for peak in gems.filter({ $0.candidate.ele != nil }).sorted(by: { $0.candidate.ele! > $1.candidate.ele! }).prefix(5) {
-            do { calls.append((peak, Sky.aboveClouds(try await sky.hours(at: peak.coordinate), relief: peak.candidate.ele! - ground))) }
+            do { calls.append((peak, Sky.aboveClouds(try await source.hours(at: peak.coordinate), relief: peak.candidate.ele! - ground))) }
             catch { weatherFailed = true; break }
         }
         let rank: [SkyCall.Chance: Int] = [.good: 2, .fair: 1, .poor: 0]

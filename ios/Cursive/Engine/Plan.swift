@@ -109,7 +109,7 @@ enum PlanMath {
         let sunNow = Sun.altitude(at: moment, lat: plan.lat, lon: plan.lon)
         let darkWalk = Sun.altitude(at: walkStart, lat: plan.lat, lon: plan.lon) < -4 || (momentName == "Sunset" || momentName == "Golden hour") && Sun.altitude(at: moment + 3600, lat: plan.lat, lon: plan.lon) < -4
         let hour = hours.min { abs($0.date.timeIntervalSince(moment)) < abs($1.date.timeIntervalSince(moment)) }.flatMap { abs($0.date.timeIntervalSince(moment)) < 5400 ? $0 : nil }
-        if let hour { plan.weather = "Rain \(Int((hour.rain * 100).rounded()))%, wind \(Int(hour.wind.rounded())) m/s" + (hour.low > 0.6 ? ", low cloud" : "") }
+        if let hour { plan.weather = "Rain \(Int((hour.rain * 100).rounded()))%, wind " + Measurement(value: hour.wind, unit: UnitSpeed.metersPerSecond).converted(to: Locale.current.measurementSystem == .us ? .milesPerHour : .kilometersPerHour).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))) + (hour.low > 0.6 ? ", low cloud" : "") }
         else { plan.notes.append("The weather for that hour could not be checked.") }
         plan.bring = bring(kind: place.kind, ele: place.candidate.ele, sunAtMoment: sunNow, darkWalk: darkWalk, rain: hour?.rain, mood: wish.mood, effort: wish.effort)
         if (place.candidate.ele ?? 0) > 1_500 || wish.effort == .hard { plan.notes.append("This one can be steep or far from help. Tell someone where you are going.") }

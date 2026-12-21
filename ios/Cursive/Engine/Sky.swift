@@ -30,6 +30,40 @@ struct AppleSky: SkySource {
     }
 }
 
+#if DEBUG
+/// PROTOTYPE ONLY, never in a release build: Open-Meteo's free hourly forecast (low, mid and high cloud cover),
+/// so debug screens show real numbers before the app is signed for WeatherKit. Its free tier is non-commercial.
+struct OpenMeteoSky: SkySource {
+    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] {
+        var c = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
+        c.queryItems = [.init(name: "latitude", value: "\(place.latitude)"), .init(name: "longitude", value: "\(place.longitude)"),
+                        .init(name: "hourly", value: "cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation_probability,wind_speed_10m,is_day"),
+                        .init(name: "forecast_days", value: "7"), .init(name: "wind_speed_unit", value: "ms"), .init(name: "timeformat", value: "unixtime")]
+        let (data, _) = try await URLSession.shared.data(from: c.url!)
+        return try Self.parse(data)
+    }
+
+    static func parse(_ data: Data) throws -> [SkyHour] {
+        struct Reply: Decodable {
+            struct Hourly: Decodable {
+                var time: [Double]
+                var cloud_cover_low, cloud_cover_mid, cloud_cover_high: [Double?]
+                var precipitation_probability: [Double?]
+                var wind_speed_10m: [Double?]
+                var is_day: [Int?]
+            }
+            var hourly: Hourly
+        }
+        let h = try JSONDecoder().decode(Reply.self, from: data).hourly
+        return h.time.indices.map { i in
+            SkyHour(date: Date(timeIntervalSince1970: h.time[i]), low: (h.cloud_cover_low[i] ?? 0) / 100, mid: (h.cloud_cover_mid[i] ?? 0) / 100,
+                    high: (h.cloud_cover_high[i] ?? 0) / 100, rain: (h.precipitation_probability[i] ?? 0) / 100,
+                    wind: h.wind_speed_10m[i] ?? 0, daylight: h.is_day[i] == 1)
+        }
+    }
+}
+#endif
+
 struct FixedSky: SkySource {
     var list: [SkyHour]
     func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] { list }
@@ -44,11 +78,27 @@ struct SkyCall: Codable, Sendable, Hashable {
 }
 
 enum Sky {
+    /// Where hours come from: WeatherKit in release; in debug builds the prototype-only Open-Meteo source (see OpenMeteoSky).
+    @MainActor static var live: SkySource {
+        #if DEBUG
+        Dump.sky
+        #else
+        AppleSky()
+        #endif
+    }
+
+    /// A height in the phone's own units: feet in the US, metres elsewhere.
+    static func height(_ metres: Double, locale: Locale = .current) -> String {
+        let feet = locale.measurementSystem == .us
+        let v = Measurement(value: feet ? metres / 0.3048 : metres, unit: feet ? UnitLength.feet : UnitLength.meters)
+        return v.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
+    }
+
     /// The best hour in the coming week to stand above the clouds on a summit `relief` metres above where you start.
     static func aboveClouds(_ hours: [SkyHour], relief: Double, calendar: Calendar = .current) -> SkyCall {
         let percent = { (x: Double) in "\(Int((x * 100).rounded()))%" }
         guard relief >= 250 else {
-            return SkyCall(chance: .poor, hour: nil, reason: "The top is only \(Int(relief)) m above where you start, so low cloud would most likely cover it too.")
+            return SkyCall(chance: .poor, hour: nil, reason: "The top is only \(height(relief)) above where you start, so low cloud would most likely cover it too.")
         }
         func value(_ h: SkyHour) -> Double { h.low - h.mid - 0.5 * h.high - h.rain }
         let fits = hours.filter { $0.daylight && $0.low >= 0.6 && $0.mid <= 0.3 && $0.high <= 0.4 && $0.rain < 0.2 }
@@ -58,7 +108,7 @@ enum Sky {
         let good = best.low >= 0.8 && best.mid <= 0.15 && best.high <= 0.25 && relief >= 500
         var reason = "Low cloud \(percent(best.low)) with clear sky above, "
             + best.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).weekday(.wide))
-            + ". The top is \(Int(relief)) m above you."
+            + ". The top is \(height(relief)) above you."
         if best.wind >= 10 { reason += " Windy at the top." }
         reason += " A chance, not a promise."
         return SkyCall(chance: good ? .good : .fair, hour: best.date, reason: reason)

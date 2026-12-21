@@ -3,7 +3,7 @@ import MapKit
 
 /// Builds a plan with Apple Maps: the drive, the walk from the road, parking and a coffee stop that is not a chain.
 @MainActor enum Planner {
-    static func build(_ gem: Gem, wish: Wish, sky: SkyCall?, from here: CLLocation, weather: SkySource = AppleSky(), now: Date = .now) async -> Plan? {
+    static func build(_ gem: Gem, wish: Wish, sky: SkyCall?, from here: CLLocation, weather: SkySource? = nil, now: Date = .now) async -> Plan? {
         let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
         var legs = Legs()
         let request = MKDirections.Request()
@@ -29,7 +29,7 @@ import MapKit
         if let cafe = await nearest(.cafe, around: .init(latitude: coffeeAt[0], longitude: coffeeAt[1]), within: 4_000, skipChains: true) {
             legs.coffeeName = cafe.name; legs.coffeeTown = cafe.addressRepresentations?.cityName
         }
-        let hours = (try? await weather.hours(at: destination.coordinate)) ?? []
+        let hours = (try? await (weather ?? Sky.live).hours(at: destination.coordinate)) ?? []
         let ready = (legs.driveSeconds ?? 0) + (legs.walkSeconds ?? 0) + 25 * 60
         guard let (moment, name) = PlanMath.moment(for: wish, sky: sky, hours: hours, lat: destination.coordinate.latitude, lon: destination.coordinate.longitude, now: now, ready: ready)
         else { return nil }

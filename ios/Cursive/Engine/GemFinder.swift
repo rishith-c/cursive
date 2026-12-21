@@ -148,8 +148,17 @@ extension Kind {
             shots[c.id] = s ?? nil
             return s ?? nil
         }
-        var shot = await commons(c, key: key)
-        if shot == nil { shot = await lookAround(c, key: key) }
+        // A curated hero first, then a Commons photo that passes the measured checks, then never a weak photo:
+        // outdoors the real place in 3D terrain, in town (cafés and shops) the street from Look Around.
+        var shot: Shot?
+        #if DEBUG
+        let terrainOnly = ProcessInfo.processInfo.arguments.contains("-terrain")   // debug: show the 3D fallback
+        #else
+        let terrainOnly = false
+        #endif
+        if !terrainOnly { shot = await curated(c, key: key) }
+        if shot == nil, !terrainOnly { shot = await commons(c, key: key) }
+        if shot == nil { shot = Kind.outdoors.contains(c.kind) ? await terrain(c, key: key) : await lookAround(c, key: key) }
         try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(shot).write(to: meta, options: .atomic)
         shots[c.id] = shot
@@ -168,11 +177,14 @@ extension Kind {
         // Of the three best pictures of this place, keep the sharpest.
         var best: (CommonsImage, Data, CGImage, Double)?
         defer { photoLog.append("\(c.name): chose \(best?.0.title ?? "none")") }
-        for image in Photos.choices(images, place: c.name).prefix(3) {
+        for image in Photos.choices(images, place: c.name).prefix(4) {
             var r = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
             r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
             guard let (bytes, _) = try? await URLSession.shared.data(for: r), let cg = Photos.image(bytes) else { continue }
             let p = Photos.pixels(cg, side: 256)
+            let looks = Photos.looks(p)
+            photoLog.append("  \(image.title.prefix(48)): contrast \(String(format: "%.2f", looks.contrast)) colour \(String(format: "%.2f", looks.saturation)) top \(String(format: "%.2f", looks.calmTop))")
+            guard Photos.passes(looks) else { continue }
             let sharp = Photos.sharpness(grey: p.grey, width: p.width, height: p.height)
             let total = image.score! + min(1, sharp * 200)
             if best == nil || total > best!.3 { best = (image, bytes, cg, total) }
@@ -180,6 +192,40 @@ extension Kind {
         guard let (image, bytes, cg, _) = best else { return nil }
         return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page,
                     quality: image.featured ? 1 : image.quality ? 0.85 : 0.65)
+    }
+
+    private func curated(_ c: Candidate, key: String) async -> Shot? {
+        guard let hero = Curated.hero(name: c.name, lat: c.latitude, lon: c.longitude) else { return nil }
+        var r = URLRequest(url: Curated.url(hero.file), timeoutInterval: 20)
+        r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: r), let image = try? Photos.parseCommons(data).first else { return nil }
+        var t = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
+        t.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (bytes, _) = try? await URLSession.shared.data(for: t), let cg = Photos.image(bytes) else { return nil }
+        photoLog.append("\(c.name): curated \(hero.file)")
+        return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page, quality: 1)
+    }
+
+    /// The real place in 3D: satellite imagery on realistic elevation, the camera pitched toward the summit, warmed like golden hour.
+    private func terrain(_ c: Candidate, key: String) async -> Shot? {
+        let options = MKMapSnapshotter.Options()
+        options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
+        let height = c.ele ?? 300
+        options.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude),
+                                     fromDistance: max(2_500, height * 4), pitch: 65, heading: 200)
+        options.size = CGSize(width: 600, height: 750)
+        options.traitCollection = UITraitCollection(displayScale: 2)
+        guard let snap = try? await MKMapSnapshotter(options: options).start() else { photoLog.append("\(c.name): terrain failed"); return nil }
+        let warm = UIGraphicsImageRenderer(size: snap.image.size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = snap.image.scale; return f }()).image { ctx in
+            snap.image.draw(at: .zero)
+            let colours = [UIColor(red: 1, green: 0.72, blue: 0.42, alpha: 0.28).cgColor, UIColor(red: 1, green: 0.55, blue: 0.3, alpha: 0.05).cgColor] as CFArray
+            let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours, locations: [0, 1])!
+            ctx.cgContext.setBlendMode(.softLight)
+            ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: snap.image.size.height), options: [])
+        }
+        guard let bytes = warm.jpegData(compressionQuality: 0.88), let cg = warm.cgImage else { return nil }
+        photoLog.append("\(c.name): terrain")
+        return save(bytes, cg, key: key, source: .terrain, credit: "Map: Apple Maps", page: nil, quality: 0.7)
     }
 
     private func lookAround(_ c: Candidate, key: String) async -> Shot? {

@@ -4,7 +4,7 @@ import ImageIO
 
 /// A photo chosen for a place, with its credit and its own colours.
 struct Shot: Codable, Hashable, Sendable {
-    enum Source: String, Codable, Sendable { case commons, lookAround }
+    enum Source: String, Codable, Sendable { case commons, lookAround, terrain }
     var file: String          // in the photo cache folder
     var source: Source
     var credit: String?       // "Photo: Jane Doe, CC BY-SA 4.0, Wikimedia Commons"
@@ -49,7 +49,7 @@ enum Photos {
             .init(name: "ggsradius", value: "\(min(10_000, radius))"), .init(name: "ggsnamespace", value: "6"), .init(name: "ggslimit", value: "40"),
             .init(name: "prop", value: "imageinfo|categories"), .init(name: "iiprop", value: "url|size|mime|extmetadata"),
             .init(name: "iiurlwidth", value: "1600"), .init(name: "iiextmetadatafilter", value: "Artist|LicenseShortName"),
-            .init(name: "clcategories", value: "Category:Featured pictures on Wikimedia Commons|Category:Quality images"), .init(name: "cllimit", value: "max"),
+            .init(name: "clcategories", value: "Category:Featured pictures on Wikimedia Commons|Category:Quality images|Category:Valued images sorted by promotion date"), .init(name: "cllimit", value: "max"),
         ]
         return c.url!
     }
@@ -106,7 +106,8 @@ enum Photos {
             "portrait", "skater", "people", "crowd", "avenue", "street", "boulevard", "blvd", "building", "house", "basilica", "church",
             "museum", "station", "school", "airport", "parking", "construction", "reconstruction", "ship", "boat", "ss", "mv", "uss",
             "minidrone", "drone", "dog", "dogs", "pelican", "killdeer", "wagtail", "gull", "bird", "birds", "oyster", "oysters", "flower",
-            "flowers", "oak", "willow", "gall", "sandbags", "windsock", "car", "bus", "train", "sign", "plaque", "interior", "statue"]
+            "flowers", "oak", "willow", "gall", "sandbags", "windsock", "car", "bus", "train", "sign", "plaque", "interior", "statue",
+            "aerial", "map", "poster", "night"]
         // "Killdeer at Rodeo Beach", "Carlos at Fort Funston": something photographed at the place, unless that something is scenery.
         if let m = t.firstMatch(of: #/^(?:file:)?(.+?) (?:at|ac|in|on) /#), !scenic(String(m.1)) { return true }
         // A Latin species name in brackets, "(Pelecanus occidentalis)", means a plant or animal.
@@ -131,6 +132,36 @@ enum Photos {
     }
 
     // MARK: Pixels
+
+    /// Measured from the pixels, so it runs the same anywhere.
+    struct Looks: Equatable {
+        var contrast: Double    // spread of brightness, 0 to 0.5
+        var saturation: Double  // mean colourfulness, 0 to 1
+        var calmTop: Double     // edge strength of the top third over the rest; sky or a horizon up top is calm (< 1)
+    }
+
+    static func looks(_ p: (rgb: [SIMD3<Double>], grey: [Double], width: Int, height: Int)) -> Looks {
+        let n = Double(p.grey.count)
+        let mean = p.grey.reduce(0, +) / n
+        let contrast = (p.grey.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / n).squareRoot()
+        let saturation = p.rgb.reduce(0) { a, c in let hi = max(c.x, c.y, c.z), lo = min(c.x, c.y, c.z); return a + (hi > 0 ? (hi - lo) / hi : 0) } / n
+        let cut = p.height / 3
+        func edges(_ rows: Range<Int>) -> Double {
+            var sum = 0.0, count = 0.0
+            for y in rows where y > 0 && y < p.height - 1 {
+                for x in 1..<(p.width - 1) {
+                    let i = y * p.width + x
+                    sum += abs(p.grey[i - 1] + p.grey[i + 1] + p.grey[i - p.width] + p.grey[i + p.width] - 4 * p.grey[i]); count += 1
+                }
+            }
+            return count > 0 ? sum / count : 0
+        }
+        let rest = edges(cut..<p.height)
+        return Looks(contrast: contrast, saturation: saturation, calmTop: rest > 0 ? edges(0..<cut) / rest : 1)
+    }
+
+    /// The floors a hero photo has to clear: not flat or hazy, some colour, and sky or a horizon in the upper third.
+    static func passes(_ l: Looks) -> Bool { l.contrast >= 0.13 && l.saturation >= 0.18 && l.calmTop <= 0.45 }
 
     /// Grey or colour pixels of an image, scaled down to at most `side` pixels on the long edge.
     static func pixels(_ image: CGImage, side: Int) -> (rgb: [SIMD3<Double>], grey: [Double], width: Int, height: Int) {

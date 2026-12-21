@@ -4,6 +4,9 @@ import Foundation
 enum Kind: String, CaseIterable, Codable, Sendable {
     case peak, view, waterfall, hotSpring, swim, beach, trail, park, nationalPark, cafe, bakery, thrift, records, gear
 
+    /// Kinds that are outside, where the real place in 3D beats a street picture.
+    static let outdoors: Set<Kind> = [.peak, .view, .waterfall, .hotSpring, .swim, .beach, .trail, .park, .nationalPark]
+
     var title: String {
         switch self {
         case .peak: "Peaks"; case .view: "Viewpoints"; case .waterfall: "Waterfalls"; case .hotSpring: "Hot springs"

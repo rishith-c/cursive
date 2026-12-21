@@ -49,3 +49,17 @@ git restore ios/Cursive.xcodeproj/project.pbxproj
 ```
 
 Then pull and repeat step 3 with the same bundle id.
+
+## Sky source (prototype only)
+
+Release builds read the hourly sky from WeatherKit (`AppleSky`), which needs the signed WeatherKit entitlement.
+Debug builds read it from Open-Meteo (`OpenMeteoSky`, hourly low, mid and high cloud cover) so the "above the clouds"
+call shows real numbers in the simulator. Open-Meteo's free tier is non-commercial: it is compiled only under `DEBUG`
+and must never ship. `-skyfixed` swaps in a made-up good morning instead.
+
+## Hero photos
+
+Order, never a weak photo: a curated hero picked by looking (`Engine/Curated.swift`), else a Commons photo that passes
+the measured checks (`Photos.passes`: contrast, colour, calm sky or horizon in the top third), else outdoors the place
+itself in 3D (Apple Maps satellite on realistic elevation, pitched 65 degrees, golden-hour tint), in town Look Around.
+`-terrain` forces the 3D fallback in debug builds.

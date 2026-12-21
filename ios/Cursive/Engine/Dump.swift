@@ -13,10 +13,10 @@ import Foundation
         OSM.fixture = Data(#"{"elements":[{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}}]}"#.utf8)
     }
 
-    /// -skyfixed: a made-up good morning tomorrow, to run the above-the-clouds path while WeatherKit is not signed in.
+    /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead.
     static var sky: SkySource {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
-        return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : AppleSky()
+        return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : OpenMeteoSky()
     }
 
     /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
@@ -51,7 +51,7 @@ import Foundation
              "colours": g.shot?.colours ?? [], "line": await Line.write(g)]
         }
         out["osmSource"] = args.contains("-osmfixture") ? "fixture (debug)" : "Overpass"
-        out["skySource"] = args.contains("-skyfixed") ? "fixed (debug)" : "WeatherKit"
+        out["skySource"] = args.contains("-skyfixed") ? "fixed (debug)" : "Open-Meteo (debug, prototype only)"
         out["pick"] = a.pick != nil ? await row(a.pick!) : NSNull()
         out["sky"] = a.sky.map { ["chance": $0.chance.rawValue, "reason": $0.reason] } ?? NSNull()
         var others: [[String: Any]] = []

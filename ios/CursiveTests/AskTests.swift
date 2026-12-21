@@ -90,7 +90,8 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Sky.aboveClouds([hour(2, low: 0.95, mid: 0.8, high: 0)], relief: 1_100).chance, .poor, "cloud above too")
         XCTAssertEqual(Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0, rain: 0.6)], relief: 1_100).chance, .poor, "rain")
         let low = Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0)], relief: 120)
-        XCTAssertEqual(low.chance, .poor); XCTAssertTrue(low.reason.contains("120 m"))
+        XCTAssertEqual(low.chance, .poor); XCTAssertTrue(low.reason.contains(Sky.height(120)))
+        XCTAssertEqual(Sky.height(1000, locale: Locale(identifier: "en_US")), "3,281 ft"); XCTAssertEqual(Sky.height(1000, locale: Locale(identifier: "en_GB")), "1,000 m")
         XCTAssertTrue(Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0, wind: 14)], relief: 900).reason.contains("Windy at the top"))
     }
 
@@ -170,6 +171,43 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Photos.choices(rodeo, place: "Rodeo Beach").map(\.title), ["File:Rodeo Beach, Marin Headlands.jpg"], "a file naming the place wins")
         let none = [img("File:Oysters.jpg"), img("File:Pacific Manor, Pacifica, CA.jpg"), img("File:Northern California Coast.jpg")]
         XCTAssertEqual(Photos.choices(none, place: "Thornton State Beach").map(\.title), ["File:Northern California Coast.jpg"], "else scenery only")
+    }
+
+    /// Measured on real photos (2026-12-20): the hazy aerial of a town under East Peak was contrast 0.19, colour 0.17, top 0.66;
+    /// nine curated heroes had colour 0.19 to 0.84 and top 0.06 to 0.38. Here: synthetic pictures with the same traits.
+    func testPhotoLooksRejectFlatBusyAndGrey() {
+        func picture(_ f: (Int, Int) -> SIMD3<Double>) -> (rgb: [SIMD3<Double>], grey: [Double], width: Int, height: Int) {
+            var rgb: [SIMD3<Double>] = [], grey: [Double] = []
+            for y in 0..<90 { for x in 0..<120 { let c = f(x, y); rgb.append(c); grey.append(0.299 * c.x + 0.587 * c.y + 0.114 * c.z) } }
+            return (rgb, grey, 120, 90)
+        }
+        var seed: UInt64 = 7
+        func noise() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }
+        // Clear sky over a rocky green slope: calm, colourful top; busy bottom.
+        let scene = picture { _, y in y < 35 ? SIMD3(0.35, 0.55, 0.9) * (0.9 + Double(y) / 350) : SIMD3(0.2, 0.45, 0.15) * (0.2 + 1.6 * noise()) }
+        XCTAssertTrue(Photos.passes(Photos.looks(scene)), "\(Photos.looks(scene))")
+        // A town seen from above: busy everywhere, so the top is not calm.
+        let town = picture { _, _ in SIMD3(0.5, 0.45, 0.35) * (0.4 + noise()) }
+        XCTAssertFalse(Photos.passes(Photos.looks(town)), "\(Photos.looks(town))")
+        // Fog: flat and grey.
+        let fog = picture { _, y in SIMD3(repeating: 0.75 + Double(y) / 1000) }
+        XCTAssertFalse(Photos.passes(Photos.looks(fog)), "\(Photos.looks(fog))")
+    }
+
+    func testCuratedHeroMatchesByNameAndPlace() {
+        XCTAssertEqual(Curated.hero(name: "East Peak", lat: 37.9290, lon: -122.5770)?.file, "File:View of San Francisco Bay area from Mount Tamalpais East Peak.jpg")
+        XCTAssertNil(Curated.hero(name: "East Peak", lat: 36.5, lon: -118.3), "same name, other mountain")
+        XCTAssertNil(Curated.hero(name: "Mission Peak", lat: 37.9290, lon: -122.5770), "right name, wrong place")
+        XCTAssertEqual(Curated.heroes.count, Set(Curated.heroes.map(\.file)).count, "one file per place")
+    }
+
+    func testOpenMeteoParse() throws {
+        let json = #"{"hourly":{"time":[1766300400,1766304000],"cloud_cover_low":[92,null],"cloud_cover_mid":[4,10],"cloud_cover_high":[0,50],"precipitation_probability":[0,30],"wind_speed_10m":[3.5,8.1],"is_day":[1,0]}}"#
+        let hours = try OpenMeteoSky.parse(Data(json.utf8))
+        XCTAssertEqual(hours.count, 2)
+        XCTAssertEqual(hours[0].low, 0.92, accuracy: 1e-9); XCTAssertEqual(hours[1].low, 0); XCTAssertEqual(hours[1].rain, 0.3, accuracy: 1e-9)
+        XCTAssertTrue(hours[0].daylight); XCTAssertFalse(hours[1].daylight)
+        XCTAssertEqual(hours[0].date, Date(timeIntervalSince1970: 1766300400))
     }
 }
 

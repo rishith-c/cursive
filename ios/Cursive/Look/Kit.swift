@@ -149,7 +149,7 @@ struct KitActions<Quiet: View, Main: View>: View {
     var body: some View {
         HStack { quiet; Spacer(); main }
             .padding(.horizontal, Kit.margin).padding(.top, 12).padding(.bottom, 4)
-            .background { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper, Kit.paper], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
+            .background { LinearGradient(stops: [.init(color: Kit.paper.opacity(0), location: 0), .init(color: Kit.paper, location: 0.3)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
     }
 }
 
