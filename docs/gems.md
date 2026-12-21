@@ -86,6 +86,11 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
 - **Controls, counted:** one filled button, one quiet text button, one chip style, the real iOS switch.
 - How it was chosen: three directions of one screen beside the approved look, and he picked by number. Do this for
   any new kind of screen before building it.
+- **Discover (Rishith picked A on `A5-fix.png`, 2026-12-20 night: "I think A is better"):** the row of friend
+  circles is gone. One line of news with stacked faces ("Maya and Eli are going to East Peak on Saturday") and a
+  quiet "Join"; nothing when no friend has a plan. Navigation is a floating frosted bar with three words
+  (Discover, Plans, You), no icons; Map is a quiet text button beside Filters. The bar must sit clear of the home
+  indicator. Ticket relief is navy and blue-grey with the route in sunrise orange (#FF8F4D), no green.
 - **Fade (Rishith, 2026-12-20 night, on the A4 sheet): "fades aren't too good, use like frosted glass fade".** The
   photo no longer fades to white through a plain gradient. The photo runs on under the top of the content and a
   progressive blur with a rising warm-white tint takes over: frosted photo, colour still glowing through, no hard
