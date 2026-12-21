@@ -397,7 +397,7 @@ struct TerrainView: View {
                 }
                 .realityViewCameraControls(touch ? .orbit : .none)
             } else if failed {
-                Text("The 3D model needs a connection the first time.").font(Kit.small).foregroundStyle(Kit.muted).padding(Spacing.x24)
+                Text("The 3D model needs a connection the first time.").kitType(.secondary).foregroundStyle(Kit.muted).padding(Spacing.x24)
             }
         }
         .task(id: "\(summit.latitude),\(skin ?? Skin.current(pro: store.pro))") {
@@ -433,7 +433,7 @@ struct TerrainExplorer: View {
                 .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8)
             }
             .overlay(alignment: .bottom) {
-                Text("Drag to turn · pinch to zoom").font(Kit.small).foregroundStyle(Kit.muted).padding(.bottom, Spacing.x24)
+                Text("Drag to turn · pinch to zoom").kitType(.secondary).foregroundStyle(Kit.muted).padding(.bottom, Spacing.x24)
             }
     }
 }

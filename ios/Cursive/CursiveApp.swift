@@ -8,7 +8,8 @@ import SwiftUI
     var body: some SwiftUI.Scene {
         WindowGroup {
             if testing { Color.clear } else {
-                Root().environment(store).tint(Kit.ink).task {
+                // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
+                Root().environment(store).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif

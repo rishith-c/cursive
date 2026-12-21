@@ -26,17 +26,17 @@ struct WhosIn: View {
         HeroPage(shot: plan.shot, title: "Who's in?", subtitle: "\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month().day()))", height: 340) {
             VStack(alignment: .leading, spacing: 24) {
                 Text(friends.isEmpty ? "Add friends from your contacts, or send the link to anyone." : "Tap a face to leave them out.")
-                    .font(Kit.body).foregroundStyle(Kit.muted)
+                    .kitType(.text).foregroundStyle(Kit.muted)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], alignment: .leading, spacing: 16) {
                     ForEach(friends) { f in face(f) }
-                    Button { picking = true } label: { Face(text: "+", caption: "Add") }.buttonStyle(Pressed()).accessibilityLabel("Add friends from contacts")
+                    Button { picking = true } label: { Face.add }.buttonStyle(Pressed()).accessibilityLabel("Add friends from contacts")
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Spacing.x32) { sendWays }
                     VStack(alignment: .leading, spacing: 0) { sendWays }
                 }
-                if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").font(Kit.tiny).foregroundStyle(Kit.muted) }
-                if let note { Text(note).font(Kit.small).foregroundStyle(Kit.muted) }
+                if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
+                if let note { Text(note).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
             .padding(.top, 8)
         }

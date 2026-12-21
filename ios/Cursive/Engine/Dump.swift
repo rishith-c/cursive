@@ -22,6 +22,8 @@ import Foundation
     /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
     /// -screen NAME: walk on to one screen of the money path (results, place, builder, ticket, invite, pro) for repeatable screenshots.
     static var screen: String? { args.firstIndex(of: "-screen").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
+    /// The Sky screen's moment, in minutes after midnight (`-minute 1200`), for shots at night, noon and sunset.
+    static var minute: Int? { args.firstIndex(of: "-minute").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
     static var open: String? { args.firstIndex(of: "-open").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
 
     static func runIfAsked() async {

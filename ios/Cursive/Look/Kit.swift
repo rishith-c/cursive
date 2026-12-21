@@ -43,7 +43,6 @@ enum Kit {
     static func style(_ t: TextStyle, _ weight: CGFloat? = nil) -> Font { font(t.family, t.size, weight ?? t.weight, t.scales) }
     static func title(_ size: CGFloat = 34) -> Font { style(size >= 28 ? .title : .heading) }
     static func heading(_ size: CGFloat = 24) -> Font { style(.heading) }
-    static let titleTracking: CGFloat = -0.025
     static let headline = inter(17, 500)
     static let body = style(.text)
     static let small = style(.secondary)
@@ -54,7 +53,14 @@ enum Kit {
 
 extension Text {
     /// A large heading with the tight tracking of the look.
-    func kitTitle(_ size: CGFloat = 34) -> some View { let t: TextStyle = size >= 28 ? .title : .heading; return font(Kit.style(t)).tracking(t.size * Kit.titleTracking) }
+    /// Photo, card and page titles: Manrope 700 (TOKENS.md), at the title or heading size.
+    func kitTitle(_ size: CGFloat = 34) -> some View { let t: TextStyle = size >= 28 ? .title : .heading; return font(Kit.style(t, TextStyle.title.weight)).tracking(t.size * t.tracking) }
+}
+
+extension View {
+    /// A text style with its tracking (TOKENS.md, path.css): every screen sets type through this or `kitTitle`; other
+    /// Inter labels get the reading tracking the app sets at its root.
+    func kitType(_ t: TextStyle, _ weight: CGFloat? = nil) -> some View { font(Kit.style(t, weight)).tracking(t.size * t.tracking) }
 }
 
 /// The only gaps in Cursive (docs/feel.md): a grid of 4. Every padding and stack spacing uses one of these;
@@ -92,7 +98,9 @@ enum TextStyle: CaseIterable {
     var size: CGFloat { switch self { case .title: 34; case .heading: 24; case .text: 17; case .secondary: 15; case .fine: 13 } }
     var lineHeight: CGFloat { switch self { case .title: 40; case .heading: 30; case .text: 24; case .secondary: 20; case .fine: 18 } }
     var family: String { self == .title || self == .heading ? "Manrope" : "Inter" }
-    var weight: CGFloat { switch self { case .title: 700; case .heading: 600; default: 400 } }
+    var weight: CGFloat { switch self { case .title: 700; case .heading: 650; default: 400 } }
+    /// Letter-spacing in em: titles −0.04, reading text −0.025, small text −0.018.
+    var tracking: CGFloat { switch self { case .title, .heading: -0.04; case .text: -0.025; case .secondary, .fine: -0.018 } }
     var scales: UIFont.TextStyle { switch self { case .title: .largeTitle; case .heading: .title2; case .text: .body; case .secondary: .subheadline; case .fine: .footnote } }
     /// The Inter style nearest a size asked for.
     static func snap(_ size: CGFloat) -> TextStyle { size >= 16 ? .text : size >= 14 ? .secondary : .fine }
@@ -219,7 +227,7 @@ struct KitChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
-                if locked { Image(systemName: "lock").font(Kit.tiny) }
+                if locked { Image(systemName: "lock").kitType(.fine) }
                 Text(text).font(Kit.inter(15, on ? 700 : plain ? 500 : 400)).lineLimit(1)
             }
             .padding(.horizontal, plain ? 0 : Spacing.x16).frame(minWidth: 44, minHeight: 44)
@@ -229,6 +237,27 @@ struct KitChip: View {
         }
         .buttonStyle(Pressed())
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Cursive's switch: on is an ink track, off a 20 % ink track; the knob is white either way, so off reads as off and
+/// never as disabled. The whole row is a 44 pt target.
+struct KitSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle(); Haptics.play(.click) } label: {
+            HStack(spacing: Spacing.x16) {
+                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                Capsule().fill(configuration.isOn ? Kit.ink : Kit.ink.opacity(0.2))
+                    .frame(width: 51, height: 31)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(.white).frame(width: 27, height: 27).frame(width: 31, height: 31).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                    }
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: configuration.isOn)
+            }
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(Pressed())
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 
@@ -303,7 +332,7 @@ struct KitField: View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .regular)).foregroundStyle(Kit.ink).accessibilityHidden(true)
             TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Kit.ink.opacity(0.75)), axis: .vertical)
-                .font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.ink)
+                .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.ink)
                 .lineLimit(1...4).submitLabel(.go).focused($focused)
                 .accessibilityLabel(prompt)
                 .onSubmit(submit)
@@ -525,7 +554,7 @@ struct KitFact: View {
             Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Kit.icon).frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
-                if let detail { Text(detail).font(Kit.small).foregroundStyle(Kit.muted) }
+                if let detail { Text(detail).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
             Spacer(minLength: 0)
         }

@@ -25,14 +25,14 @@ struct TrackingView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Ticking(value: live.current.climb.map { "\(units.height($0))" } ?? "–", unit: units.climb)
-                        Text("Climbed").font(Kit.small).foregroundStyle(Kit.muted)
+                        Text("Climbed").kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     Spacer()
                     Rectangle().fill(Kit.line).frame(width: 1, height: 70)
                     Spacer()
                     VStack(alignment: .leading, spacing: 4) {
                         Ticking(value: toMoment > 3600 ? clock(toMoment) : "\(Int((toMoment / 60).rounded(.up)))", unit: toMoment > 3600 ? nil : "min")
-                        Text("To \(plan.momentName.lowercased())").font(Kit.small).foregroundStyle(Kit.muted)
+                        Text("To \(plan.momentName.lowercased())").kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     Spacer()
                 }
@@ -43,7 +43,7 @@ struct TrackingView: View {
                     Text("\(clock(live.seconds)) elapsed").font(Kit.headline.monospacedDigit())
                 }
                 .foregroundStyle(Kit.ink).frame(maxWidth: .infinity)
-                if let a = live.accuracy, a > 30 { Text("GPS is weak here, so distance may be off.").font(Kit.small).foregroundStyle(Kit.muted) }
+                if let a = live.accuracy, a > 30 { Text("GPS is weak here, so distance may be off.").kitType(.secondary).foregroundStyle(Kit.muted) }
             }
         }
         .actionBar {
@@ -65,7 +65,7 @@ struct TrackingView: View {
                 .animation(.easeInOut(duration: 0.8), value: done)
         }
         .frame(height: shape.isEmpty ? 0 : 220)
-        .overlay { if shape.isEmpty { Text("No walking route from the road; the walk is recorded as you go.").font(Kit.small).foregroundStyle(Kit.muted) } }
+        .overlay { if shape.isEmpty { Text("No walking route from the road; the walk is recorded as you go.").kitType(.secondary).foregroundStyle(Kit.muted) } }
     }
 }
 
@@ -89,19 +89,19 @@ struct SummaryView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading) {
                         Ticking(value: shown ? units.distance(run.metres) : "0.00", unit: units.short)
-                        Text("Distance").font(Kit.small).foregroundStyle(Kit.muted)
+                        Text("Distance").kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     Spacer()
                     VStack(alignment: .leading) {
                         Ticking(value: shown ? clock(run.seconds) : "0:00", unit: nil)
-                        Text("Time out").font(Kit.small).foregroundStyle(Kit.muted)
+                        Text("Time out").kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     Spacer()
                 }
                 HStack {
                     Label(run.climb.map { "\(units.height($0)) \(units.climb) climbed" } ?? "Climb not measured", systemImage: "mountain.2").font(Kit.headline)
                     Spacer()
-                    if let ele = plan.ele { Text("\(units.height(ele)) \(units.climb) at the top").font(Kit.small).foregroundStyle(Kit.muted) }
+                    if let ele = plan.ele { Text("\(units.height(ele)) \(units.climb) at the top").kitType(.secondary).foregroundStyle(Kit.muted) }
                 }
                 .foregroundStyle(Kit.ink)
                 profile
@@ -126,7 +126,7 @@ struct SummaryView: View {
                 RouteLine(points: points, progress: shown ? 1 : 0).stroke(Kit.accent, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
                     .animation(.easeOut(duration: 1.2), value: shown).frame(height: 90)
             } else {
-                Text("No height was measured on this outing.").font(Kit.small).foregroundStyle(Kit.muted)
+                Text("No height was measured on this outing.").kitType(.secondary).foregroundStyle(Kit.muted)
             }
         }
     }
@@ -145,7 +145,7 @@ struct PatchView: View {
             VStack(spacing: 24) {
                 Patch(shot: plan.shot, name: hideName ? "A hidden gem" : plan.placeName, date: run.start).frame(width: 220, height: 220)
                 HStack {
-                    Text("Hide place name").font(Kit.body).foregroundStyle(Kit.ink)
+                    Text("Hide place name").kitType(.text).foregroundStyle(Kit.ink)
                     Spacer()
                     Toggle("Hide the name", isOn: $hideName).labelsHidden().tint(Kit.accent)
                 }

@@ -26,8 +26,8 @@ struct PlanBuilder: View {
                 section("When") {
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading, spacing: Spacing.x4) {
-                            Text(moment.formatted(.dateTime.weekday(.wide).hour().minute())).font(Kit.body).foregroundStyle(Kit.ink)
-                            Text(chanceLine).font(Kit.small).foregroundStyle(Kit.muted)
+                            Text(moment.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text).foregroundStyle(Kit.ink)
+                            Text(chanceLine).kitType(.secondary).foregroundStyle(Kit.muted)
                         }
                         Spacer()
                         KitButton(text: "Change", style: .quiet) { dismiss() }
@@ -38,21 +38,21 @@ struct PlanBuilder: View {
                         HStack(spacing: Spacing.x16) {
                             Face(text: "You", filled: true)
                             ForEach(crew) { p in Face(text: p.initials, caption: p.name.split(separator: " ").first.map(String.init)).onTapGesture { crew.removeAll { $0 == p } } }
-                            Button { picking = true } label: { Face(text: "+", caption: "Add") }.buttonStyle(Pressed()).accessibilityLabel("Add a friend")
+                            Button { picking = true } label: { Face.add }.buttonStyle(Pressed()).accessibilityLabel("Add a friend")
                         }
                     }
-                    if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").font(Kit.tiny).foregroundStyle(Kit.muted) }
+                    if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
                 }
                 Toggle("Meet here first", isOn: Binding(get: { meet != nil }, set: { meet = $0 ? "here" : nil }))
-                    .font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
+                    .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
                 section("Cars") {
                     HStack(spacing: Spacing.x8) {
                         ForEach(1...4, id: \.self) { n in KitChip(text: "\(n)", on: n == cars) { cars = n } }
                     }
-                    Text("\(cars * 4) seats").font(Kit.small).foregroundStyle(Kit.muted)
-                    if crew.count + 1 > cars * 4 { Text("Not enough seats for everyone yet.").font(Kit.small).foregroundStyle(Kit.muted) }
+                    Text("\(cars * 4) seats").kitType(.secondary).foregroundStyle(Kit.muted)
+                    if crew.count + 1 > cars * 4 { Text("Not enough seats for everyone yet.").kitType(.secondary).foregroundStyle(Kit.muted) }
                 }
-                if let problem { Text(problem).font(Kit.small).foregroundStyle(Kit.ink) }
+                if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
             }
             .padding(.top, Spacing.x12)
         }
@@ -83,7 +83,7 @@ struct PlanBuilder: View {
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.heading) { Text(title).font(Kit.heading()).foregroundStyle(Kit.ink); content() }
+        VStack(alignment: .leading, spacing: Spacing.heading) { Text(title).kitType(.heading).foregroundStyle(Kit.ink); content() }
     }
 
     private func add(_ picked: [WhosIn.Friend]) {
@@ -105,14 +105,21 @@ struct Face: View {
     var text: String
     var caption: String?
     var filled = false
+    /// The Add circle: the avatars' size and baseline, white with a 15 % ink hairline and a 20 pt plus in ink.
+    var add = false
+    static let add = Face(text: "", caption: "Add", add: true)
     var body: some View {
         VStack(spacing: 8) {
-            Text(text).font(Kit.inter(15, 600)).foregroundStyle(filled ? Kit.paper : Kit.ink)
+            Group {
+                if add { Image(systemName: "plus").font(.system(size: 20, weight: .medium)) }
+                else { Text(text).font(Kit.inter(15, 600)) }
+            }
+            .foregroundStyle(filled ? Kit.paper : Kit.ink)
                 .frame(width: 52, height: 52)
-                .background(filled ? Kit.accent : Kit.control, in: .circle)
-                .overlay(Circle().strokeBorder(filled ? .clear : Kit.line))
-            if let caption { Text(caption).font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1) }
-            else if filled { Text("Host").font(Kit.tiny).foregroundStyle(Kit.muted) }
+                .background(filled ? Kit.accent : add ? Color.white : Kit.control, in: .circle)
+                .overlay(Circle().strokeBorder(filled ? .clear : add ? Kit.ink.opacity(0.15) : Kit.line, lineWidth: 1))
+            if let caption { Text(caption).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1) }
+            else if filled { Text("Host").kitType(.fine).foregroundStyle(Kit.muted) }
         }
         .frame(minWidth: 56)
     }

@@ -20,7 +20,7 @@ struct Paywall: View {
                     KitFact(icon: "binoculars", title: "Farther and rarer", detail: "Search up to \(Gem.distance(FreeTier.reach(pro: true))) away, with waterfalls, hot springs and more.")
                 }
                 if !store.pro { prices }
-                if let problem = store.problem { Text(problem).font(Kit.small).foregroundStyle(Kit.ink) }
+                if let problem = store.problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
                 HStack(spacing: Spacing.x24) {
                     if store.pro { KitButton(text: "Manage", style: .quiet) { manage = true } } else { KitButton(text: "Restore", style: .quiet) { Task { await store.restore() } } }
                     Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) { Text("Terms").modifier(PillLook(main: false)) }
@@ -50,7 +50,7 @@ struct Paywall: View {
             HStack(spacing: 12) {
                 ForEach([Store.yearly, Store.monthly], id: \.self) { id in tile(id) }
             }
-            if let p = chosen { Text(terms(p)).font(Kit.tiny).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
+            if let p = chosen { Text(terms(p)).kitType(.fine).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
@@ -66,7 +66,7 @@ struct Paywall: View {
                 }
                 Text(p.map { $0.displayPrice } ?? "—").font(Kit.manrope(24, 700)).contentTransition(.numericText())
                 Text(p.map { id == Store.yearly ? "a year, about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : "a month" } ?? "Loading prices")
-                    .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(2)
+                    .kitType(.fine).foregroundStyle(Kit.muted).lineLimit(2)
             }
             .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall))
@@ -90,7 +90,7 @@ struct PrivacyNote: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
             Text("Cursive keeps your saved places, plans and trips on this phone. Your location is used on this phone to search Apple Maps, OpenStreetMap and Wikimedia Commons, and is not stored by Cursive.")
-                .font(Kit.body).foregroundStyle(Kit.muted)
+                .kitType(.text).foregroundStyle(Kit.muted)
             Spacer()
         }
         .padding(Kit.margin).padding(.top, 24)

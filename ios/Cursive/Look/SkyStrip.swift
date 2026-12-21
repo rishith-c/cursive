@@ -11,6 +11,9 @@ struct SkyStrip: View {
     var colour: (Int) -> Color
     /// The hours with a good chance.
     var good: Set<Int>
+    /// The verdict for the moment, read with the time by VoiceOver.
+    var spoken = ""
+    @ScaledMetric(relativeTo: .footnote) private var labelHeight: CGFloat = 18
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.x8) {
@@ -36,19 +39,26 @@ struct SkyStrip: View {
                 })
             }
             .frame(height: 76)
-            HStack {
-                ForEach(labels, id: \.self) { h in
-                    Text(label(h)).font(Kit.tiny).foregroundStyle(Kit.ink)
-                    if h != labels.last { Spacer() }
+            // Each label under the start of its own hour, the last hour included, so the strip says what it spans.
+            GeometryReader { g in
+                let n = CGFloat(hours.count)
+                ZStack(alignment: .topLeading) {
+                    ForEach(labels, id: \.self) { h in
+                        let x = CGFloat(h - hours.lowerBound) / n * g.size.width
+                        Text(label(h)).kitType(.fine).foregroundStyle(Kit.ink).fixedSize()
+                            .alignmentGuide(.leading) { d in -min(x, g.size.width - d.width) }
+                    }
                 }
+                .frame(width: g.size.width, alignment: .leading)
             }
+            .frame(height: labelHeight)
         }
         .onChange(of: minute / 60) { Haptics.play(.tick) }
         .accessibilityElement()
         .accessibilityLabel("Time")
-        .accessibilityValue(label(minute / 60, minute % 60))
+        .accessibilityValue([label(minute / 60, minute % 60), spoken].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAdjustableAction { d in
-            let m = minute + (d == .increment ? 15 : -15)
+            let m = minute + (d == .increment ? 30 : -30)
             minute = max(hours.lowerBound * 60, min(hours.upperBound * 60 + 55, m))
         }
     }
@@ -57,7 +67,12 @@ struct SkyStrip: View {
         let i = CGFloat(minute / 60 - hours.lowerBound), f = CGFloat(minute % 60) / 60
         return i * (bar + gap) + f * bar
     }
-    private var labels: [Int] { Array(stride(from: hours.lowerBound, through: hours.upperBound, by: max(1, hours.count / 4))) }
+    private var labels: [Int] {
+        let step = max(1, hours.count / 4)
+        var l = Array(stride(from: hours.lowerBound, through: hours.upperBound, by: step))
+        if let last = l.last, last != hours.upperBound { if hours.upperBound - last < step / 2 + 1, l.count > 1 { l.removeLast() }; l.append(hours.upperBound) }
+        return l
+    }
     private func label(_ h: Int, _ m: Int = 0) -> String {
         Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: .now)!.formatted(m == 0 ? .dateTime.hour() : .dateTime.hour().minute())
     }

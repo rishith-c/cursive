@@ -31,7 +31,7 @@ struct AskResults: View {
                     ForEach(0..<3, id: \.self) { i in RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: i == 0 ? 380 : 260) }
                 } else if finder.answer == nil {
                     // Location off, offline or something else stopped the ask: say what, offer to try again.
-                    Text(finder.status ?? "Something went wrong before any places came back.").font(Kit.body).foregroundStyle(Kit.muted)
+                    Text(finder.status ?? "Something went wrong before any places came back.").kitType(.text).foregroundStyle(Kit.muted)
                     KitButton(text: "Try again") { Task { await finder.ask(finder.sentence, pro: store.pro) } }
                 } else if let a = finder.answer {
                     if three.isEmpty { none(a) } else {
@@ -40,7 +40,7 @@ struct AskResults: View {
                             place(gem, sky: i == 0 ? a.sky : nil, big: i == 0)
                                 .opacity(dealt > i ? 1 : 0).offset(y: dealt > i || still ? 0 : 40)
                         }
-                        ForEach(a.notes, id: \.self) { Text($0).font(Kit.small).foregroundStyle(Kit.muted) }
+                        ForEach(a.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted) }
                     }
                 }
             }
@@ -89,10 +89,10 @@ struct AskResults: View {
                 }
                 .matchedTransitionSource(id: gem.id, in: zoom)
                 HStack(alignment: .top, spacing: 12) {
-                    if sky != nil { Image(systemName: "cloud").font(Kit.body).foregroundStyle(Kit.icon).frame(width: 24) }
+                    if sky != nil { Image(systemName: "cloud").kitType(.text).foregroundStyle(Kit.icon).frame(width: 24) }
                     VStack(alignment: .leading, spacing: 4) {
                         if let sky { Text("\(sky.chance.rawValue.capitalized) chance of clouds below").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink) }
-                        Text(finder.lines[gem.id] ?? Line.template(gem)).font(Kit.small).foregroundStyle(Kit.muted).multilineTextAlignment(.leading)
+                        Text(finder.lines[gem.id] ?? Line.template(gem)).kitType(.secondary).foregroundStyle(Kit.muted).multilineTextAlignment(.leading)
                     }
                 }
                 .padding(.horizontal, 4)
@@ -105,9 +105,9 @@ struct AskResults: View {
 
     private func none(_ a: Answer) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("None fit yet").font(Kit.heading(22)).foregroundStyle(Kit.ink)
-            ForEach(a.notes, id: \.self) { Text($0).font(Kit.body).foregroundStyle(Kit.muted) }
-            if let widenNote { Text(widenNote).font(Kit.small).foregroundStyle(Kit.muted) }
+            Text("None fit yet").kitType(.heading).foregroundStyle(Kit.ink)
+            ForEach(a.notes, id: \.self) { Text($0).kitType(.text).foregroundStyle(Kit.muted) }
+            if let widenNote { Text(widenNote).kitType(.secondary).foregroundStyle(Kit.muted) }
             KitButton(text: "Look farther") {
                 Task {
                     if await !finder.widen(pro: store.pro) {
@@ -142,7 +142,7 @@ struct GemMap: View {
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             .overlay(alignment: .top) {
                 if finder.feed.isEmpty {
-                    Text("Places show here once Discover has found some.").font(Kit.small).foregroundStyle(Kit.ink)
+                    Text("Places show here once Discover has found some.").kitType(.secondary).foregroundStyle(Kit.ink)
                         .padding(.horizontal, 16).padding(.vertical, 12).background(.ultraThinMaterial, in: .capsule).padding(.top, 64)
                 }
             }
@@ -162,8 +162,8 @@ struct PlansHome: View {
                 Text("Plans").kitTitle(34).foregroundStyle(Kit.ink)
                 Spacer()
                 Image(systemName: "ticket").font(.system(size: 40, weight: .ultraLight)).foregroundStyle(Kit.icon)
-                Text("No plans yet").font(Kit.heading(22)).foregroundStyle(Kit.ink)
-                Text("Find a place, tap Plan it, and your plan shows here with a countdown.").font(Kit.body).foregroundStyle(Kit.muted)
+                Text("No plans yet").kitType(.heading).foregroundStyle(Kit.ink)
+                Text("Find a place, tap Plan it, and your plan shows here with a countdown.").kitType(.text).foregroundStyle(Kit.muted)
                 KitButton(text: "Find a place") { tab = .discover }.padding(.top, 8)
                 Spacer(); Spacer()
             }

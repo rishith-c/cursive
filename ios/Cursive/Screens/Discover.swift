@@ -290,7 +290,7 @@ struct Discover: View {
         if finder.feed.isEmpty {
             if let s = finder.status, !s.hasPrefix("Finding") {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(s).font(Kit.body).foregroundStyle(Kit.muted)
+                    Text(s).kitType(.text).foregroundStyle(Kit.muted)
                     if s.contains("Location") { KitButton(text: "Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
                 }
             } else {
@@ -304,7 +304,7 @@ struct Discover: View {
             let rest = Array(shown.dropFirst())
             VStack(alignment: .leading, spacing: Spacing.heading) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Today's gem").font(Kit.heading()).foregroundStyle(Kit.ink)
+                    Text("Today's gem").kitType(.heading).foregroundStyle(Kit.ink)
                     Spacer(minLength: Spacing.x16)
                     tools
                 }
@@ -313,7 +313,7 @@ struct Discover: View {
                     card(top, height: min(360, max(280, screen - 515)), titleSize: 26, kicker: [top.kind.noun.capitalized, top.distance].joined(separator: " · "),
                          subtitle: finder.lines[top.id] ?? (top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil) ?? top.area ?? top.distance)
                 } else {
-                    Text("Every kind is filtered out.").font(Kit.body).foregroundStyle(Kit.muted)
+                    Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
                 }
             }
             if thursday { scout }
@@ -338,10 +338,10 @@ struct Discover: View {
                 HStack(spacing: -Spacing.x16) { ForEach(finder.feed.prefix(3)) { Photo(shot: $0.shot).frame(width: 46, height: 46).clipShape(.circle).overlay(Circle().strokeBorder(Kit.paper, lineWidth: 2)) } }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Scout: three plans for the weekend").font(Kit.inter(16, 600)).foregroundStyle(Kit.ink)
-                    Text(store.pro ? "Picked from the forecast" : "Comes with Pro").font(Kit.small).foregroundStyle(Kit.muted)
+                    Text(store.pro ? "Picked from the forecast" : "Comes with Pro").kitType(.secondary).foregroundStyle(Kit.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(Kit.small).foregroundStyle(Kit.muted)
+                Image(systemName: "chevron.right").kitType(.secondary).foregroundStyle(Kit.muted)
             }
             .padding(16).background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall)).overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(Kit.line))
         }
@@ -370,7 +370,7 @@ struct Discover: View {
             if finder.feed.contains(where: { $0.shot?.source == .commons }) { Text("Photos: Wikimedia Commons; each photo is credited on its page.") }
             if let sky = finder.header?.shortCredit { Text("Sky: " + sky) }
         }
-        .font(Kit.tiny).foregroundStyle(Kit.muted)
+        .kitType(.fine).foregroundStyle(Kit.muted)
     }
 }
 
@@ -380,13 +380,13 @@ struct Filters: View {
     private let kinds: [Kind] = [.view, .peak, .beach, .trail, .park]
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Show").font(Kit.heading()).foregroundStyle(Kit.ink).padding(.bottom, Spacing.heading)
+            Text("Show").kitType(.heading).foregroundStyle(Kit.ink).padding(.bottom, Spacing.heading)
             ForEach(kinds, id: \.self) { k in
                 Toggle(k.noun.capitalized, isOn: Binding(get: { !set.contains(k.rawValue) }, set: { on in
                     var s = set; if on { s.remove(k.rawValue) } else { s.insert(k.rawValue) }
                     hidden = s.sorted().joined(separator: ",")
                 }))
-                .font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
+                .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
             }
         }
         .padding(Spacing.margin)

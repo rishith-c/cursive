@@ -30,8 +30,8 @@ struct PlaceView: View {
                     Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
                         .padding(.trailing, Spacing.margin)) : nil) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(heading).font(Kit.heading(22)).foregroundStyle(Kit.ink)
-                if let facts = Line.facts(gem, sky: sky) { Text(facts).font(Kit.body).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
+                Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
+                if let facts = Line.facts(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
                 VStack(alignment: .leading, spacing: 4) {
                     if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
                     KitFact(icon: "car", title: "\(gem.distance) away", detail: "Drive time and parking come with the plan")
@@ -41,7 +41,7 @@ struct PlaceView: View {
                     }
                 }
                 .padding(.top, 24)
-                if let problem { Text(problem).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 12) }
+                if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 12) }
                 // Credits and the report link: one quiet line that scrolls sideways, every link a full tap target.
                 HRow {
                     HStack(spacing: Spacing.x8) {
@@ -52,7 +52,7 @@ struct PlaceView: View {
                         Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
                         if gem.candidate.osm { Text("·"); Text(OSM.credit) }
                     }
-                    .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1)
+                    .kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1)
                 }
                 .padding(.top, 32)
             }
@@ -105,10 +105,10 @@ struct Saved: View {
             VStack(alignment: .leading, spacing: Kit.gap) {
                 if !root { Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).foregroundStyle(Kit.ink) }.buttonStyle(.plain) }
                 Text("Saved").kitTitle(34).foregroundStyle(Kit.ink)
-                if saved.isEmpty { Text("Places you save appear here.").font(Kit.body).foregroundStyle(Kit.muted) }
+                if saved.isEmpty { Text("Places you save appear here.").kitType(.text).foregroundStyle(Kit.muted) }
                 grid(saved)
-                Text("Been there").font(Kit.title(28)).foregroundStyle(Kit.ink).padding(.top, 12)
-                if visited.isEmpty { Text("Places you have been appear here.").font(Kit.body).foregroundStyle(Kit.muted) }
+                Text("Been there").kitType(.title).foregroundStyle(Kit.ink).padding(.top, 12)
+                if visited.isEmpty { Text("Places you have been appear here.").kitType(.text).foregroundStyle(Kit.muted) }
                 grid(visited)
                 if root { settings.padding(.top, Spacing.section) }
             }
@@ -124,7 +124,7 @@ struct Saved: View {
         VStack(alignment: .leading, spacing: Spacing.heading) {
             // The way to Pro, now that Discover's header carries only the town and the ask.
             KitButton(text: store.pro ? "Cursive Pro is on" : "Go Pro", style: .quiet) { paywall = true }
-            Text("Terrain style").font(Kit.heading()).foregroundStyle(Kit.ink)
+            Text("Terrain style").kitType(.heading).foregroundStyle(Kit.ink)
             HRow {
                 HStack(spacing: Spacing.x8) {
                     ForEach(Skin.allCases.filter { $0 != .navy }) { s in
@@ -134,8 +134,8 @@ struct Saved: View {
                     }
                 }
             }
-            Toggle("Sounds", isOn: $sounds).font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
-            Text("Quiet clicks on the dial and buttons. The mute switch silences them too.").font(Kit.small).foregroundStyle(Kit.muted)
+            Toggle("Sounds", isOn: $sounds).kitType(.text).foregroundStyle(Kit.ink).toggleStyle(KitSwitch()).frame(minHeight: Spacing.rowHeight)
+            Text("Quiet clicks on the dial and buttons. The mute switch silences them too.").kitType(.secondary).foregroundStyle(Kit.muted)
         }
     }
 

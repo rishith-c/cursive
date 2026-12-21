@@ -23,7 +23,7 @@ struct PlanView: View {
                 if plan.drive.count > 1 || plan.walk.count > 1 {
                     RouteFlight(plan: plan).frame(height: 260).clipShape(.rect(cornerRadius: Kit.radius))
                     Text([plan.driveMinutes.map { "\($0) min drive" }, plan.walkMetres.map { "\(Gem.distance($0)) on foot" }].compactMap { $0 }.joined(separator: " · "))
-                        .font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8).padding(.bottom, 16)
+                        .kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8).padding(.bottom, 16)
                 }
                 timeline
                 VStack(alignment: .leading, spacing: 4) {
@@ -34,7 +34,7 @@ struct PlanView: View {
                 }
                 .padding(.top, 8)
                 Perforation().padding(.vertical, 24)
-                Text("Who's in").font(Kit.heading(20)).foregroundStyle(Kit.ink)
+                Text("Who's in").kitType(.heading).foregroundStyle(Kit.ink)
                 HRow {
                     HStack(spacing: 16) {
                         Face(text: "You", filled: true)
@@ -43,8 +43,8 @@ struct PlanView: View {
                 }
                 .padding(.top, 12)
                 Text("\(plan.crew.count + 1) of \(plan.cars * 4) seats in \(plan.cars) car\(plan.cars == 1 ? "" : "s")" + (plan.meet != nil ? ", meeting here first" : ""))
-                    .font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8)
-                ForEach(plan.notes, id: \.self) { Text($0).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8) }
+                    .kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8)
+                ForEach(plan.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 // The host's page: everyone in one message, and the plan in the calendar.
                 VStack(alignment: .leading, spacing: 0) {
                     if !plan.crew.isEmpty { KitButton(text: "Message everyone", icon: "message", style: .quiet) { everyone = true } }
@@ -81,7 +81,7 @@ struct PlanView: View {
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(step.title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
-                        Text(step.detail).font(Kit.small).foregroundStyle(Kit.muted)
+                        Text(step.detail).kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     .padding(.bottom, 16)
                 }

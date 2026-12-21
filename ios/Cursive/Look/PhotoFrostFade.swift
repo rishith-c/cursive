@@ -145,6 +145,16 @@ struct Frost: @unchecked Sendable {
     static let paper = SIMD3<Double>(1, 254.0 / 255, 250.0 / 255)
 
     /// WCAG relative luminance of an sRGB colour.
+    /// The photo's mean luminance in each row behind a band of the screen, for a photo filling `size` as `scaledToFill`
+    /// does (centred, cropped): what text in that band sits on.
+    func ground(_ band: ClosedRange<CGFloat>, in size: CGSize) -> [Double] {
+        guard let cg = soft.cgImage, !rows.isEmpty, size.width > 0, size.height > 0 else { return [] }
+        let k = max(size.width / CGFloat(cg.width), size.height / CGFloat(cg.height))
+        let top = (CGFloat(cg.height) * k - size.height) / 2
+        let a = Int((band.lowerBound + top) / k), b = Int((band.upperBound + top) / k)
+        return Array(rows[max(0, min(rows.count - 1, a))...max(0, min(rows.count - 1, b))])
+    }
+
     static func luminance(_ c: SIMD3<Double>) -> Double {
         func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
         return 0.2126 * lin(c.x) + 0.7152 * lin(c.y) + 0.0722 * lin(c.z)
