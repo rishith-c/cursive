@@ -34,3 +34,22 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(r.distance, 56, accuracy: 56 * 0.05, "the wild reading changed the distance")
     }
 }
+
+/// An outing picked up again after the app was closed.
+final class ReopenTests: XCTestCase {
+    func testTheGapAddsNoDistanceAndNoMovingTime() throws {
+        let start = Date(timeIntervalSince1970: 1_000_000), a = Point(lat: 10, lon: -150)
+        var r = Recorder(start: start)
+        for k in 0...60 { r.add(Fix(time: start + Double(k) * 5, point: a.moved(east: 0, north: Double(k) * 7), accuracy: 5)) }
+        XCTAssertEqual(r.distance, 420, accuracy: 2)
+        // Written to disk, the app dies at 305 s, and is opened again 20 minutes and 900 m later.
+        r = try JSONDecoder().decode(Recorder.self, from: JSONEncoder().encode(r))
+        r.reopen(at: start + 1505, stopped: start + 305)
+        for k in 0...60 { r.add(Fix(time: start + 1505 + Double(k) * 5, point: a.moved(east: 0, north: 1320 + Double(k) * 7), accuracy: 5)) }
+        r.finish(at: start + 1805)
+        let run = Run(start: start, name: "", samples: r.samples)
+        XCTAssertEqual(run.metres, 840, accuracy: 4, "the gap was counted as walked")
+        XCTAssertEqual(run.seconds, 605, accuracy: 1, "the gap was counted as moving")
+        XCTAssertEqual(run.elapsed, 1805, accuracy: 0.01)
+    }
+}

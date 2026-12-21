@@ -75,17 +75,37 @@ enum Relief {
             for try await (k, v) in group { tiles[k] = v }
         }
         let n = min(cells, Int(size)), step = size / Double(n - 1)
-        var values = [Float](repeating: 0, count: n * n)
-        for j in 0..<n {
-            for i in 0..<n {
-                let gx = x0 + Double(i) * step, gy = y0 + Double(j) * step
-                let kx = Int(floor(gx / 256)), ky = Int(floor(gy / 256))
+        let values = resample(tiles, x0: x0, y0: y0, step: step, count: n)
+        return HeightGrid(width: n, height: n, spacing: step * mpp, values: values, originX: x0, originY: y0, step: step, zoom: zoom)
+    }
+
+    /// The heights of `count` by `count` cells, each between its four nearest pixels, whose heights are at their middles.
+    /// Taking the nearest pixel alone doubled some and skipped others, which drew a net over the hills.
+    static func resample(_ tiles: [String: [Float]], x0: Double, y0: Double, step: Double, count n: Int) -> [Float] {
+        let left = Int(floor(x0 - 0.5)), top = Int(floor(y0 - 0.5)), side = Int(ceil(Double(n - 1) * step)) + 2
+        var px = [Float](repeating: .nan, count: side * side)
+        for ky in Int(floor(Double(top) / 256))...Int(floor(Double(top + side - 1) / 256)) {
+            for kx in Int(floor(Double(left) / 256))...Int(floor(Double(left + side - 1) / 256)) {
                 guard let t = tiles["\(kx),\(ky)"] else { continue }
-                let lx = min(255, max(0, Int(gx) - kx * 256)), ly = min(255, max(0, Int(gy) - ky * 256))
-                values[j * n + i] = t[ly * 256 + lx]
+                for y in max(top, ky * 256)..<min(top + side, ky * 256 + 256) {
+                    for x in max(left, kx * 256)..<min(left + side, kx * 256 + 256) { px[(y - top) * side + x - left] = t[(y - ky * 256) * 256 + x - kx * 256] }
+                }
             }
         }
-        return HeightGrid(width: n, height: n, spacing: step * mpp, values: values, originX: x0, originY: y0, step: step, zoom: zoom)
+        var out = [Float](repeating: 0, count: n * n)
+        for j in 0..<n {
+            let fy = y0 + Double(j) * step - 0.5 - Double(top), y = min(side - 2, Int(fy)), v = Float(fy - Double(y))
+            for i in 0..<n {
+                let fx = x0 + Double(i) * step - 0.5 - Double(left), x = min(side - 2, Int(fx)), u = Float(fx - Double(x))
+                // At the edge of the last tile the outer pixel is missing: use the inner one.
+                func at(_ x: Int, _ y: Int) -> Float { px[y * side + x] }
+                let a = at(x, y), b = at(x + 1, y), c = at(x, y + 1), d = at(x + 1, y + 1)
+                let known = [a, b, c, d].first { !$0.isNaN } ?? 0
+                func k(_ z: Float) -> Float { z.isNaN ? known : z }
+                out[j * n + i] = (k(a) * (1 - u) + k(b) * u) * (1 - v) + (k(c) * (1 - u) + k(d) * u) * v
+            }
+        }
+        return out
     }
 
     /// Where the top of the cloud sea sits. Good chance: well below the summit, so the peak rises out of it.

@@ -15,7 +15,7 @@ struct YouHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("You").kitTitle().foregroundStyle(Kit.ink).padding(.bottom, Spacing.x12)
-                    // The week card (tracking) goes here; until it is in, nothing does.
+                    WeekCard().padding(.bottom, Spacing.x8)
                     NavigationLink { Saved(finder: finder) } label: { YouRow("Saved", photos: saved) }
                     NavigationLink { BeenThere(finder: finder) } label: { YouRow("Been there", photos: visited) }
                     NavigationLink { SettingsPage() } label: { YouRow("Settings") }

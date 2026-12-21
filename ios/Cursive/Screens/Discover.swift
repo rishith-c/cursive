@@ -89,6 +89,7 @@ struct Root: View {
             }
         }
         .id(fresh)
+        .modifier(KeepsRecording())
         .environment(\.goHome) { t in tab = t; fresh += 1 }
     }
 }

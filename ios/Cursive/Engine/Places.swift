@@ -33,6 +33,19 @@ extension Place {
         guard !visits.contains(where: { abs($0.timeIntervalSince(date)) < 60 }) else { return }
         visits.append(date); lastVisit = max(lastVisit ?? date, date)
     }
+    func unvisit(_ date: Date) {
+        visits.removeAll { abs($0.timeIntervalSince(date)) < 60 }
+        lastVisit = visits.max()
+    }
+}
+
+extension ModelContainer {
+    /// Everything Cursive keeps on this phone: places and outings. No CloudKit sync, even if the app gets the entitlement.
+    static func cursive(at url: URL? = nil) throws -> ModelContainer {
+        let schema = Schema([Place.self, Outing.self, OutingTrack.self])
+        let config = url.map { ModelConfiguration(schema: schema, url: $0, cloudKitDatabase: .none) } ?? ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+        return try ModelContainer(for: schema, configurations: config)
+    }
 }
 
 extension ModelContext {
