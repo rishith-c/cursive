@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the picture finder's rules. No network. Run: python3 -m unittest test_find_photos -v"""
 import unittest
-from find_photos import (FROM, OK_LICENSE, all_names, common_name, is_name, is_photo, names_place, nearest_owner, pick,
+from find_photos import (FROM, OK_LICENSE, all_names, category_is_kind, common_name, is_name, is_photo, names_place, nearest_owner, pick,
                          radius_km, score, series, settlement, tokens)
 
 class Names(unittest.TestCase):
@@ -123,6 +123,25 @@ class Photos(unittest.TestCase):
         self.assertFalse(is_photo("Map of Map Rock.jpg", ["Maps of Idaho"], J, ["Map Rock"]))
         self.assertTrue(is_photo("Signal Hill.jpg", ["Signal Hill"], J, ["Signal Hill"]))
 
+    def test_not_the_place(self):
+        J = "image/jpeg"
+        for t in ("SurfsideBeachTownhall.jpg", "SurfsideBeachEMS.jpg", "Jamaica Beach Texas Post Office CPU 77554.jpg",
+                  "JamaicaBeachCityHall0.JPG", "Citizens of Jamaica Beach, Texas - panoramio.jpg", "Stinson Beach School.jpg"):
+            self.assertFalse(is_photo(t, [], J, ["Surfside beach", "Jamaica Beach", "Stinson Beach"]) and
+                             any(names_place(t, n) for n in ("Surfside beach", "Jamaica Beach", "Stinson Beach")), t)
+        self.assertTrue(is_photo("Church Rock at dawn.jpg", [], J, ["Church Rock"]))
+
+    def test_category_is_this_kind_of_place(self):
+        town = ["Cities in Brazoria County, Texas", "Beaches of Texas", "Populated coastal places in Texas"]
+        self.assertFalse(category_is_kind(town, "beach"))                         # Surfside Beach the city
+        self.assertTrue(category_is_kind(["Beaches of San Mateo County, California", "Pacifica, California"], "beach"))
+        self.assertTrue(category_is_kind(["Mountains of Santa Clara County, California", "Santa Cruz Mountains"], "peak"))
+        self.assertFalse(category_is_kind(["Beaches of Texas"], "peak"))
+        self.assertFalse(category_is_kind([], "peak"))
+        self.assertFalse(category_is_kind(["Neighborhoods in San Francisco", "Hills of San Francisco"], "peak"))
+        self.assertTrue(category_is_kind(["Waterfalls of Marin County, California"], "waterfall"))
+        self.assertTrue(category_is_kind(["Lighthouses in California"], "lighthouse"))
+
     def test_licence_gate(self):
         for ok in ("Public domain", "PD", "CC0", "CC BY 2.0", "CC BY-SA 4.0", "CC-BY-SA-3.0", "cc by 4.0"):
             self.assertTrue(OK_LICENSE.match(ok), ok)
@@ -132,7 +151,7 @@ class Photos(unittest.TestCase):
     def test_settlement(self):
         self.assertTrue(settlement("Unincorporated community in California"))
         self.assertTrue(settlement("City in Texas, United States"))
-        self.assertTrue(settlement(None))
+        self.assertTrue(settlement(None)); self.assertFalse(settlement(""))
         self.assertFalse(settlement("Mountain in Mariposa County, California"))
         self.assertFalse(settlement("Beach in New York City"))
         self.assertFalse(settlement("Tidefall in Point Reyes National Seashore, California, United States"))

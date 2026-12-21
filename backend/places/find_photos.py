@@ -11,7 +11,9 @@ Where candidates come from, and the rule written on each kept picture:
   depicts           Commons search haswbstatement:P180=<the place's Qid>, confirmed on the file's own statements
   category          the file sits in the place's own Commons category: the map's wikimedia_commons tag, or
                     Category:<name> whose Wikidata item is the place's Qid, or a category that is exactly the
-                    place's name on a picture already admitted by another rule
+                    place's name on a picture already admitted by another rule. In every case the category's
+                    own parent categories must say it is this kind of place ("Beaches of Texas" for a beach)
+                    and must not say it is a town: "Surfside Beach" the beach is not "Surfside Beach" the city
   title+near        Commons files with coordinates within R of the point (the nearest 500): the title names the
                     place. (A text search with nearcoord: would also reach names held only in a category, but
                     it answered "too busy" every second time, so it is not used.)
@@ -138,18 +140,33 @@ def radius_km(kind, name):
 NOT_PHOTO = set("""map maps logo diagram chart sign signs signage plaque plaques marker markers poster drawing painting
  engraving illustration sketch lithograph postcard postcards scan scanned newspaper brochure topo topographic
  quadrangle locator icon screenshot stamp flag label document blueprint satellite landsat sentinel modis kiosk
- placard photochrom stereograph stereoview""".split())
+ placard photochrom stereograph stereoview
+ office townhall hall ems police firehouse school church store shop restaurant cafe hotel motel apartments condos
+ condominium cemetery bank mall library citizens mayor council parade festival concert wedding portrait selfie""".split())
 NOT_PHOTO_CAT = re.compile(r"\b(maps?|signs?|plaques?|markers|postcards?|paintings?|drawings?|engravings?|logos?|diagrams?|"
                            r"satellite pictures|documents|illustrations|lithographs|photochroms?|stereo cards|coats of arms|"
                            r"historic american (buildings|engineering) survey|detroit publishing|black and white photographs)\b", re.I)
 
 def is_photo(title, cats, mime, names=()):
-    """A photograph, as far as title, categories and file type can tell. Words of the place's own name don't count
-    against it ("Sign Hill", "Map Rock")."""
+    """A photograph of a place, as far as title, categories and file type can tell: not a map, a sign or a scan, and
+    not the town hall or the post office. Words of the place's own name don't count against it ("Sign Hill")."""
     if mime != "image/jpeg": return False
     own = {w for n in names for w in tokens(n)}
     if any(w in NOT_PHOTO and w not in own for w in tokens(title)): return False
     return not any(NOT_PHOTO_CAT.search(c) and not any(names_place(c, n) for n in names) for c in cats)
+
+TOWN_CAT = re.compile(r"\b(cities|towns|villages|census-designated|unincorporated|communities|populated places|"
+                      r"neighbou?rhoods|municipalities|boroughs|hamlets|suburbs|districts)\b", re.I)
+HIGH = r"\b(mountains?|hills?|peaks?|summits?|volcano(es)?|buttes?|mesas?|ridges?|rock formations|inselbergs|domes|landforms|cinder cones|calderas|craters|monoliths)\b"
+KIND_CAT = {k: re.compile(v, re.I) for k, v in {
+    "peak": HIGH, "volcano": HIGH, "beach": r"\b(beaches|coves)\b", "waterfall": r"\b(waterfalls|cascades)\b",
+    "lighthouse": r"\b(lighthouses|light stations)\b", "cave": r"\b(caves|caverns|lava tubes|grottoes)\b",
+    "arch": r"\b(arches|natural bridges|rock formations)\b", "view": r"\b(viewpoints|overlooks|vistas|lookouts|observation)\b",
+    "hot_spring": r"\b(springs|geothermal)\b", "geyser": r"\b(geysers|geothermal)\b"}.items()}
+
+def category_is_kind(parents, kind):
+    """Do a category's parent categories say it is about this kind of place, and not about a town?"""
+    return not any(TOWN_CAT.search(p) for p in parents) and any(KIND_CAT[kind].search(p) for p in parents)
 
 def km(a, b, c, d):
     p, q = math.radians(a), math.radians(c)
@@ -343,23 +360,30 @@ class Finder:
                     q = ((s.get("mainsnak") or {}).get("datavalue") or {}).get("value", {}).get("id")
                     for r in by_q.get(q, []): cand[r["id"]].setdefault(hits[int(mid[1:])], "depicts")
 
+    def check_categories(self, ask):
+        """{category title: [(place, trusted)]} -> sets place["cat"] where the category is the place's own: tied to
+        the place (trusted, or its Wikidata item is the place's Qid) and filed under this kind of place."""
+        titles = sorted(ask)
+        for i in range(0, len(titles), 50):
+            pages = self.api.pages(COMMONS, "category check", titles="|".join(titles[i:i + 50]), prop="pageprops|categories",
+                                   ppprop="wikibase_item", cllimit=500, clshow="!hidden")
+            for t, pg in pages.items():
+                parents = [c["title"][9:] for c in pg.get("categories", [])]
+                for a in [t] + pg.get("asked", []):
+                    for r, trusted in ask.get(a, []):
+                        tied = trusted or (pg.get("pageprops") or {}).get("wikibase_item") == r["tags"].get("wikidata", "-")
+                        if "missing" not in pg and tied and category_is_kind(parents, r["kind"]): r.setdefault("cat", t[9:])
+
     def own_categories(self, places, cand):
         """Files in the place's own category: the map's tag, or Category:<name> tied to the place's Wikidata entry."""
         ask = collections.defaultdict(list)
         for r in places:
             tag = urllib.parse.unquote(r["tags"].get("wikimedia_commons", "")).replace("_", " ").strip()
-            if tag.startswith("Category:"): r["cat"] = tag[9:]; continue
-            if re.fullmatch(r"Q\d+", r["tags"].get("wikidata", "")):
+            if tag.startswith("Category:") and not BAD_TITLE.search(tag): ask[tag].append((r, True))
+            elif re.fullmatch(r"Q\d+", r["tags"].get("wikidata", "")):
                 for n in self.names(r)[:3]:
-                    if not BAD_TITLE.search(n): ask["Category:" + n[:1].upper() + n[1:]].append(r)
-        titles = sorted(ask)
-        for i in range(0, len(titles), 50):
-            pages = self.api.pages(COMMONS, "category check", titles="|".join(titles[i:i + 50]), prop="pageprops", ppprop="wikibase_item")
-            for t, pg in pages.items():
-                for a in [t] + pg.get("asked", []):
-                    for r in ask.get(a, []):
-                        if "missing" not in pg and (pg.get("pageprops") or {}).get("wikibase_item") == r["tags"]["wikidata"]:
-                            r.setdefault("cat", t[9:])
+                    if not BAD_TITLE.search(n): ask["Category:" + n[:1].upper() + n[1:]].append((r, False))
+        self.check_categories(ask)
         for r in places:
             if r.get("cat"):
                 for f in self.category_files(r["cat"]): cand[r["id"]].setdefault(f, "category")
@@ -389,7 +413,8 @@ class Finder:
                         for r, trusted in want.get(a, []):
                             q = r["tags"].get("wikidata")
                             close = bool(co) and km(r["lat"], r["lon"], co["lat"], co["lon"]) <= 3.0
-                            if trusted or (props.get("wikibase_item") == q if q else close and not settlement(pg.get("description"))):
+                            tied = trusted or (props.get("wikibase_item") == q if q else close)
+                            if tied and not settlement(pg.get("description") or ("" if trusted or q else None)):
                                 for f in files: soft[r["id"]].setdefault(f, "article" if host == WIKI else "voyage")
 
     def near(self, r, cand):
@@ -412,15 +437,18 @@ class Finder:
 
     def anchored_categories(self, places, cand):
         """A category that is exactly the place's name, found on a picture already admitted, brings its other files."""
+        ask = collections.defaultdict(list)
         for r in places:
             if r.get("cat") or common_name(r["name"]) or not 0 < len(cand[r["id"]]) < 12: continue
             for f in list(cand[r["id"]]):
                 m = self.info.get(f)
                 if not m or not self.admit(r, f, cand[r["id"]][f]): continue
-                cat = next((c for c in m["cats"] if any(is_name(c, n) for n in self.names(r))), None)
-                if cat:
-                    for g in self.category_files(cat): cand[r["id"]].setdefault(g, "category")
-                    break
+                cat = next((c for c in m["cats"] if any(is_name(c, n) for n in self.names(r)) and not BAD_TITLE.search(c)), None)
+                if cat: ask["Category:" + cat].append((r, True)); break
+        self.check_categories(ask)
+        for r in places:
+            if r.get("cat") and ("Category:" + r["cat"]) in ask:
+                for g in self.category_files(r["cat"]): cand[r["id"]].setdefault(g, "category")
 
     def admit(self, r, f, rule):
         """The gate. Returns (score, picture) or None."""
@@ -473,7 +501,7 @@ SETTLEMENT = re.compile(r"\b(city|town|village|community|census|unincorporated|n
 def settlement(description):
     """Is this Wikipedia short description about a town, a school, a film ... and not a landform? The words before
     "in" or "of" say what the thing is ("Unincorporated community in California"); no description counts as yes."""
-    return not description or bool(SETTLEMENT.search(re.split(r"\b(?:in|of|on|near|at)\b|,", description)[0]))
+    return description is None or bool(SETTLEMENT.search(re.split(r"\b(?:in|of|on|near|at)\b|,", description)[0]))
 
 BAD_TITLE = re.compile(r"[|#<>\[\]{}]")
 
