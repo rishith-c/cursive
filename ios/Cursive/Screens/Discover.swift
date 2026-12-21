@@ -25,7 +25,7 @@ import SwiftUI
         status = "Finding places near you…"
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
         if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName }
-        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8)
+        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8, pictured: true)
         status = feed.isEmpty ? "Nothing with a good photo was found within \(Gem.distance(10_000))." : nil
         if let first = feed.first, let hours = try? await Sky.live.hours(at: first.coordinate) { todaySky = Finder.best(hours) }
         await write(feed)

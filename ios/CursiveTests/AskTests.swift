@@ -169,7 +169,9 @@ final class AskTests: XCTestCase {
         let rodeo = [img("File:Killdeer at Rodeo Beach.jpg"), img("File:Rodeo Beach, Marin Headlands.jpg"), img("File:Marin Headlands (50849).jpg")]
         XCTAssertEqual(Photos.choices(rodeo, place: "Rodeo Beach").map(\.title), ["File:Rodeo Beach, Marin Headlands.jpg"], "a file naming the place wins")
         let none = [img("File:Oysters.jpg"), img("File:Pacific Manor, Pacifica, CA.jpg"), img("File:Northern California Coast.jpg")]
-        XCTAssertEqual(Photos.choices(none, place: "Thornton State Beach").map(\.title), ["File:Northern California Coast.jpg"], "else scenery only")
+        XCTAssertTrue(Photos.choices(none, place: "Thornton State Beach").isEmpty, "scenery from somewhere else is not this place")
+        var filed = img("File:Northern California Coast.jpg"); filed.categories = ["Thornton State Beach", "Daly City, California"]
+        XCTAssertEqual(Photos.choices([filed], place: "Thornton State Beach").count, 1, "its category names the place")
     }
 
     /// Measured on real photos (2026-12-20, 256 px thumbnails): the rejected hazy aerial of a town under East Peak was contrast 0.19,

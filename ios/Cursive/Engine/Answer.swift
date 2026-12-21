@@ -20,7 +20,7 @@ struct Answer: Sendable {
         let gems = await finder.find(around: here, radius: radius, kinds: wish.kinds, count: 12)
         if let problem = finder.osmProblem { answer.notes.append(problem) }
         guard !gems.isEmpty else {
-            answer.notes.append("Nothing with a good photo was found within \(Gem.distance(radius)).")
+            answer.notes.append("Nothing was found within \(Gem.distance(radius)).")
             return answer
         }
         guard wish.mood == .aboveClouds else {

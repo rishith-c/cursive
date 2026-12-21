@@ -161,7 +161,7 @@ struct GemMap: View {
                     Annotation(gem.name, coordinate: gem.coordinate) {
                         Button { open = gem } label: {
                             // A place with no photo of its own gets a plain pin, not a stand-in photo.
-                            if let shot = Shot.pin(gem.shot, name: gem.name, lat: gem.candidate.latitude, lon: gem.candidate.longitude) {
+                            if let shot = Shot.pin(gem.shot) {
                                 Photo(shot: shot).frame(width: 44, height: 44).clipShape(.circle).overlay(Circle().strokeBorder(.white, lineWidth: 2.5)).shadow(radius: 3, y: 1)
                             } else {
                                 Circle().fill(Kit.ink).frame(width: 16, height: 16).overlay(Circle().strokeBorder(.white, lineWidth: 2.5)).shadow(radius: 3, y: 1)

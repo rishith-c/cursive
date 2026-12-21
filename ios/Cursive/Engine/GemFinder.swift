@@ -67,7 +67,8 @@ extension Kind {
     private(set) var foundCount = 0
     var searchErrors: [String] = []
 
-    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20) async -> [Gem] {
+    /// `pictured`: only places with a photograph of their own (Discover); otherwise a place without one is listed plain.
+    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20, pictured: Bool = false) async -> [Gem] {
         var found: [Candidate] = []
         let searches = kinds.filter { $0.categories != nil || $0.words != nil }.map { kind in
             Task { @MainActor in
@@ -88,15 +89,16 @@ extension Kind {
         for s in searches { await s.value }
 
         foundCount = found.count
-        // The photo is the product: look for photos for the likely ones, then drop places without one.
-        var likely = Hidden.rank(found, radius: radius, count: count * 2)
+        // The photo is the product: look for photos for the likely ones, and rank places with a good one higher.
+        var likely = Hidden.rank(found, radius: radius, count: count * (pictured ? 3 : 2))
         for batch in stride(from: 0, to: likely.count, by: 6).map({ Array(likely[$0..<min($0 + 6, likely.count)]) }) {
             let jobs = batch.map { c in Task { @MainActor in _ = await self.shot(for: c) } }
             for j in jobs { await j.value }
         }
         likely = likely.compactMap { c in
-            guard let s = shots[c.id] ?? nil else { return nil }
-            var c = c; c.photo = s.quality; return c
+            let s = shots[c.id] ?? nil
+            if pictured, s == nil || s?.source == .terrain { return nil }
+            var c = c; c.photo = s?.quality ?? 0; return c
         }
         // The same photo never shows twice in one list.
         var pages = Set<URL>()
@@ -143,7 +145,8 @@ extension Kind {
     func shot(for c: Candidate) async -> Shot? {
         if let known = shots[c.id] { return known }
         let key = c.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
-        let meta = Photos.folder.appending(path: key + ".json")
+        // ".own": picked since a photo has to name its place; picks from before are made again.
+        let meta = Photos.folder.appending(path: key + ".own.json")
         if let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta) {
             let s = (try? JSONDecoder().decode(Shot?.self, from: data)) ?? nil
@@ -171,7 +174,7 @@ extension Kind {
     }
 
     private func commons(_ c: Candidate, key: String) async -> Shot? {
-        var request = URLRequest(url: Photos.commonsURL(lat: c.latitude, lon: c.longitude, radius: c.kind.photoRadius), timeoutInterval: 20)
+        var request = URLRequest(url: Photos.commonsURL(c.name, lat: c.latitude, lon: c.longitude, radius: c.kind.photoRadius), timeoutInterval: 20)
         request.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
         let reply: (Data, URLResponse)
         do { reply = try await URLSession.shared.data(for: request) } catch { photoLog.append("\(c.name): commons \(error.localizedDescription)"); return nil }
@@ -212,8 +215,7 @@ extension Kind {
     }
 
     /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the navy set.
-    /// Flat ground (a beach, a city park) makes a relief that does not read; then a curated photo of the nearest place
-    /// of the same kind stands in, credited as nearby.
+    /// Flat ground (a beach, a city park) makes a relief that does not read: then no picture.
     private func terrain(_ c: Candidate, key: String) async -> Shot? {
         let at = CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude)
         if let grid = try? await Relief.grid(around: at), let model = try? await TerrainModel(grid: grid, summit: at, skin: .navy) {
@@ -224,8 +226,8 @@ extension Kind {
                 return save(bytes, cg, key: key + "-r2", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
             }
         }
-        photoLog.append("\(c.name): terrain does not read, nearby photo")
-        return await nearby(c, key: key)
+        photoLog.append("\(c.name): terrain does not read, no picture")
+        return nil
     }
 
     /// Whether a relief has enough light and shade to read as a picture: the spread of its luminance.
@@ -253,18 +255,6 @@ extension Kind {
               let shot = save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page, quality: 1) else { return nil }
         if let encoded = try? JSONEncoder().encode(shot) { UserDefaults.standard.set(encoded, forKey: store) }
         return shot
-    }
-
-    /// The curated photo of the nearest place of the same kind.
-    private func nearby(_ c: Candidate, key: String) async -> Shot? {
-        guard let hero = Curated.nearest(kind: c.kind, lat: c.latitude, lon: c.longitude) else { return nil }
-        var r = URLRequest(url: Curated.url(hero.file), timeoutInterval: 20)
-        r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: r), let image = try? Photos.parseCommons(data).first else { return nil }
-        var t = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
-        t.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-        guard let (bytes, _) = try? await URLSession.shared.data(for: t), let cg = Photos.image(bytes) else { return nil }
-        return save(bytes, cg, key: key + "-near", source: .commons, credit: "Nearby: \(hero.name). " + image.credit, page: image.page, quality: 0.5)
     }
 
     private func lookAround(_ c: Candidate, key: String) async -> Shot? {
