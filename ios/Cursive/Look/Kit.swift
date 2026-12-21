@@ -83,6 +83,9 @@ enum Spacing {
     /// Row to row; rows are at least `rowHeight` tall.
     static let row = x16
     static let rowHeight: CGFloat = 56
+    /// Two exceptions to the grid, as drawn in the approved tab bar (A18 option 3, a18.css): 6 round the grey pill, so it
+    /// shares the bar's centres, and 2 between an icon and its word.
+    static let tabInset: CGFloat = 6, tabGap: CGFloat = 2
 }
 
 /// The five text styles, and no others: size / line height.
@@ -131,13 +134,13 @@ extension View {
     /// underneath it to the screen's edge, and only the thing itself has any surface. The system's scroll-edge
     /// effect is off, so there is no strip or line behind it.
     /// With `fade`, scrolling content marked `fadesUnderBar()` fades to clear over that many points and is clear by
-    /// the bar's top, so the bar floats on the bare page (the word bar on Discover, as approved).
+    /// the bar's top, so no words show through the bar; photos may pass behind it (A18).
     func floatingBar<Bar: View>(fade: CGFloat? = nil, @ViewBuilder _ bar: () -> Bar) -> some View {
         modifier(FloatingBar(fade: fade, bar: bar()))
     }
 
-    /// Scrolling content fades out above the floating bar and is clear by its top. A mask on the content only: the
-    /// page's photo and paper behind it are untouched.
+    /// Text and controls fade out above the floating bar and are clear by its top. A mask on this content only: photos
+    /// and paper behind it are untouched.
     func fadesUnderBar() -> some View { modifier(FadeUnderBar()) }
 
     /// Scrolling content is clear behind the clock and whole 16 pt below the status area, so no text runs into it.
@@ -476,6 +479,8 @@ struct KitCard: View {
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
+                // The photo passes behind the floating bar; the words on it fade out above it.
+                .fadesUnderBar()
                 .padding(pad)
             }
             .clipShape(.rect(cornerRadius: radius))

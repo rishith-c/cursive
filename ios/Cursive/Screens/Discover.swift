@@ -70,45 +70,6 @@ import SwiftUI
     }
 }
 
-/// The places in the app. The bar shows three words; Map opens from Discover and belongs to it.
-enum Tab: String, CaseIterable {
-    case discover = "Discover", map = "Map", plans = "Plans", you = "You"
-    static let bar: [Tab] = [.discover, .plans, .you]
-}
-
-/// A floating frosted bar of three words, no icons (Rishith's Discover A), 12 pt above the home indicator.
-struct TabBar: View {
-    @Binding var tab: Tab
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Tab.bar, id: \.self) { t in
-                let on = t == tab || (t == .discover && tab == .map)
-                Button { tab = t } label: {
-                    // The words grow with the text size up to 22 pt, all three alike (Kit's fonts ignore the
-                    // dynamicTypeSize cap below, so the cap is in the font itself).
-                    Text(t.rawValue).font(Font(UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: Kit.uiFont("Inter", 15, on ? 700 : 400), maximumPointSize: 22)))
-                        .foregroundStyle(Kit.accent)
-                        .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(Pressed())
-                // As the system tab bar: a long press shows the word large.
-                .accessibilityShowsLargeContentViewer()
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, Spacing.x8)
-        // White frosted, floating over the paper on a soft shadow, no outline (buttons.css nav).
-        .background(Kit.paper.opacity(0.7), in: .capsule)
-        .background(.regularMaterial, in: .capsule)
-        .shadow(color: Kit.ink.opacity(0.08), radius: 8, y: 2)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x12)
-        .sensoryFeedback(.selection, trigger: tab)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("tabBar")
-    }
-}
-
 /// The app: one place per tab, each with its own stack.
 struct Root: View {
     @State private var tab = Tab.discover
@@ -170,12 +131,12 @@ struct Discover: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
+                    header.fadesUnderBar()
                     VStack(alignment: .leading, spacing: Spacing.x16) {
-                        asks
-                        if let news = Friends.news.first { friendsLine(news) }
+                        asks.fadesUnderBar()
+                        if let news = Friends.news.first { friendsLine(news).fadesUnderBar() }
                         feed
-                        footer
+                        footer.fadesUnderBar()
                     }
                     .padding(.horizontal, Kit.margin)
                 }
@@ -186,8 +147,6 @@ struct Discover: View {
                 topInset = $0.width; screen = $0.height
             }
             .fadesUnderClock()
-            // The cards fade to the bare page over the last 120 pt, so the word bar floats on paper (as approved).
-            .fadesUnderBar()
             // The header's calm sky, sharp to the search field's foot, then frosting into the white page. Until the
             // photo is in (loading, offline) the header is white paper, so its ink labels read.
             .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240, fallback: [Kit.paper, Kit.paper]).ignoresSafeArea() }
@@ -340,6 +299,7 @@ struct Discover: View {
                     Spacer(minLength: Spacing.x16)
                     tools
                 }
+                .fadesUnderBar()
                 if let top = shown.first {
                     // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
                     // Under the facts, the one thing known about it now: its sky, when there is a forecast.
@@ -349,13 +309,17 @@ struct Discover: View {
                     Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
                 }
             }
-            if thursday { scout }
+            if thursday { scout.fadesUnderBar() }
             ForEach(Array(stride(from: 0, to: rest.count, by: 6)), id: \.self) { i in
                 if i < rest.count { card(rest[i], height: 360) }
                 if i + 2 < rest.count { HStack(spacing: 12) { card(rest[i + 1], height: 250, small: true); card(rest[i + 2], height: 250, small: true) } }
                 if i + 3 < rest.count {
-                    HRow {
-                        HStack(spacing: 12) { ForEach(rest[(i + 3)..<min(rest.count, i + 6)]) { card($0, height: 200, small: true).frame(width: 170) } }
+                    let tiles = rest[(i + 3)..<min(rest.count, i + 6)]
+                    // Three scroll sideways; one or two share the page's width.
+                    if tiles.count == 3 {
+                        HRow { HStack(spacing: 12) { ForEach(tiles) { card($0, height: 200, small: true).frame(width: 170) } } }
+                    } else {
+                        HStack(spacing: 12) { ForEach(tiles) { card($0, height: 200, small: true) } }
                     }
                 }
             }

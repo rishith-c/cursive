@@ -1,10 +1,10 @@
 import XCTest
 
 /// Discover leftovers (coordinator's look check, 2026-12-20): Today's gem said "Viewpoint · 1.5 mi" above a line that
-/// said it again; the word bar's other words were grey and it had an outline. Now the card's distance is said once, and
-/// the words not chosen are navy (#142B48: their darkest 2 % within 24/255 of it, a grey would be 0x6x neutral).
+/// said it again; the tab bar's other words were grey. Now the card's distance is said once, and the words not chosen
+/// are ink as drawn in A18 (#0B0C0E: their darkest 2 % within 24/255 of it, a grey would be 0x6x neutral).
 @MainActor final class DiscoverCardTests: XCTestCase {
-    func testDistanceOnceAndNavyWords() {
+    func testDistanceOnceAndInkWords() {
         let app = XCUIApplication()
         app.launchArguments = ["-noheader"]
         app.launch()
@@ -40,6 +40,6 @@ import XCTest
         let dark = px.prefix(max(1, px.count / 50))
         let mean = (dark.map(\.0).reduce(0, +) / dark.count, dark.map(\.1).reduce(0, +) / dark.count, dark.map(\.2).reduce(0, +) / dark.count)
         print("Plans word darkest 2 %: \(mean)")
-        XCTAssertLessThanOrEqual(abs(mean.0 - 0x14) + abs(mean.1 - 0x2B) + abs(mean.2 - 0x48), 72, "Plans is not navy: \(mean)")
+        XCTAssertLessThanOrEqual(abs(mean.0 - 0x0B) + abs(mean.1 - 0x0C) + abs(mean.2 - 0x0E), 72, "Plans is not ink: \(mean)")
     }
 }

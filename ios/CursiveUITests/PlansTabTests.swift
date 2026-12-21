@@ -45,7 +45,7 @@ import XCTest
         let image = XCUIScreen.main.screenshot()
         let shot = XCTAttachment(screenshot: image); shot.name = "Plans with a plan"; shot.lifetime = .keepAlways; add(shot)
         // Nothing behind the word bar: the list fades out in the 32 pt above it (as Discover's cards), so across the
-        // screen from the pill's top to 10 pt into it (above its words) every pixel is within 0.06 of paper (the pill's
+        // screen from the bar's top to 5 pt into it (above the grey pill) every pixel is within 0.06 of paper (the pill's
         // own soft shadow included).
         let pill = app.otherElements["tabBar"].firstMatch.frame, window = app.windows.firstMatch.frame
         let cg = image.image.cgImage!, k = CGFloat(cg.width) / window.width
@@ -55,7 +55,7 @@ import XCTest
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         let paper: [Double] = [255, 254, 250]
         var worst = 0.0
-        for y in stride(from: pill.minY + 1, to: pill.minY + 10, by: 1) {
+        for y in stride(from: pill.minY + 1, to: pill.minY + 5, by: 1) {
             for x in stride(from: CGFloat(1), to: window.width - 1, by: 1) {
                 let o = (Int(y * k) * cg.width + Int(x * k)) * 4
                 worst = max(worst, (0..<3).map { abs(Double(bytes[o + $0]) - paper[$0]) / 255 }.max()!)
