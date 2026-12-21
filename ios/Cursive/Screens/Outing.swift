@@ -21,16 +21,16 @@ struct TrackingView: View {
     var body: some View {
         let toMoment = max(0, plan.moment.timeIntervalSince(live.now))
         HeroPage(shot: plan.shot, title: plan.placeName, subtitle: plan.momentName, bar: "Tracking", height: 320) {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Ticking(value: live.current.climb.map { "\(units.height($0))" } ?? "–", unit: units.climb)
                         Text("Climbed").font(Kit.small).foregroundStyle(Kit.muted)
                     }
                     Spacer()
                     Rectangle().fill(Kit.line).frame(width: 1, height: 70)
                     Spacer()
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Ticking(value: toMoment > 3600 ? clock(toMoment) : "\(Int((toMoment / 60).rounded(.up)))", unit: toMoment > 3600 ? nil : "min")
                         Text("To \(plan.momentName.lowercased())").font(Kit.small).foregroundStyle(Kit.muted)
                     }
@@ -44,13 +44,14 @@ struct TrackingView: View {
                 }
                 .foregroundStyle(Kit.ink).frame(maxWidth: .infinity)
                 if let a = live.accuracy, a > 30 { Text("GPS is weak here, so distance may be off.").font(Kit.small).foregroundStyle(Kit.muted) }
-                HStack(spacing: 12) {
-                    KitButton(text: live.paused ? "Resume" : "Pause", icon: live.paused ? "play.fill" : "pause.fill", style: .quiet) { live.toggle() }
-                    KitButton(text: "Finish", icon: "flag") { finished = live.finish() }
-                }
             }
         }
-        .task { if !started { started = true; live.begin(health: health) } }
+        .actionBar {
+            if started { KitButton(text: live.paused ? "Resume" : "Pause", icon: live.paused ? "play.fill" : "pause.fill", style: .quiet) { live.toggle() } }
+        } main: {
+            if started { KitButton(text: "Finish", icon: "flag") { Haptics.play(.thud); finished = live.finish() } }
+            else { HoldButton(text: "Start trip") { started = true; live.begin(health: health) } }
+        }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: units) }
     }
 
@@ -84,7 +85,7 @@ struct SummaryView: View {
 
     var body: some View {
         HeroPage(shot: plan.shot, title: plan.placeName, subtitle: run.start.formatted(.dateTime.weekday(.wide).month().day().hour().minute()), bar: "Outing summary", height: 360) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading) {
                         Ticking(value: shown ? units.distance(run.metres) : "0.00", unit: units.short)
@@ -141,17 +142,16 @@ struct PatchView: View {
 
     var body: some View {
         HeroPage(shot: plan.shot, title: "Patch earned", subtitle: "\(plan.placeName) · \(run.start.formatted(date: .abbreviated, time: .omitted))", height: 300) {
-            VStack(spacing: 20) {
+            VStack(spacing: 24) {
                 Patch(shot: plan.shot, name: hideName ? "A hidden gem" : plan.placeName, date: run.start).frame(width: 220, height: 220)
                 HStack {
                     Text("Hide place name").font(Kit.body).foregroundStyle(Kit.ink)
                     Spacer()
-                    KitSwitch(on: $hideName)
+                    Toggle("Hide the name", isOn: $hideName).labelsHidden().tint(Kit.accent)
                 }
                 if let story {
                     ShareLink(item: story, preview: SharePreview("My patch", image: story)) {
-                        Label("Share to Stories", systemImage: "square.and.arrow.up").font(Kit.headline).foregroundStyle(Kit.onAccent)
-                            .frame(maxWidth: .infinity).frame(height: Kit.control56).background(Kit.accent, in: .capsule)
+                        Label("Share to Stories", systemImage: "square.and.arrow.up").modifier(PillLook())
                     }
                 }
             }
@@ -175,13 +175,13 @@ struct Patch: View {
     var body: some View {
         ZStack {
             Circle().fill(Tint(shot).deep)
-            Photo(shot: shot).clipShape(Circle()).padding(10)
-            Circle().strokeBorder(Kit.paper, lineWidth: 4).padding(10)
+            Photo(shot: shot).clipShape(Circle()).padding(12)
+            Circle().strokeBorder(Kit.paper, lineWidth: 4).padding(12)
             VStack {
                 Spacer()
                 Text(name.uppercased()).font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(Kit.onPhoto)
-                    .padding(.horizontal, 12).padding(.vertical, 5).background(Tint(shot).deep, in: .capsule).lineLimit(1).minimumScaleFactor(0.6)
-                Text(date.formatted(.dateTime.year())).font(Kit.inter(13, 700)).foregroundStyle(Kit.onPhoto).padding(.bottom, 18)
+                    .padding(.horizontal, 12).padding(.vertical, 4).background(Tint(shot).deep, in: .capsule).lineLimit(1).minimumScaleFactor(0.6)
+                Text(date.formatted(.dateTime.year())).font(Kit.inter(13, 700)).foregroundStyle(Kit.onPhoto).padding(.bottom, 16)
             }
         }
         .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
@@ -197,7 +197,7 @@ struct StoryCard: View {
         ZStack {
             if shareable != nil { Photo(shot: shareable) } else { LinearGradient(colors: Tint(plan.shot).colours.isEmpty ? [Kit.muted, Kit.ink] : Tint(plan.shot).colours, startPoint: .top, endPoint: .bottom) }
             LinearGradient(colors: [.clear, Tint(plan.shot).deep.opacity(0.9)], startPoint: .center, endPoint: .bottom)
-            VStack(spacing: 14) {
+            VStack(spacing: 16) {
                 Spacer()
                 Patch(shot: shareable, name: name ?? "A hidden gem", date: run.start).frame(width: 150, height: 150)
                 if let name { Text(name).kitTitle(30).foregroundStyle(.white) }
@@ -212,16 +212,3 @@ struct StoryCard: View {
     }
 }
 
-/// An on/off switch drawn by Cursive.
-struct KitSwitch: View {
-    @Binding var on: Bool
-    var body: some View {
-        Button { withAnimation(.snappy(duration: 0.22)) { on.toggle() } } label: {
-            Capsule().fill(on ? Kit.accent : Kit.control).overlay(Capsule().strokeBorder(Kit.line))
-                .frame(width: 52, height: 32)
-                .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).shadow(radius: 1, y: 1).padding(3) }
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isToggle).accessibilityValue(on ? "On" : "Off")
-    }
-}

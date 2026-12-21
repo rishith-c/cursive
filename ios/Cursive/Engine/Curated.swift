@@ -7,7 +7,7 @@ enum Curated {
     struct Hero: Sendable { var name: String; var lat, lon: Double; var file: String }
 
     static let heroes: [Hero] = [
-        Hero(name: "East Peak", lat: 37.9293, lon: -122.5776, file: "File:View of San Francisco Bay area from Mount Tamalpais East Peak.jpg"),
+        Hero(name: "East Peak", lat: 37.9293, lon: -122.5776, file: "File:Gardner Lookout plaque, wide view (cropped).jpg"),
         Hero(name: "Mount Davidson", lat: 37.7383, lon: -122.4536, file: "File:View from Mount Davidson (4426561600).jpg"),
         Hero(name: "Lands End", lat: 37.7876, lon: -122.5050, file: "File:Lands End SFCA 20150923.jpg"),
         Hero(name: "Rodeo Beach", lat: 37.8320, lon: -122.5390, file: "File:Rodeo Beach, Marin Headlands (October 2026).jpg"),
@@ -15,10 +15,8 @@ enum Curated {
         Hero(name: "Point Reyes Lighthouse", lat: 37.9958, lon: -123.0234, file: "File:Point Reyes Lighthouse in December 2019.jpg"),
         Hero(name: "Indian Rock", lat: 37.8926, lon: -122.2723, file: "File:Indian Rock at night (2462980435).jpg"),
         Hero(name: "Sutro Baths", lat: 37.7804, lon: -122.5138, file: "File:Sutro Baths, Richmond District, San Francisco.jpg"),
-        Hero(name: "China Beach", lat: 37.7884, lon: -122.4910, file: "File:San Francisco - Golden Gate Bridge (7232888844).jpg"),
         Hero(name: "Mount Diablo", lat: 37.8816, lon: -121.9142, file: "File:Looking down a ridge from the summit of Mount Diablo to the Sacramento River Delta. - P6193674 (27886189182).jpg"),
         Hero(name: "Twin Peaks", lat: 37.7544, lon: -122.4477, file: "File:View from Twin Peaks, San Francisco 2023-02-19 09.jpg"),
-        Hero(name: "Bernal Heights Park", lat: 37.7432, lon: -122.4148, file: "File:Trail on Bernal Heights Park. (4282190347).jpg"),
         Hero(name: "Muir Beach Overlook", lat: 37.8625, lon: -122.5866, file: "File:Pacific coastline as seen from Muir Beach Overlook in January 2020.jpg"),
         Hero(name: "Battery Spencer", lat: 37.8297, lon: -122.4831, file: "File:Golden Gate Bridge Above the Fog from Battery Spencer.jpg"),
         Hero(name: "Mission Peak", lat: 37.5127, lon: -121.8805, file: "File:Mission Peak.JPG"),

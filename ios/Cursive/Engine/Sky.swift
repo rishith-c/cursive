@@ -94,6 +94,24 @@ enum Sky {
         return v.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
     }
 
+    /// One hour's chance of standing above the clouds on a summit `relief` metres above where you start.
+    static func chance(_ h: SkyHour, relief: Double) -> SkyCall.Chance {
+        guard relief >= 250, h.daylight, h.low >= 0.6, h.mid <= 0.3, h.high <= 0.4, h.rain < 0.2 else { return .poor }
+        return h.low >= 0.8 && h.mid <= 0.15 && h.high <= 0.25 && relief >= 500 ? .good : .fair
+    }
+
+    /// For a place without a summit: how open the sky is that hour.
+    static func open(_ h: SkyHour) -> SkyCall.Chance {
+        let cover = max(h.low, h.mid, h.high)
+        if !h.daylight || h.rain >= 0.4 || cover >= 0.8 { return .poor }
+        return h.rain < 0.2 && cover < 0.4 ? .good : .fair
+    }
+
+    /// The hour nearest a moment, if one is within 90 minutes.
+    static func hour(near t: Date, in hours: [SkyHour]) -> SkyHour? {
+        hours.min { abs($0.date.timeIntervalSince(t)) < abs($1.date.timeIntervalSince(t)) }.flatMap { abs($0.date.timeIntervalSince(t)) <= 5400 ? $0 : nil }
+    }
+
     /// The best hour in the coming week to stand above the clouds on a summit `relief` metres above where you start.
     static func aboveClouds(_ hours: [SkyHour], relief: Double, calendar: Calendar = .current) -> SkyCall {
         let percent = { (x: Double) in "\(Int((x * 100).rounded()))%" }
@@ -101,11 +119,11 @@ enum Sky {
             return SkyCall(chance: .poor, hour: nil, reason: "The top is only \(height(relief)) above where you start, so low cloud would most likely cover it too.")
         }
         func value(_ h: SkyHour) -> Double { h.low - h.mid - 0.5 * h.high - h.rain }
-        let fits = hours.filter { $0.daylight && $0.low >= 0.6 && $0.mid <= 0.3 && $0.high <= 0.4 && $0.rain < 0.2 }
+        let fits = hours.filter { chance($0, relief: relief) != .poor }
         guard let best = fits.max(by: { value($0) < value($1) }) else {
             return SkyCall(chance: .poor, hour: nil, reason: "No daylight hour this week has thick low cloud with clear sky above it.")
         }
-        let good = best.low >= 0.8 && best.mid <= 0.15 && best.high <= 0.25 && relief >= 500
+        let good = chance(best, relief: relief) == .good
         var reason = "Low cloud \(percent(best.low)) with clear sky above, "
             + best.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).weekday(.wide))
             + ". The top is \(height(relief)) above you."

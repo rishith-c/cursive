@@ -1,58 +1,99 @@
 import StoreKit
 import SwiftUI
 
-/// Cursive Pro. The trial, the price and how to cancel are said plainly before anyone pays (Apple guideline 3.1.2).
+/// Screen 32, Cursive Pro. Shown once after the first "Plan it". The trial, the price and how to cancel are said
+/// plainly before anyone pays (Apple guideline 3.1.2).
 struct Paywall: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    var shot: Shot?
     @State private var choice = Store.yearly
     @State private var manage = false
     @State private var privacy = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Kit.gap) {
-                Text("Cursive Pro").font(Kit.title()).foregroundStyle(Kit.ink).padding(.top, 24)
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(["Unlimited places every day", "Plans for groups of any size", "Every kind of place: waterfalls, hot springs, record shops and more",
-                             "Search up to 80 km away", "Save places for later"], id: \.self) { Label($0, systemImage: "checkmark") }
+        HeroPage(shot: shot, title: "Cursive Pro", subtitle: store.pro ? "On. Thank you." : "7 days free", height: 380, closes: true) {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    KitFact(icon: "mountain.2", title: "Every place, every day", detail: "Open as many places as you like. Free shows \(FreeTier.gemsPerDay) a day.")
+                    KitFact(icon: "person.3", title: "Plans for the whole group", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week; joining is always free.")
+                    KitFact(icon: "binoculars", title: "Farther and rarer", detail: "Search up to \(Gem.distance(FreeTier.reach(pro: true))) away, with waterfalls, hot springs and more.")
                 }
-                .font(Kit.body).foregroundStyle(Kit.ink)
-                if store.pro {
-                    Text("Cursive Pro is on. Thank you.").font(Kit.headline).foregroundStyle(Kit.ink)
-                } else if store.products.isEmpty {
-                    Text(store.problem ?? "Loading prices…").font(Kit.body).foregroundStyle(Kit.muted)
-                } else {
-                    KitChoice(options: store.products.map { ($0.id, $0.id == Store.yearly ? "Yearly" : "Monthly") }, selection: $choice)
-                    if let p = store.products.first(where: { $0.id == choice }) {
-                        Text(p.perPeriod + (p.id == Store.yearly ? ", about \(monthly(p)) a month" : "")).font(Kit.headline).foregroundStyle(Kit.ink)
-                        KitButton(text: store.trialAvailable && p.trial != nil ? "Start free trial" : "Subscribe", busy: store.busy) { Task { await store.buy(p) } }
-                        Text(terms(p)).font(Kit.tiny).foregroundStyle(Kit.muted)
-                    }
+                if !store.pro { prices }
+                if let problem = store.problem { Text(problem).font(Kit.small).foregroundStyle(Kit.ink) }
+                HStack(spacing: Spacing.x24) {
+                    if store.pro { KitButton(text: "Manage", style: .quiet) { manage = true } } else { KitButton(text: "Restore", style: .quiet) { Task { await store.restore() } } }
+                    Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) { Text("Terms").modifier(PillLook(main: false)) }
+                    KitButton(text: "Privacy", style: .quiet) { privacy = true }
                 }
-                if let problem = store.problem, !store.products.isEmpty { Text(problem).font(Kit.small).foregroundStyle(Kit.ink) }
-                HStack(spacing: 18) {
-                    Button("Restore") { Task { await store.restore() } }
-                    Button("Manage") { manage = true }
-                    Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                    Button("Privacy") { privacy = true }
-                }
-                .font(Kit.inter(14, 500)).foregroundStyle(Kit.ink).buttonStyle(.plain)
-                KitButton(text: "Not now", style: .quiet) { dismiss() }
             }
-            .padding(Kit.margin)
+            .padding(.top, 8)
+        }
+        .actionBar {
+                KitButton(text: store.pro ? "" : "Not now", style: .quiet) { dismiss() }.opacity(store.pro ? 0 : 1)
+        } main: {
+                if store.pro { KitButton(text: "Done") { dismiss() } }
+                else { KitButton(text: mainText, busy: store.busy) { Task { if let p = chosen { await store.buy(p) } else { await store.load() } } } }
         }
         .manageSubscriptionsSheet(isPresented: $manage)
-        .alert("Privacy", isPresented: $privacy) {} message: {
-            Text("Cursive keeps your saved places and history on this phone. Your location is used on this phone to search Apple Maps, OpenStreetMap and Wikimedia Commons, and is not stored by Cursive.")
+        .kitSheet(isPresented: $privacy) { PrivacyNote() }
+    }
+
+    private var chosen: Product? { store.products.first { $0.id == choice } }
+    private var mainText: String {
+        guard let p = chosen else { return store.problem == nil ? "Loading…" : "Try again" }
+        return store.trialAvailable && p.trial != nil ? "Start 7 days free" : "Subscribe"
+    }
+
+    @ViewBuilder private var prices: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ForEach([Store.yearly, Store.monthly], id: \.self) { id in tile(id) }
+            }
+            if let p = chosen { Text(terms(p)).font(Kit.tiny).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
         }
     }
 
-    private func monthly(_ p: Product) -> String { (p.price / 12).formatted(p.priceFormatStyle) }
+    private func tile(_ id: String) -> some View {
+        let p = store.products.first { $0.id == id }
+        let on = choice == id
+        return Button { choice = id } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(id == Store.yearly ? "Yearly" : "Monthly").font(Kit.inter(15, 600))
+                    Spacer()
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .light)).foregroundStyle(on ? Kit.accent : Kit.line)
+                }
+                Text(p.map { $0.displayPrice } ?? "—").font(Kit.manrope(24, 700)).contentTransition(.numericText())
+                Text(p.map { id == Store.yearly ? "a year, about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : "a month" } ?? "Loading prices")
+                    .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(2)
+            }
+            .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall))
+            .overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(on ? Kit.accent : Kit.line, lineWidth: on ? 2 : 1))
+        }
+        .buttonStyle(Pressed())
+        .sensoryFeedback(.selection, trigger: choice)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
 
     private func terms(_ p: Product) -> String {
         let renew = "Cursive Pro renews automatically at \(p.perPeriod) until you cancel. Cancel any time in Settings > Apple Account > Subscriptions, at least 24 hours before the end of the current period. Payment is charged to your Apple Account."
         guard store.trialAvailable, let trial = p.trial else { return renew }
-        return "Free for \(trial), then \(p.perPeriod). If you cancel at least 24 hours before the trial ends, you pay nothing. " + renew
+        return "Free for \(trial), then \(p.perPeriod). We remind you two days before it ends. If you cancel at least 24 hours before the trial ends, you pay nothing. " + renew
+    }
+}
+
+/// What Cursive keeps and where, in plain words.
+struct PrivacyNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
+            Text("Cursive keeps your saved places, plans and trips on this phone. Your location is used on this phone to search Apple Maps, OpenStreetMap and Wikimedia Commons, and is not stored by Cursive.")
+                .font(Kit.body).foregroundStyle(Kit.muted)
+            Spacer()
+        }
+        .padding(Kit.margin).padding(.top, 24)
+        .presentationDetents([.medium])
     }
 }

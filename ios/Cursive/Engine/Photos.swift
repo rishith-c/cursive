@@ -107,7 +107,7 @@ enum Photos {
             "museum", "station", "school", "airport", "parking", "construction", "reconstruction", "ship", "boat", "ss", "mv", "uss",
             "minidrone", "drone", "dog", "dogs", "pelican", "killdeer", "wagtail", "gull", "bird", "birds", "oyster", "oysters", "flower",
             "flowers", "oak", "willow", "gall", "sandbags", "windsock", "car", "bus", "train", "sign", "plaque", "interior", "statue",
-            "aerial", "map", "poster", "night"]
+            "aerial", "map", "poster", "night", "facility", "maintenance", "resort", "townhouses", "prop", "iss", "earth"]
         // "Killdeer at Rodeo Beach", "Carlos at Fort Funston": something photographed at the place, unless that something is scenery.
         if let m = t.firstMatch(of: #/^(?:file:)?(.+?) (?:at|ac|in|on) /#), !scenic(String(m.1)) { return true }
         // A Latin species name in brackets, "(Pelecanus occidentalis)", means a plant or animal.

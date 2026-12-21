@@ -1,60 +1,139 @@
+import MapKit
 import SwiftUI
 
-/// The plan for one outing: the photo and its colours stay behind it.
+/// Screen 14: the plan as a ticket. Photo, the day, the route flown in 3D, the timeline, the sky, what to bring, who is in.
 struct PlanView: View {
-    @Environment(Store.self) private var store
     var plan: Plan
     var finder: Finder
     @State private var invite = false
     @State private var go = false
-    @State private var paywall = false
-    @AppStorage("paywall after first plan") private var shownAfterFirst = false
+    @State private var everyone = false
+    @State private var calendar = false
     private let time = Date.FormatStyle(date: .omitted, time: .shortened)
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: plan.moment.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()), bar: "Your plan") {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, bar: "Your plan", height: 400) {
             VStack(alignment: .leading, spacing: 0) {
-                if let sky = plan.sky {
-                    KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of being above the clouds", detail: sky.reason)
-                    Divider().overlay(Kit.line)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(plan.momentName + " at " + plan.moment.formatted(.dateTime.hour().minute())).kitTitle(28).foregroundStyle(Kit.ink)
+                    Text([plan.leave.map { "Leave \($0.formatted(time))" }, plan.driveMinutes.map { "\($0) min drive" }].compactMap { $0 }.joined(separator: " · "))
+                        .font(Kit.inter(16, 500)).foregroundStyle(Kit.muted)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(plan.steps.enumerated()), id: \.offset) { i, step in
-                        HStack(alignment: .top, spacing: 14) {
-                            Text(step.time.formatted(time)).font(Kit.headline.monospacedDigit()).foregroundStyle(Kit.ink).frame(width: 64, alignment: .leading)
-                            VStack(spacing: 0) {
-                                Circle().fill(Kit.icon).frame(width: 7, height: 7).padding(.top, 7)
-                                if i < plan.steps.count - 1 { Rectangle().fill(Kit.line).frame(width: 1).frame(maxHeight: .infinity) }
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(step.title).font(Kit.headline).foregroundStyle(Kit.ink)
-                                Text(step.detail).font(Kit.small).foregroundStyle(Kit.muted)
-                            }
-                            .padding(.bottom, 16)
-                        }
+                Perforation().padding(.vertical, 24)
+                if plan.drive.count > 1 || plan.walk.count > 1 {
+                    RouteFlight(plan: plan).frame(height: 260).clipShape(.rect(cornerRadius: Kit.radius))
+                    Text([plan.driveMinutes.map { "\($0) min drive" }, plan.walkMetres.map { "\(Gem.distance($0)) on foot" }].compactMap { $0 }.joined(separator: " · "))
+                        .font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8).padding(.bottom, 16)
+                }
+                timeline
+                VStack(alignment: .leading, spacing: 4) {
+                    if let sky = plan.sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
+                    if let weather = plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
+                    KitFact(icon: "backpack", title: "Bring along", detail: plan.bring.joined(separator: ", "))
+                    if let parking = plan.parking { KitFact(icon: "parkingsign", title: "Parking", detail: parking) }
+                }
+                .padding(.top, 8)
+                Perforation().padding(.vertical, 24)
+                Text("Who's in").font(Kit.heading(20)).foregroundStyle(Kit.ink)
+                HRow {
+                    HStack(spacing: 16) {
+                        Face(text: "You", filled: true)
+                        ForEach(plan.crew) { Face(text: $0.initials, caption: $0.name.split(separator: " ").first.map(String.init)) }
                     }
                 }
-                .padding(.vertical, 12)
-                Divider().overlay(Kit.line)
-                KitFact(icon: "backpack", title: "Bring along", detail: plan.bring.joined(separator: ", "))
-                if let parking = plan.parking { KitFact(icon: "parkingsign", title: "Parking", detail: parking) }
-                if let weather = plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
-                ForEach(plan.notes, id: \.self) { Text($0).font(Kit.small).foregroundStyle(Kit.muted).padding(.vertical, 4) }
-                HStack(spacing: 12) {
-                    KitButton(text: "Invite friends", icon: "person.2") { invite = true }
-                    KitButton(text: "Go", icon: "location.north", style: .quiet) { go = true }
+                .padding(.top, 12)
+                Text("\(plan.crew.count + 1) of \(plan.cars * 4) seats in \(plan.cars) car\(plan.cars == 1 ? "" : "s")" + (plan.meet != nil ? ", meeting here first" : ""))
+                    .font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8)
+                ForEach(plan.notes, id: \.self) { Text($0).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8) }
+                // The host's page: everyone in one message, and the plan in the calendar.
+                VStack(alignment: .leading, spacing: 0) {
+                    if !plan.crew.isEmpty { KitButton(text: "Message everyone", icon: "message", style: .quiet) { everyone = true } }
+                    KitButton(text: "Add to Calendar", icon: "calendar.badge.plus", style: .quiet) { calendar = true }
                 }
-                .padding(.top, 20)
+                .padding(.top, 16)
             }
+        }
+        .actionBar {
+                KitButton(text: "Go", icon: "location.north", style: .quiet) { go = true }
+        } main: {
+                KitButton(text: "Invite friends") { invite = true }
         }
         .navigationDestination(isPresented: $invite) { WhosIn(plan: plan) }
         .navigationDestination(isPresented: $go) { TrackingView(plan: plan) }
-        .kitSheet(isPresented: $paywall) { Paywall() }
-        .task {
-            try? await Task.sleep(for: .seconds(1.2))
-            if !store.pro, !shownAfterFirst { shownAfterFirst = true; paywall = true }
+        .sheet(isPresented: $everyone) { Composer(recipients: plan.crew.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
+        .sheet(isPresented: $calendar) { CalendarSheet(plan: plan).ignoresSafeArea() }
+    }
+
+    /// The day and the sky chance, under the title.
+    private var subtitle: String {
+        let chance = plan.chance ?? plan.sky?.chance
+        return [plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), chance.map { "\($0.rawValue.capitalized) sky chance" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var timeline: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(plan.steps.enumerated()), id: \.offset) { i, step in
+                HStack(alignment: .top, spacing: 16) {
+                    Text(step.time.formatted(time)).font(Kit.inter(15, 600).monospacedDigit()).foregroundStyle(Kit.ink).frame(width: 72, alignment: .leading)
+                    VStack(spacing: 0) {
+                        Circle().fill(i == plan.steps.count - 1 ? Kit.accent : Kit.icon).frame(width: 7, height: 7).padding(.top, 8)
+                        if i < plan.steps.count - 1 { Rectangle().fill(Kit.line).frame(width: 1).frame(maxHeight: .infinity) }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(step.title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
+                        Text(step.detail).font(Kit.small).foregroundStyle(Kit.muted)
+                    }
+                    .padding(.bottom, 16)
+                }
+            }
         }
     }
+}
+
+/// The edge of a ticket: a dashed line with a half notch at each end.
+struct Perforation: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Circle().fill(Kit.warm).frame(width: 18, height: 18).offset(x: -Kit.margin - 9)
+            Line().stroke(Kit.line, style: StrokeStyle(lineWidth: 1, dash: [5, 5])).frame(height: 1)
+            Circle().fill(Kit.warm).frame(width: 18, height: 18).offset(x: Kit.margin + 9)
+        }
+        .accessibilityHidden(true)
+    }
+    struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: 0, y: r.midY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.midY)) } } }
+}
+
+/// The route on Cursive's 3D model of the mountain: the camera flies in from the start of the walk to the top, friends stand on the line.
+/// Reduce Motion: it stays still.
+struct RouteFlight: View {
+    var plan: Plan
+    @State private var fly = 0
+    @State private var exploring = false
+
+    /// The plan's hour: its sun, and the cloud sea when the plan is above the clouds.
+    private var moment: SkyMoment {
+        var m = SkyMoment.at(plan.moment, lat: plan.lat, lon: plan.lon, hours: [], relief: nil)
+        m.verdict = plan.chance ?? plan.sky?.chance; m.low = plan.sky != nil ? 0.8 : nil
+        return m
+    }
+
+    var body: some View {
+        let route = (plan.drive.suffix(60) + plan.walk).map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
+        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment)
+            .id(fly)
+            .overlay(alignment: .bottomTrailing) {
+                HStack(spacing: Spacing.x8) {
+                    Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
+                    Button { fly += 1 } label: { Image(systemName: "play.fill") }.buttonStyle(Circled()).accessibilityLabel("Fly the route again")
+                }
+                .padding(Spacing.x12)
+            }
+            .fullScreenCover(isPresented: $exploring) {
+                TerrainExplorer(title: plan.placeName, summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), moment: moment)
+            }
+            .accessibilityLabel("Route to \(plan.placeName) on a 3D model")
+    }
+
 }
 
 extension Plan {

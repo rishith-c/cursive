@@ -11,10 +11,11 @@ struct PlaceView: View {
     var wish = Wish()
     var finder: Finder
     @State private var paywall = false
-    @State private var written: String?
-    @State private var plan: Plan?
-    @State private var planning = false
+    @State private var building = false
+    @State private var exploring = false
+    @State private var buildAfterPro = false
     @State private var problem: String?
+    @AppStorage("pro shown after first plan") private var proShown = false
 
     var body: some View {
         let place = context.existing(gem)
@@ -23,10 +24,15 @@ struct PlaceView: View {
                      guard store.pro else { paywall = true; return }
                      let p = context.place(for: gem)
                      p.saved.toggle(); p.savedAt = p.saved ? .now : nil
-                 } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled()))) {
+                 } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())),
+                 overlay: gem.shot?.source == .terrain ? AnyView(TerrainView(summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) })
+                    .overlay(alignment: .bottomTrailing) {
+                        Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
+                            .padding(.trailing, Spacing.margin).padding(.bottom, Kit.frost + Spacing.x48)
+                    }) : nil) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).font(Kit.heading(22)).foregroundStyle(Kit.ink)
-                Text(written ?? line ?? Line.template(gem)).font(Kit.body).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8)
+                if let facts = Line.facts(gem, sky: sky) { Text(facts).font(Kit.body).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
                 VStack(alignment: .leading, spacing: 4) {
                     if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
                     KitFact(icon: "car", title: "\(gem.distance) away", detail: "Drive time and parking come with the plan")
@@ -35,39 +41,42 @@ struct PlaceView: View {
                                 detail: "Last \(last.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
-                .padding(.top, 20)
+                .padding(.top, 24)
                 if let problem { Text(problem).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 12) }
-                VStack(alignment: .leading, spacing: 6) {
-                    if let credit = gem.shot?.shortCredit {
-                        if let page = gem.shot?.page { Link(credit, destination: page) } else { Text(credit) }
-                    }
-                    HStack(spacing: 6) {
-                        Link("Report a problem", destination: report)
+                // Credits and the report link: one quiet line that scrolls sideways, every link a full tap target.
+                HRow {
+                    HStack(spacing: Spacing.x8) {
+                        if let credit = gem.shot?.shortCredit {
+                            if let page = gem.shot?.page { Link(credit, destination: page).frame(minHeight: 44) } else { Text(credit) }
+                            Text("·")
+                        }
+                        Link("Report a problem", destination: report).frame(minHeight: 44)
                         if gem.candidate.osm { Text("·"); Text(OSM.credit) }
                     }
+                    .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1)
                 }
-                .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.85).padding(.top, 28).padding(.bottom, 12)
+                .padding(.top, 32)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            KitActions {
+        .actionBar {
                 KitButton(text: "Directions", icon: "location", style: .quiet) { finder.engine.directions(to: gem) }
-            } main: {
-                KitButton(text: "Plan it", busy: planning) { Task { await makePlan() } }
-            }
+        } main: {
+                KitButton(text: "Plan it") { planIt() }
         }
-        .navigationDestination(item: $plan) { PlanView(plan: $0, finder: finder) }
-        .kitSheet(isPresented: $paywall) { Paywall() }
-        .task { if line == nil { written = await Line.write(gem) } }
+        .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
+        .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
+        .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: gem.shot) }
+        .task {
+            #if DEBUG
+            if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
+            #endif
+        }
     }
 
-    /// The first plan is free each week; the paywall comes right after it, the moment it is most wanted, and never before.
-    private func makePlan() async {
+    /// The first plan is free each week. Pro is shown once, right after the first "Plan it", the moment it is most wanted.
+    private func planIt() {
         guard FreeTier.canPlan(pro: store.pro, plansThisWeek: Planned.thisWeek()) else { paywall = true; return }
-        planning = true; defer { planning = false }
-        guard let here = await Here.now() else { problem = "Location is off, so the drive cannot be planned."; return }
-        guard let made = await Planner.build(gem, wish: wish, sky: sky, from: here) else { problem = "There is no time left this week for that. Try another day."; return }
-        Planned.add(); plan = made
+        if !store.pro, !proShown { proShown = true; buildAfterPro = true; paywall = true } else { building = true }
     }
 
     /// What the page leads with: the reason to go, from facts only.
@@ -87,21 +96,46 @@ struct Saved: View {
     @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
     @Environment(\.dismiss) private var dismiss
     var finder: Finder
+    var root = false
+    @Environment(Store.self) private var store
+    @AppStorage("skin") private var skin = Skin.sage.rawValue
+    @AppStorage("sounds") private var sounds = true
+    @State private var paywall = false
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Kit.gap) {
-                Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).foregroundStyle(Kit.ink) }.buttonStyle(.plain)
-                Text("Saved").font(Kit.title()).foregroundStyle(Kit.ink)
+                if !root { Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).foregroundStyle(Kit.ink) }.buttonStyle(.plain) }
+                Text("Saved").kitTitle(34).foregroundStyle(Kit.ink)
                 if saved.isEmpty { Text("Places you save appear here.").font(Kit.body).foregroundStyle(Kit.muted) }
                 grid(saved)
                 Text("Been there").font(Kit.title(28)).foregroundStyle(Kit.ink).padding(.top, 12)
                 if visited.isEmpty { Text("Places you have been appear here.").font(Kit.body).foregroundStyle(Kit.muted) }
                 grid(visited)
+                if root { settings.padding(.top, Spacing.section) }
             }
             .padding(Kit.margin)
         }
         .background(Kit.paper)
+        .kitSheet(isPresented: $paywall) { Paywall(shot: nil) }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+
+    /// Terrain style and sound. Styles other than Sage are Pro; they change the model, the sky and the dial together.
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: Spacing.heading) {
+            Text("Terrain style").font(Kit.heading()).foregroundStyle(Kit.ink)
+            HRow {
+                HStack(spacing: Spacing.x8) {
+                    ForEach(Skin.allCases) { s in
+                        KitChip(text: s.name, on: Skin.current(pro: store.pro) == s, locked: s.pro && !store.pro) {
+                            if s.pro && !store.pro { paywall = true } else { skin = s.rawValue; Haptics.play(.click) }
+                        }
+                    }
+                }
+            }
+            Toggle("Sounds", isOn: $sounds).font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
+            Text("Quiet clicks on the dial and buttons. The mute switch silences them too.").font(Kit.small).foregroundStyle(Kit.muted)
+        }
     }
 
     private func grid(_ places: [Place]) -> some View {

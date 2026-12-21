@@ -1,6 +1,13 @@
 import Foundation
 
 /// One outing, ready to send to friends. Every time and number in it came from a tool or the sun maths.
+struct Person: Codable, Sendable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var phone: String?
+    var initials: String { name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased() }
+}
+
 struct Plan: Codable, Sendable, Identifiable, Hashable {
     struct Step: Codable, Sendable, Hashable { var time: Date; var title: String; var detail: String }
     var id = UUID()
@@ -22,6 +29,13 @@ struct Plan: Codable, Sendable, Identifiable, Hashable {
     var drive: [[Double]] = []
     var walk: [[Double]] = []
     var people = 1
+    /// Friends asked along, from contacts until accounts exist.
+    var crew: [Person] = []
+    /// Where the group meets: nil is "from where each of us is".
+    var meet: String?
+    var cars = 1
+    /// The sky chance at the chosen hour, from the Sky Dial.
+    var chance: SkyCall.Chance?
     var notes: [String] = []
     var leave: Date? { steps.first?.time }
 }
@@ -81,6 +95,19 @@ enum PlanMath {
     }
 
     /// Builds the timeline backwards from the moment. Nothing is guessed: a missing leg is left out and said in notes.
+    /// What to call an hour someone picked on the Sky Dial.
+    static func name(for t: Date, gem: Gem, sky: SkyCall?, hours: [SkyHour], lat: Double, lon: Double, calendar: Calendar = .current) -> String {
+        let near = { (s: Date?) in s.map { abs($0.timeIntervalSince(t)) <= 45 * 60 } ?? false }
+        if near(Sun.rise(on: t, lat: lat, lon: lon, calendar: calendar)) { return "Sunrise" }
+        if near(Sun.set(on: t, lat: lat, lon: lon, calendar: calendar)) { return "Sunset" }
+        if let ele = gem.candidate.ele, let h = Sky.hour(near: t, in: hours), sky != nil, Sky.chance(h, relief: ele) != .poor { return "Clouds below" }
+        switch calendar.component(.hour, from: t) {
+        case ..<12: return "Morning"
+        case 12..<17: return "Afternoon"
+        default: return "Evening"
+        }
+    }
+
     static func make(place: Gem, wish: Wish, moment: Date, momentName: String, legs: Legs, sky: SkyCall?, hours: [SkyHour]) -> Plan {
         var plan = Plan(placeID: place.id, placeName: place.name, kind: place.kind, lat: place.candidate.latitude, lon: place.candidate.longitude,
                         ele: place.candidate.ele, shot: place.shot, moment: moment, momentName: momentName, sky: sky, people: wish.people)

@@ -7,6 +7,13 @@ enum Line {
         return "\(a) \(gem.kind.noun) \(gem.distance) away" + (gem.height.map { ", \($0) high" } ?? "") + (gem.area.map { ", in \($0)." } ?? ".")
     }
 
+    /// The place page's line, from facts only: how high, how far, which way to face. Nil when there is nothing true to add.
+    static func facts(_ gem: Gem, sky: SkyCall?) -> String? {
+        guard let height = gem.height, [.peak, .view].contains(gem.kind) else { return nil }
+        if sky != nil { return "\(height) up and \(gem.distance) from you. When low cloud settles below the top, face east at sunrise to see it lit." }
+        return "\(height) up and \(gem.distance) from you. Face east for sunrise and west for sunset."
+    }
+
     /// Written on this phone by Apple Intelligence when it is on, otherwise the template.
     static func write(_ gem: Gem) async -> String {
         guard case .available = SystemLanguageModel.default.availability else { return template(gem) }

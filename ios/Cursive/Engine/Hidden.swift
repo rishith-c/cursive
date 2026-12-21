@@ -135,17 +135,20 @@ enum Hidden {
 }
 
 /// What a free account can do.
+/// The free limits, all in one place (docs/pricing.md). Joining a plan is always free, and any plan can have any
+/// number of guests: the invite is how Cursive spreads. Free is limited on making plans and on the Pro features.
 enum FreeTier {
     static let gemsPerDay = 3
     /// How far an ask may reach, in metres.
     static func reach(pro: Bool) -> Double { pro ? 80_000 : 25_000 }
     static let plansPerWeek = 1
-    static let peoplePerPlan = 2
+    /// Guests a plan can have: no limit, free or Pro.
+    static let guestsPerPlan: Int? = nil
 
-    /// Free users can plan one outing a week.
+    /// Free users can make one plan a week.
     static func canPlan(pro: Bool, plansThisWeek: Int) -> Bool { pro || plansThisWeek < plansPerWeek }
-    /// How many people, you included, a plan can have.
-    static func people(pro: Bool) -> Int? { pro ? nil : peoplePerPlan }
+    /// How many people, you included, a plan can have; nil is no limit.
+    static func people(pro: Bool) -> Int? { guestsPerPlan.map { $0 + 1 } }
     static func week(_ date: Date, calendar: Calendar = .current) -> String {
         let d = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
         return "\(d.yearForWeekOfYear!)-W\(d.weekOfYear!)"

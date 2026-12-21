@@ -27,11 +27,12 @@ import StoreKit
     }
 
     func refresh() async {
-        var active = false
+        var active: Transaction?
         for await entitlement in Transaction.currentEntitlements {
-            if case .verified(let t) = entitlement, [Self.monthly, Self.yearly].contains(t.productID), t.revocationDate == nil { active = true }
+            if case .verified(let t) = entitlement, [Self.monthly, Self.yearly].contains(t.productID), t.revocationDate == nil { active = t }
         }
-        pro = active
+        pro = active != nil
+        await TrialReminder.refresh(active)
     }
 
     func buy(_ product: Product) async {

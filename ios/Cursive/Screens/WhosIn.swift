@@ -3,69 +3,117 @@ import ContactsUI
 import MessageUI
 import SwiftUI
 
-/// Who is coming. Friends are picked from contacts and invited in Messages; the person taps Send.
+/// Screen 15, Invite: friends as faces to tap, plus Messages and a link. Main action: Send.
+/// On Send a stub flies to each chosen face, then Messages opens with them filled in; the person taps Send there.
 struct WhosIn: View {
     @Environment(Store.self) private var store
     var plan: Plan
-    @State private var going = true
+    /// Set when the invite comes straight after making the plan: the ticket is then one tap away.
+    var finder: Finder?
+    @State private var ticket = false
     @State private var friends: [Friend] = []
+    @State private var chosen: Set<String> = []
+    @State private var sent: Set<String> = []
     @State private var picking = false
     @State private var composing = false
     @State private var paywall = false
     @State private var note: String?
+    @Environment(\.accessibilityReduceMotion) private var still
 
     struct Friend: Identifiable, Hashable { var id: String; var name: String; var phone: String? }
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: "Who's in?", subtitle: "\(plan.placeName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month().day()))", height: 380) {
-            VStack(alignment: .leading, spacing: Kit.gap) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("\(plan.momentName) at \(plan.placeName)").font(Kit.headline).foregroundStyle(Kit.ink)
-                    if let leave = plan.leave {
-                        Text("Leave at \(leave.formatted(date: .omitted, time: .shortened))" + (plan.driveMinutes.map { " · \($0) min drive" } ?? ""))
-                            .font(Kit.small).foregroundStyle(Kit.muted)
-                    }
-                    KitChoice(options: [(true, "In"), (false, "Out")], selection: $going)
+        HeroPage(shot: plan.shot, title: "Who's in?", subtitle: "\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month().day()))", height: 340) {
+            VStack(alignment: .leading, spacing: 24) {
+                Text(friends.isEmpty ? "Add friends from your contacts, or send the link to anyone." : "Tap a face to leave them out.")
+                    .font(Kit.body).foregroundStyle(Kit.muted)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], alignment: .leading, spacing: 16) {
+                    ForEach(friends) { f in face(f) }
+                    Button { picking = true } label: { Face(text: "+", caption: "Add") }.buttonStyle(Pressed()).accessibilityLabel("Add friends from contacts")
                 }
-                .padding(Kit.gap).background(Kit.surface, in: .rect(cornerRadius: Kit.radius)).overlay(RoundedRectangle(cornerRadius: Kit.radius).strokeBorder(Kit.line))
-                HStack {
-                    Text("Friends").kitTitle(24).foregroundStyle(Kit.ink)
-                    Spacer()
-                    Button { picking = true } label: { Label("Add", systemImage: "plus").font(Kit.inter(14, 600)).foregroundStyle(Kit.ink) }.buttonStyle(Pressed())
-                }
-                if friends.isEmpty { Text("Add friends from your contacts.").font(Kit.body).foregroundStyle(Kit.muted) }
-                ForEach(friends) { f in
-                    HStack(spacing: 12) {
-                        Text(f.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
-                            .font(Kit.inter(14, 600)).foregroundStyle(Kit.ink).frame(width: 36, height: 36).background(Kit.control, in: .circle)
-                        Text(f.name).font(Kit.body).foregroundStyle(Kit.ink)
-                        Spacer()
-                        Text("Invited").font(Kit.small).foregroundStyle(Kit.muted)
-                    }
+                HStack(spacing: Spacing.x32) {
+                    KitButton(text: "Messages", icon: "message", style: .quiet) { messages() }
+                    ShareLink(item: plan.message) { Label("Share link", systemImage: "square.and.arrow.up").modifier(PillLook(main: false)) }
+                        .buttonStyle(Pressed())
                 }
                 if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").font(Kit.tiny).foregroundStyle(Kit.muted) }
                 if let note { Text(note).font(Kit.small).foregroundStyle(Kit.muted) }
-                KitButton(text: "Invite in Messages", icon: "message") { send() }.padding(.top, 12)
             }
+            .padding(.top, 8)
+        }
+        .actionBar {
+            if finder != nil { KitButton(text: "Ticket", icon: "ticket", style: .quiet) { ticket = true } }
+            else { Text(chosen.isEmpty ? "No one yet" : "\(chosen.count) friend\(chosen.count == 1 ? "" : "s")").font(Kit.inter(15, 500)).foregroundStyle(Kit.muted) }
+        } main: {
+                KitButton(text: "Send") { send() }
         }
         .sheet(isPresented: $picking) { ContactPicker { picked in add(picked) }.ignoresSafeArea() }
-        .sheet(isPresented: $composing) { Composer(recipients: friends.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
-        .kitSheet(isPresented: $paywall) { Paywall() }
+        .sheet(isPresented: $composing) { Composer(recipients: friends.filter { chosen.contains($0.id) }.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
+        .kitSheet(isPresented: $paywall) { Paywall(shot: plan.shot) }
+        .onChange(of: sent.count) { old, new in if new > old { Haptics.play(.thud) } }
+        .navigationDestination(isPresented: $ticket) { if let finder { PlanView(plan: plan, finder: finder) } }
+        .onAppear {
+            if friends.isEmpty { friends = plan.crew.map { Friend(id: $0.id, name: $0.name, phone: $0.phone) }; chosen = Set(friends.map(\.id)) }
+            #if DEBUG
+            if Dump.screen == "ticket", finder != nil { ticket = true }
+            if Dump.screen == "invite", friends.isEmpty {
+                friends = [Friend(id: "a", name: "Maya Lin", phone: nil), Friend(id: "b", name: "Theo Park", phone: nil), Friend(id: "c", name: "Sam Ortiz", phone: nil)]
+                chosen = ["a", "b"]
+            }
+            #endif
+        }
+    }
+
+    private func face(_ f: Friend) -> some View {
+        let on = chosen.contains(f.id)
+        return Button { if on { chosen.remove(f.id) } else { chosen.insert(f.id) } } label: {
+            Face(text: Person(id: f.id, name: f.name).initials, caption: f.name.split(separator: " ").first.map(String.init))
+                .overlay(alignment: .top) {
+                    Circle().strokeBorder(on ? Kit.accent : .clear, lineWidth: 2).frame(width: 56, height: 56).offset(y: -2)
+                }
+                .overlay(alignment: .topTrailing) {
+                    // The stub that flew here on Send.
+                    Stub().frame(width: 26, height: 18).offset(x: 4, y: sent.contains(f.id) ? -2 : 380)
+                        .opacity(sent.contains(f.id) ? 1 : 0)
+                }
+                .opacity(on ? 1 : 0.45)
+        }
+        .buttonStyle(Pressed())
+        .accessibilityLabel(f.name)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func add(_ picked: [Friend]) {
         var all = friends
-        for f in picked where !all.contains(f) { all.append(f) }
+        for f in picked where !all.contains(f) { all.append(f); chosen.insert(f.id) }
         if let limit = FreeTier.people(pro: store.pro), all.count + 1 > limit {
-            all = Array(all.prefix(limit - 1)); paywall = true
+            all = Array(all.prefix(limit - 1)); chosen = chosen.intersection(all.map(\.id)); paywall = true
         }
         friends = all
     }
 
     private func send() {
-        guard !friends.isEmpty else { picking = true; return }
+        guard !chosen.isEmpty else { picking = true; return }
+        let ids = friends.map(\.id).filter(chosen.contains)
+        for (i, id) in ids.enumerated() {
+            withAnimation(still ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.8).delay(Double(i) * 0.08)) { _ = sent.insert(id) }
+        }
+        Task { try? await Task.sleep(for: .seconds(still ? 0.2 : 0.7)); messages() }
+    }
+
+    private func messages() {
         if MFMessageComposeViewController.canSendText() { composing = true }
-        else { note = "Messages is not available on this device. On an iPhone this opens Messages with your friends added." }
+        else { note = "Messages is not available on this device. On an iPhone this opens Messages with your friends added; or use Share link." }
+    }
+}
+
+/// A small torn-off ticket stub.
+struct Stub: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4).fill(Kit.accent)
+            .overlay(Rectangle().fill(Kit.paper.opacity(0.7)).frame(width: 1).padding(.vertical, 4).offset(x: -5))
+            .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+            .accessibilityHidden(true)
     }
 }
 

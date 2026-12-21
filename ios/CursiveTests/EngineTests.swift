@@ -51,7 +51,7 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(FreeTier.canPlan(pro: false, plansThisWeek: 0))
         XCTAssertFalse(FreeTier.canPlan(pro: false, plansThisWeek: 1))
         XCTAssertTrue(FreeTier.canPlan(pro: true, plansThisWeek: 9))
-        XCTAssertEqual(FreeTier.people(pro: false), 2)
+        XCTAssertNil(FreeTier.people(pro: false), "free plans take any number of guests")
         XCTAssertNil(FreeTier.people(pro: true))
         let calendar = Calendar(identifier: .gregorian)
         let night = Date(timeIntervalSince1970: 1_800_000_000)
