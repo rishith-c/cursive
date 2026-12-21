@@ -58,3 +58,23 @@ These six additional portrait crops use the [Unsplash License](https://unsplash.
 [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) supplied the [north](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/5226/12647.png) and [south](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/5226/12648.png) East Peak Terrarium tiles. [Mapzen elevation source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Elevation data by Mapzen and USGS. The samples in `north.js` and `dem.js` store decimeters, downsampled 2:1 from decoded RGB heights. Vertical exaggeration and the route, friends and weather are illustrative.
 
 Typography uses Fontsource variable Latin WOFF2 fonts. Each font has its own copyright notice and SIL OFL 1.1 in [fonts](../prototypes/gems/fonts/). Manrope and Inter are the selected pair. Four other fonts support the original comparison only.
+
+## Sky photos (Sky screen)
+
+Four free Unsplash photographs under the [Unsplash License](https://unsplash.com/license), which permits commercial use
+and adaptation. Each is cropped to sky and cloud, or sky and one far ridge silhouette (no recognisable land), because the Sky screen shows them for
+any place whose own photo does not show the chosen hour's light. Files are in `ios/Cursive/Resources/Sky/`; the
+screen credits each one under the window line while it shows.
+
+- `sky-fog.jpg`: sun rising over a sea of fog, by [Cedric Letsch](https://unsplash.com/photos/mkL577yq8h4). Shown at a golden hour with a good above-the-clouds verdict.
+- `sky-sun.jpg`: the sun on a far ridge line at sunset, sky and one far ridge silhouette, cropped just under the crest (no bay, valley or roads), by [Ronan Furuta](https://unsplash.com/photos/n0PX6aAPDNs). Shown at a clear evening golden hour, except at a beach or a lighthouse, where the computed sky shows instead.
+- `sky-walk.jpg`: overcast cloud sea, cropped into the cloud below the warm haze of the original and desaturated 88 % (the sheet's `grayscale(.88)`), by [Kevin Wolf](https://unsplash.com/photos/x-2VGzBYL74). Shown under overcast.
+- `sky-mist.jpg`: mist at blue hour, by [Karthik Sreenivas](https://unsplash.com/photos/yClh_CmtLNg). Shown at night.
+
+The originals are the prototype's photos (`prototypes/gems/photos/` on the codex worktree, listed in its `docs/media.md`).
+
+## Tree grain (the land of an outing)
+
+`ios/Cursive/Resources/Land/trees.jpg`: conifers beside a road on Mount Tamalpais, by [Kshitij Lawate](https://unsplash.com/photos/AZU52yc86Vs), free under the
+[Unsplash License](https://unsplash.com/license), scaled to 750 px wide. Only its light and dark is read, tiled small over
+the hills as grain; the picture itself is never shown. The shape of the land is measured elevation.

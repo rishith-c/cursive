@@ -1,0 +1,126 @@
+#if DEBUG
+import CoreLocation
+import MapKit
+import Foundation
+import SwiftData
+
+/// Debug only: `-dump "sentence"` runs the whole ask on the simulator's location and prints what was found, then quits.
+@MainActor enum Dump {
+    static let args = ProcessInfo.processInfo.arguments
+
+    /// -osmfixture: three real Bay Area summits with their mapped heights and one beach (for the sea-horizon sunset), as
+    /// Overpass returns them, instead of the network.
+    static func useFixtures() {
+        guard args.contains("-osmfixture") else { return }
+        // -peaks: three more, so the results show a full list.
+        let more = args.contains("-peaks") ? #"{"type":"node","id":358772163,"lat":37.8606,"lon":-122.4307,"tags":{"natural":"peak","name":"Mount Livermore","ele":"240"}},{"type":"node","id":358772164,"lat":37.6930,"lon":-122.4390,"tags":{"natural":"peak","name":"San Bruno Mountain","ele":"400"}},{"type":"node","id":358772165,"lat":37.7544,"lon":-122.4477,"tags":{"natural":"peak","name":"Twin Peaks","ele":"281"}},"# : ""
+        OSM.fixture = Data((#"{"elements":["# + more + #"{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}},{"type":"node","id":358772170,"lat":37.8320,"lon":-122.5390,"tags":{"natural":"beach","name":"Rodeo Beach"}}]}"#).utf8)
+    }
+
+    /// -places N: N places saved and visited, in memory only, for the You pages.
+    static var places: Int? { args.firstIndex(of: "-places").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
+    static func seed(_ made: Result<ModelContainer, any Error>) {
+        guard let n = places, let context = try? made.get().mainContext else { return }
+        let names: [(String, Kind)] = [("East Peak", .peak), ("Mount Davidson", .peak), ("Lands End Lookout", .view), ("Rodeo Beach", .beach), ("Corona Heights Summit", .peak), ("Immigrant Point Overlook", .view)]
+        for i in 0..<n {
+            let (name, kind) = names[i % names.count]
+            let p = Place(Gem(candidate: Candidate(id: "seed\(i)", name: name, kind: kind, metres: 0, latitude: 37.8, longitude: -122.5), shot: i % 3 == 2 ? nil : SkyPhotos.all[i % 4]))
+            p.saved = true; p.savedAt = Clock.now - Double(i) * 86_400
+            p.visit(Clock.now - Double(i) * 86_400 * 3); if i % 2 == 1 { p.visit(Clock.now - Double(i) * 86_400 * 9) }
+            context.insert(p)
+        }
+    }
+
+    /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
+    /// -skyfixture good|overcast|clear|jumpy: four whole days of made-up hours for the Sky screen's states (A14).
+    static var sky: SkySource {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
+        if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) { return FixedSky(list: skyFixture(kind)) }
+        return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : OpenMeteoSky()
+    }
+
+    /// good: the Sky screen's second day has fog below the summit from 7 to 9 am, clear after, thin high cloud at
+    /// sunset; the other days are poor. overcast: thick middle and high cloud all day. clear: no fog, so no window.
+    static func skyFixture(_ kind: String) -> [SkyHour] {
+        let cal = Calendar.current, today = cal.startOfDay(for: Clock.now)
+        let now = cal.dateComponents([.hour], from: Clock.now).hour ?? 0
+        let goodDay = now < 18 ? 1 : 2
+        return (0..<4).flatMap { d in (0..<24).map { h -> SkyHour in
+            let date = cal.date(byAdding: .hour, value: d * 24 + h, to: today)!
+            let light = Sun.altitude(at: date + 1800, lat: 37.93, lon: -122.58) > -3
+            let (low, mid, high): (Double, Double, Double) = switch kind {
+            case "overcast": (0.5, 0.95, 0.9)
+            case "clear": (0.05, 0.05, 0.1)
+            case "jumpy": ([0, 0.9, 0.1, 0.8][h % 4], [0, 0.9, 0.1, 0.8][h % 4], 0)
+            default: d != goodDay ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : h >= 15 ? (0.1, 0.1, 0.3) : (0.15, 0.1, 0.1)
+            }
+            return SkyHour(date: date, low: low, mid: mid, high: high, rain: 0, wind: 4, daylight: light)
+        } }
+    }
+    /// -dragging: the Sky screen's panel drawn as while a finger is on it.
+    static var dragging: Bool { args.contains("-dragging") }
+
+    /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
+    /// -screen NAME: walk on to one screen of the money path (results, place, builder, ticket, invite, pro) for repeatable screenshots.
+    static var screen: String? { args.firstIndex(of: "-screen").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
+    /// The Sky screen's moment, in minutes after midnight (`-minute 1200`), for shots at night, noon and sunset.
+    static var minute: Int? { args.firstIndex(of: "-minute").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
+    static var open: String? { args.firstIndex(of: "-open").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+
+    static func runIfAsked() async {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-dump"), i + 1 < args.count else { return }
+        let sentence = args[i + 1]
+        let start = Date.now
+        useFixtures()
+        guard let here = await Here.now() else { print("DUMP no location"); exit(1) }
+        let (wish, byModel) = await Wish.read(sentence)
+        var out: [String: Any] = ["sentence": sentence, "byModel": byModel,
+                                  "here": [here.coordinate.latitude, here.coordinate.longitude],
+                                  "wish": (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(wish))) ?? [:],
+                                  "followUp": wish.followUp?.text ?? NSNull()]
+        var w = wish
+        if w.followUp != nil { w.answer("Sunset") }
+        let finder = GemFinder()
+        let sky = Dump.sky
+        do { _ = try await AppleSky().hours(at: here.coordinate) } catch { out["weatherKitError"] = "\(error)" }
+        let a = await Asker.answer(w, byModel: byModel, here: here, finder: finder, sky: sky)
+        out["osmError"] = finder.osmError ?? NSNull()
+        out["found"] = finder.foundCount
+        out["photoLog"] = finder.photoLog
+        out["searchErrors"] = finder.searchErrors
+        out["maxRadius"] = MKLocalPointsOfInterestRequest.maxRadius
+        func row(_ g: Gem) -> [String: Any] {
+            ["name": g.name, "kind": g.kind.rawValue, "distance": g.distance, "height": g.height ?? NSNull(), "osm": g.candidate.osm,
+             "famous": g.candidate.famous, "photo": g.shot?.source.rawValue ?? NSNull(), "credit": g.shot?.credit ?? NSNull(),
+             "colours": g.shot?.colours ?? [], "line": Line.facts(g)]
+        }
+        out["osmSource"] = args.contains("-osmfixture") ? "fixture (debug)" : "Overpass"
+        out["skySource"] = args.contains("-skyfixed") ? "fixed (debug)" : "Open-Meteo (debug, prototype only)"
+        out["pick"] = a.pick != nil ? row(a.pick!) : NSNull()
+        out["sky"] = a.sky.map { ["chance": $0.chance.rawValue, "reason": $0.reason] } ?? NSNull()
+        var others: [[String: Any]] = []
+        for g in a.others.prefix(8) { others.append(row(g)) }
+        out["others"] = others
+        out["notes"] = a.notes
+        if let pick = a.pick, case .plan(let plan) = await Planner.build(pick, wish: w, sky: a.sky, from: here, weather: sky) {
+            let f = Date.FormatStyle(date: .abbreviated, time: .shortened)
+            var p: [String: Any] = [:]
+            p["moment"] = "\(plan.momentName) \(plan.moment.formatted(f))"
+            p["steps"] = plan.steps.map { (s: Plan.Step) -> String in "\(s.time.formatted(f))  \(s.title): \(s.detail)" }
+            p["bring"] = plan.bring
+            p["weather"] = plan.weather ?? "none"
+            p["coffee"] = plan.coffee ?? "none"
+            p["parking"] = plan.parking ?? "none"
+            p["drivePoints"] = plan.drive.count
+            p["walkPoints"] = plan.walk.count
+            p["notes"] = plan.notes
+            out["plan"] = p
+        }
+        out["seconds"] = Int(Date.now.timeIntervalSince(start))
+        let data = try! JSONSerialization.data(withJSONObject: out, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        print("DUMP " + String(decoding: data, as: UTF8.self))
+        exit(0)
+    }
+}
+#endif

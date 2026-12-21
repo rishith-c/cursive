@@ -1,0 +1,87 @@
+import StoreKit
+
+/// Cursive Pro, with StoreKit 2. Purchases are checked on this phone; there is no server.
+@MainActor @Observable final class Store {
+    static let monthly = "app.cursive.pro.monthly", yearly = "app.cursive.pro.yearly"
+    var products: [Product] = []
+    var pro = false
+    var trialAvailable = false
+    var busy = false
+    var problem: String?
+    @ObservationIgnored private var updates: Task<Void, Never>?
+
+    init() {
+        updates = Task { [weak self] in
+            for await update in Transaction.updates {
+                if case .verified(let t) = update { await t.finish() }
+                await self?.refresh()
+            }
+        }
+    }
+
+    /// Products, at most `limit` seconds of waiting: with none by then (no network, or none sold here) a plain problem
+    /// line, so the paywall never stays on "Loading…".
+    func load(limit: Double = 8) async {
+        busy = true; defer { busy = false }
+        let found = await withTaskGroup(of: [Product]?.self) { group in
+            group.addTask { try? await Product.products(for: [Self.yearly, Self.monthly]) }
+            group.addTask { try? await Task.sleep(for: .seconds(limit)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        if let found, !found.isEmpty { products = found.sorted { $0.price > $1.price }; problem = nil }
+        else if products.isEmpty { problem = "Prices could not be loaded. Check your connection and try again." }
+        trialAvailable = await products.first?.subscription?.isEligibleForIntroOffer ?? false
+        await refresh()
+    }
+
+    func refresh() async {
+        var active: Transaction?
+        for await entitlement in Transaction.currentEntitlements {
+            if case .verified(let t) = entitlement, [Self.monthly, Self.yearly].contains(t.productID), t.revocationDate == nil { active = t }
+        }
+        pro = active != nil
+        #if DEBUG
+        // -notpro: the paywall as a new customer sees it, whatever the simulator's StoreKit test account holds.
+        if Dump.args.contains("-notpro") { pro = false }
+        #endif
+        await TrialReminder.refresh(active)
+    }
+
+    func buy(_ product: Product) async {
+        busy = true; defer { busy = false }
+        do {
+            switch try await product.purchase() {
+            case .success(.verified(let t)): await t.finish(); await refresh(); trialAvailable = false
+            case .success(.unverified): problem = "The purchase could not be verified."
+            case .pending: problem = "The purchase is waiting for approval."
+            case .userCancelled: break
+            @unknown default: break
+            }
+        } catch { problem = error.localizedDescription }
+    }
+
+    func restore() async {
+        busy = true; defer { busy = false }
+        do { try await AppStore.sync() } catch { problem = "Nothing could be restored."; return }
+        await refresh()
+        if !pro { problem = "No purchase was found for this Apple Account." }
+    }
+}
+
+extension Product {
+    /// "$29.99 a year".
+    var perPeriod: String {
+        guard let p = subscription?.subscriptionPeriod else { return displayPrice }
+        let unit = switch p.unit { case .day: "day"; case .week: "week"; case .month: "month"; case .year: "year"; @unknown default: "period" }
+        return p.value == 1 ? "\(displayPrice) a \(unit)" : "\(displayPrice) every \(p.value) \(unit)s"
+    }
+    /// "7 days", for a free trial.
+    var trial: String? {
+        guard let offer = subscription?.introductoryOffer, offer.paymentMode == .freeTrial else { return nil }
+        let p = offer.period
+        let (n, unit) = switch p.unit { case .day: (p.value, "day"); case .week: (p.value * 7, "day"); case .month: (p.value, "month"); case .year: (p.value, "year"); @unknown default: (p.value, "period") }
+        return "\(n) \(unit)\(n == 1 ? "" : "s")"
+    }
+}

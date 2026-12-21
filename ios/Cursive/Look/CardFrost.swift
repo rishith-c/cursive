@@ -1,0 +1,132 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import SwiftUI
+
+/// A photo card's ground (Rishith's pick, A16 option 1; recipe in prototypes/gems/TOKENS.md "Card frost"): the photo is
+/// sharp at the top, blurs down to the first line of text, and under the text stays the same photo, strongly blurred and
+/// lifted so ink reads on it. Never one flat colour. One opaque picture per crop, made once off the main thread.
+struct CardPhoto: View {
+    var shot: Shot?
+    /// The top of the first line of text, from the card's top; nil until it is measured.
+    var textTop: CGFloat?
+    @State private var made: UIImage?
+    @Environment(\.displayScale) private var scale
+    @Environment(\.accessibilityReduceTransparency) private var reduce
+
+    var body: some View {
+        GeometryReader { g in
+            let key = shot.flatMap { s in textTop.map { CardFrost.Key(file: s.file, size: g.size, textTop: $0.rounded(.down), scale: scale) } }
+            // The crop already made shows at once; while a new text size is made, the last one stays.
+            let image = key.flatMap(CardFrost.cached) ?? made
+            ZStack {
+                Kit.paper
+                if let image, !reduce { Image(uiImage: image).resizable() }
+                else if reduce, let photo = Frost.cached(shot)?.photo ?? made, let textTop {
+                    // Reduce Transparency: the photo fades out above the text, which sits on plain paper.
+                    Color.clear.frame(height: max(1, textTop - Spacing.x12)).overlay { Image(uiImage: photo).resizable().scaledToFill() }.clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                        .frame(maxHeight: .infinity, alignment: .top)
+                }
+            }
+            .task(id: key) {
+                guard let key, let shot else { return }
+                if let image = await CardFrost.load(shot, key), !Task.isCancelled { made = image }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+enum CardFrost {
+    struct Key: Hashable, Sendable { var file: String; var size: CGSize; var textTop: CGFloat; var scale: CGFloat }
+
+    /// The ramp's length and the final blur, by the crop's size (points): a tile, a low row, the large card.
+    static func style(_ size: CGSize) -> (ramp: CGFloat, sigma: Double) { size.width < 240 ? (80, 10) : size.height < 200 ? (72, 12) : (110, 15) }
+    static let softSigma = 3.0
+    static func smooth(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
+
+    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    /// Blurs and mixes in display sRGB, as the recipe does.
+    nonisolated(unsafe) private static let context = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
+    nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 160 << 20; return c }()
+
+    private static func name(_ k: Key) -> NSString { "\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
+    static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
+
+    static func load(_ shot: Shot, _ key: Key) async -> UIImage? {
+        if let hit = cached(key) { return hit }
+        guard key.size.width >= 1, key.size.height >= 1, let photo = await Frost.load(shot)?.photo.cgImage else { return nil }
+        let made = await Task.detached(priority: .userInitiated) { bake(photo, key.size, textTop: key.textTop, scale: key.scale).map { UIImage(cgImage: $0, scale: key.scale, orientation: .up) } }.value
+        if let made { cache.setObject(made, forKey: name(key), cost: made.cgImage.map { $0.bytesPerRow * $0.height } ?? 0) }
+        return made
+    }
+
+    /// The photo cropped to fill, with the frost in it.
+    static func bake(_ photo: CGImage, _ size: CGSize, textTop: CGFloat, scale: CGFloat) -> CGImage? {
+        let w = Int((size.width * scale).rounded()), h = Int((size.height * scale).rounded()), (ramp, sigma) = style(size)
+        let zoom = max(CGFloat(w) / CGFloat(photo.width), CGFloat(h) / CGFloat(photo.height))
+        let dw = CGFloat(photo.width) * zoom, dh = CGFloat(photo.height) * zoom
+        guard var sharp = Pixels(w, h, { $0.draw(photo, in: CGRect(x: (CGFloat(w) - dw) / 2, y: (CGFloat(h) - dh) / 2, width: dw, height: dh)) }),
+              let crop = sharp.image else { return nil }
+        let full = CGRect(x: 0, y: 0, width: w, height: h)
+        // The crop's own edges carry on outwards, so nothing dark bleeds in along the card's sides.
+        func blurred(_ sigma: Double) -> CIImage { let f = CIFilter.gaussianBlur(); f.inputImage = CIImage(cgImage: crop).clampedToExtent(); f.radius = Float(sigma * scale); return f.outputImage! }
+        func pixels(_ image: CIImage, _ r: CGRect) -> Pixels? {
+            context.createCGImage(image, from: r, format: .RGBA8, colorSpace: sRGB).flatMap { cg in Pixels(Int(r.width), Int(r.height)) { $0.draw(cg, in: CGRect(origin: .zero, size: r.size)) } }
+        }
+        // The final blur holds no detail finer than a point, so its colours are lifted at a pixel a point.
+        let small = CGRect(x: 0, y: 0, width: (CGFloat(w) / scale).rounded(), height: (CGFloat(h) / scale).rounded())
+        guard let soft = pixels(blurred(softSigma), full),
+              var light = pixels(blurred(sigma).transformed(by: .init(scaleX: small.width / full.width, y: small.height / full.height)), small) else { return nil }
+        for i in stride(from: 0, to: light.bytes.count, by: 4) {
+            let c = lifted([Double(light.bytes[i]), Double(light.bytes[i + 1]), Double(light.bytes[i + 2])] / 255)
+            for j in 0..<3 { light.bytes[i + j] = UInt8((c[j] * 255).rounded()) }
+        }
+        guard let lightImage = light.image,
+              let frost = pixels(CIImage(cgImage: lightImage).clampedToExtent().transformed(by: .init(scaleX: full.width / small.width, y: full.height / small.height)), full) else { return nil }
+        let start = textTop - ramp
+        for y in min(h, max(0, Int(start * scale)))..<h {
+            let t = Double(((CGFloat(y) + 0.5) / scale - start) / ramp)
+            let a = Float(smooth(t / 0.65)), b = Float(smooth((t - 0.16) / 0.84))
+            for i in stride(from: y * w * 4, to: (y + 1) * w * 4, by: 1) where i & 3 != 3 {
+                let mixed = Float(sharp.bytes[i]) * (1 - a) + Float(soft.bytes[i]) * a
+                sharp.bytes[i] = UInt8(mixed * (1 - b) + Float(frost.bytes[i]) * b + 0.5)
+            }
+        }
+        return sharp.image
+    }
+
+    /// Lifts a colour until ink reads on it, in OKLab: the hue stays, strong colour rolls off gently and none is added.
+    static func lifted(_ c: SIMD3<Double>) -> SIMD3<Double> {
+        let lab = OKLab.from(c), chroma = (lab.y * lab.y + lab.z * lab.z).squareRoot()
+        let l = max(lab.x, 0.75 + 0.245 * pow(max(0, lab.x), 1.4))
+        guard chroma > 1e-6 else { return OKLab.to([l, 0, 0]) }
+        let target = chroma <= 0.05 ? chroma : 0.05 + 0.045 * (1 - exp(-(chroma - 0.05) / 0.045))
+        func at(_ k: Double) -> SIMD3<Double> { [l, lab.y * k, lab.z * k] }
+        var k = target / chroma
+        if OKLab.fits(at(k)) { return OKLab.to(at(k)) }
+        var lo = 0.0, hi = k
+        for _ in 0..<10 { k = (lo + hi) / 2; if OKLab.fits(at(k)) { lo = k } else { hi = k } }
+        return OKLab.to(at(lo))
+    }
+
+    /// An opaque sRGB picture's bytes, RGBA, top row first.
+    private struct Pixels {
+        var bytes: [UInt8]
+        let w: Int, h: Int
+        init?(_ w: Int, _ h: Int, _ draw: (CGContext) -> Void) {
+            self.w = w; self.h = h; bytes = .init(repeating: 255, count: w * h * 4)
+            let ok = bytes.withUnsafeMutableBytes { b -> Bool in
+                guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CardFrost.sRGB, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+                c.interpolationQuality = .high; draw(c); return true
+            }
+            if !ok { return nil }
+        }
+        var image: CGImage? {
+            CGDataProvider(data: Data(bytes) as CFData).flatMap {
+                CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CardFrost.sRGB, bitmapInfo: .init(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                        provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+            }
+        }
+    }
+}

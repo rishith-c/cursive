@@ -1,0 +1,117 @@
+#if DEBUG
+import CoreLocation
+import SwiftData
+import SwiftUI
+
+/// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
+/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
+/// formula, nobody walked them, and they live in a store of their own that is thrown away.
+@MainActor enum OutingFixture {
+    static var name: String? { let a = ProcessInfo.processInfo.arguments; return a.firstIndex(of: "-outing").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
+    /// `sea` is out on the open sea, where there is no land to draw.
+    static var top: Point { name == "sea" ? Point(lat: 36.2, lon: -125.4) : Point(lat: 37.9235, lon: -122.5965) }
+
+    static func way(_ k: Double, side: Double = 1, to top: Point = top) -> Point {
+        let r = 1 - k
+        return top.moved(east: -1500 * r + 170 * sin(k * 9) * r, north: side * (-1150 * r + 210 * sin(k * 6 + 1) * r))
+    }
+    /// The day's real sunrise there, or after it the real sunset. Start with `-clock 7:08` for a hike before a winter dawn.
+    static func plan(route: Bool = true) -> Plan {
+        let sun = Sun.crossings(-0.833, on: Clock.now, lat: top.lat, lon: top.lon), rise = sun.rise ?? Clock.now, dawn = rise > Clock.now
+        var p = Plan(placeID: "fixture-east-peak", placeName: "East Peak", kind: .peak, lat: top.lat, lon: top.lon, moment: dawn ? rise : sun.set ?? Clock.now, momentName: dawn ? "Sunrise" : "Sunset")
+        guard route else { return p }
+        let line = (0...120).map { way(Double($0) / 120) }
+        p.walk = line.map { [$0.lat, $0.lon] }; p.walkMetres = zip(line, line.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
+        return p
+    }
+    /// A recorder that has walked to `k` of the way, ending now.
+    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = Clock.now, side: Double = 1, wave: Double = 0.12, place: Point = top) -> (Recorder, RoundTrip?) {
+        var r = Recorder(start: end - seconds, kind: kind), trip = plan().walk.isEmpty ? nil : RoundTrip(to: Route(name: "", metres: 0, points: plan().walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []))
+        let n = Int(seconds / 5)
+        for i in 0...n {
+            let u = Double(i) / Double(n), at = k * (u + wave * sin(u * .pi * 2) / .pi / 2), p = way(at, side: side, to: place)
+            r.rise(to: 500 + 284 * at + 14 * sin(at * 11), by: .gps)
+            r.add(Fix(time: r.start + u * seconds, point: p, accuracy: 5)); trip?.update(p)
+        }
+        r.tick(at: end, force: true)
+        return (r, trip)
+    }
+
+    /// Finished outings, newest last, kept in the throw-away store.
+    static func seed(_ t: Tracker) {
+        let day = 86_400.0, now = Clock.now
+        func keep(_ p: Plan, _ kind: OutingKind, ago: Double, seconds: Double, side: Double = 1, wave: Double = 0.12, to k: Double = 1, gps: Bool = true) {
+            var r = recorder(to: k, seconds: seconds, kind: kind, end: now - ago * day, side: side, wave: wave, place: Point(lat: p.lat, lon: p.lon)).0
+            if !gps { r = Recorder(start: now - ago * day - seconds, kind: kind); r.tick(at: now - ago * day, force: true) }
+            r.finish(at: now - ago * day)
+            _ = try? t.outings.save(Run(id: UUID(), start: r.start, mode: kind.rawValue, name: p.placeName, target: nil, r), plan: p)
+        }
+        var beach = plan(route: false); beach.placeID = "fixture-rodeo"; beach.placeName = "Rodeo Beach"; beach.kind = .beach; beach.lat = 37.8324; beach.lon = -122.5383
+        // Open sea: no land there to draw.
+        var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
+        switch name {
+        case "finished", "patch", "story": keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "nogps", "yougps": keep(plan(), .hike, ago: 0, seconds: 1938, gps: false)
+        case "noland": keep(sea, .ride, ago: 0, seconds: 420)
+        case "history", "you", "compare", "splits":
+            keep(plan(), .hike, ago: 30, seconds: 1755, wave: 0.02)
+            keep(plan(), .hike, ago: 17, seconds: 1816, wave: 0.3)
+            keep(beach, .run, ago: 1, seconds: 742, side: -1)
+            keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "different":
+            keep(plan(), .hike, ago: 40, seconds: 1500, gps: false)
+            keep(plan(), .hike, ago: 17, seconds: 1816, side: -1)
+            keep(plan(), .hike, ago: 0, seconds: 1711)
+        default: break
+        }
+    }
+    static func apply(_ t: Tracker) {
+        let kind: OutingKind = name == "run" || name == "runpaused" ? .run : name == "ride" ? .ride : .hike
+        switch name {
+        case "live", "paused", "run", "ride", "noroute", "runpaused", "lost", "arrived", "sea":
+            let at = name == "arrived" ? 1 : 0.9, stopped = name?.hasSuffix("paused") == true
+            var (r, trip) = recorder(to: at, seconds: kind == .hike ? 1540 : kind == .run ? 530 : 260, kind: kind)
+            if stopped { r.pause(at: Clock.now) }
+            let u = Unfinished(id: UUID(), plan: plan(route: name != "noroute"), kind: kind, recorder: r, trip: name == "noroute" ? nil : trip, saved: Clock.now)
+            t.resume(u)
+            t.live?.take([CLLocation(coordinate: way(at, to: top).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)])
+            if stopped { t.live?.toggle() }
+            // A GPS that goes on hearing the person where they are, except in `lost`.
+            else if name != "lost" { Task { while let live = t.live { live.take([CLLocation(coordinate: way(at, to: top).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)]); try? await Task.sleep(for: .seconds(4)) } } }
+        default: seed(t)
+        }
+    }
+    @ViewBuilder static var screen: some View {
+        NavigationStack {
+            switch name {
+            case "finished", "nogps", "noland": Finished()
+            case "compare", "different": Finished(page: .compare)
+            case "splits": Finished(page: .splits)
+            case "patch": Finished(page: .patch)
+            case "story": Finished(page: .story)
+            case "history", "empty": HistoryView()
+            case "you", "younone", "yougps":
+                ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)
+            default: TrackingView(plan: plan())
+            }
+        }
+    }
+    private struct Finished: View {
+        @Query(Outings.newestFirst) private var all: [Outing]
+        enum Page { case summary, compare, splits, patch, story }
+        var page = Page.summary
+        @State private var land: UIImage?
+        var body: some View {
+            if let o = all.first, let run = o.run, let plan = o.plan {
+                switch page {
+                case .summary: SummaryView(run: run, plan: plan)
+                case .patch: PatchView(plan: plan, run: run, units: Tracker.units)
+                case .story: StoryCard(plan: plan, run: run, units: Tracker.units, name: plan.placeName, land: land).task { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }
+                case .compare: CompareView(place: o)
+                case .splits: SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName)
+                }
+            }
+        }
+    }
+}
+#endif

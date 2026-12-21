@@ -1,0 +1,118 @@
+import StoreKit
+import StoreKitTest
+import XCTest
+@testable import Cursive
+
+final class EngineTests: XCTestCase {
+    func place(_ name: String, _ kind: Kind = .park, metres: Double = 1_000, lat: Double = 37.77, lon: Double = -122.45, look: Bool = false, id: String? = nil) -> Candidate {
+        Candidate(id: id ?? name + "\(lat)\(lon)", name: name, kind: kind, metres: metres, latitude: lat, longitude: lon, lookAround: look)
+    }
+
+    func testChainsAreLeftOut() {
+        for chain in ["Starbucks", "STARBUCKS RESERVE", "Peet's Coffee & Tea", "Chick-fil-A", "P.F. Chang's", "7-Eleven", "Goodwill", "Target", "Café Dunkin’"] {
+            XCTAssertEqual(Hidden.isChain(chain), chain != "Café Dunkin’", chain)
+        }
+        for small in ["Target Range Park", "Subway Terrace Overlook", "Columbia Park", "Andytown Coffee Roasters", "Tartine Bakery", "Starbucked Hill"] {
+            XCTAssertFalse(Hidden.isChain(small), small)
+        }
+        let ranked = Hidden.rank([place("Starbucks", .cafe), place("Andytown Coffee Roasters", .cafe)], radius: 5_000, count: 5)
+        XCTAssertEqual(ranked.map(\.name), ["Andytown Coffee Roasters"])
+    }
+
+    func testScoringPrefersViewsLookAroundAndNearness() {
+        XCTAssertGreaterThan(Hidden.score(place("A", .view), radius: 5_000), Hidden.score(place("B", .cafe), radius: 5_000))
+        XCTAssertGreaterThan(Hidden.score(place("A", .park, look: true), radius: 5_000), Hidden.score(place("A", .park), radius: 5_000))
+        XCTAssertGreaterThan(Hidden.score(place("A", metres: 500), radius: 5_000), Hidden.score(place("A", metres: 4_500), radius: 5_000))
+        XCTAssertTrue(Hidden.rank([place("Far", metres: 9_000)], radius: 5_000, count: 5).isEmpty)
+    }
+
+    func testVarietyBeatsFivePlacesOfOneKind() {
+        let parks = (1...5).map { place("Park \($0)", .park, metres: Double($0) * 100, lat: 37 + Double($0) / 100) }
+        let ranked = Hidden.rank(parks + [place("Bakery", .bakery, metres: 3_000), place("Beach", .beach, metres: 4_000)], radius: 5_000, count: 4)
+        XCTAssertEqual(Set(ranked.map(\.kind)), [.park, .bakery, .beach])
+    }
+
+    func testDuplicatesAreMerged() {
+        let a = place("Twin Peaks", .view, lat: 37.7544, lon: -122.4477, id: "1")
+        let sameNameNear = place("Twin  Peaks!", .view, lat: 37.7550, lon: -122.4480, id: "2")
+        let sameNameFar = place("Twin Peaks", .view, lat: 37.80, lon: -122.40, id: "3")
+        let beachA = place("Ocean Beach", .beach, lat: 37.7594, lon: -122.5107, id: "b1"), beachB = place("Ocean Beach", .beach, lat: 37.7500, lon: -122.5100, id: "b2")
+        XCTAssertEqual(Hidden.unique([beachA, beachB]).count, 1, "one long beach, two map entries")
+        let sameId = place("Twin Peaks Summit", .park, id: "1")
+        XCTAssertEqual(Hidden.unique([a, sameNameNear, sameNameFar, sameId]).map(\.id).sorted(), ["1", "3"])
+    }
+
+    func testFreeTier() {
+        XCTAssertTrue(FreeTier.canPlan(pro: false, plansThisWeek: 0))
+        XCTAssertFalse(FreeTier.canPlan(pro: false, plansThisWeek: 1))
+        XCTAssertTrue(FreeTier.canPlan(pro: true, plansThisWeek: 9))
+        XCTAssertNil(FreeTier.people(pro: false), "free plans take any number of guests")
+        XCTAssertNil(FreeTier.people(pro: true))
+        let calendar = Calendar(identifier: .gregorian)
+        let night = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(FreeTier.week(night, calendar: calendar), FreeTier.week(night + 60, calendar: calendar))
+    }
+
+    /// Facts, not a sentence repeating the title, and a distance that cannot be read as a height.
+    func testLinesAreFactsAndDistancesAreNotFeet() {
+        var peak = place("East Peak", .peak, metres: 20_921); peak.ele = 784
+        XCTAssertEqual(Line.facts(Gem(candidate: peak, area: "Mill Valley")), "Peak · 13 mi · 2,572 ft high")
+        XCTAssertEqual(Line.facts(Gem(candidate: place("Immigrant Point Overlook", .view, metres: 2_414), area: "San Francisco")), "Viewpoint · 1.5 mi")
+        XCTAssertEqual(Gem.distance(442), "0.3 mi")
+        XCTAssertEqual(Gem.distance(20), "0.1 mi")
+        XCTAssertEqual(Gem.distance(16_000), "9.9 mi")
+        XCTAssertEqual(Gem.distance(80_000), "50 mi")
+    }
+
+    @MainActor func testSevenDayTrialPurchase() async throws {
+        let session = try await Self.shop()
+        let store = Store()
+        await store.load()
+        XCTAssertNil(store.problem)
+        XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
+        let yearly = try XCTUnwrap(store.products.first)
+        XCTAssertEqual(yearly.trial, "7 days")
+        XCTAssertTrue(store.trialAvailable)
+        XCTAssertFalse(store.pro)
+        await store.buy(yearly)
+        XCTAssertTrue(store.pro)
+        XCTAssertFalse(store.trialAvailable)
+        let t = try XCTUnwrap(session.allTransactions().first)
+        XCTAssertEqual(t.productIdentifier, Store.yearly)
+        var offer: Transaction.Offer?
+        for await e in Transaction.currentEntitlements { if case .verified(let v) = e { offer = v.offer } }
+        XCTAssertEqual(offer?.type, .introductory)
+        XCTAssertEqual(offer?.paymentMode, .freeTrial)
+    }
+
+    /// The paywall opened while the App Store cannot be reached, then "Try again": the second load brings the prices and
+    /// takes the problem line away, in the same store.
+    @MainActor func testPricesCanBeLoadedAgainAfterAFailure() async throws {
+        let session = try await Self.shop()
+        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
+        let store = Store()
+        await store.load()
+        XCTAssertTrue(store.products.isEmpty, "the failure was not simulated")
+        XCTAssertNotNil(store.problem)
+        XCTAssertFalse(store.busy, "Try again stays off")
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        await store.load()
+        XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
+        XCTAssertNil(store.problem)
+        XCTAssertTrue(store.trialAvailable)
+    }
+
+    /// The simulator's test App Store, once it answers for both products: on a simulator's first launch it starts late.
+    /// Asks StoreKit itself, so a store that never starts is not read as a fault in the app's own loading.
+    @MainActor static func shop() async throws -> SKTestSession {
+        let session = try SKTestSession(configurationFileNamed: "Cursive")
+        session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        let start = Date.now
+        while (try? await Product.products(for: [Store.yearly, Store.monthly]))?.count != 2 {
+            guard Date.now.timeIntervalSince(start) < 120 else { throw NSError(domain: "The simulator's test App Store never started", code: 0) }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        return session
+    }
+}
