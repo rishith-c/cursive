@@ -60,3 +60,43 @@
 @media(max-width:430px){body:not(.board) .a7{min-height:852px}}
 .a7.inkStatus aside,.a7.inkStatus .summit,.a7.inkStatus .city{color:#091e35}
 .a7.place section{top:472px}
+
+.a7.plans .tile{height:184px}
+.plans section{bottom:101px}
+.plans header,.plans .entry+h2{margin-top:12px}
+.plans h2{font-size:20px}
+.plans .quiet,.tools button{font-size:15px}
+.pinPlan,.tools,.message,.chat footer,.seat,.claim,.claim span{display:flex;align-items:center}
+.pinPlan,.tools,.claim{justify-content:space-between;width:100%}
+.pinPlan{gap:12px;font-weight:550}
+.pinPlan .stack{margin-left:auto}
+.thread{height:328px;overflow:auto;padding-top:12px}
+.message{gap:12px;align-items:flex-end;margin-bottom:16px}
+.message div{background:#fffefab8;padding:12px 16px;border-radius:22px 22px 22px 6px;max-width:254px;font-size:15px;line-height:20px}
+.message b{display:block;margin-bottom:4px}
+.m5{flex-direction:row-reverse}
+.m5 div{background:#142b48;color:white;border-radius:22px 22px 6px 22px}
+.tools{margin-top:8px}
+.chat footer{background:#fffefab8;border-radius:28px;padding:0 8px 0 20px}
+.chat input{border:none;outline:none;min-width:0;flex:1;height:44px;background:none}
+.a7 input::placeholder{color:#334960}
+.car{width:224px;height:286px;margin:8px auto;position:relative;display:grid;grid-template-columns:1fr 1fr;padding:72px 38px 56px;gap:8px}
+.car>svg{position:absolute;inset:0}
+.seat{position:relative;flex-direction:column;font-size:13px;line-height:18px;gap:4px}
+.center{text-align:center}
+.a7 .center{font-size:15px;margin:8px 0}
+.claim{height:64px;border-bottom:1px solid var(--line)}
+.claim span{gap:12px;font-size:15px}
+.claim img,.message img{width:36px;height:36px}
+.packing input{height:48px;background:#ffffff75;border:none;border-radius:16px;width:100%;padding:0 16px}
+.ballot{display:grid;grid-template-columns:1fr auto;justify-items:start;text-align:left;gap:4px;width:100%;padding:12px 0 24px}
+.ballot em{grid-column:2;grid-row:1;font-style:normal;font-size:15px}
+.ballot span{grid-row:2;grid-column:1/-1;font-size:15px}
+.track{margin-top:8px;grid-column:1/-1;width:100%;height:8px;border-radius:4px;background:#ffffff78}
+.track i{height:100%;border-radius:4px;display:block;background:#516880;transition:width .32s}
+.ballot[aria-pressed=true] i{background:var(--navy)}
+.ballot[aria-pressed=true] b:after{content:" ✓"}
+.ballot[aria-pressed=true] b{font-weight:700}
+.a7.chat footer button.symbol{background:none;backdrop-filter:none}
+.a7 .tile,.a7 .destination,.a7 .captioned{clip-path:inset(0 round var(--clip,28px));border-radius:var(--clip,28px)}
+.a7 .destination:not(:first-child,:last-child),.a7 .postcard{--clip:20px}

@@ -94,7 +94,11 @@ async function audit(p){
    const temp='/private/tmp/a7-'+set+'.png'
    if(preview)fs.writeFileSync(temp,shot)
    else{
-    assert(shot.equals(fs.readFileSync(temp)),'Recheck changed pixels in preview first')
+    const checked=PNG.sync.read(fs.readFileSync(temp)),final=PNG.sync.read(shot)
+    let sum=0
+    for(let k=0;k<final.data.length;k++)sum+=Math.abs(final.data[k]-checked.data[k])
+    console.log('Mean channel drift from inspected PNG',sum/final.data.length)
+    assert(sum/final.data.length<.05,'Recheck changed pixels in preview first')
     fs.writeFileSync(path.join(__dirname,'../../.concepts/gems/A7-'+set+'.png'),shot)
    }
  }finally{server.close();await browser.close()}

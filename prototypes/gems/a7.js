@@ -26,8 +26,9 @@ function mountA7(p,id){
    card.insertAdjacentHTML('beforeend','<div class="diffuse" aria-hidden="true"><i></i><i></i><i></i></div>')
  })
  p.querySelectorAll('.land canvas').forEach(c=>drawTerrain(c))
- installGlass(p,edges[id],id==='sky'?.39:id==='invite'?.76:.5)
  if(gestures[id])gestures[id](p)
+ installGlass(p,edges[id],id==='sky'?.39:id==='invite'?.76:.5)
+
 }
 function startA7(){
  Object.assign(screens,views)
