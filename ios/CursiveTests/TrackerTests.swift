@@ -116,11 +116,52 @@ extension CLLocation {
     func testACheckpointOfTenHoursIsQuick() throws {
         var r = Recorder(start: Fake.start)
         for k in 0..<9000 { r.add(Fix(time: Fake.start + Double(k) * 4, point: Fake.top.moved(east: 0, north: Double(k) * 6), accuracy: 5)) }
-        let u = Unfinished(id: UUID(), plan: Fake.plan(), kind: .hike, recorder: r, guide: nil, saved: .now), file = folder.appending(path: "long")
+        let u = Unfinished(id: UUID(), plan: Fake.plan(), kind: .hike, recorder: r, trip: nil, saved: .now), file = folder.appending(path: "long")
         let from = ContinuousClock.now
         try u.write(to: file)
         let took = ContinuousClock.now - from, bytes = try Data(contentsOf: file).count
         print("checkpoint of 9000 samples: \(took), \(bytes) bytes")
         XCTAssertLessThan(took, .milliseconds(150))
+    }
+}
+
+/// A walk to a place and back: halfway is the place, not the end.
+@MainActor final class RoundTripTests: XCTestCase {
+    private func tracker() throws -> Tracker {
+        let folder = Fake.folder()
+        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"))
+    }
+
+    func testTheTopIsHalfway() throws {
+        let t = try tracker()
+        t.start(Fake.plan(walk: 1000))
+        let live = t.live!
+        var said: [String] = [], n = 0.0
+        live.say = { said.append($0) }
+        func go(_ metres: StrideThrough<Double>) { for m in metres { n += 1; live.take([CLLocation(Fake.top.moved(east: 0, north: m), at: live.start + n * 7)]); live.tick(at: live.start + n * 7) } }
+        go(stride(from: -1000, through: 0, by: 10))
+        XCTAssertEqual(live.distance, 1000, accuracy: 5)
+        XCTAssertFalse(live.complete, "done at the top, with the whole way back to go")
+        XCTAssertEqual(live.left ?? 0, 1000, accuracy: 40)
+        XCTAssertEqual(said, [], "announced at halfway")
+        go(stride(from: -10, through: -500, by: -10))
+        XCTAssertEqual(live.left ?? 0, 500, accuracy: 40)
+        XCTAssertFalse(live.complete)
+        go(stride(from: -510, through: -1000, by: -10))
+        XCTAssertTrue(live.complete)
+        XCTAssertEqual(said.count, 1)
+        XCTAssertEqual(t.finish()?.target ?? 0, 2000)
+    }
+
+    /// Without a route there is nothing to be done with, so nothing is announced and nothing is left.
+    func testNoRouteIsNeverComplete() throws {
+        let t = try tracker()
+        var p = Fake.plan(); p.walk = []; p.walkMetres = nil
+        t.start(p)
+        let live = t.live!
+        live.tick(at: live.start + 5)
+        XCTAssertFalse(live.complete, "\"That is your run\" five seconds in")
+        XCTAssertNil(live.left)
+        t.finish()
     }
 }

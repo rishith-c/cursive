@@ -59,7 +59,7 @@ struct TrackingView: View {
     /// The way up, dotted, with what you have walked drawn over it in the one bright colour.
     private func route(_ plan: Plan) -> some View {
         let shape = RouteLine.fit(plan.walk)
-        let done = plan.walkMetres.map { $0 > 0 ? min(1, (live?.distance ?? 0) / $0) : 0 } ?? 0
+        let done = live?.trip?.there ?? 0
         return ZStack {
             RouteLine(points: shape, progress: 1).stroke(Kit.ink.opacity(0.5), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
             RouteLine(points: shape, progress: done).stroke(Kit.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))

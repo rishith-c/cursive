@@ -9,7 +9,7 @@ struct Unfinished: Codable, Sendable {
     var plan: Plan
     var kind: OutingKind
     var recorder: Recorder
-    var guide: Guide?
+    var trip: RoundTrip?
     /// When this was written: the recording is known up to here.
     var saved: Date
 
@@ -17,7 +17,7 @@ struct Unfinished: Codable, Sendable {
     var run: Run {
         var r = recorder
         r.finish(at: saved)
-        return Run(id: id, start: r.start, mode: kind.rawValue, name: plan.placeName, target: plan.walkMetres, samples: r.samples)
+        return Run(id: id, start: r.start, mode: kind.rawValue, name: plan.placeName, target: plan.walkMetres.map { $0 * 2 }, r)
     }
     /// The phone stays readable to the app when locked in a pocket, so a checkpoint must not need it unlocked.
     func write(to url: URL) throws { try Packed.encode(self).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
@@ -58,7 +58,7 @@ struct Unfinished: Codable, Sendable {
         guard unfinished == nil else { return }
         let route = plan.walk.count > 1
             ? Route(name: plan.placeName, metres: plan.walkMetres ?? 0, points: plan.walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []) : nil
-        record(LiveRun(plan: plan, kind: kind, name: plan.placeName, target: plan.walkMetres ?? 0, route: route, units: Self.units))
+        record(LiveRun(plan: plan, kind: kind, name: plan.placeName, target: (plan.walkMetres ?? 0) * 2, route: route, units: Self.units))
     }
 
     private func record(_ run: LiveRun) {

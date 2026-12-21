@@ -38,18 +38,23 @@ struct Point: Codable, Sendable, Equatable {
 }
 
 /// What an outing is.
-enum OutingKind: String, Codable, CaseIterable, Sendable { case hike, run, ride }
+enum OutingKind: String, Codable, CaseIterable, Sendable {
+    case hike, run, ride
+    /// Metres per second, faster than anyone goes. A step above it is a GPS jump.
+    var topSpeed: Double { self == .ride ? 28 : 12 }
+}
 
 /// The state of a run at one moment. Anything the phone did not measure is nil.
 struct Sample: Codable, Sendable, Equatable {
     var t: Double            // moving seconds, pauses left out
     var d: Double            // metres
     var climb: Double?       // metres gained so far
-    var height: Double?      // metres, relative for the barometer
+    var height: Double?      // metres: while recording from the barometer, 0 where it started; once finished see `Run.aboveSea`
     var heart: Double?
     var cadence: Double?     // steps per minute
     var point: Point?
     var at: Double?          // seconds since Start by the clock on the wall, pauses included
+    var altitude: Double?    // metres above the sea, from the GPS; only while recording
 }
 
 struct Split: Equatable, Sendable { var metres: Double, seconds: Int }
@@ -61,6 +66,8 @@ struct Run: Codable, Identifiable, Sendable {
     var name: String
     var target: Double?
     var samples: [Sample]
+    /// The heights are metres above the sea. False: only their shape is known.
+    var aboveSea = false
 
     /// Moving seconds: pauses are left out.
     var seconds: Double { samples.last?.t ?? 0 }
@@ -74,9 +81,14 @@ struct Run: Codable, Identifiable, Sendable {
     var heart: Double? { average(\.heart) }
     var cadence: Double? { average(\.cadence) }
 
-    /// The recording came to this place.
-    func reached(_ place: Point) -> Bool { route.contains { $0.distance(to: place) <= Self.near } }
-    static let near = 200.0
+    /// The recording came to this place. Someone who pressed Start beside it also has to have gone somewhere: starting
+    /// and stopping at the pin is not an outing. Measured from the start, not walked, because a GPS standing still wanders.
+    func reached(_ place: Point) -> Bool {
+        let way = route
+        guard let first = way.first, way.contains(where: { $0.distance(to: place) <= Self.near }) else { return false }
+        return first.distance(to: place) > Self.near || way.contains { $0.distance(to: first) >= Self.away }
+    }
+    static let near = 200.0, away = 100.0
 
     private func average(_ key: KeyPath<Sample, Double?>) -> Double? {
         var sum = 0.0, time = 0.0
@@ -136,7 +148,13 @@ struct Fix: Codable, Sendable { var time: Date, point: Point, accuracy: Double }
 
 /// Turns raw readings into a run.
 struct Recorder: Codable, Sendable {
-    let start: Date
+    /// Where a height comes from. The barometer reads 0 where it started, the GPS reads metres above the sea.
+    enum Height { case barometer, gps
+        /// The rise that counts as climb.
+        var noise: Double { self == .barometer ? 1 : 4 }
+    }
+
+    let start: Date, kind: OutingKind
     private(set) var samples: [Sample]
     private(set) var climb: Double?
     var heart: Double?, cadence: Double?
@@ -146,21 +164,25 @@ struct Recorder: Codable, Sendable {
     private var anchor: Fix?              // last reading that counted
     private var jump: Fix?                // a reading too far from the anchor to be reached on foot
     private var lastMove = 0.0
-    private var height: Double?, low: Double?
+    private var height: Double?, altitude: Double?, low: Double?
+    private var barometer = false         // heard: from then on it alone makes the climb
+    private var zeros: [Int] = []         // samples at which the barometer started from 0
 
     static let worstAccuracy = 25.0       // metres
-    static let topSpeed = 12.0            // metres per second, faster than any runner
 
-    init(start: Date) { self.start = start; since = start; samples = [Sample(t: 0, d: 0, at: 0)] }
+    init(start: Date, kind: OutingKind = .hike) { self.start = start; self.kind = kind; since = start; samples = [Sample(t: 0, d: 0, at: 0)] }
 
     var distance: Double { samples[samples.count - 1].d }
     var paused: Bool { since == nil }
-    func elapsed(at now: Date) -> Double { before + max(0, since.map { now.timeIntervalSince($0) } ?? 0) }
+    /// Seconds since Start, pauses left out.
+    func moving(at now: Date) -> Double { before + max(0, since.map { now.timeIntervalSince($0) } ?? 0) }
+    /// Seconds since Start.
+    func elapsed(at now: Date) -> Double { max(0, now.timeIntervalSince(start)) }
 
     mutating func pause(at now: Date) {
         guard !paused else { return }
         tick(at: now, force: true)
-        before = elapsed(at: now)
+        before = moving(at: now)
         since = nil
         anchor = nil; jump = nil; low = nil // moving while paused must not count
     }
@@ -168,7 +190,7 @@ struct Recorder: Codable, Sendable {
     /// Goes on after the app was closed at `stopped`: the time and the way in between are not counted.
     mutating func reopen(at now: Date, stopped: Date) {
         pause(at: stopped)
-        height = nil; heart = nil; cadence = nil
+        height = nil; altitude = nil; barometer = false; heart = nil; cadence = nil
         resume(at: now)
     }
     /// Stops for good. The last sample is at Finish, also when the outing was paused before it.
@@ -187,10 +209,10 @@ struct Recorder: Codable, Sendable {
         }
         let step = a.point.distance(to: fix.point), time = fix.time.timeIntervalSince(a.time)
         guard time > 0 else { return false }
-        if step / time > Self.topSpeed {
+        if step / time > kind.topSpeed {
             // A jump: a wild reading, or the GPS relocking somewhere else (a bad first fix). The jump never counts;
             // when the next reading is within reach of it, the jump was right and the run goes on from there.
-            if let j = jump, fix.time > j.time, j.point.distance(to: fix.point) / fix.time.timeIntervalSince(j.time) <= Self.topSpeed {
+            if let j = jump, fix.time > j.time, j.point.distance(to: fix.point) / fix.time.timeIntervalSince(j.time) <= kind.topSpeed {
                 anchor = j; jump = nil
                 return add(fix)
             }
@@ -206,34 +228,62 @@ struct Recorder: Codable, Sendable {
         return true
     }
 
-    /// A height reading. `noise` is the rise that counts: 1 m for the barometer, 4 m for GPS.
-    mutating func rise(to h: Double, noise: Double) {
+    /// A height reading.
+    mutating func rise(to h: Double, by source: Height) {
         guard !paused else { return }
-        height = h
+        if source == .barometer {
+            if !barometer { barometer = true; zeros.append(samples.count); low = nil }
+            height = h
+        } else {
+            altitude = h
+            if barometer { return }
+        }
         if climb == nil { climb = 0 }
         guard let l = low else { low = h; return }
-        if h < l { low = h } else if h - l >= noise { climb! += h - l; low = h }
+        if h < l { low = h } else if h - l >= source.noise { climb! += h - l; low = h }
+    }
+
+    /// The samples with one kind of height: the barometer's smooth shape, lifted to metres above the sea by what the GPS
+    /// says on average. Without a barometer the GPS heights; without GPS heights only the shape, and `aboveSea` is false.
+    var levelled: (samples: [Sample], aboveSea: Bool) {
+        var out = samples
+        let known = samples.contains { $0.altitude != nil }
+        if zeros.isEmpty { for i in out.indices { out[i].height = out[i].altitude } }
+        for (from, to) in zip(zeros, zeros.dropFirst() + [out.count]) where known {
+            let gaps = samples[from..<to].compactMap { s in s.altitude.flatMap { a in s.height.map { a - $0 } } }.sorted()
+            for i in from..<to { out[i].height = gaps.isEmpty ? nil : out[i].height.map { $0 + gaps[gaps.count / 2] } }
+        }
+        for i in out.indices { out[i].altitude = nil }
+        return (out, known)
     }
 
     /// Keeps the record going while standing still or without GPS.
     mutating func tick(at now: Date, force: Bool = false) {
-        guard !paused, force || elapsed(at: now) - samples[samples.count - 1].t >= 5 else { return }
+        guard !paused, force || moving(at: now) - samples[samples.count - 1].t >= 5 else { return }
         append(at: now, distance: distance, point: nil)
     }
 
     private mutating func append(at time: Date, distance: Double, point: Point?) {
-        samples.append(Sample(t: max(samples[samples.count - 1].t, elapsed(at: time)), d: distance, climb: climb,
-                              height: height, heart: heart, cadence: cadence, point: point, at: time.timeIntervalSince(start)))
+        samples.append(Sample(t: max(samples[samples.count - 1].t, moving(at: time)), d: distance, climb: climb,
+                              height: height, heart: heart, cadence: cadence, point: point, at: elapsed(at: time), altitude: altitude))
     }
 
     /// Seconds per metre over the last 25 seconds. Nil when standing, or too early to say.
     func pace(at now: Date) -> Double? {
-        let t = elapsed(at: now), end = t - lastMove > 10 ? t : lastMove, from = max(0, end - 25)
+        let t = moving(at: now), end = t - lastMove > 10 ? t : lastMove, from = max(0, end - 25)
         guard end - from >= 8, let i = samples.lastIndex(where: { $0.t <= from }) else { return nil }
         let a = samples[i], b = samples[min(i + 1, samples.count - 1)]
         let d = b.t > a.t ? a.d + (b.d - a.d) * (from - a.t) / (b.t - a.t) : a.d
         let pace = (end - from) / max(0.1, distance - d)
         return pace < 1.8 ? pace : nil    // slower than 30 min/km is standing
+    }
+}
+
+extension Run {
+    /// What a recorder has, with its heights made into one series.
+    init(id: UUID, start: Date, mode: String, name: String, target: Double?, _ r: Recorder) {
+        let (samples, aboveSea) = r.levelled
+        self.init(id: id, start: start, mode: mode, name: name, target: target, samples: samples, aboveSea: aboveSea)
     }
 }
 
@@ -295,6 +345,31 @@ struct Guide: Codable, Sendable {
         }
         off = best.gap > 50
         if !off { along = max(along, best.along) }
+    }
+}
+
+/// A walk to a place and back the same way. The place is halfway: only the start again is the end.
+struct RoundTrip: Codable, Sendable {
+    private(set) var guide: Guide
+    private(set) var back = false
+    static let close = 30.0               // metres from an end that count as there
+
+    init(to route: Route) { guide = Guide(route) }
+    /// Only a way home.
+    init(home route: Route) { guide = Guide(route); back = true }
+
+    /// Metres to walk until you are back.
+    var left: Double { max(0, guide.length - guide.along) + (back ? 0 : guide.length) }
+    var done: Bool { back && left < Self.close }
+    /// How much of the way there you have walked, 0 to 1. It stays 1 on the way back.
+    var there: Double { back || guide.length == 0 ? 1 : min(1, guide.along / guide.length) }
+
+    mutating func update(_ p: Point) {
+        guide.update(p)
+        if !back, guide.length - guide.along < Self.close {
+            back = true
+            guide = Guide(Route(name: guide.route.name, metres: guide.route.metres, points: guide.route.points.reversed(), turns: []))
+        }
     }
 }
 

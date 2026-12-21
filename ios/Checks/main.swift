@@ -43,11 +43,11 @@ var p = Recorder(start: start)
 for t in 0...100 { p.add(fix(Double(t), east: Double(t) * 3)) }
 p.pause(at: start + 100)
 for t in 101...159 { check("paused reading", !p.add(fix(Double(t), east: 300 + Double(t - 100) * 3.4))) }
-check("clock stops in a pause", near(p.elapsed(at: start + 150), 100, 0.01))
+check("clock stops in a pause", near(p.moving(at: start + 150), 100, 0.01))
 p.resume(at: start + 160)
 for t in 160...260 { p.add(fix(Double(t), east: 500 + Double(t - 160) * 3)) }
 check("pause leaves distance out", near(p.distance, 600, 3), p.distance)
-check("pause leaves time out", near(p.elapsed(at: start + 260), 200, 0.01))
+check("pause leaves time out", near(p.moving(at: start + 260), 200, 0.01))
 check("pace after a pause", near(p.pace(at: start + 260), 1 / 3, 0.01))
 
 // No GPS at all
@@ -57,10 +57,10 @@ check("without GPS: time only", none.distance == 0 && none.samples.last!.t == 60
 
 // Climb: noise is ignored, 30 m up counts once, going down does not
 var c = Recorder(start: start)
-for i in 0..<200 { c.rise(to: 0.3 * sin(Double(i)), noise: 1) }
+for i in 0..<200 { c.rise(to: 0.3 * sin(Double(i)), by: .barometer) }
 check("noise is not climb", near(c.climb, 0, 0.01), c.climb as Any)
-for i in 0...60 { c.rise(to: Double(i) * 0.5, noise: 1) }
-for i in 0...60 { c.rise(to: 30 - Double(i) * 0.5, noise: 1) }
+for i in 0...60 { c.rise(to: Double(i) * 0.5, by: .barometer) }
+for i in 0...60 { c.rise(to: 30 - Double(i) * 0.5, by: .barometer) }
 check("30 m hill", near(c.climb, 30, 1.2), c.climb as Any)
 
 // Splits at an even pace, with a part at the end

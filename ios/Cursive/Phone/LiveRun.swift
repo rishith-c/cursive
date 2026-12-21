@@ -6,11 +6,12 @@ import UserNotifications
 /// A run in progress: the real one from the phone's sensors, or the Demo replayed from run.json.
 @MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate {
     let id: UUID, plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start: Date
-    private(set) var guide: Guide?
+    private(set) var trip: RoundTrip?
     private(set) var recorder: Recorder
     private(set) var now = Date.now
     private(set) var accuracy: Double?
-    private(set) var reached = false
+    /// Back at the start after the place, or a Demo at its end.
+    private(set) var complete = false
     let demo: DemoFile?
     static let demoSpeed = 20.0
 
@@ -20,7 +21,6 @@ import UserNotifications
     @ObservationIgnored private lazy var pedometer = CMPedometer()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var heardAt = Date.distantPast
-    @ObservationIgnored private var barometer = false
     @ObservationIgnored private var warned: Double?
     @ObservationIgnored private var demoTime = 0.0
     @ObservationIgnored var say: (String) -> Void = { _ in }
@@ -34,22 +34,22 @@ import UserNotifications
     init(plan: Plan? = nil, kind: OutingKind = .hike, name: String, target: Double, route: Route?, units: Units, demo: DemoFile? = nil) {
         id = UUID(); start = .now; checkpointed = start
         self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo
-        guide = route.map(Guide.init)
-        recorder = Recorder(start: start)
+        trip = route.map(RoundTrip.init(to:))
+        recorder = Recorder(start: start, kind: kind)
         super.init()
         demoRun = demo?.run
     }
 
     /// The same outing, picked up again.
     init(_ u: Unfinished, units: Units) {
-        id = u.id; plan = u.plan; kind = u.kind; name = u.plan.placeName; target = u.plan.walkMetres ?? 0
+        id = u.id; plan = u.plan; kind = u.kind; name = u.plan.placeName; target = (u.plan.walkMetres ?? 0) * 2
         self.units = units; start = u.recorder.start; demo = nil; checkpointed = start
-        guide = u.guide; recorder = u.recorder
+        trip = u.trip; recorder = u.recorder
         super.init()
         recorder.reopen(at: .now, stopped: u.saved)
     }
     /// What goes on disk while recording.
-    var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, guide: guide, saved: now) } }
+    var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, trip: trip, saved: now) } }
 
     func begin(health: Health) {
         if demo == nil {
@@ -67,7 +67,7 @@ import UserNotifications
             if motion, CMAltimeter.isRelativeAltitudeAvailable() {
                 altimeter.startRelativeAltitudeUpdates(to: .main) { @Sendable [weak self] data, _ in
                     guard let h = data?.relativeAltitude.doubleValue else { return }
-                    Task { @MainActor in self?.barometer = true; self?.recorder.rise(to: h, noise: 1) }
+                    Task { @MainActor in self?.recorder.rise(to: h, by: .barometer) }
                 }
             }
             if motion, CMPedometer.isCadenceAvailable() {
@@ -113,9 +113,9 @@ import UserNotifications
         for l in locations {
             accuracy = l.horizontalAccuracy
             let fix = Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy)
+            if l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, by: .gps) }
             recorder.add(fix)
-            if !barometer, l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, noise: 4) }
-            if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { guide?.update(fix.point) }
+            if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { trip?.update(fix.point) }
         }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
@@ -134,7 +134,7 @@ import UserNotifications
     func goHome() async -> Bool {
         guard demo == nil, let first = recorder.samples.first(where: { $0.point != nil })?.point, let here = recorder.samples.last(where: { $0.point != nil })?.point,
               let way = await Routes.join([here, first]) else { return false }
-        guide = Guide(way); warned = nil
+        trip = RoundTrip(home: way); warned = nil
         return true
     }
 
@@ -147,18 +147,19 @@ import UserNotifications
         if demo == nil, CMPedometer.authorizationStatus() == .authorized { altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates() }
         return demoRun ?? run
     }
-    private var run: Run { Run(id: id, start: start, mode: kind.rawValue, name: name, target: target, samples: recorder.samples) }
+    private var run: Run { Run(id: id, start: start, mode: kind.rawValue, name: name, target: target > 0 ? target : nil, recorder) }
 
     // MARK: What the screen shows
 
     private var demoIndex: Int { demoRun!.samples.lastIndex { $0.t <= demoTime + 0.01 } ?? 0 }
     var current: Sample { demo == nil ? recorder.samples.last! : demoRun!.samples[demoIndex] }
     /// Moving seconds: pauses are left out.
-    var seconds: Double { demo == nil ? recorder.elapsed(at: now) : demoTime }
+    var seconds: Double { demo == nil ? recorder.moving(at: now) : demoTime }
     /// Seconds since Start, pauses included.
-    var elapsed: Double { demo == nil ? now.timeIntervalSince(start) : demoTime }
+    var elapsed: Double { demo == nil ? recorder.elapsed(at: now) : demoTime }
     var distance: Double { current.d }
-    var left: Double { max(0, target - distance) }
+    /// Metres until you are back at the start. Nil without a route: then nobody knows.
+    var left: Double? { demo == nil ? trip?.left : max(0, target - distance) }
     /// Seconds per metre right now.
     var pace: Double? {
         if let demo { return demoIndex == 0 ? nil : demo.samples[demoIndex][1] / 1609.344 }
@@ -167,7 +168,7 @@ import UserNotifications
     var averagePace: Double? { distance >= 50 ? seconds / distance : nil }
     var finishTime: Date? {
         if let demo { return Calendar.current.startOfDay(for: now) + Double(demo.startMinutes) * 60 + demoRun!.seconds }
-        return averagePace.map { now + left * $0 }
+        return averagePace.flatMap { pace in left.map { now + $0 * pace } }
     }
     var next: (turn: Turn, metres: Double)? {
         if let demo {
@@ -175,7 +176,7 @@ import UserNotifications
             let at = Double(demo.liveSample) * demo.milesPerSample * 1609.344 + demo.turn.feet * 0.3048
             return at > distance ? (Turn(along: at, way: demo.turn.direction == "Right" ? .right : .left, road: demo.turn.road), at - distance) : nil
         }
-        return guide?.off == true ? nil : guide?.next
+        return trip?.guide.off == true ? nil : trip?.guide.next
     }
 
     func value(_ m: Metric) -> (String?, String) {
@@ -190,7 +191,7 @@ import UserNotifications
         case .climb:
             let c = demo == nil ? recorder.climb : current.climb
             return (c.map { String(u.height($0)) }, c == nil ? "No climb yet" : "Climb · \(u.climb)")
-        case .remaining: return (u.distance(left), "Remaining · \(u.short)")
+        case .remaining: return (left.map { u.distance($0) }, left == nil ? "No route" : "Remaining · \(u.short)")
         case .cadence:
             let c = demo == nil ? recorder.cadence : current.cadence
             return (c.map { String(Int($0.rounded())) }, c == nil ? "No cadence yet" : "Cadence · steps/min")
@@ -210,7 +211,7 @@ import UserNotifications
     /// Heights for the hills. Ahead of you is level on a real run, because the phone does not know it.
     var terrain: Terrain {
         if let demo { return Terrain(heights: demo.samples.map { $0[0] }, at: demoIndex) }
-        let total = max(target, distance, 1), n = 150, s = recorder.samples
+        let total = max(target, distance, 1), n = 150, s = recorder.levelled.samples
         var i = 0, heights: [Double] = []
         for k in 0...n {
             let d = total * Double(k) / Double(n)
@@ -225,13 +226,13 @@ import UserNotifications
         ([.distance, .remaining, .pace, .averagePace, .time, .heart, .climb, .cadence] as [Metric]).map { m in
             let (v, label) = value(m)
             return v.map { "\(label): \($0)" } ?? label
-        }.joined(separator: "\n") + "\nTarget: \(units.distance(target)) \(units.short)"
+        }.joined(separator: "\n") + (target > 0 ? "\nTarget: \(units.distance(target)) \(units.short)" : "")
     }
     var summary: String {
         guard distance >= 50 else { return "You have only just started." }
         var s = "\(units.distance(distance, 1)) \(units.long) in \(clock(seconds))"
         if let p = averagePace { s += ", averaging \(units.pace(p))" }
-        return s + (left > 0 ? ". \(units.distance(left, 1)) to go." : ".")
+        return s + (left.map { $0 > 0 ? ". \(units.distance($0, 1)) to go." : "." } ?? ".")
     }
 
     // MARK: Turns and the finish, spoken and as notifications
@@ -243,9 +244,9 @@ import UserNotifications
             let way = n.turn.way == .left ? "Left" : n.turn.way == .right ? "Right" : "Straight on"
             tell("\(way) in \(units.height(n.metres)) \(units == .miles ? "feet" : "metres")", n.turn.road)
         }
-        if !reached, left <= 0 {
-            reached = true
-            tell("\(units.distance(target, 1)) \(units.long)", "That is your run. Keep going, or finish when you like.")
+        if !complete, demo == nil ? trip?.done == true : left == 0 {
+            complete = true
+            tell("\(units.distance(distance, 1)) \(units.long)", demo == nil ? "You are back where you started. Finish when you like." : "That is your run. Keep going, or finish when you like.")
         }
     }
     private func tell(_ title: String, _ body: String) {
