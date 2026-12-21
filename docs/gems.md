@@ -98,6 +98,11 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
   photo under a progressive blur and a light warm tint, so each place colours its own page. No opaque white
   except the action bar, and **no break anywhere**: no line, band, step or second surface between photo and
   content. This replaces "fades softly into a warm white page" above.
+- **Vivid, then glass (Rishith on the built app, 2026-12-20 night: "it needs to go from vibrant to frosted glass
+  fade text"; on a grey blurred band under the Pro photo: "this is not the cleanest").** A picture is at full
+  strength and colour where it is a picture; where text sits, it is that same picture blurred under a light tint.
+  Never a white or grey wash over a picture, never a separate blurred strip with a start line, never pale relief
+  cards. This holds inside cards too: vivid at the top, glass under the text.
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
