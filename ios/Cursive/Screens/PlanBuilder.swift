@@ -19,6 +19,8 @@ struct PlanBuilder: View {
     var hours: [SkyHour] = []
     @State private var crew: [Person] = []
     @State private var meet: String?
+    /// Where you are now, in words.
+    @State private var address: String?
     @State private var picking = false
     @State private var paywall = false
     @State private var making = false
@@ -50,7 +52,7 @@ struct PlanBuilder: View {
                     // Change goes under the time at the accessibility sizes, so neither breaks by the letter.
                     (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                         VStack(alignment: .leading, spacing: Spacing.x4) {
-                            Text(when.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text).foregroundStyle(Kit.ink)
+                            Text("\(when.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) · \(when.formatted(date: .omitted, time: .shortened))").kitType(.text, 550).foregroundStyle(Kit.ink)
                             Text(chanceLine).kitType(.secondary).foregroundStyle(Kit.muted)
                         }
                         Spacer()
@@ -72,8 +74,16 @@ struct PlanBuilder: View {
                     }
                     if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
                 }
-                Toggle("Meet here first", isOn: Binding(get: { meet != nil }, set: { meet = $0 ? "here" : nil }))
-                    .kitType(.text).foregroundStyle(Kit.ink).toggleStyle(KitSwitch()).frame(minHeight: Spacing.rowHeight)
+                // "Here" is said: the address you are at (audit 22). With no address there is nowhere to name, so no row.
+                if let address {
+                    Toggle(isOn: Binding(get: { meet != nil }, set: { meet = $0 ? address : nil })) {
+                        VStack(alignment: .leading, spacing: Spacing.x4) {
+                            Text("Meet here first").kitType(.text).foregroundStyle(Kit.ink)
+                            Text(address).kitType(.secondary).foregroundStyle(Kit.muted)
+                        }
+                    }
+                    .toggleStyle(KitSwitch()).frame(minHeight: Spacing.rowHeight)
+                }
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
             }
         }
@@ -95,6 +105,7 @@ struct PlanBuilder: View {
             if ["ticket", "invite"].contains(Dump.screen) { await make() }
             #endif
         }
+        .task { if let here = await Here.now() { address = await Here.address(here) } }
         // The page can stay open while the clock runs, or open before the drive is known.
         .task {
             tick()
@@ -165,7 +176,7 @@ struct Face: View {
             }
             .foregroundStyle(filled ? Kit.paper : Kit.ink)
                 .frame(width: 52, height: 52)
-                .background(filled ? Kit.accent : add ? Color.white : Kit.control, in: .circle)
+                .background(filled ? Kit.ink : add ? Color.white : Kit.control, in: .circle)
                 .overlay(Circle().strokeBorder(filled ? .clear : add ? Kit.ink.opacity(0.15) : Kit.line, lineWidth: 1))
             if let caption { Text(caption).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.5) }
             else if filled { Text("Host").kitType(.fine).foregroundStyle(Kit.muted) }
