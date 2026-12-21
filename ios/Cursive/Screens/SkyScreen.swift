@@ -16,6 +16,8 @@ struct SkyScreen: View {
     @State private var weather = Weather.loading
     @State private var day = 0
     @State private var minute = 7 * 60
+    /// The minute to open a day on, when the answer's hour picks the day (else the day's best time).
+    @State private var opening: Int?
     @State private var chosen = false
     /// Live frames in global points: the place line on the photo or sky, and the time, above which the top fades out.
     @State private var place = CGRect(x: 0, y: 60, width: 300, height: 24)
@@ -41,7 +43,8 @@ struct SkyScreen: View {
 
     private var lat: Double { gem.candidate.latitude }
     private var lon: Double { gem.candidate.longitude }
-    private var relief: Double? { sky != nil ? gem.candidate.ele : nil }
+    /// The relief the answer judged with, so this screen's verdict is the answer's (audit 1).
+    private var relief: Double? { sky.map { $0.relief ?? gem.candidate.ele ?? 0 } }
     /// Three days from today; today only while some of its span is still ahead.
     private var days: [Date] {
         let cal = Calendar.current, today = cal.startOfDay(for: .now)
@@ -101,7 +104,7 @@ struct SkyScreen: View {
             let e = m.sunAltitude
             KitButton(text: e >= -6 ? "Use this time" : minute < 720 ? "Before first light" : "After last light", style: .black, enabled: e >= -6) { chosen = true }
         }
-        .onChange(of: day) { _, d in minute = best(in: d) }
+        .onChange(of: day) { _, d in minute = opening ?? best(in: d); opening = nil }
         .navigationDestination(isPresented: $chosen) {
             PlanBuilder(gem: gem, sky: sky, wish: wish, finder: finder, moment: time, chance: m.verdict)
         }
@@ -374,7 +377,11 @@ struct SkyScreen: View {
     private func load() async {
         do { hours = try await Sky.live.hours(at: gem.coordinate); weather = .ready } catch { weather = .unavailable }
         if let h = sky?.hour, let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: h) }) {
-            day = i; minute = best(in: i)
+            // Open on the answer's own hour, so its verdict is the one shown here.
+            let m = Calendar.current.component(.hour, from: h) * 60 + Calendar.current.component(.minute, from: h)
+            let at = min(span(of: days[i]).upperBound, max(earliest(i), m))
+            if day != i { opening = at }
+            day = i; minute = at
         } else {
             let ranks = days.indices.map { i in chances(for: i).values.map(rank).max() ?? 0 }
             day = days.indices.max { ranks[$0] < ranks[$1] || (ranks[$0] == ranks[$1] && $0 > $1) } ?? 0

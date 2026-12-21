@@ -225,7 +225,7 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Sky.chance(h(0.9, 0.05, 0.1), relief: 200), .poor, "too low to clear the cloud")
         // The answer's best hour and the dial agree.
         let hours = [h(0.9, 0.05, 0.1)]
-        XCTAssertEqual(Sky.aboveClouds(hours, relief: 700).chance, Sky.chance(hours[0], relief: 700))
+        XCTAssertEqual(Sky.aboveClouds(hours, relief: 700, now: t - 3600).chance, Sky.chance(hours[0], relief: 700))
         XCTAssertEqual(Sky.open(h(0.1, 0.1, 0.2)), .good)
         XCTAssertEqual(Sky.open(h(0.5, 0.2, 0.2)), .fair)
         XCTAssertEqual(Sky.open(h(0.9, 0.2, 0.2)), .poor)

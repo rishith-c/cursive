@@ -107,9 +107,19 @@ enum PlanMath {
         }
     }
 
+    /// The one verdict for an hour at a place: above the clouds with the answer's relief when there is an answer,
+    /// else how open the sky is. Nil when the forecast does not reach the hour.
+    static func verdict(at t: Date, sky: SkyCall?, hours: [SkyHour], ele: Double?, lat: Double, lon: Double) -> SkyCall.Chance? {
+        guard let h = Sky.hour(near: t, in: hours) else { return nil }
+        guard let sky else { return Sky.open(h, lat: lat, lon: lon) }
+        return Sky.chance(h, relief: sky.relief ?? ele ?? 0)
+    }
+
     static func make(place: Gem, wish: Wish, moment: Date, momentName: String, legs: Legs, sky: SkyCall?, hours: [SkyHour]) -> Plan {
         var plan = Plan(placeID: place.id, placeName: place.name, kind: place.kind, lat: place.candidate.latitude, lon: place.candidate.longitude,
                         ele: place.candidate.ele, shot: place.shot, moment: moment, momentName: momentName, sky: sky, people: wish.people)
+        // The verdict for the planned hour, judged as the sky screen judges it (audit 1).
+        plan.chance = verdict(at: moment, sky: sky, hours: hours, ele: place.candidate.ele, lat: place.candidate.latitude, lon: place.candidate.longitude)
         let drive = legs.driveSeconds.map { ($0 / 60).rounded(.up) }, walk = legs.walkSeconds.map { ($0 / 60).rounded(.up) }
         plan.driveMinutes = drive.map(Int.init); plan.driveMetres = legs.driveMetres
         plan.walkMinutes = walk.map(Int.init); plan.walkMetres = legs.walkMetres

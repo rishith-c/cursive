@@ -75,6 +75,8 @@ struct SkyCall: Codable, Sendable, Hashable {
     var chance: Chance
     var hour: Date?
     var reason: String
+    /// The summit's height above where you start, as the call judged it; every later screen judges with the same.
+    var relief: Double? = nil
 }
 
 enum Sky {
@@ -115,15 +117,16 @@ enum Sky {
     }
 
     /// The best hour in the coming week to stand above the clouds on a summit `relief` metres above where you start.
-    static func aboveClouds(_ hours: [SkyHour], relief: Double, calendar: Calendar = .current) -> SkyCall {
+    /// Only hours after `now`: an hour already gone is never the answer (audit 1).
+    static func aboveClouds(_ hours: [SkyHour], relief: Double, now: Date = .now, calendar: Calendar = .current) -> SkyCall {
         let percent = { (x: Double) in "\(Int((x * 100).rounded()))%" }
         guard relief >= 250 else {
-            return SkyCall(chance: .poor, hour: nil, reason: "The top is only \(height(relief)) above where you start, so low cloud would most likely cover it too.")
+            return SkyCall(chance: .poor, hour: nil, reason: "The top is only \(height(relief)) above where you start, so low cloud would most likely cover it too.", relief: relief)
         }
         func value(_ h: SkyHour) -> Double { h.low - h.mid - 0.5 * h.high - h.rain }
-        let fits = hours.filter { chance($0, relief: relief) != .poor }
+        let fits = hours.filter { $0.date > now && chance($0, relief: relief) != .poor }
         guard let best = fits.max(by: { value($0) < value($1) }) else {
-            return SkyCall(chance: .poor, hour: nil, reason: "No daylight hour this week has thick low cloud with clear sky above it.")
+            return SkyCall(chance: .poor, hour: nil, reason: "No daylight hour this week has thick low cloud with clear sky above it.", relief: relief)
         }
         let good = chance(best, relief: relief) == .good
         var reason = "Low cloud \(percent(best.low)) with clear sky above, "
@@ -131,6 +134,6 @@ enum Sky {
             + ". The top is \(height(relief)) above you."
         if best.wind >= 10 { reason += " Windy at the top." }
         reason += " A chance, not a promise."
-        return SkyCall(chance: good ? .good : .fair, hour: best.date, reason: reason)
+        return SkyCall(chance: good ? .good : .fair, hour: best.date, reason: reason, relief: relief)
     }
 }

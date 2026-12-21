@@ -28,7 +28,11 @@ struct PlanView: View {
                 }
                 timeline
                 VStack(alignment: .leading, spacing: 4) {
-                    if let sky = plan.sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
+                    // One verdict on the ticket: the planned hour's, as in the header (audit 1).
+                    if let sky = plan.sky, let chance = plan.chance ?? (sameHour ? sky.chance : nil) {
+                        KitFact(icon: "cloud", title: "\(chance.rawValue.capitalized) chance of clouds below",
+                                detail: sameHour ? sky.reason : "For \(plan.moment.formatted(.dateTime.weekday(.wide).hour().minute())). A chance, not a promise.")
+                    }
                     if let weather = plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
                     KitFact(icon: "backpack", title: "Bring along", detail: plan.bring.joined(separator: ", "))
                     if let parking = plan.parking { KitFact(icon: "parkingsign", title: "Parking", detail: parking) }
@@ -72,9 +76,12 @@ struct PlanView: View {
         .sheet(isPresented: $calendar) { CalendarSheet(plan: plan).ignoresSafeArea() }
     }
 
+    /// The answer's own hour is the planned one (within the 90 minutes an hour's forecast covers).
+    private var sameHour: Bool { plan.sky?.hour.map { abs($0.timeIntervalSince(plan.moment)) <= 5400 } ?? false }
+
     /// The day and the sky chance, under the title.
     private var subtitle: String {
-        let chance = plan.chance ?? plan.sky?.chance
+        let chance = plan.chance ?? (sameHour ? plan.sky?.chance : nil)
         return [plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), chance.map { "\($0.rawValue.capitalized) sky chance" }].compactMap { $0 }.joined(separator: " · ")
     }
 
