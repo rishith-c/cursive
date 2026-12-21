@@ -1,5 +1,9 @@
 # Cursive · hidden gems
 
+**A11 sky preview** · [Four screens and Add](a7.html?sheet&set=daylight) · [Slim strip](a7.html?set=daylight&look=1) · [Sun path](a7.html?set=daylight&look=2) · [Sky wash](a7.html?set=daylight&look=3)
+
+Drag the timeline or use the left and right arrows for one-minute changes. The three directions use an illustrative January sky over Mount Tamalpais, with sunrise at 7:26 AM, sunset at 5:05 PM and low cloud clearing by 9 AM on Saturday. The timeline extends an hour beyond civil twilight on both ends. Sky colours use estimated sun elevation and sample cloud layers. The licensed photos illustrate changing conditions. Use this time previews the choice without creating a plan. Run `node prototypes/gems/daylight.cjs` with Chrome, Playwright and pngjs to write `/private/tmp/A11-sky.png` and check control geometry, time, day and place-label contrast.
+
 **A9 and A10 previews** · [Save from a Reel](a7.html?sheet&set=reel) · [Invite tickets](a7.html?sheet&set=qr)
 
 Try [finding a place](a7.html#finding), [the carousel](a7.html#swipe), [the floating card](a7.html#floating), [manual search](a7.html#manual), [Saved](a7.html#reelSaved) and [empty Saved](a7.html#reelEmpty). The comparison shows a keyboard illustration. The single-screen version uses a text input. Search filters four local examples. The Reel, source links, save confirmations, forecasts and link-only action are simulated. Plan it opens the existing East Peak example. No Instagram data is fetched. The [landscapes and portraits](../../docs/media.md) are licensed illustrations.

@@ -32,6 +32,7 @@ function mountA7(p,id){
 }
 function startA7(){
  Object.assign(screens,views)
+ if(params.get("set")==="daylight")return daylight.review()
  if(!board)return show(location.hash.slice(1))
  if(['reel','qr'].includes(params.get('set')))return reviewSheets(params.get('set'))
  if(params.get('set')==='buttons'){
