@@ -40,10 +40,9 @@ The real iOS switch. One radius scale. Flat grounds, no cream gradient. No fille
 No row of three pills. If a screen needs a fourth button look, the screen is wrong.
 
 ## Touch: one hero control per moment, everything else calm
-- **The sky screen** is the hero, and it is being redrawn. 2026-12-20: Rishith saw the clock-face "Sky Dial" and
-  said it "screams vibecoded". He is right, and the clock was my invention: the (Not Boring) lesson is that the
-  *scene* is the control. No dial, gauge or tick ring. The mountain and sky change as you scrub the day. Three
-  directions are being drawn (`A3-sky.png`); he picks one.
+- **The sky screen** is the hero: direction 3 (Rishith, 2026-12-20; `sky-directions.png`, right-hand phone). The
+  place photo is graded by the hour as you scrub the strip of hourly sky colours; a tick haptic per hour. No dial,
+  gauge or tick ring. The (Not Boring) lesson is that the scene is the control.
 - **"I'm in" is press and hold** (0.6 s): the stub strains, tears, and flies to the ticket, with a rising haptic.
   Letting go early cancels. Making a plan and starting a trip are also holds.
 - **The terrain is a toy:** drag to orbit, pinch to zoom, tap a face to fly to that friend.
