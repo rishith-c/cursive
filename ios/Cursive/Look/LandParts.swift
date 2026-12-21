@@ -116,7 +116,7 @@ struct HeightLine: View {
     var words = ""
     var body: some View {
         GeometryReader { g in
-            let on = points.map { CGPoint(x: $0.x * g.size.width, y: g.size.height - 2 - $0.y * (g.size.height - 12)) }
+            let on = points.map { CGPoint(x: $0.x * g.size.width, y: g.size.height - 7 - $0.y * (g.size.height - 14)) }
             Canvas { ctx, size in
                 if let part, let a = points.first(where: { $0.index >= part.lowerBound }), let b = points.last(where: { $0.index <= part.upperBound }) {
                     ctx.fill(Path(CGRect(x: a.x * size.width, y: 0, width: (b.x - a.x) * size.width, height: size.height)), with: .color(Kit.ink.opacity(0.05)))
