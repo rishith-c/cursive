@@ -42,18 +42,13 @@ struct PlaceView: View {
                 }
                 .padding(.top, 24)
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 12) }
-                // Credits and the report link: one quiet line that scrolls sideways, every link a full tap target.
-                HRow {
-                    HStack(spacing: Spacing.x8) {
-                        if let credit = gem.shot?.shortCredit {
-                            if let page = gem.shot?.page { Link(destination: page) { Text(credit).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
-                            Text("·")
-                        }
-                        Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
-                        if gem.candidate.osm { Text("·"); Text(OSM.credit) }
-                    }
-                    .kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1)
+                // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
+                // tap target.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Spacing.x8) { credits(dots: true) }.lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) { credits(dots: false) }
                 }
+                .kitType(.fine).foregroundStyle(Kit.muted)
                 .padding(.top, 32)
             }
         }
@@ -70,6 +65,15 @@ struct PlaceView: View {
             if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
             #endif
         }
+    }
+
+    @ViewBuilder private func credits(dots: Bool) -> some View {
+        if let credit = gem.shot?.shortCredit {
+            if let page = gem.shot?.page { Link(destination: page) { Text(credit).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
+            if dots { Text("·") }
+        }
+        Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
+        if gem.candidate.osm { if dots { Text("·") }; Text(OSM.credit) }
     }
 
     /// The first plan is free each week. Pro is shown once, right after the first "Plan it", the moment it is most wanted.
@@ -114,6 +118,8 @@ struct Saved: View {
             }
             .padding(Kit.margin)
         }
+        .fadesUnderClock()
+        .fadesUnderBar()
         .background(Kit.paper)
         .kitSheet(isPresented: $paywall) { Paywall(shot: nil) }
         .toolbarVisibility(.hidden, for: .navigationBar)

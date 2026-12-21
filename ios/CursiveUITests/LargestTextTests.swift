@@ -4,7 +4,8 @@ import XCTest
 /// Audit 11: at the largest text size words broke by the letter ("To / da / y' / s"), labels were cut to "..." and
 /// text sat on text. Every screen the debug launch arguments reach, at Accessibility XXXL, from the top to the end of
 /// its scroll: the text read off the screen (Vision) has no word that is not a whole word of the screen's own text, no
-/// line cut to an ellipsis its text does not have, and no two texts or buttons overlap.
+/// line cut to an ellipsis its text does not have, no two texts or buttons overlap, and every text and icon stays
+/// inside the screen and inside the card it is part of.
 @MainActor final class LargestTextTests: XCTestCase {
     static let peak = ["-open", "A peak above the clouds", "-osmfixture"]
     static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -12,7 +13,7 @@ import XCTest
     override func setUp() async throws { continueAfterFailure = true }
 
     func test06Discover() { check("06-discover", args: [], ready: "Today's gem") }
-    func test06DiscoverFriends() { check("06-discover-friends", args: ["-friends"], ready: "Join") }
+    func test06DiscoverFriends() { check("06-discover-friends", args: ["-friends"], ready: "Today's gem") }
     func test07Results() { check("07-results", args: Self.peak + ["-screen", "results"], ready: "East Peak") }
     func test08Place() { check("08-place", args: Self.peak + ["-screen", "place"], ready: "Plan it") }
     func test09Sky() { check("09-sky", args: Self.peak + ["-screen", "sky"], ready: "Use this time") }
@@ -60,7 +61,8 @@ import XCTest
         guard let snap = try? app.snapshot() else { return ["no snapshot"] }
         let screen = app.windows.firstMatch.frame
         var labels: [String] = [], boxes: [(String, CGRect, Bool)] = [], bottom: CGRect?, top = CGFloat(50), backEdge = CGFloat(0)
-        func walk(_ e: XCUIElementSnapshot, chrome: Bool) {
+        var out: [String] = []
+        func walk(_ e: XCUIElementSnapshot, chrome: Bool, card: CGRect? = nil, row: Bool = false) {
             // The map's own labels and the system's pieces are not ours.
             if e.elementType == .map || e.elementType == .navigationBar || ["Legal", "Sheet Grabber"].contains(e.label) { return }
             var chrome = chrome
@@ -73,12 +75,22 @@ import XCTest
             if [.staticText, .button, .textField].contains(e.elementType), !e.label.isEmpty, e.frame.intersects(screen), e.frame.width > 1 {
                 boxes.append((e.label, e.frame, chrome))
             }
-            for c in e.children { walk(c, chrome: chrome) }
+            // A row that scrolls sideways may run past the edge, but holds nothing too wide to ever show whole; nothing
+            // else may, and no part of a card may hang out of it.
+            let row = row || e.identifier == "row", seen = [.staticText, .button, .textField, .image, .link].contains(e.elementType) && e.frame.intersects(screen) && e.frame.width > 1
+            if seen, !row {
+                let name = "\(e.label.isEmpty ? "an icon" : "'\(e.label.prefix(24))'")"
+                // A photo is cropped to its card, but its frame here is the uncropped one.
+                let photo = e.elementType == .image && max(e.frame.width, e.frame.height) > 100
+                if !photo, e.elementType != .image || card != nil, e.frame.minX < -1 || e.frame.maxX > screen.width + 1 { out.append("\(name) runs off the screen's edge") }
+                if let card, !photo, !card.insetBy(dx: -1, dy: -1).contains(e.frame) { out.append("\(name) hangs out of its card") }
+            }
+            if seen, row, e.elementType != .image, e.frame.width > screen.width { out.append("'\(e.label.prefix(24))' is wider than the screen") }
+            for c in e.children { walk(c, chrome: chrome, card: e.elementType == .button ? e.frame : card, row: row) }
         }
         walk(snap, chrome: false)
         // Once scrolled, the title pinned beside Back is chrome too.
         if step > 0 { boxes = boxes.map { ($0.0, $0.1, $0.2 || ($0.1.minY >= 40 && $0.1.maxY <= top && backEdge > 0 && $0.1.minX > backEdge)) } }
-        var out: [String] = []
         // The bottom bar's band includes the 32 pt where the page fades into the paper above it.
         func underBottom(_ f: CGRect) -> Bool { bottom.map { f.maxY > $0.minY - 32 } ?? false }
         func underChrome(_ f: CGRect) -> Bool { f.minY < top || underBottom(f) }
@@ -98,7 +110,7 @@ import XCTest
         for o in request.results ?? [] {
             guard let c = o.topCandidates(1).first, c.confidence >= 0.5 else { continue }
             let r = o.boundingBox, f = CGRect(x: r.minX * screen.width, y: (1 - r.maxY) * screen.height, width: r.width * screen.width, height: r.height * screen.height)
-            // The status bar, and lines that run past a screen edge (rows that scroll sideways).
+            // The status bar, and lines at a screen edge: rows that scroll sideways, or a fault already counted by its frame.
             if f.minY < 44 || f.minX < 6 || f.maxX > screen.width - 6 { continue }
             // A row that scrolls sideways runs past the screen edge, or into its 32 pt fade at the edge: not cut.
             guard let own = boxes.first(where: { let x = $0.1.intersection(f); return !x.isNull && x.width * x.height >= 0.5 * f.width * f.height }),

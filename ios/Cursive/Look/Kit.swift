@@ -139,6 +139,21 @@ extension View {
     /// Scrolling content fades out above the floating bar and is clear by its top. A mask on the content only: the
     /// page's photo and paper behind it are untouched.
     func fadesUnderBar() -> some View { modifier(FadeUnderBar()) }
+
+    /// Scrolling content is clear behind the clock and whole 16 pt below the status area, so no text runs into it.
+    /// `bar`: as far again below it, where a page's Back floats.
+    func fadesUnderClock(bar: CGFloat = 0) -> some View {
+        scrollEdgeEffectHidden(true, for: .top).mask {
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: g.safeAreaInsets.top + bar)
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x16)
+                    Color.black
+                }
+                .ignoresSafeArea()
+            }
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -318,7 +333,7 @@ struct KitButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
-                if let icon { Image(systemName: icon).font(.system(size: 16, weight: .regular)) }
+                if let icon { Image(systemName: icon).font(Kit.inter(16, 400)) }
                 Text(busy ? "One moment…" : text).lineLimit(style == .quiet ? 2 : 1)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -366,7 +381,7 @@ struct KitField: View {
     @FocusState private var focused: Bool
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .regular)).foregroundStyle(Kit.ink).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").font(Kit.inter(17, 400)).foregroundStyle(Kit.ink).accessibilityHidden(true)
             // The prompt is drawn under the field, not as its placeholder, so it wraps at large sizes ("What do y...").
             ZStack(alignment: .topLeading) {
                 if text.isEmpty { Text(prompt).kitType(.text).foregroundStyle(Kit.ink.opacity(0.75)).accessibilityHidden(true).allowsHitTesting(false) }
@@ -566,14 +581,14 @@ struct HeroPage<Content: View>: View {
                 content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x48).padding(.bottom, 48)
             }
         }
+        .ignoresSafeArea(edges: .top)
+        .fadesUnderClock(bar: 40)
         .background {
             let sharp = caption.minY - Spacing.glass
             // A short top fits the photo to itself (to past where the paper is whole), so the place is behind the title
             // and not only its sky.
             PhotoFrostFade(shot: shot, sharp: sharp, ramp: caption.maxY + 100 - sharp, photoHeight: height < 470 ? height + Spacing.x64 : nil).ignoresSafeArea()
         }
-        .ignoresSafeArea(edges: .top)
-        .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
         .overlay(alignment: .top) {
             let folded = min(1, max(0, (scrolled - height + 150) / 60))
@@ -623,7 +638,7 @@ struct KitFact: View {
     var detail: String?
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Kit.icon).frame(width: 24)
+            Image(systemName: icon).font(Kit.inter(18, 300)).foregroundStyle(Kit.icon).frame(minWidth: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
                 if let detail { Text(detail).kitType(.secondary).foregroundStyle(Kit.muted) }

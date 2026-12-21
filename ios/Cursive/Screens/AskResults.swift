@@ -213,6 +213,7 @@ struct PlansHome: View {
             .padding(Kit.margin)
         }
         .scrollEdgeEffectHidden(true, for: .bottom)
+        .fadesUnderClock()
         .fadesUnderBar()
     }
 }
@@ -223,7 +224,7 @@ struct YouHome: View {
     @Binding var tab: Tab
     var body: some View {
         NavigationStack {
-            Saved(finder: finder, root: true).floatingBar { TabBar(tab: $tab) }
+            Saved(finder: finder, root: true).floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
         }
     }
 }

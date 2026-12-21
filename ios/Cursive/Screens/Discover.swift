@@ -194,7 +194,7 @@ struct Discover: View {
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
                 topInset = $0.width; screen = $0.height
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .fadesUnderClock()
             // The cards fade to the bare page over the last 120 pt, so the word bar floats on paper (as approved).
             .fadesUnderBar()
             // The header's calm sky, sharp to the search field's foot, then frosting into the white page. Until the
