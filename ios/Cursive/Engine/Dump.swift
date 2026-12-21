@@ -17,7 +17,7 @@ import Foundation
     }
 
     /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
-    /// -skyfixture good|overcast|clear: four whole days of made-up hours for the Sky screen's states (A14).
+    /// -skyfixture good|overcast|clear|jumpy: four whole days of made-up hours for the Sky screen's states (A14).
     static var sky: SkySource {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
         if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) { return FixedSky(list: skyFixture(kind)) }
@@ -36,6 +36,7 @@ import Foundation
             let (low, mid, high): (Double, Double, Double) = switch kind {
             case "overcast": (0.5, 0.95, 0.9)
             case "clear": (0.05, 0.05, 0.1)
+            case "jumpy": ([0, 0.9, 0.1, 0.8][h % 4], [0, 0.9, 0.1, 0.8][h % 4], 0)
             default: d != goodDay ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : h >= 15 ? (0.1, 0.1, 0.3) : (0.15, 0.1, 0.1)
             }
             return SkyHour(date: date, low: low, mid: mid, high: high, rain: 0, wind: 4, daylight: light)

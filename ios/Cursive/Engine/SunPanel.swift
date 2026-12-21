@@ -8,6 +8,15 @@ enum SunPanel {
     /// One column's moment: the sun's height in degrees and how much of the sky is covered, 0…1.
     struct Moment: Equatable, Sendable { var elevation: Double; var cover: Double }
 
+    /// The cover at a minute of the day, spread over about two hours each side (a Gaussian over the hourly values), so
+    /// cloud comes and goes like weather instead of standing as upright bars. For the picture only: words and windows
+    /// keep the hourly numbers.
+    static func spread(_ hourly: [(minute: Double, cover: Double)], at m: Double) -> Double {
+        var sum = 0.0, weights = 0.0
+        for h in hourly { let d = (h.minute - m) / 60, w = exp(-d * d / 2); sum += w * h.cover; weights += w }
+        return weights > 0 ? sum / weights : 0
+    }
+
     /// Sun heights the two palettes are given at, in degrees.
     static let keys: [Double] = [-18, -12, -6, 0, 6, 12, 20, 32]
     private static let zenith = Spline("081932 152F4D 244A6C 34638A 3C79A3 347EAE 206EA3 145C99")

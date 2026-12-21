@@ -84,7 +84,7 @@ struct SkyScreen: View {
                     Text(verdict(m)).kitType(.text, 480).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
                     dayRow.padding(.top, Spacing.x24)
                     SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: days[day].addingTimeInterval($0 * 60), lat: lat, lon: lon) },
-                            cover: { let c = cloud(at: $0, day); return SkyColour.cover(low: c.low, mid: c.mid, high: c.high) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
+                            cover: { [covers = covers(day)] in SunPanel.spread(covers, at: $0) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
                     Text(late && own ? PlanMath.lateLine(time, next: next, legs: legs, now: now) : windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
                         .multilineTextAlignment(.center)
@@ -299,6 +299,12 @@ struct SkyScreen: View {
         let f = d.timeIntervalSince(a.date) / b.date.timeIntervalSince(a.date)
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * f }
         return (mix(a.low, b.low), mix(a.mid, b.mid), mix(a.high, b.high), mix(a.rain, b.rain))
+    }
+
+    /// The cover of each forecast hour of a day and the four hours either side, by minute of the day.
+    private func covers(_ i: Int) -> [(minute: Double, cover: Double)] {
+        guard weather == .ready else { return [] }
+        return hours.map { ($0.date.timeIntervalSince(days[i]) / 60, SkyColour.cover(low: $0.low, mid: $0.mid, high: $0.high)) }.filter { (-240...1680).contains($0.0) }
     }
 
     /// The best-rated run of hours on a day, as minutes, cut to daylight (a summit needs light) and to what is ahead.

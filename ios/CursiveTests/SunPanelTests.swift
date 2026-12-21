@@ -1,3 +1,4 @@
+import simd
 import XCTest
 @testable import Cursive
 
@@ -37,6 +38,35 @@ final class SunPanelTests: XCTestCase {
                 XCTAssertLessThan(zip(c, c.dropFirst()).map { OKLab.distance($0, $1) }.max()!, 0.02, "cover \(cover), \(v) down")
             }
         }
+    }
+
+    /// A forecast that jumps 0, 90, 10, 80 per cent from hour to hour leaves no upright edge: neither a step between
+    /// neighbouring columns nor a sudden change of slope (what the eye reads as a line).
+    func testJumpyCloudLeavesNoStripes() {
+        let n = 1035, first = 5.5 * 60, last = 18.0 * 60
+        let hourly = (1...22).map { (minute: Double($0) * 60, cover: [0, 0.9, 0.1, 0.8][$0 % 4]) }
+        func hard(_ m: Double) -> Double { let a = hourly.last { $0.minute <= m }!, b = hourly.first { $0.minute > m }!; return a.cover + (b.cover - a.cover) * (m - a.minute) / 60 }
+        func worst(_ cover: (Double) -> Double) -> (step: Double, bend: Double) {
+            var step = 0.0, bend = 0.0
+            for v in [0.0, 0.5, 1.0] {
+                let c = (0..<n).map { x in
+                    let m = first + (last - first) * Double(x) / Double(n - 1)
+                    return OKLab.from(SunPanel.colour(.init(elevation: -8 + 38 * sin(.pi * Double(x) / Double(n - 1)), cover: cover(m)), at: v))
+                }
+                for i in 1..<n { step = max(step, 100 * simd_length(c[i] - c[i - 1])) }
+                // Over 10 minutes, the width of an edge on the phone.
+                for i in stride(from: 14, to: n - 14, by: 1) { bend = max(bend, 100 * simd_length(c[i + 14] - 2 * c[i] + c[i - 14])) }
+            }
+            return (step, bend)
+        }
+        let before = worst(hard), after = worst { SunPanel.spread(hourly, at: $0) }, clear = worst { _ in 0 }
+        print("sun panel jumpy day: hourly \(before), spread \(after), clear day \(clear)")
+        XCTAssertLessThan(after.step, clear.step + 0.1, "a column step the sun does not make")
+        XCTAssertLessThan(after.bend, clear.bend + 0.5, "an upright edge")
+        XCTAssertGreaterThan(before.bend, after.bend * 2, "the test cannot tell stripes")
+        // A long overcast stays overcast and a clear day clear: only the change is softened.
+        let front = (0...23).map { (minute: Double($0) * 60, cover: $0 < 12 ? 0.0 : 1.0) }
+        XCTAssertLessThan(SunPanel.spread(front, at: 8 * 60), 0.01); XCTAssertGreaterThan(SunPanel.spread(front, at: 16 * 60), 0.99)
     }
 
     /// Night is dark, sunrise is warm at the horizon only, and thick cloud takes the colour out at every hour.
