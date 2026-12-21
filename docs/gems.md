@@ -63,6 +63,9 @@ A place without a great photo ranks lower, because the photo is the product.
 4. No photo: the place is not shown in the feed.
 Pick the photo by sharpness, size, sky and colour, never a random first result. Cache on the phone.
 
+## Chosen look: A, light (Rishith, 2026-12-20)
+The photo fades into a soft white page. Reference: `.concepts/gems/A.png` and `prototypes/gems/` on branch rishith-codex. B and C are dropped. Dark mode can come later as a setting.
+
 ## Accounts and friends, with no server bill
 - Sign in with Apple only.
 - CloudKit: a public database for profiles and friend codes, and shared zones for plans and logs. No server for us to run or pay for.
