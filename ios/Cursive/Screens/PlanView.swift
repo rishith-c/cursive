@@ -119,7 +119,7 @@ struct RouteFlight: View {
 
     var body: some View {
         let route = (plan.drive.suffix(60) + plan.walk).map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
-        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment)
+        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment, skin: .navy)
             .id(fly)
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: Spacing.x8) {
@@ -129,7 +129,7 @@ struct RouteFlight: View {
                 .padding(Spacing.x12)
             }
             .fullScreenCover(isPresented: $exploring) {
-                TerrainExplorer(title: plan.placeName, summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), moment: moment)
+                TerrainExplorer(title: plan.placeName, summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), moment: moment, skin: .navy)
             }
             .accessibilityLabel("Route to \(plan.placeName) on a 3D model")
     }

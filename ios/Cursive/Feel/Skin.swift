@@ -2,7 +2,7 @@ import Foundation
 
 /// A terrain style: the model's colours, the sky and the dial change together (docs/feel.md). Sage is free; the rest are Pro.
 enum Skin: String, CaseIterable, Identifiable {
-    case sage, clay, snow, night, blueprint
+    case sage, clay, snow, night, blueprint, navy
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
     var pro: Bool { self != .sage }
@@ -15,10 +15,12 @@ enum Skin: String, CaseIterable, Identifiable {
         case .snow: [(0, [0.78, 0.80, 0.82]), (0.45, [0.88, 0.89, 0.91]), (1, [0.99, 0.99, 1.0])]
         case .night: [(0, [0.10, 0.13, 0.18]), (0.5, [0.18, 0.22, 0.30]), (1, [0.36, 0.41, 0.52])]
         case .blueprint: [(0, [0.10, 0.25, 0.48]), (1, [0.16, 0.34, 0.62])]
+        // The ticket's set: deep navy valleys up to blue-grey tops (#142b48 to #b7c3cf).
+        case .navy: [(0, [0.08, 0.17, 0.28]), (0.45, [0.30, 0.39, 0.50]), (1, [0.72, 0.76, 0.81])]
         }
     }
     /// Contour lines: how dark they make the surface (negative lightens, for the dark skins).
-    var contour: Float { switch self { case .night: -0.35; case .blueprint: -0.6; default: 0.07 } }
+    var contour: Float { switch self { case .night: -0.35; case .blueprint: -0.6; case .navy: -0.18; default: 0.07 } }
     /// The sky behind the model, top and bottom (RGB 0 to 1), when no hour is drawn.
     var skyTones: (SIMD3<Float>, SIMD3<Float>) {
         switch self {
@@ -27,6 +29,7 @@ enum Skin: String, CaseIterable, Identifiable {
         case .snow: ([0.84, 0.89, 0.94], [0.99, 0.99, 1.0])
         case .night: ([0.05, 0.07, 0.13], [0.16, 0.19, 0.28])
         case .blueprint: ([0.07, 0.19, 0.38], [0.12, 0.27, 0.50])
+        case .navy: ([0.80, 0.84, 0.89], [0.96, 0.96, 0.97])
         }
     }
     /// Night and Blueprint keep their own sky at every hour; the others take the hour's sky.

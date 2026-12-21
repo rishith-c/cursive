@@ -60,7 +60,7 @@ import SwiftUI
         let cells = route.map { grid.cell($0) }.filter { $0.x >= 0 && $0.y >= 0 && $0.x < Double(grid.width - 1) && $0.y < Double(grid.height - 1) }
         let step = max(1, cells.count / 140)
         let pts = stride(from: 0, to: cells.count, by: step).map { point(cells[$0].x, cells[$0].y, lift: 0.12) }
-        let warm = UnlitMaterial(color: UIColor(red: 0.91, green: 0.52, blue: 0.23, alpha: 1))
+        let warm = UnlitMaterial(color: UIColor(red: 1, green: 0.561, blue: 0.302, alpha: 1)) // sunrise orange #FF8F4D
         for (a, b) in zip(pts, pts.dropFirst()) {
             let v = b - a, len = simd_length(v)
             guard len > 0.001 else { continue }
@@ -86,7 +86,7 @@ import SwiftUI
 
         // The cloud sea: soft translucent noise, a little larger than the ground.
         var cm = UnlitMaterial(applyPostProcessToneMap: false)
-        cm.color = .init(texture: .init(try await TextureResource(image: Self.cloudImage().cgImage!, options: .init(semantic: .color))))
+        cm.color = .init(texture: .init(try await TextureResource(image: Self.cloud.cgImage!, options: .init(semantic: .color))))
         cm.blending = .transparent(opacity: 0.92)
         sea.model = ModelComponent(mesh: .generatePlane(width: w * 1.6, depth: d * 1.6), materials: [cm])
         sea.isEnabled = false
@@ -282,6 +282,7 @@ import SwiftUI
     }
 
     /// Soft white cloud with gentle noise, fading out at the edges. Made once.
+    static let cloud = cloudImage()
     static func cloudImage(size n: Int = 256) -> UIImage {
         var rng = SystemRandomNumberGenerator()
         func layer(_ cells: Int) -> [Float] { (0..<((cells + 1) * (cells + 1))).map { _ in Float.random(in: 0...1, using: &rng) } }
@@ -310,13 +311,6 @@ import SwiftUI
         return UIImage(cgImage: ctx.makeImage()!)
     }
 
-    /// The sky: a soft gradient from the top colour to the bottom one.
-    static func skyImage(_ c: (UIColor, UIColor)) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 4, height: 256)).image { ctx in
-            let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [c.0.cgColor, c.1.cgColor] as CFArray, locations: [0, 1])!
-            ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 256), options: [])
-        }
-    }
 
     static func face(_ text: String) -> UIImage {
         UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128)).image { _ in
@@ -346,6 +340,8 @@ struct TerrainView: View {
     var mode = Mode.orbit
     /// The hour drawn: sun, sky and cloud sea. Nil is the calm default.
     var moment: SkyMoment?
+    /// The colour set; nil is the person's chosen skin.
+    var skin: Skin?
     /// Drag to orbit and pinch to zoom. Off inside scrolling pages, where TerrainExplorer opens it full screen instead.
     var touch = false
     var metres: Double = 6_000
@@ -383,10 +379,10 @@ struct TerrainView: View {
                 Text("The 3D model needs a connection the first time.").font(Kit.small).foregroundStyle(Kit.muted).padding(Spacing.x24)
             }
         }
-        .task(id: "\(summit.latitude),\(Skin.current(pro: store.pro))") {
+        .task(id: "\(summit.latitude),\(skin ?? Skin.current(pro: store.pro))") {
             do {
                 let g = try await Relief.grid(around: summit, metres: metres)
-                model = try await TerrainModel(grid: g, summit: summit, route: route, faces: faces, skin: Skin.current(pro: store.pro))
+                model = try await TerrainModel(grid: g, summit: summit, route: route, faces: faces, skin: skin ?? Skin.current(pro: store.pro))
             } catch { failed = true }
         }
         .accessibilityElement().accessibilityLabel("3D model of the mountain")
@@ -400,9 +396,10 @@ struct TerrainExplorer: View {
     var route: [CLLocationCoordinate2D] = []
     var faces: [String] = []
     var moment: SkyMoment?
+    var skin: Skin?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        TerrainView(summit: summit, route: route, faces: faces, mode: .still, moment: moment, touch: true, metres: 9_000)
+        TerrainView(summit: summit, route: route, faces: faces, mode: .still, moment: moment, skin: skin, touch: true, metres: 9_000)
             .ignoresSafeArea()
             .overlay(alignment: .top) {
                 HStack {
