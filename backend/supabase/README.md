@@ -1,0 +1,82 @@
+# Cursive database
+
+This folder is the source of truth for the Cursive database on Supabase. The database is changed only by
+adding a migration file here and applying it; nothing is edited by hand in the dashboard.
+
+## What is here
+
+`migrations/` holds every migration, in the order it was applied. Each file is the exact SQL the database
+stored for that version (`supabase_migrations.schema_migrations`), named `<version>_<name>.sql`.
+
+| File | What it does |
+|---|---|
+| `20261221014805_cursive_core.sql` | Profiles, friendships, plans, members, messages, trips, patches, and their row-level security |
+| `20261221022754_group_plan.sql` | Group plan tables: time options and votes, cars and seats, the list, live locations, crews |
+| `20261221051013_harden_access.sql` | Fixes from the first attack test: no access when signed out, column-level updates, three levels of plan membership, invite-link limits, rate limits |
+| `20261221051119_find_profile_case_and_cleanup_job.sql` | Handle search ignores case; a job every 10 minutes deletes stale live locations and old invite-link tries |
+| `20261221051723_saves_blocks_reports_pro_storage.sql` | Saved places, block and report, Pro held by the server, the free plan limit, account deletion, private file storage |
+| `20261221052609_block_leaves_plans_private_home_area.sql` | A block removes the guest from the other person's plan; home area moves to `profile_private` |
+
+`tests/` holds the attack tests. Each one makes three test accounts, has one of them try to break in, and
+reports what happened.
+
+| File | What it attacks |
+|---|---|
+| `attack_1_core.sql` | Accounts, friends, plans, chat, live location, trips, patches, invite links |
+| `attack_2_saves_blocks_pro_storage.sql` | Saved places, Pro, the free plan limit, reports, file storage, blocks, account deletion |
+| `attack_3_blocks_in_plans_home_area.sql` | Blocks inside plans, the home area |
+
+## Running the attack tests
+
+Run every attack test after every migration, before anything else is built on the change. Paste the whole
+file into the Supabase SQL editor, or have an agent with the Supabase connector run the file text as one
+query.
+
+Each test ends by raising an error on purpose, which rolls back everything it did, so no test data stays
+in the database. The "error" that starts with `RESULTS (all rolled back)` is the report:
+
+```
+RESULTS (all rolled back)
+56 of 56 as wanted
+00 invite code is URL-safe: true (want true)
+01 signed-out caller reads profiles: blocked (want blocked)
+...
+```
+
+Every line must show the same value before and inside its `(want ...)`. Tests 1 and 2 count this for you
+on the second line and list any line that differs under `MISMATCH`. A mismatch means the migration opened
+a hole or broke something that should work: fix it with a new migration, never by changing the test to
+agree.
+
+Any other error (one that does not start with `RESULTS`) means the test itself could not run, usually
+because a table or column it uses was renamed. Update the test in the same change as the migration.
+
+When a migration adds a table, a function or a storage bucket, add lines for it to a test: what a stranger,
+a blocked person and a signed-out caller can do with it, and that the owner can still use it.
+
+## Giving a test account Pro
+
+Pro is one row in `public.entitlements`, written only by the server. People cannot write it themselves
+(attack test 2, line 06). For a test account, run this in the SQL editor with the account's id:
+
+```sql
+insert into public.entitlements (user_id, pro_until)
+values ('<account id>', now() + interval '1 year')
+on conflict (user_id) do update set pro_until = excluded.pro_until, updated_at = now();
+```
+
+To take Pro away again, delete the row. Free accounts can make one plan in seven days; the count survives
+deleting the plan.
+
+## Rules for every change
+
+The standing rules are in `docs/how-it-works.md`, section 11.3 ("Standing rules for every change"). They
+apply to every migration in this folder. Section 11.2 describes the attack test, and section 11.4 lists
+what is not covered yet.
+
+Known gap that the tests show on purpose: deleting an account does not delete that person's files in
+storage (attack test 2, line 33). The app must delete them through the Storage API before it calls
+`delete_account()`.
+
+No keys, passwords or real people's data belong in this folder. The tests use made-up accounts at
+`test.example`.

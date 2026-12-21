@@ -34,7 +34,7 @@ A second door into step 2: **share a Reel from Instagram** and the place in it i
 |---|---|---|
 | iPhone app (Swift 6, SwiftUI) | Every screen, search, planning, tracking, purchases | built, 5,900 lines |
 | Share extension `CursiveShare` | Receives a link from Instagram's share sheet and saves the place | planned |
-| Supabase database (Postgres) | Accounts, friends, plans, chat, votes, seats, lists, live location, trips, patches, saves, blocks, reports, Pro | live, 19 tables |
+| Supabase database (Postgres) | Accounts, friends, plans, chat, votes, seats, lists, live location, trips, patches, saves, blocks, reports, Pro | live, 20 tables |
 | Supabase Realtime | Pushes plan changes to everyone in the plan | tables published, app not connected |
 | Supabase Storage | Avatars and trip photos: private buckets, one folder per person. Place packs (public files) | private buckets live; packs planned |
 | Edge Functions | Purchase check, push, sky alerts | planned, blocked on the Apple account |
@@ -138,7 +138,7 @@ That is the hook: **a Reel you liked turns into a morning you actually go.**
 | Fact | Result |
 |---|---|
 | Instagram's public embed endpoint works with no key | **Yes**, tested. But it returns only an embed box: no caption, no author, no picture. Not useful here |
-| A public post's page carries caption and author in its link-preview tags, with no sign-in | **Yes**, tested once from this Mac on a public post |
+| A public post's page carries caption and author in its link-preview tags, with no sign-in | **Yes**, tested from this Mac on a public post, also with a plain app-style request (no pretending to be a browser) |
 | The same for a Reel, fetched from an iPhone | **Not tested** |
 | What Instagram hands the share sheet (a link, or text with a link in it) | **Not tested.** The extension accepts both |
 | The Apple model can run inside a share extension (memory limit) | **Not tested.** The rules-only path works without it |
@@ -159,11 +159,13 @@ wall, no signal), the flow drops to "type the place" and still saves. It works f
 ### 4.4 Build notes
 - New target: a Share Extension. Activation rule: one web URL, or text.
 - The extension and the app share one small inbox file through an App Group. The extension only appends to it.
+- Read the preview with Apple's own link-preview class (`LPMetadataProvider`) first and check the caption arrives
+  in its title; fall back to one plain request only if it does not. Never pretend to be a browser or a crawler.
 - Fetch limits: 5 seconds, stop reading at the end of the page's head, 1.5 MB cap.
 - Saved fields: place id, name, position, kind, the Reel's link, source "instagram", date. On the phone first;
   copied to the `saves` table when signed in.
-- Screens Astra draws: the share sheet (finding, three matches, none found), Saved with the "From a Reel" mark,
-  the empty Saved state that teaches the gesture.
+- Screens Astra draws (sheet A9): the share sheet in three directions for Rishith to pick, then finding, three
+  matches, none found, Saved with the "From a Reel" mark, and the empty Saved state that teaches the gesture.
 
 ## 5. Accounts and people
 
@@ -171,10 +173,10 @@ wall, no signal), the flow drops to "type the place" and still saves. It works f
 |---|---|---|
 | Sign in | Six-digit email code (Supabase Auth). Sign in with Apple after the paid account | server live, app planned |
 | Using the app signed out | Search, place pages, sky, saving and planning alone all work. An account is asked for only at the first invite | planned |
-| Profile | Handle, name, photo, home area. Visible to you, your friends and requests, and people in a plan with you | live |
+| Profile | Handle, name, photo: visible to you, your friends, someone whose request you received, and people in a plan with you. Home area is kept apart: only you and accepted friends | live |
 | Friends | Request by exact handle or from a shared plan; the other side accepts | live |
 | Crews | Named groups of friends for one-tap invites | live |
-| Block and report | A block ends the friendship and hides each person's profile, trips, files, chat messages and live position from the other, and closes that person's invite links. A report keeps a server-made copy of the message; only Rishith reads reports, in the Supabase dashboard. Apple requires both for an app with chat | server live, buttons planned |
+| Block and report | A block ends the friendship, takes the person out of any plan you own (and you out of theirs), hides each person's profile, trips, files, chat messages and live position from the other, and closes that person's invite links. Two guests of a third person's plan both stay and simply stop seeing each other. A report keeps a server-made copy of the message; only Rishith reads reports, in the Supabase dashboard. Apple requires both for an app with chat | server live, buttons planned |
 | Delete account | One button calls `delete_account()`: the account and every row tied to it are gone (tested: 0 rows left). The app must first delete the person's files through the Storage API; the database is not allowed to | server live, button planned |
 
 The session token lives in the Keychain, never in plain settings.
@@ -192,21 +194,21 @@ A plan is one outing: place, moment, steps. Its owner shares a link.
 
 - **Invite link:** a random 12-character code in the link is the key. Twenty tries an hour per account, closed a
   day after the outing, 40 people at most, and the owner can replace the code if a link leaks. All live.
-- **The short code drawn on the ticket ("TAM-72") cannot be the key:** it is guessable. The ticket shows a QR of
-  the link instead. Astra to redraw.
+- **The short code drawn on the ticket ("TAM-72") cannot be the key:** it is guessable. Proposed, for Rishith to
+  pick on sheet A10: the ticket shows a QR of the link instead. Until then the code on the ticket is decoration.
 - **Chat:** 2,000 characters a message, 30 messages a minute per person. Live.
 - **Live location:** off until you turn it on for that plan. Only people who are going see it. A position older
   than 30 minutes is hidden, removed by a job every 10 minutes, removed when you say no or leave, and removed
   18 hours after the outing's start. Live.
 - **Live updates:** Supabase Realtime, one channel per plan, same access rules as the tables. Planned in the app.
-- **Car seats: removed** (Rishith, 2026-12-20: "remove this feature"). No Ride together screen. The two unused tables `plan_cars` and `plan_seats` go in the next migration.
+- **Car seats: removed** (Rishith, 2026-12-20: "remove this feature"). No Ride together screen. The tables `plan_cars` and `plan_seats` stay in the database, unused, in case he wants it back.
 
 ## 7. Going, and what you keep
 
 | Piece | How | State |
 |---|---|---|
 | Tracking | GPS, motion and (if allowed) Health on the phone. Works with the screen off | built |
-| Trip | Distance, climb, route, photos. Visible to friends or private; the place can be hidden | built on phone, table live |
+| Trip | Distance, climb, route, photos. Visible to friends or private. With "hide the place" on, the phone sends no route and no exact position, so the server never holds them | built on phone, table live; the hide rule is planned in the app |
 | Patch | One per place. The server gives it only for a trip of your own to that place | rule live |
 | Ticket | The plan as a card with the route | built |
 | Trip film and share cards | 9:16 film from the 3D terrain and your photos, for Reels and Stories | planned |
@@ -238,13 +240,15 @@ needs thick low cloud, clear sky above it, and a summit high enough above where 
 
 ## 10. The database today
 
-Project `cursive`, us-west-1, free plan. Five migrations: `cursive_core`, `group_plan`, `harden_access`,
-`find_profile_case_and_cleanup_job`, `saves_blocks_reports_pro_storage`. Every table has row-level security;
+Project `cursive`, us-west-1, free plan. Six migrations: `cursive_core`, `group_plan`, `harden_access`,
+`find_profile_case_and_cleanup_job`, `saves_blocks_reports_pro_storage`, `block_leaves_plans_private_home_area`.
+Every table has row-level security;
 signed-out callers have no rights at all.
 
 | Table | Read | Write |
 |---|---|---|
-| `profiles` | you, friends and requests, plan-mates | your own row; name, handle, photo, home area only |
+| `profiles` | you, friends, a person whose request you received, plan-mates | your own row; name, handle, photo only |
+| `profile_private` (home area) | you and accepted friends | you |
 | `friendships` | the two people | requester creates as pending; addressee can only accept |
 | `crews`, `crew_members` | owner and members | owner |
 | `plans` | owner, anyone not out | owner; never the owner or code columns |
@@ -252,7 +256,7 @@ signed-out callers have no rights at all.
 | `plan_options`, `plan_votes` | members | active members |
 | `messages` | active members | active members, as themselves |
 | `plan_items` | active members | active members; your own claim |
-| `plan_cars`, `plan_seats` | unused: the seats feature was removed; to drop | |
+| `plan_cars`, `plan_seats` | unused: the seats feature was removed from the app | |
 | `plan_locations` | people going, fresh rows only | your own row, while going |
 | `trips` | you; friends if you allow; plan-mates | you; a plan can be attached only if you are in it |
 | `patches` | you and friends | you, with a trip of your own to that place |
@@ -271,7 +275,7 @@ the funnel `events` table, and the Edge Functions.
 ### 11.1 What went wrong in other AI-built apps, and our answer
 | Failure seen in the wild | Cursive |
 |---|---|
-| Database rules off or too loose. The Lovable case (CVE-2025-48757), Moltbook: 1.5M tokens and 35,000 emails exposed | Rules on all 19 tables, and **tested by attacking them**, not by looking at a setting |
+| Database rules off or too loose. The Lovable case (CVE-2025-48757), Moltbook: 1.5M tokens and 35,000 emails exposed | Rules on all 20 tables, and **tested by attacking them**, not by looking at a setting |
 | Rules exist but nobody tried to break them | The attack test below runs after every database change |
 | A secret key shipped inside the app | Only the publishable key is in the app, and its file is not in git. The secret key will exist only inside Edge Functions |
 | Storage left public (the Tea app: 72,000 images) | Private buckets, one folder per person, images only, size caps (live, tested). Only place packs will be public |
@@ -282,8 +286,9 @@ the funnel `events` table, and the Edge Functions.
 
 ### 11.2 The attack test
 Three test accounts are made inside one transaction: a victim, an attacker and a helper. The attacker tries
-37 things, then 34 more against the newer tables; then everything is rolled back, so no test data stays.
-Run on 2026-12-20, before and after the fix:
+37 things, then 34 against the newer tables, then 10 from a second pass; everything is rolled back, so no test
+data stays. Run on 2026-12-20. "Before" is the state at the start of the day; the second pass found the last two
+rows after the first fix, so one round of testing was not enough:
 
 | Attack | Before | After |
 |---|---|---|
@@ -308,6 +313,8 @@ Run on 2026-12-20, before and after the fix:
 | Upload into someone's folder; read a stranger's files | n/a | blocked |
 | After being blocked: see their trip, profile, files, messages; send a request; open their invite link | n/a | blocked |
 | Create a block in someone else's name; see who blocked you | n/a | blocked |
+| Stay in a plan after its owner blocked you, and keep seeing the place, time and trips | **worked** | blocked |
+| Send a friend request (or open an invite link) and read the person's home area | **worked** | blocked |
 
 The normal paths were tested in the same runs and still work: accept a real request, join by link, say in and
 read chat, save your own trip, earn a patch for it, save a Reel link, upload your own avatar, report a message,
@@ -334,6 +341,8 @@ This is a list of what was **not** tested. Nothing here says the app has no hole
 - Sign-up abuse: the email-code limits and bot check are settings in the Supabase dashboard. **Rishith to check
   them** (Auth, Rate Limits, and turn on the bot check).
 - Chat has block and report on the server; no word filter, and the buttons are not in the app yet.
+- An invited person sees the names and photos of the people in the plan. That is intended; a forwarded link
+  shows them to whoever opens it, until the owner replaces the code.
 - No outside person has tested any of this. Worth doing once before launch.
 
 ## 12. Privacy
