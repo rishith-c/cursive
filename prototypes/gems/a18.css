@@ -1,0 +1,21 @@
+/* Two 393 pt crops of the same scroll view, above the home gesture area. */
+article{height:400px;border-radius:12px 12px 44px 44px;--offset:46px;--bar:48px;--side:24px}
+article+article{margin-top:16px}
+.scroller{height:100%;overflow:auto;padding:24px 24px calc(24px + var(--offset) + var(--bar))}
+.scroller h2{margin-bottom:16px}
+.sample{text-align:left}
+nav{bottom:var(--offset);left:var(--side);right:var(--side);height:var(--bar);gap:0;padding:0 8px;border:none;border-radius:56px;background:rgb(252 252 250 / .76);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 2px 16px #0b0c0e14}
+nav button,nav button:first-child{font:400 15px/20px Inter;letter-spacing:-.025em;color:inherit;position:relative;height:100%}
+nav button[aria-current]{font-weight:700}
+.bar1{--bar:60px;--side:32px;--offset:34px}
+.bar1 nav button{font-size:17px;line-height:24px}
+.bar1 nav button[aria-current]:after{content:"";background:currentColor;position:absolute;width:20px;height:2px;border-radius:1px;bottom:10px}
+.bar2{--bar:52px;--side:52px;--offset:38px}
+.bar2 nav{background:rgb(11 12 14 / .84);color:white}
+.bar2 nav button:not([aria-current]){color:#efefee}
+.bar3{--bar:64px;--offset:42px}
+.bar3 nav{padding:0 6px;background:rgb(252 252 250 / .86)}
+.bar3 nav button{font-size:13px;line-height:18px;gap:2px}
+.bar3 nav button[aria-current]{border-radius:28px;height:52px;background:#0b0c0e12}
+.bar3 nav button[aria-current] svg{stroke-width:2.4}
+@media(prefers-reduced-transparency:reduce){article nav{background:var(--paper);backdrop-filter:none}.bar2 nav{background:var(--ink)}}

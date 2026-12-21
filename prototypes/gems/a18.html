@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>Cursive · Bottom navigation</title>
+<link rel="stylesheet" href="path.css">
+<link rel="stylesheet" href="review.css">
+<link rel="stylesheet" href="a16.css">
+<link rel="stylesheet" href="a18.css">
+</head><body>
+<main></main>
+<script src="app.js"></script>
+<script src="review-colour.js"></script>
+<script src="a16.js"></script>
+<script>
+const fixture=null
+document.body.classList.add('board')
+glyphs.profile='M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0Z'
+function crop(n,rest){
+ const destinations=['Discover','Plans','You'].map((name,i)=>
+  '<button '+(i===0?'aria-current="page"':'')+'>'+(n===3?icon(['compass','calendar','profile'][i],22):'')+name+'</button>').join('')
+ return '<article class="v1 bar'+n+(rest?' resting':' moving')+'"><div class="scroller"><h2>Today’s gem</h2>'+
+  '<div class="sample"><img alt="" src="photos/fog.jpg"><span><b>East Peak</b><small>Sunrise above the clouds · 16 mi</small></span></div></div>'+
+  '<nav aria-label="Main">'+destinations+'</nav></article>'
+}
+main.innerHTML=['Current','1','2','3'].map((label,i)=>'<figure>'+crop(i,false)+crop(i,true)+'<figcaption>'+label+'</figcaption></figure>').join('')
+const frames=Array.from(document.querySelectorAll('article'))
+window.ready=Promise.all(frames.map(async a=>{
+ const card=a.querySelector('.sample')
+ await frostCard(card.querySelector('img'))
+ const scroll=a.querySelector('.scroller')
+ if(a.matches('.resting'))scroll.scrollTop=scroll.scrollHeight
+ const maskCaption=()=>{card.querySelector('span').style.opacity=colour.clamp((a.querySelector('nav').getBoundingClientRect().top-card.getBoundingClientRect().bottom)/24)}
+ maskCaption()
+ scroll.onscroll=maskCaption
+ a.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>frames.forEach(frame=>{
+    frame.querySelectorAll('button').forEach((t,k)=>k===i?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current'))
+ }))
+}))
+window.checkReview=()=>{
+ for(const a of frames){
+   const bar=a.querySelector('nav').getBoundingClientRect(),r=a.getBoundingClientRect()
+   const gap=bar.top-a.querySelector('.sample').getBoundingClientRect().bottom
+   if(r.bottom-bar.bottom<34||a.matches('.resting')&&gap<24||a.matches('.moving')&&gap>0)throw Error('Bottom clearance '+gap)
+   if(a.querySelectorAll('[aria-current]').length!==1)throw Error('Selection')
+ }
+}
+</script></body></html>

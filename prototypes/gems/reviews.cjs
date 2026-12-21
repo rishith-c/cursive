@@ -37,12 +37,13 @@ async function run(){
     const w=document.createTreeWalker(f,NodeFilter.SHOW_TEXT)
     for(let t=w.nextNode();t;t=w.nextNode()){
      const el=t.parentNode
-     if(!t.textContent.trim()||el.closest('figcaption,svg'))continue
+     if(!t.textContent.trim()||el.closest('figcaption,svg')||el.checkVisibility({opacityProperty:true})===false)continue
      const r=document.createRange()
      r.selectNodeContents(t)
      for(const rect of r.getClientRects()){
       const {x,y,width,height}=rect
-      if(!width||!height)continue
+      const scroll=el.closest('.scroller')?.getBoundingClientRect()
+      if(!width||!height||scroll&&(y+height<=scroll.top||y>=scroll.bottom))continue
       samples.push({i,x,y,width,height,ink:getComputedStyle(el).color.match(/\d+/g).map(Number),text:t.textContent})
      }
     }
