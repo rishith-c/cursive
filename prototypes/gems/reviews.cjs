@@ -1,10 +1,10 @@
-// Node, Chrome, Playwright and pngjs. Run with 16, 17, 18, 19-live or 19-memory, then --final after review.
+// Node, Chrome, Playwright and pngjs. Run with 16, 17, 18, 19-live, 19-memory or 20, then --final after review.
 const {chromium}=require('playwright')
 const {PNG}=require('pngjs')
 const {join,resolve,sep}=require('node:path')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const id=process.argv[2],name={16:'A16-fade',17:'A17-sunpath',18:'A18-bar','19-live':'A19-live','19-memory':'A19-memory'}[id]
+const id=process.argv[2],name={16:'A16-fade',17:'A17-sunpath',18:'A18-bar','19-live':'A19-live','19-memory':'A19-memory',20:'A20-activity'}[id]
 assert(name,'Choose a review')
 const fixture=id==='16'&&process.argv.find(s=>['white','dark'].includes(s))
 const draft='/private/tmp/'+name+(fixture?'-'+fixture:'')+'.png'
@@ -29,7 +29,7 @@ async function run(){
   if(!final)fs.writeFileSync(draft,sheet)
   const texts=await p.evaluate(id=>{
    const labels=Array.from(document.querySelectorAll('figcaption'),e=>e.innerText)
-   if(id.startsWith('19')?labels.length!==12||labels.some((t,i)=>!t.startsWith(String(1+i%3))):labels.join('/')!=='Current/1/2/3')throw Error('Option numbering')
+   if((id.startsWith('19')||id==='20')?labels.length!==12||labels.some((t,i)=>!t.startsWith(String(1+i%3))):labels.join('/')!=='Current/1/2/3')throw Error('Option numbering')
    const samples=[]
    document.querySelectorAll('figure').forEach((f,i)=>{
     for(const button of f.querySelectorAll('button,[role=slider]')){
@@ -63,13 +63,13 @@ async function run(){
   }
   const min=Array(await p.locator('figure').count()).fill(21)
   for(const t of texts){
-    let ratio=21
+    let ratio=21,at
     const ink=lum(t.ink)
     for(let y=Math.ceil(t.y);y<t.y+t.height;y++)for(let x=Math.ceil(t.x);x<t.x+t.width;x++){
      const l=lum(bg.data,4*(y*bg.width+x))
-     ratio=Math.min(ratio,Math.max(l/ink,ink/l))
+     if(Math.max(l/ink,ink/l)<ratio){ratio=Math.max(l/ink,ink/l);at=[x,y]}
     }
-    if(ratio<(id==='19-live'?7:4.5)&&(!fixture||t.i===1))errors.push([t.i,t.text,ratio.toFixed(2)])
+    if(ratio<(['19-live','20'].includes(id)?7:4.5)&&(!fixture||t.i===1))errors.push([t.i,t.text,ratio.toFixed(2),at])
     min[t.i]=Math.min(min[t.i],ratio)
   }
   console.log(name,bg.width,bg.height,'minimum text contrast',min.map(n=>n.toFixed(2)),errors)

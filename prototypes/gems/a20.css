@@ -1,0 +1,50 @@
+body.board main{display:grid;grid-template-columns:repeat(3,393px);background:#e1e4e6;gap:32px 24px}
+.board figcaption{text-align:center;margin:0 0 16px}
+figure{font-variant-numeric:tabular-nums;--light:#ffb276}
+.lock,.expanded,.compact,.minimal{position:relative;overflow:hidden;background:black;color:white}
+.lock,.expanded{width:371px;margin:auto;border-radius:36px;height:152px;padding:14px 18px}
+.lock{height:160px;border-radius:28px}
+.way1 .lock,.way3 .lock{background:var(--paper);color:var(--ink)}
+.topline,.topline span,.islands,.compact,.minimal,.compact span{display:flex;align-items:center}
+.topline{position:relative;justify-content:space-between;font-weight:650;line-height:24px}
+.topline span{gap:6px}
+.topline svg,.islands svg,.expanded .topline span+span,.way2 .lock .topline span+span{color:var(--light)}
+.way1 .lock .topline svg,.way3 .lock .topline svg{color:#993808}
+.big{position:relative;font:750 52px/60px Manrope;letter-spacing:-.05em;margin:5px 0 2px;font-variant-numeric:tabular-nums}
+.big span{font:650 24px/30px Inter;letter-spacing:-.035em;margin-left:6px}
+.sub{position:relative;font-weight:600;line-height:24px;white-space:pre}
+.lock button,.expanded button{position:absolute;right:14px;bottom:14px;width:48px;height:48px;border-radius:50%;background:white;color:var(--ink)}
+.way1 .lock button,.way3 .lock button{background:var(--ink);color:white}
+.land,.firstLight{position:absolute;right:0;bottom:0;width:59%;height:80%;mask-image:linear-gradient(transparent,#0003 11%,#000c 28%,#000 40%),linear-gradient(to right,transparent,#0002 10%,#000b 30%,#000 48%);mask-composite:intersect;object-fit:cover}
+.land canvas,.land svg{position:absolute;inset:0;width:100%;height:100%}
+.way1 button{bottom:10px;right:14px}
+.land{height:89%;width:61%;mask-image:linear-gradient(transparent 10%,#0004 17%,#000d 25%,#000 31%),linear-gradient(to right,transparent 6%,#0002 15%,#000b 32%,#000 46%)}
+.way1 .big,.way3 .big{margin-left:-5px}
+.way2 .big{font-size:52px;line-height:52px;margin:10px 0 0}
+.way2 .topline svg{transform:translateY(-2px)}
+.way2 .sub{font-size:16px}
+.trace{position:absolute;left:18px;bottom:8px;width:244px;height:28px}
+.expanded .trace{bottom:6px}
+.way2 button{bottom:48px;right:20px;background:var(--light)}
+.islands{justify-content:center;gap:24px;margin:18px 0}
+.compact,.minimal{border-radius:22px;justify-content:center}
+.compact{gap:125px;font:700 15px/20px Inter;letter-spacing:-.04em;font-variant-numeric:tabular-nums;padding:0 7px}
+.compact span{width:52.33px;height:36.67px;justify-content:center}
+.minimal{width:36.67px;height:36.67px}
+.way3 .firstLight{width:66%;height:77%;object-position:center 10%;mask-image:linear-gradient(transparent,#0003 10%,#000b 24%,#000 36%),linear-gradient(to right,transparent,#0001 9%,#000b 30%,#000 43%)}
+.way3 .big{margin-top:7px;line-height:56px}
+.way3 .sub{font-size:16px}
+.way3 .lock button{background:white;color:var(--ink)}
+.muted .land,.muted .firstLight,.muted .trace{filter:grayscale(1);opacity:.44}
+.muted.way2 button{background:white}
+article{background:linear-gradient(#050d1bcc,transparent 48%,#06091344),url(photos/mist.jpg) center/cover;color:white}
+article:after{background:white}
+article aside{left:31px;top:23px}
+article aside:before{content:''}
+.sensor{background:black;width:125px;height:37px;border-radius:30px;position:absolute;top:11px;left:134px}
+.date,.clock{text-align:center;font-variant-numeric:normal}
+.date{padding-top:80px;font:580 20px/28px Inter}
+.clock{font:630 100px/108px Inter;letter-spacing:-.075em}
+article .lock{position:absolute;bottom:128px;left:11px}
+.quick{position:absolute;bottom:48px;left:44px;right:44px;display:flex;justify-content:space-between}
+.quick span{display:grid;place-items:center;background:#0007;backdrop-filter:blur(10px);border-radius:50%;width:50px;height:50px}
