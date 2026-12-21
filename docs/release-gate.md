@@ -48,8 +48,9 @@ date and a path to the evidence. "Ready" is never said from memory.
 | 9 | Attack tests pass; advisors clean; sign-up limits and bot check on in the Supabase dashboard | |
 | 10 | Privacy manifest, App Privacy labels, terms and privacy pages live | |
 | 11 | Rishith has used the whole loop on his own phone for a real outing and says yes | |
+| 12 | The first screen of gems is good in the 20 largest US metros: testers read the top 10 "hidden first" places for each and flag anything that is not a place worth a trip (a landfill, a hotel bar, a car park); no flagged place in any top 10, and no grey tile where a photo place exists within reach | 2026-12-20, 13 metros read by the lead: **fails** (section 3.2 of `how-it-works.md`) |
 
 ## 4. Log
 | Date | Round | Build | Sev 1 | Sev 2 | Sev 3 | Notes |
 |---|---|---|---|---|---|---|
-| 2026-12-20 | 1 | `4ada9b5` | running | | | first full audit, one reviewer |
+| 2026-12-20 | 1 | `4ada9b5` | 14 | 20 | 7 | First full audit, one reviewer on the lead's model, iPhone 17 Pro only. `docs/review/2026-12-20/findings.md`; the 88 full-size shots stay on the Mac, sheets and crops are in git. Lead checked twelve crops by eye: all real. Not covered: a real phone, purchases, the two other phone sizes, motion. Round 2 uses smaller models, several side by side. |

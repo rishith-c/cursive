@@ -226,12 +226,24 @@ search) are in `how-it-works.md` section 3.
 With the built sky screen: "make this a gradient" and "sky needs to reflect colour for real, develop a program that
 will find the sky and do that". Read as: the hour strip is one continuous gradient whose colours are computed from the
 sun's height and the forecast cloud for that place and hour; the top of the screen takes the chosen hour's sky.
-Sheet A11 shows three treatments (1 slim strip, 2 sun path, 3 sky wash); he picks by number. All three keep the
-photo on top. Until he picks, the builder builds the colour program and fixes the faults, not the strip's shape.
+Sheet A11 showed three treatments (1 slim strip, 2 sun path, 3 sky wash), all with the photo on top.
+**Picked 2026-12-20, night: 2, sun path** ("your pick good"). A tall panel of the day's real sky colour with the
+sun's curve drawn over it and a dot at the chosen time; hours under it, the good window under those.
+
+## Top colour comes from a photo chosen for the moment (Rishith, 2026-12-20, night)
+
+Sheet A13 showed three rules for the colour at the top of Discover, the place page and the plan: 1 moment (the time
+of day's colour over any photo), 2 photo (colour sampled from the photo), 3 photo + moment.
+**Picked: 3, photo + moment** ("your pick good"). The photo at the top is chosen to fit the moment (a sunrise photo
+for a sunrise plan), and the colour that fades into the page is sampled from that photo's lower edge. Never a
+colour band laid over a photo it does not match.
 
 ## Save from a Reel screens (2026-12-20, night)
 
-Sheet A9: share sheet in three directions (1 compact list, 2 photo carousel, 3 floating card), waiting for his number.
+Sheet A9 showed the share sheet in three directions (1 compact list, 2 photo carousel, 3 floating card).
+**Picked: 1, compact list** ("your pick good", then "question 3 option 1"). Three rows with a small photo, name and
+distance, a save mark on each, "None of these" and "Save the link only" under them. The other states on A9
+(finding, no match, Saved, empty Saved) are approved as drawn.
 Ticket (A10): the line beside the QR reads "Scan to join"; the short code is gone, because a short code can be guessed.
 
 ## Release gate (Rishith, 2026-12-20, night)
