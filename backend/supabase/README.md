@@ -16,6 +16,8 @@ stored for that version (`supabase_migrations.schema_migrations`), named `<versi
 | `20261221051119_find_profile_case_and_cleanup_job.sql` | Handle search ignores case; a job every 10 minutes deletes stale live locations and old invite-link tries |
 | `20261221051723_saves_blocks_reports_pro_storage.sql` | Saved places, block and report, Pro held by the server, the free plan limit, account deletion, private file storage |
 | `20261221052609_block_leaves_plans_private_home_area.sql` | A block removes the guest from the other person's plan; home area moves to `profile_private` |
+| `20261221053924_places_database.sql` | The places table (no direct access), its scoring, `search_places`, `get_places`, the call limit |
+| `20261221060311_search_places_ranking.sql` | Search fixes from real misspellings: edit-distance word match, name match weighs 70%, common words, "mt" as mount |
 
 `tests/` holds the attack tests. Each one makes three test accounts, has one of them try to break in, and
 reports what happened.
@@ -25,6 +27,7 @@ reports what happened.
 | `attack_1_core.sql` | Accounts, friends, plans, chat, live location, trips, patches, invite links |
 | `attack_2_saves_blocks_pro_storage.sql` | Saved places, Pro, the free plan limit, reports, file storage, blocks, account deletion |
 | `attack_3_blocks_in_plans_home_area.sql` | Blocks inside plans, the home area |
+| `attack_4_places_search.sql` | The places database: no account, no direct table access, caps on radius, rows and calls |
 
 ## Running the attack tests
 
@@ -80,3 +83,16 @@ storage (attack test 2, line 33). The app must delete them through the Storage A
 
 No keys, passwords or real people's data belong in this folder. The tests use made-up accounts at
 `test.example`.
+
+## Loading the places
+
+The table and its search functions are a migration. The rows are data, made by the scripts in `../places/` and not kept
+in git:
+
+1. `python3 ../places/pull_places.py ../places/out` (one request a state to OpenStreetMap; can be stopped and restarted)
+2. `python3 ../places/enrich_photos.py ../places/out` (photos and their licences from Wikidata and Wikimedia Commons)
+3. `cd ../places && python3 build_sql.py out`
+4. From `backend/`: `supabase db push --include-seed` (the tool must be linked to the project; it asks before it writes)
+
+Loading twice is safe: rows are updated in place. After a full load, score every region once more so peaks near a state
+line see the peaks across it: `select region, private.score_places(region) from (select distinct region from public.places) r;`

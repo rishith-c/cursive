@@ -48,9 +48,9 @@ Search is the product. One field, always in reach, and it answers four kinds of 
 
 | You type | It does | Where the answer comes from |
 |---|---|---|
-| A wish: "above the clouds for my Insta" | Finds places that fit, ranks them, picks the hour | place pack, sky, sun |
-| A name: "Mount Tam", "tamalpias" (typo) | Goes straight to the place | place pack, then Apple Maps |
-| A kind: "waterfalls", "hot springs near me" | Lists the nearest good ones | place pack |
+| A wish: "above the clouds for my Insta" | Finds places that fit, ranks them, picks the hour | places database, sky, sun |
+| A name: "Mount Tam", "tamalpias" (typo) | Goes straight to the place | places database, then Apple Maps |
+| A kind: "waterfalls", "hot springs near me" | Lists the nearest good ones | places database |
 | A person: "@maya" | Shows that one person, only on an exact handle | database, `find_profile` |
 
 It also searches your own things on the phone: **saved places** (with "From Reels"), **plans** and **trips**.
@@ -63,33 +63,71 @@ every name, distance, time and height comes from a tool afterwards.
 ### 3.2 Where places come from
 | Source | Holds | State |
 |---|---|---|
-| **Place pack** | Peaks, viewpoints, waterfalls from OpenStreetMap, credit shown. California today: 7,607 places (6,321 peaks, 874 viewpoints, 412 waterfalls) | pulled; not in the app yet |
+| **Places database** (Supabase) | Named peaks, volcanoes, viewpoints, waterfalls, hot springs, geysers, arches, caves, beaches and lighthouses from OpenStreetMap, with a licence-checked photo where one exists. Counts: on 2026-12-20, 51,095 places in 14 states (AK, AZ, CA, CO, HI, ID, MT, NM, NV, OR, TX, UT, WA, WY), after 412 duplicates were dropped: 42,216 peaks, 3,356 viewpoints, 1,707 waterfalls, 1,413 beaches, 653 volcanoes, 533 geysers, 417 caves, 333 hot springs, 309 arches, 158 lighthouses. Only 1,264 (2.5%) have a photo we may show; 689 are marked known. California alone: 8,834 | **live**; the other 36 states are being pulled |
 | Apple Maps (MapKit) | Named places, cafés, parking, drive and walk times | built |
 | Curated photos | Hero photos chosen by eye, with credit | built |
 | Your saves and trips | What you kept or did | built on the phone |
 
-**Change from `stack.md`: a place pack is a file, not a database table.** The whole of California is about 1 MB.
-It ships inside the app; other regions download as packs from Supabase Storage. Reasons:
-- Search works with no account, no signal and no wait. On a trailhead that matters.
-- What you search for never leaves the phone.
-- Nobody can scrape our place data through an API, and there is no search endpoint to flood.
-- It removes PostGIS, a search function and its rate limit: three parts fewer.
-- Region packs are already a Pro feature ("offline packs") in `pricing.md`.
+**Changed on 2026-12-20, on Rishith's word ("have a big database for places that are really good"): places live
+in a server database, not in a file inside the app.** This reverses the file-pack plan written earlier the same
+day. What that costs and buys:
+- Buys: one big, growing set that every phone sees at once; photos and scores improve without an app update;
+  later, saves and trips from real people can feed the score.
+- Costs: place search needs a signed-in account and a connection, and the search words and your position go to
+  our server for that one call. The server keeps neither (section 3.6).
+- Offline and signed-out: the phone keeps the last results and every saved place, so a trailhead with no signal
+  still shows what you planned. A signed-out person sees onboarding, not search. Region packs for full offline
+  use stay a later Pro feature.
 
-Today the app asks OpenStreetMap's public server live (`OSM.swift`). That server refuses heavy use, so the pack
-replaces it before launch. Still to pull: hot springs, beaches, swimming spots, lakes.
+How the data gets there (all in `backend/places/`, source of truth for the steps; the data itself is not in git):
+1. `pull_places.py`: one request a state to OpenStreetMap's Overpass servers. Named features only. Anything
+   tagged private or no access is dropped, so we never send people onto closed land.
+2. `enrich_photos.py`: for places with a Wikidata entry, the entry's photo and how many Wikipedia languages
+   write about it; then each photo's licence and author from Wikimedia Commons. A photo is kept only if its
+   licence allows use with credit (public domain, CC0, CC BY, CC BY-SA) and it is at least 1000 px wide.
+3. `build_sql.py`, then `supabase db push --include-seed` from `backend/`: loads the rows and scores them.
 
-### 3.3 Ranking (planned; the parts marked built exist)
-Stage 1, on the phone, no network, target under 100 ms for 150,000 places:
-1. Keep places inside the asked distance (a box around you, then true distance).
-2. Match the words: exact name, then start of name, then any word, then close spelling (two letters off).
-3. Score each: fits the wish's kind · how hidden it is (`Hidden.swift`, built) · height above its surroundings
-   (`Terrain.swift`, built) · has a real photo.
+**What "quality" is, exactly.** A number from 0 to 1 computed from the map data. It is evidence, not a rating by
+people; nobody has reviewed these places.
+- Peaks and volcanoes: how far away the nearest higher named peak is (up to 30 km). A peak that stands alone
+  has the wide view. A peak with no height on the map scores low.
+- Waterfalls: the mapped height where there is one.
+- Other kinds: a fixed base for the kind.
+- Every kind: more when there is a photo we are allowed to show.
+- **Known** marks places written about in five or more Wikipedia languages. Search can prefer the ones that are
+  not known: that is the "hidden" in hidden gems.
+Weak spots, stated plainly: most places have no photo; a viewpoint's score says nothing about what you see from
+it; closures, seasons and trail conditions are not in the data. The place page must say when a fact is missing.
 
-Stage 2, for the top 20 only:
-4. Drive time from Apple Maps (built in `Planner.swift`).
-5. The sky at the asked moment (section 8), cached per 5 km and hour.
-6. Sun position: is the view lit, is the sun in frame (`Sun.swift`, built).
+The app must show two credits: "© OpenStreetMap contributors" and, on each photo, its author and licence.
+Today the app still asks OpenStreetMap's public server live (`OSM.swift`); `search_places` replaces that.
+
+Known weak spots, seen in real results on 2026-12-20:
+- The map's tags are sometimes wrong: near San Francisco a hotel bar and a rooftop lounge are tagged as viewpoints,
+  and a park fountain as a waterfall. Nothing filters these yet; a "has a height, a photo or a Wikidata entry" bar
+  for city viewpoints is the likely fix.
+- "Hidden" only means "few Wikipedia language editions", so a small city hill counts as hidden.
+- Ten stored photos were opened: all ten load and show the place; two are poor pictures (one through a plane
+  window, one a far ridge with antennas). Photo quality is not judged by the loader.
+
+### 3.3 Ranking
+Stage 1, on the server, in `search_places(q, near_lat, near_lon, radius_km, kinds, hidden_first, photo_only, lim)`
+(live, tested):
+1. Words: close spellings are found with the trigram index, then each typed word is matched to its best word in
+   the name by edit distance (same word 1, start of a word 0.95). "mt" reads as "mount"; common words (mount,
+   peak, point...) do not decide the match when other words remain.
+2. Distance: inside the asked radius (1 to 500 km) when there are no words; a nearer match ranks higher when
+   there are.
+3. Score: with words, 70% name match, 15% quality, 15% nearness. Without words, 65% quality, 35% nearness.
+   "Hidden first" lifts places that are not known and lowers known ones.
+4. At most 30 rows a call and 60 calls a minute for one person. `get_places(ids)` returns up to 50 places by id
+   for Saved and plans.
+
+Stage 2, on the phone, for the top 20 only:
+5. Does it fit the wish (`Hidden.swift`, `Terrain.swift`: height above its surroundings; both built).
+6. Drive time from Apple Maps (built in `Planner.swift`).
+7. The sky at the asked moment (section 8), cached per 5 km and hour.
+8. Sun position: is the view lit, is the sun in frame (`Sun.swift`, built).
 
 The first result is shown as **one answer, ready to plan** (`Answer.swift`, built). The list comes second.
 
@@ -103,12 +141,24 @@ There is no list of users to browse. You find a person only by typing their exac
 invite link. Partial handles and wildcards return nothing (tested, section 11).
 
 ### 3.6 Not stored
-Recent searches and suggestions stay on the phone. No search text is sent to our server.
+Recent searches and suggestions stay on the phone. A place search sends its words and your position to
+`search_places` for that one call, in the body of a POST, never in a web address. The function uses them and keeps neither: the only thing written is the time
+of the call, for the 60-a-minute limit, and that is deleted after an hour. The on-device model still reads the
+sentence on the phone; only the place words go out.
 
 ### 3.7 Tests for search
 - 30 fixed sentences with the kind of place each must return first.
 - 10 misspelled names that must still find the place.
-- Stage 1 under 100 ms on an iPhone 17, measured, with the network off.
+- Twenty misspelled or shortened names were tried from San Francisco on the real data (2026-12-20). Nineteen put
+  the right place first ("mount shatsa", "yosemtie falls", "mt ranier", "half doem", "pikes peek"...); "old
+  faithfull" puts California's Old Faithful geyser first and Yellowstone's second.
+- Stage 1 answers in under 300 ms on the server. Measured once, inside the database, 51,095 places: a name or a
+  misspelling 3 to 231 ms, the bare word "falls" 284 ms. A common word alone with no position ("mount") scans
+  every name and took 1.5 s before it was limited to the radius; with no position it is still slow. Not yet
+  measured from a phone or under load.
+- Attack test 4 (`backend/supabase/tests/attack_4_places_search.sql`, 22 checks): no account, no direct table
+  access, caps on radius, rows and calls, wildcard and bad input, misspelling, common word alone. All pass.
+- With the network off, Saved and the last results still open.
 - A wish with no match says so plainly and offers the nearest fit; it never invents a place.
 
 ## 4. Save from a Reel
@@ -320,8 +370,10 @@ The normal paths were tested in the same runs and still work: accept a real requ
 read chat, save your own trip, earn a patch for it, save a Reel link, upload your own avatar, report a message,
 make a first plan, make a second one as Pro, delete your own account.
 
-Supabase's own checker shows only intended warnings: the four functions above are meant to be called by
-signed-in people.
+Supabase's own checker shows only intended warnings (checked 2026-12-20 after the places migration): six functions
+that signed-in people are meant to call (`delete_account`, `find_profile`, `join_plan`, `rotate_invite`,
+`search_places`, `get_places`) and one notice that `places` has row security on with no policy, which is the
+point: nobody reads that table directly.
 
 ### 11.3 Standing rules for every change
 1. A new table gets row-level security and its rules in the same migration, and a line in the attack test.
@@ -348,7 +400,8 @@ This is a list of what was **not** tested. Nothing here says the app has no hole
 ## 12. Privacy
 - Location is asked for at first use and only while using the app. Live location is a separate switch per plan.
 - Health data is read only and never leaves the phone.
-- Searches stay on the phone. A saved Reel keeps only its link.
+- A place search sends its words and your position to our server for that call; neither is stored (section
+  3.6). Recent searches stay on the phone. A saved Reel keeps only its link.
 - No analytics vendor. Funnel counts (ask, plan, invite, paywall, trial, paid) go to one table of our own, without
   search text or positions. Planned.
 - Before review: privacy manifest, App Privacy labels, in-app account deletion.
@@ -358,8 +411,8 @@ This is a list of what was **not** tested. Nothing here says the app has no hole
 |---|---|---|
 | 1 | Finish the white-base screens and the button and colour pick | Astra, app builder |
 | 2 | Database: `saves`, `blocks`, `reports`, Pro, `delete_account`, storage buckets: **done, live**. Migrations and the attack test saved under `backend/supabase/` | lead |
-| 3 | Place pack inside the app; search stage 1 and its tests | app builder |
-| 4 | Connect the app: sign in, profile, friends, plans, chat, votes, seats, list, Realtime | app builder |
+| 3 | Places database and `search_places`: **done, live**. In the app, after sign-in exists (row 4, since search needs an account): call it in place of `OSM.swift`, cache results and saved places for offline, show both credits | lead (done), app builder |
+| 4 | Connect the app: sign in, profile, friends, plans, chat, votes, list, Realtime | app builder |
 | 5 | Share extension: save from a Reel, then the one run on a real iPhone | app builder, Rishith's phone |
 | 6 | Block, report, delete account in the app | app builder |
 | 7 | After the Apple account: WeatherKit, push, Sign in with Apple, purchase check on the server, TestFlight | all |
