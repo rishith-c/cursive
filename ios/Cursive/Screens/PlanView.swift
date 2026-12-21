@@ -13,7 +13,7 @@ struct PlanView: View {
     private let time = Date.FormatStyle(date: .omitted, time: .shortened)
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, height: 400) {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, height: 340) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plan.momentName + " at " + plan.moment.formatted(.dateTime.hour().minute())).kitTitle(28).foregroundStyle(Kit.ink)
