@@ -16,10 +16,13 @@ How the rows join the table (the same rules as build_sql.py where they apply):
            name is shared, the label with the town. An OSM reload puts both back, so load 001_wiki again after one. "Already
            holds" = the mapped feature that let it in is a loaded OSM row, or a loaded OSM row of the same mapped kind
            has the same name within 1 km (the rule of drop_duplicates)
-  region   US-CA and the like. From the nearest town with a Wikipedia article when its title ends in a state ("Milpitas,
-           California"); a place whose nearest town ends in a Canadian province or Mexican state is left out (the radius
-           around Detroit reaches Ontario). Otherwise (the nearest article is a city or a district, "Harlem, Manhattan"):
-           the state most of the loaded OSM rows around it are in (about 10 km squares, up to two rings), else left out.
+  region   US-CA and the like: the state of most of the three nearest loaded OSM rows (within about 20 km), else the
+           state in the title of the nearest town with a Wikipedia article ("Milpitas, California"), else the row is left
+           out. Within a few km of a state line this can name the neighbour. A place whose nearest town is in a Canadian
+           province or a Mexican state is left out (the radius around Detroit reaches Ontario); one just across a
+           border river from a US town is not caught.
+  name     the name; where two or more places share it, the label with the town ("Buttermilk Falls (Walpack Township)"),
+           and the bare name goes to alt_names, so a search for it still finds every one
   quality  0.15 + 0.55 kind + 0.05 mentions, minus 0.05 with a fee: the kind and mentions parts of the finder's score, on
            the scale of score_places() (a bare viewpoint there is 0.40, a beach 0.50, a lighthouse 0.55). A park with no
            mapped reason comes out at 0.37 to 0.42, a nature reserve at 0.59 to 0.64, a viewpoint at 0.70 to 0.75. Not in
@@ -83,17 +86,16 @@ def rows_for_load(out):
     osm = loaded_osm(out)
     cell, names = {}, {}
     for r in osm.values():
-        c = cell.setdefault((round(r["lat"] * 10), round(r["lon"] * 10)), {}); c[r["region"]] = c.get(r["region"], 0) + 1
+        cell.setdefault((round(r["lat"] * 10), round(r["lon"] * 10)), []).append(r)
         names.setdefault((RAW_CLASS[r["kind"]], base(r["name"])), []).append(r)
     def region(lat, lon):
-        a, b = round(lat * 10), round(lon * 10)
-        for n in range(3):                                          # the square itself, then one and two rings out (about 20 km)
-            got = {}
-            for i in range(a - n, a + n + 1):
-                for j in range(b - n, b + n + 1):
-                    for k, v in cell.get((i, j), {}).items(): got[k] = got.get(k, 0) + v
-            if got: return max(sorted(got), key=got.get)
-        return None
+        a, b = round(lat * 10), round(lon * 10); near = []
+        for i in range(a - 2, a + 3):
+            for j in range(b - 2, b + 3): near += cell.get((i, j), [])
+        near = sorted(near, key=lambda o: (math.hypot((lat - o["lat"]) * 111.0, (lon - o["lon"]) * 111.0 * math.cos(math.radians(lat))), o["id"]))[:3]
+        votes = {}
+        for o in near: votes[o["region"]] = votes.get(o["region"], 0) + 1
+        return max(sorted(votes), key=votes.get) if votes else None
     def twin(r):
         """The loaded OSM row that is this place, or None."""
         if "osm:" + r["osm"]["id"] in osm: return osm["osm:" + r["osm"]["id"]]
@@ -106,8 +108,9 @@ def rows_for_load(out):
         if o:                                                       # already a place: the language count and the town label go over
             merged.append((o["id"], r["langs"], o["name"], r["label"] if r["label"] != r["name"] and o["name"].lower() == r["name"].lower() else None))
             continue
-        reg = "US-" + STATES[r["state"]] if r["state"] in STATES else None if r["state"] else region(r["lat"], r["lon"])
-        if reg is None: (abroad if r["state"] else nowhere).append(r["name"]); continue
+        if r["state"] and r["state"] not in STATES: abroad.append(r["name"]); continue
+        reg = region(r["lat"], r["lon"]) or (r["state"] and "US-" + STATES[r["state"]])
+        if not reg: nowhere.append(r["name"]); continue
         tags = {k: v for k, v in (("wikidata", r["qid"]), ("osm", r["osm"]["id"]), ("near", r["locality"]), ("fee", r["fee"]), ("was", r["was"]),
                                   ("why", ", ".join(r["signals"]) or None), ("mentions", r["n_mentions"])) if v is not None}
         alt = " | ".join(dict.fromkeys(n.lower() for n in (r["name"] if r["label"] != r["name"] else None, r["wikidata_name"]) if n)) or None
@@ -125,7 +128,8 @@ def main():
                              lit(r["quality"]), lit(r["alt_names"])]) + ")" for r in new]
     merges = [f"update public.places set sitelinks = {n}, known = {'true' if n >= 5 else 'false'}, updated_at = now() "
               f"where id = {lit(i)} and source = 'osm' and coalesce(sitelinks, 0) < {n};\n" for i, n, _, _ in merged if n]
-    merges += [f"update public.places set name = {lit(label)}, updated_at = now() where id = {lit(i)} and source = 'osm' and name = {lit(old)};\n"
+    merges += [f"update public.places set name = {lit(label)}, alt_names = coalesce(alt_names || ' | ', '') || {lit(old.lower())}, updated_at = now() "
+               f"where id = {lit(i)} and source = 'osm' and name = {lit(old)};\n"
                for i, _, old, label in merged if label]
     kinds = {}
     for r in new: kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1

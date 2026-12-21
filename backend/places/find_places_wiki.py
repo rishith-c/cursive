@@ -637,7 +637,12 @@ def city_places(city, radius, raw, cache, log):
     for r in sorted(admitted, key=lambda r: (-score(r), r["id"])):
         t = tokens(r["name"]); core = t - WORDS
         twin = next((k for w in core for k, kt in kept.get(w, []) if same(t, kt) and km(r["lat"], r["lon"], k["lat"], k["lon"]) <= 1.5), None)
+        # the same name and kind twice within 6 km is one place mapped in two pieces (often the park, and the river that became
+        # the park named after it), unless each is a place in its own right with its own Wikipedia article
+        again = next((k for w in core for k, kt in kept.get(w, []) if k["name"].lower() == r["name"].lower() and k["kind"] == r["kind"]
+                      and km(r["lat"], r["lon"], k["lat"], k["lon"]) <= 6 and (k["was"] or r["was"] or not (k["enwiki"] and r["enwiki"] and k["enwiki"] != r["enwiki"]))), None)
         if twin: hold(r, twin, "same place under another name as")
+        elif again: hold(r, again, "the same name and kind within 6 km of")
         else:
             for w in core: kept.setdefault(w, []).append((r, t))
     stats = {"articles": len(arts), "listings": len(wv), "scenic": len(kinds), "ruled_out": ruled, "admitted": len(admitted), "held": len(held),
