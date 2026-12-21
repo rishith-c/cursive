@@ -3,7 +3,10 @@ import Foundation
 /// Where the sun is, worked out on the phone (low-precision solar position, good to about a minute for rise and set).
 enum Sun {
     /// Sun height above the horizon in degrees.
-    static func altitude(at date: Date, lat: Double, lon: Double) -> Double {
+    static func altitude(at date: Date, lat: Double, lon: Double) -> Double { position(at: date, lat: lat, lon: lon).altitude }
+
+    /// Sun height above the horizon and compass bearing (0 north, 90 east), in degrees.
+    static func position(at date: Date, lat: Double, lon: Double) -> (altitude: Double, azimuth: Double) {
         let rad = Double.pi / 180
         let n = date.timeIntervalSince1970 / 86_400 + 2_440_587.5 - 2_451_545.0
         let L = (280.460 + 0.985_647_4 * n).truncatingRemainder(dividingBy: 360)
@@ -15,7 +18,9 @@ enum Sun {
         let gmst = (280.460_618_37 + 360.985_647_366_29 * n).truncatingRemainder(dividingBy: 360) * rad
         let h = gmst + lon * rad - ra
         let phi = lat * rad
-        return asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h)) / rad
+        let alt = asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h))
+        let az = atan2(-sin(h), tan(dec) * cos(phi) - sin(phi) * cos(h))
+        return (alt / rad, (az / rad + 360).truncatingRemainder(dividingBy: 360))
     }
 
     /// When the sun crosses `degrees` on the local day of `day`, rising and setting. nil when it does not (polar days).

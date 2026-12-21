@@ -11,8 +11,10 @@ struct Gem: Identifiable, Hashable, Sendable {
     var name: String { candidate.name }
     var kind: Kind { candidate.kind }
     var coordinate: CLLocationCoordinate2D { .init(latitude: candidate.latitude, longitude: candidate.longitude) }
-    var distance: String {
-        Measurement(value: candidate.metres, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+    var distance: String { Gem.distance(candidate.metres) }
+    /// A road distance in the phone's own units (miles in the US).
+    static func distance(_ metres: Double) -> String {
+        Measurement(value: metres, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
     }
     var height: String? {
         candidate.ele.map { m in
@@ -33,7 +35,7 @@ extension Kind {
     /// Apple Maps categories for this kind, if Maps has them.
     var categories: [MKPointOfInterestCategory]? {
         switch self {
-        case .view: [.scenicView, .landmark]
+        case .view: if #available(iOS 27, *) { [.scenicView, .landmark] } else { [.landmark] }
         case .beach: [.beach]
         case .park: [.park]
         case .cafe: [.cafe]
@@ -206,26 +208,14 @@ extension Kind {
         return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page, quality: 1)
     }
 
-    /// The real place in 3D: satellite imagery on realistic elevation, the camera pitched toward the summit, warmed like golden hour.
+    /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still.
     private func terrain(_ c: Candidate, key: String) async -> Shot? {
-        let options = MKMapSnapshotter.Options()
-        options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
-        let height = c.ele ?? 300
-        options.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude),
-                                     fromDistance: max(2_500, height * 4), pitch: 65, heading: 200)
-        options.size = CGSize(width: 600, height: 750)
-        options.traitCollection = UITraitCollection(displayScale: 2)
-        guard let snap = try? await MKMapSnapshotter(options: options).start() else { photoLog.append("\(c.name): terrain failed"); return nil }
-        let warm = UIGraphicsImageRenderer(size: snap.image.size, format: { let f = UIGraphicsImageRendererFormat(); f.scale = snap.image.scale; return f }()).image { ctx in
-            snap.image.draw(at: .zero)
-            let colours = [UIColor(red: 1, green: 0.72, blue: 0.42, alpha: 0.28).cgColor, UIColor(red: 1, green: 0.55, blue: 0.3, alpha: 0.05).cgColor] as CFArray
-            let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours, locations: [0, 1])!
-            ctx.cgContext.setBlendMode(.softLight)
-            ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: snap.image.size.height), options: [])
-        }
-        guard let bytes = warm.jpegData(compressionQuality: 0.88), let cg = warm.cgImage else { return nil }
+        let at = CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude)
+        guard let grid = try? await Relief.grid(around: at) else { photoLog.append("\(c.name): terrain failed"); return nil }
+        guard let image = try? await TerrainModel(grid: grid, summit: at).image(size: CGSize(width: 600, height: 750)) else { return nil }
+        guard let bytes = image.jpegData(compressionQuality: 0.9), let cg = image.cgImage else { return nil }
         photoLog.append("\(c.name): terrain")
-        return save(bytes, cg, key: key, source: .terrain, credit: "Map: Apple Maps", page: nil, quality: 0.7)
+        return save(bytes, cg, key: key, source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
     }
 
     private func lookAround(_ c: Candidate, key: String) async -> Shot? {

@@ -173,8 +173,9 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Photos.choices(none, place: "Thornton State Beach").map(\.title), ["File:Northern California Coast.jpg"], "else scenery only")
     }
 
-    /// Measured on real photos (2026-12-20): the hazy aerial of a town under East Peak was contrast 0.19, colour 0.17, top 0.66;
-    /// nine curated heroes had colour 0.19 to 0.84 and top 0.06 to 0.38. Here: synthetic pictures with the same traits.
+    /// Measured on real photos (2026-12-20, 256 px thumbnails): the rejected hazy aerial of a town under East Peak was contrast 0.19,
+    /// colour 0.17, top 0.66; seven good views had contrast 0.15 to 0.27, colour 0.19 to 0.84 and top 0.06 to 0.35.
+    /// Here: synthetic pictures with the same traits.
     func testPhotoLooksRejectFlatBusyAndGrey() {
         func picture(_ f: (Int, Int) -> SIMD3<Double>) -> (rgb: [SIMD3<Double>], grey: [Double], width: Int, height: Int) {
             var rgb: [SIMD3<Double>] = [], grey: [Double] = []
@@ -195,7 +196,7 @@ final class AskTests: XCTestCase {
     }
 
     func testCuratedHeroMatchesByNameAndPlace() {
-        XCTAssertEqual(Curated.hero(name: "East Peak", lat: 37.9290, lon: -122.5770)?.file, "File:View of San Francisco Bay area from Mount Tamalpais East Peak.jpg")
+        XCTAssertEqual(Curated.hero(name: "East Peak", lat: 37.9290, lon: -122.5770)?.file, "File:Gardner Lookout plaque, wide view (cropped).jpg")
         XCTAssertNil(Curated.hero(name: "East Peak", lat: 36.5, lon: -118.3), "same name, other mountain")
         XCTAssertNil(Curated.hero(name: "Mission Peak", lat: 37.9290, lon: -122.5770), "right name, wrong place")
         XCTAssertEqual(Curated.heroes.count, Set(Curated.heroes.map(\.file)).count, "one file per place")
@@ -208,6 +209,54 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(hours[0].low, 0.92, accuracy: 1e-9); XCTAssertEqual(hours[1].low, 0); XCTAssertEqual(hours[1].rain, 0.3, accuracy: 1e-9)
         XCTAssertTrue(hours[0].daylight); XCTAssertFalse(hours[1].daylight)
         XCTAssertEqual(hours[0].date, Date(timeIntervalSince1970: 1766300400))
+    }
+
+    /// The Sky Dial colours each hour with the same rule the "above the clouds" answer uses.
+    func testSkyDialChancePerHour() {
+        let t = Date(timeIntervalSince1970: 1_766_300_400)
+        func h(_ low: Double, _ mid: Double, _ high: Double, rain: Double = 0, day: Bool = true) -> SkyHour {
+            SkyHour(date: t, low: low, mid: mid, high: high, rain: rain, wind: 3, daylight: day)
+        }
+        XCTAssertEqual(Sky.chance(h(0.9, 0.05, 0.1), relief: 700), .good)
+        XCTAssertEqual(Sky.chance(h(0.9, 0.05, 0.1), relief: 400), .fair, "good needs 500 m of relief")
+        XCTAssertEqual(Sky.chance(h(0.65, 0.25, 0.3), relief: 700), .fair)
+        XCTAssertEqual(Sky.chance(h(0.9, 0.05, 0.1, day: false), relief: 700), .poor, "night")
+        XCTAssertEqual(Sky.chance(h(0.9, 0.5, 0.1), relief: 700), .poor, "cloud above the top too")
+        XCTAssertEqual(Sky.chance(h(0.9, 0.05, 0.1), relief: 200), .poor, "too low to clear the cloud")
+        // The answer's best hour and the dial agree.
+        let hours = [h(0.9, 0.05, 0.1)]
+        XCTAssertEqual(Sky.aboveClouds(hours, relief: 700).chance, Sky.chance(hours[0], relief: 700))
+        XCTAssertEqual(Sky.open(h(0.1, 0.1, 0.2)), .good)
+        XCTAssertEqual(Sky.open(h(0.5, 0.2, 0.2)), .fair)
+        XCTAssertEqual(Sky.open(h(0.9, 0.2, 0.2)), .poor)
+        XCTAssertEqual(Sky.hour(near: t + 3600, in: hours)?.date, t)
+        XCTAssertNil(Sky.hour(near: t + 3 * 3600, in: hours))
+    }
+
+    func testPickedHourIsNamed() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let gem = Gem(candidate: Candidate(id: "x", name: "East Peak", kind: .peak, metres: 0, latitude: 37.9293, longitude: -122.5776, ele: 784), shot: nil)
+        let day = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
+        let rise = Sun.rise(on: day, lat: 37.9293, lon: -122.5776, calendar: cal)!
+        XCTAssertEqual(PlanMath.name(for: rise + 600, gem: gem, sky: nil, hours: [], lat: 37.9293, lon: -122.5776, calendar: cal), "Sunrise")
+        XCTAssertEqual(PlanMath.name(for: day + 3600, gem: gem, sky: nil, hours: [], lat: 37.9293, lon: -122.5776, calendar: cal), "Afternoon")
+    }
+
+    func testTerrariumDecode() {
+        XCTAssertEqual(Relief.decode(128, 0, 0), 0)
+        XCTAssertEqual(Relief.decode(131, 16, 128), 784.5, "East Peak is about 784 m")
+        XCTAssertEqual(Relief.decode(127, 255, 0), -1)
+        let p = Relief.pixel(.init(latitude: 0, longitude: 0), zoom: 1)
+        XCTAssertEqual(p.x, 256, accuracy: 1e-9); XCTAssertEqual(p.y, 256, accuracy: 1e-9)
+        XCTAssertEqual(Relief.metresPerPixel(lat: 0, zoom: 0), 156_543.034, accuracy: 0.001)
+    }
+
+    func testCloudSeaHeight() {
+        let good = Relief.cloudTop(chance: .good, low: 0.9, ground: 0, summit: 784)!
+        let fair = Relief.cloudTop(chance: .fair, low: 0.7, ground: 0, summit: 784)!
+        let poor = Relief.cloudTop(chance: .poor, low: 0.9, ground: 0, summit: 784)!
+        XCTAssertLessThan(good, fair); XCTAssertLessThan(fair, 784); XCTAssertGreaterThan(poor, 784)
+        XCTAssertNil(Relief.cloudTop(chance: .good, low: 0.1, ground: 0, summit: 784), "no low cloud, no sea")
     }
 }
 
