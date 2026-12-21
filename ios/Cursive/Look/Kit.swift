@@ -115,10 +115,11 @@ extension View {
         lineSpacing(max(0, t.lineHeight - Kit.uiFont(t.family, t.size, t.weight).lineHeight))
     }
 
-    /// The bottom of a page: the action bar's buttons straight on the page, with scrolling content inset by its
-    /// height + 24 so the last row can scroll clear of it. No bar surface, no hairline, no edge blur behind it.
+    /// The bottom of a page: the action bar's buttons on the page, with scrolling content inset by its height + 24 so
+    /// the last row can scroll clear of it. Page text scrolling under it fades into paper over 32 pt and is gone by
+    /// the bar's top, so no text ever shares pixels with a bar label (audit 9). No hairline, no edge blur.
     func actionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
-        floatingBar { ActionBar(quiet: quiet(), main: main()) }
+        floatingBar { ActionBar(quiet: quiet(), main: main()).background(alignment: .top) { PaperUnderBar() } }
     }
     /// The black-and-white bar (A8 option 2, A14): the quiet text button centred above one full-width black button.
     /// With `fade`, content marked `fadesUnderBar()` is clear by the bar's top (the quiet button has no surface).
@@ -343,6 +344,20 @@ struct BlackLook: ViewModifier {
 /// The bottom of a page (docs/feel.md): the quiet text button on the left margin and the green pill on the right margin,
 /// centred on one line; 16 above, 12 above the home indicator; a soft fade behind. Labels never wrap or shrink: at the
 /// largest text sizes the bar stacks instead, and it stops growing at accessibility size 2 so a label always fits.
+/// Paper behind the action bar to the screen's foot, rising from clear over the 32 pt above it.
+private struct PaperUnderBar: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x32)
+            Kit.paper
+        }
+        .padding(.top, -Spacing.x32)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct ActionBar<Quiet: View, Main: View>: View {
     var quiet: Quiet
     var main: Main
