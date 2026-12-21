@@ -47,6 +47,9 @@ enum Kit {
     static let body = style(.text)
     static let small = style(.secondary)
     static let tiny = style(.fine)
+    /// The Sky screen's chosen time (A11): Manrope 700 56/64, tracked like a title.
+    static let display = font("Manrope", 56, 700, .largeTitle)
+    static let displayTracking: CGFloat = 56 * TextStyle.title.tracking
     /// Live numbers on a trip only: read at a glance in sunlight.
     static let number = manrope(48, 700)
 }
@@ -116,6 +119,16 @@ extension View {
     /// height + 24 so the last row can scroll clear of it. No bar surface, no hairline, no edge blur behind it.
     func actionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
         floatingBar { ActionBar(quiet: quiet(), main: main()) }
+    }
+    /// The black-and-white bar (A8 option 2, A14): the quiet text button centred above one full-width black button.
+    func stackedActionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
+        floatingBar {
+            VStack(spacing: Spacing.x8) { quiet(); main() }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16).padding(.bottom, Spacing.x12)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .accessibilityElement(children: .contain).accessibilityIdentifier("actionBar")
+        }
     }
 
     /// Something that floats over the bottom of a page on its own (the word bar, the action bar): content scrolls
@@ -285,24 +298,44 @@ struct PillLook: ViewModifier {
 }
 
 struct KitButton: View {
-    enum Style { case main, quiet }
+    /// black: the full-width black button of the black-and-white bar (A14), grey when it cannot be used.
+    enum Style { case main, quiet, black }
     var text: String
     var icon: String?
     var style = Style.main
     var busy = false
+    var enabled = true
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
                 if let icon { Image(systemName: icon).font(.system(size: 16, weight: .regular)) }
-                Text(busy ? "One moment…" : text).lineLimit(style == .main ? 1 : 2)
+                Text(busy ? "One moment…" : text).lineLimit(style == .quiet ? 2 : 1)
             }
             .fixedSize(horizontal: style == .main, vertical: true)
+            .modifier(BlackLook(on: style == .black, enabled: enabled))
             .modifier(PillLook(main: style == .main))
         }
         .buttonStyle(Pressed())
-        .disabled(busy)
-        .accessibilityIdentifier(style == .main ? "actionMain" : "")
+        .disabled(busy || !enabled)
+        .accessibilityIdentifier(style == .quiet ? "" : "actionMain")
+    }
+}
+
+/// The full-width black button: white Inter 600 on black, 56 tall, 12 corner; a pale grey with muted text when off.
+struct BlackLook: ViewModifier {
+    var on: Bool
+    var enabled: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if on {
+            content.font(Kit.inter(17, 600))
+                .frame(maxWidth: .infinity, minHeight: Pill.height)
+                .foregroundStyle(enabled ? Color.white : Kit.muted)
+                .background(RoundedRectangle(cornerRadius: Spacing.x12).fill(enabled ? Color.black : Kit.ink.opacity(0.08)))
+                .contentShape([.interaction, .accessibility], RoundedRectangle(cornerRadius: Spacing.x12))
+        } else {
+            content
+        }
     }
 }
 

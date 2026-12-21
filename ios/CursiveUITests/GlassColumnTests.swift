@@ -11,7 +11,7 @@ import XCTest
 
     func testDiscover() { column("discover", args: [], ready: "Today's gem") { app in app.textFields.firstMatch.frame.minY + 154 } }
     func testPlace() { column("place", args: Self.peak + ["-screen", "place"], ready: "Plan it") { $0.staticTexts["frostCaption"].firstMatch.frame.minY - 128 + 154 } }
-    func testSky() { column("sky", args: Self.peak + ["-screen", "sky"], ready: "Use this time", paper: false) { $0.staticTexts["frostCaption"].firstMatch.frame.minY - 128 + 154 } }
+    func testSky() { column("sky", args: Self.peak + ["-screen", "sky"], ready: "Use this time") { $0.staticTexts["frostCaption"].firstMatch.frame.minY - 128 + 154 } }
     func testPro() { column("pro", args: ["-screen", "pro"], ready: "Cursive Pro") { $0.staticTexts["frostCaption"].firstMatch.frame.minY - 128 + 154 } }
 
     private func column(_ name: String, args: [String], ready: String, paper: Bool = true, start: (XCUIApplication) -> CGFloat) {

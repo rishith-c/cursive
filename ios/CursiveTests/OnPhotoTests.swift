@@ -18,4 +18,9 @@ final class OnPhotoTests: XCTestCase {
             print("on photo \(name): dim \(dim), white over a 0.05 photo: \(OnPhoto.pick([OnPhoto.dimmed(0.05, dim)]).white)")
         }
     }
+
+    /// Over a real photo the Sky screen never lays more than 0.15 of black: no wash over a photo (A14).
+    func testNoWashOverAPhoto() {
+        for ground in stride(from: 0.0, through: 1.0, by: 0.01) { XCTAssertLessThanOrEqual(OnPhoto.pick([ground], maxDim: 0.15).dim, 0.15) }
+    }
 }

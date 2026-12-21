@@ -6,7 +6,7 @@ import XCTest
     func testPlaceAndTimeReadAtEveryHour() throws {
         for (name, minute) in [("night", 360), ("noon", 720), ("sunset", 1015)] {
             let app = XCUIApplication()
-            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-minute", "\(minute)"]
+            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-skyfixture", "good", "-minute", "\(minute)"]
             app.launch()
             let place = app.descendants(matching: .any)["skyPlace"].firstMatch
             XCTAssertTrue(place.waitForExistence(timeout: 120), "no Sky screen")

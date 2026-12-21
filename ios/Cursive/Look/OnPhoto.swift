@@ -15,13 +15,14 @@ enum OnPhoto {
     /// The ground after the hour's dimming of the photo (black at `dim` over it, composited in sRGB).
     static func dimmed(_ ground: Double, _ dim: Double) -> Double { linear(encode(ground) * (1 - dim)) }
 
-    static func pick(_ grounds: [Double]) -> Choice {
+    /// `maxDim` caps the dimming: 0.15 over a real photo (no wash over a photo), more over a drawn sky.
+    static func pick(_ grounds: [Double], maxDim: Double = 0.6) -> Choice {
         guard let darkest = grounds.min(), let brightest = grounds.max() else { return Choice(white: false, dim: 0) }
         if ratio(darkest, ink) >= target { return Choice(white: false, dim: 0) }
         if ratio(brightest, 1) >= target { return Choice(white: true, dim: 0) }
         // White over the brightest row dimmed to the luminance white needs.
         let need = 1.05 / target - 0.05
-        return Choice(white: true, dim: min(0.6, max(0, 1 - encode(need) / encode(brightest))))
+        return Choice(white: true, dim: min(maxDim, max(0, 1 - encode(need) / encode(brightest))))
     }
 
     private static func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }

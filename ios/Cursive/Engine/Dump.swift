@@ -13,11 +13,33 @@ import Foundation
         OSM.fixture = Data(#"{"elements":[{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}}]}"#.utf8)
     }
 
-    /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead.
+    /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
+    /// -skyfixture good|overcast|clear: four whole days of made-up hours for the Sky screen's states (A14).
     static var sky: SkySource {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
+        if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) { return FixedSky(list: skyFixture(kind)) }
         return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : OpenMeteoSky()
     }
+
+    /// good: the Sky screen's second day has fog below the summit from 7 to 9 am, clear after, thin high cloud at
+    /// sunset; the other days are poor. overcast: thick middle and high cloud all day. clear: no fog, so no window.
+    static func skyFixture(_ kind: String) -> [SkyHour] {
+        let cal = Calendar.current, today = cal.startOfDay(for: .now)
+        let now = cal.dateComponents([.hour], from: .now).hour ?? 0
+        let goodDay = now < 18 ? 1 : 2
+        return (0..<4).flatMap { d in (0..<24).map { h -> SkyHour in
+            let date = cal.date(byAdding: .hour, value: d * 24 + h, to: today)!
+            let light = Sun.altitude(at: date + 1800, lat: 37.93, lon: -122.58) > -3
+            let (low, mid, high): (Double, Double, Double) = switch kind {
+            case "overcast": (0.5, 0.95, 0.9)
+            case "clear": (0.05, 0.05, 0.1)
+            default: d != goodDay ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : h >= 15 ? (0.1, 0.1, 0.3) : (0.15, 0.1, 0.1)
+            }
+            return SkyHour(date: date, low: low, mid: mid, high: high, rain: 0, wind: 4, daylight: light)
+        } }
+    }
+    /// -dragging: the Sky screen's panel drawn as while a finger is on it.
+    static var dragging: Bool { args.contains("-dragging") }
 
     /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
     /// -screen NAME: walk on to one screen of the money path (results, place, builder, ticket, invite, pro) for repeatable screenshots.
