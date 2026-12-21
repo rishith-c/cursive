@@ -74,4 +74,36 @@ import XCTest
         app.terminate(); app.launch()
         XCTAssertFalse(app.alerts["Unfinished outing"].waitForExistence(timeout: 5), "offered again after Finish")
     }
+
+    /// Refused location, then allowed in Settings: the screen says what is wrong, and the recording starts by itself.
+    /// It changes the simulator's permission, so it runs only when asked: TEST_RUNNER_PERMISSIONS=1.
+    func testLocationRefusedThenAllowed() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PERMISSIONS"] == "1", "set TEST_RUNNER_PERMISSIONS=1")
+        let app = XCUIApplication()
+        app.resetAuthorizationStatus(for: .location)
+        app.launchArguments = ["-planfixture", "-notpro"]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 20)); ask.buttons.element(boundBy: ask.buttons.count - 1).tap()
+        OutingTests.open(app)
+        XCTAssertTrue(app.staticTexts["locationProblem"].waitForExistence(timeout: 5), "nothing says that location is off")
+        app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
+        shot("refused")
+        XCTAssertFalse(app.buttons["Finish"].waitForExistence(timeout: 3), "recording without location")
+        XCTAssertTrue(app.buttons["Open Settings"].firstMatch.isHittable)
+        // By hand from the first page: in the simulator "Open Settings" does not land on Cursive's own page.
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        for name in ["Privacy & Security", "Location Services", "Cursive", "While Using the App"] {
+            let row = settings.staticTexts[name].firstMatch
+            for _ in 0..<8 where !(row.exists && row.isHittable) { settings.swipeUp(); _ = row.waitForExistence(timeout: 1) }
+            row.tap()
+        }
+        shot("settings")
+        app.activate()
+        XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 20), "allowed after Start, and nothing is recorded")
+        XCTAssertFalse(app.staticTexts["locationProblem"].exists)
+        shot("allowed")
+        app.buttons["Finish"].firstMatch.tap()
+    }
 }
