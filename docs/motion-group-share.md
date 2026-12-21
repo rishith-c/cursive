@@ -64,3 +64,19 @@ join-without-installing; a Meta developer app id to post straight to Instagram S
 | 39 | Shared album | Add photos |
 | 40 | Crew | Invite the crew |
 | 41 | Share styles | Share |
+
+## 3D terrain is a designed digital model, not satellite photos (Rishith, 2026-12-20)
+
+He saw the raw satellite terrain in the built app and asked for "digital 3D images to make it look nice".
+- Every map-like picture in Cursive is **our own 3D relief model** of the real mountain: a clean matte surface shaded
+  sage green to warm sand to pale rock by height, soft light from one side, fine contour lines, long soft shadows,
+  the route as one warm line, friends as faces standing on it. The look is Astra's relief drawing in A2-discover
+  ("Nearby") and A2-plan (plan page), made real.
+- **The cloud sea:** a soft translucent cloud layer sits at the forecast cloud height, so the peak visibly rises
+  out of it when the chance is good and drowns when it is poor. Turning the Sky Dial raises and lowers it.
+- Used for: the place page when no great photo exists, the plan's route flight, the live trip, the friends map,
+  the summary postcard, share cards and the trip film.
+- Built in SceneKit or RealityKit from real elevation data (Terrain Tiles open dataset on AWS, terrarium PNG;
+  credit its sources on the credits screen). Apple's satellite imagery is no longer shown anywhere; Apple Maps is
+  used only for driving directions.
+- Other 3D objects in the same style: the patch, the ticket, the globe of friends.
