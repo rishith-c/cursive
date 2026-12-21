@@ -289,7 +289,7 @@ struct PillLook: ViewModifier {
     var main = true
     func body(content: Content) -> some View {
         content
-            .font(main ? Kit.inter(17, 600) : Kit.inter(17, 550))
+            .font(Kit.inter(17, 550))
             .padding(.horizontal, main ? Pill.padding : 0).frame(minWidth: main ? Pill.minWidth : 44)
             .frame(height: Pill.height)
             .foregroundStyle(main ? Kit.onAccent : Kit.ink)
