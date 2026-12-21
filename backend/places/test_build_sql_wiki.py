@@ -8,7 +8,7 @@ prepare file (column, constraints, score_places) is checked as text, since SQLit
 import glob, json, os, re, sqlite3, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import build_sql, build_sql_wiki
-from find_places_wiki import bar, park_signals
+from find_places_wiki import LEFT_OUT, bar, mapped_kind, park_signals
 
 AT = {"view_at": None, "ground_at": None, "foot_at": None, "trail_km": None, "on_trail": None, "access_at": None, "access_own": None, "island": None}
 
@@ -18,7 +18,7 @@ def osm(i, kind, name, lat, lon):
 def wiki(q, name, kind, lat, lon, osm_id, cls, langs=2):
     return {"id": "wd:" + q, "qid": q, "name": name, "kind": kind, "was": None, "wikidata_name": None, "lat": lat, "lon": lon, "city": "houston",
             "dist_km": 1.0, "langs": langs, "area_km2": None, "has_p18": True, "has_commons": True, "mentions": ["wikipedia_en", "wikidata", "osm"],
-            "n_mentions": 3, "wikivoyage": None, "enwiki": name, "fee": None, "signals": [], "signal_from": {}, "locality": "Houston", "state": "Texas", "label": name, "at": dict(AT), "bar": None, "country": "US", "region": "US-TX",
+            "n_mentions": 3, "wikivoyage": None, "enwiki": name, "fee": None, "signals": [], "signal_from": {}, "locality": "Houston", "state": "Texas", "label": name, "at": dict(AT), "bar": None, "country": "US", "region": "US-TX", "wiki_kind": None, "classes": [],
             "osm": {"id": osm_id, "name": name, "class": cls, "access": None, "fee": None, "lat": lat, "lon": lon, "by": "wikidata", "km": 0.0}}
 
 OSM_ROWS = [osm(1, "view", "Bayou Bend Overlook", 29.76, -95.42), osm(2, "beach", "Sylvan Beach", 29.65, -95.01)]
@@ -112,7 +112,7 @@ class Reloads(unittest.TestCase):
         self.assertEqual(m["below_the_bar_but_an_osm_row"], {"lighthouse": [["osm:node/2", "Sylvan Beach"]]})       # this load cannot take it out
 
     def test_a_held_place_that_is_an_osm_row_is_listed(self):
-        held = dict(wiki("Q7", "Inlet Light", "lighthouse", 29.76, -95.42, "node/1", "lighthouse"),
+        held = dict(wiki("Q7", "Inlet Light", "lighthouse", 29.76, -95.42, "node/1", "lighthouse"), rule="lighthouse",
                     reason="a lighthouse with no mapped public ground within 150 m of the light")
         with open(os.path.join(self.out, "wiki_held.jsonl"), "w") as f: f.write(json.dumps(held) + "\n")
         self.build()
@@ -171,6 +171,41 @@ class Bar(unittest.TestCase):
         self.assertEqual(sorted(park_signals(r, "way/9", True, {"grid": {}}, [])), ["2 km2 or more", "state or regional park"])
         self.assertIsNone(bar(dict(r, signals=sorted(park_signals(r, "way/9", True, {"grid": {}}, [])))))
         self.assertEqual(self.rule(dict(r, signals=sorted(park_signals(dict(r, area_km2=1.0), "way/9", True, {"grid": {}}, [])))), "park")
+
+    def test_the_lake_a_park_is_named_after_is_no_reason(self):
+        m, lakes = {"grid": {}}, [(29.7, -95.3, "Mill Lake"), (29.7005, -95.3, "Otter Creek")]
+        park = dict(self.row("Mill Lake Park", "park"), was="lake", wikidata_name="Mill Lake")          # the lake's own item, become the park
+        alone = park_signals(park, "way/9", False, m, lakes[:1])
+        self.assertEqual(alone, {"water (name)": "its name"})                                           # a word in the name: not enough
+        self.assertEqual(self.rule(dict(park, signals=sorted(alone))), "park")
+        self.assertEqual(park_signals(park, "way/9", False, m, lakes), {"water (wikidata)": "Otter Creek"})   # another water beside it
+        beside = dict(self.row("Shore Park", "park"), was=None)                                         # a park of its own, a lake beside it
+        self.assertEqual(park_signals(beside, "way/9", False, m, lakes[:1]), {"water (wikidata)": "Mill Lake"})
+
+    def test_a_road_bridge_needs_a_viewpoint(self):
+        road = self.row("Bay Bridge", "bridge", classes=["Q12280", "Q537127"])
+        self.assertEqual(self.rule(road), "bridge")
+        self.assertIsNone(bar(dict(road, at=dict(AT, view_at="Bay View"))))
+        self.assertIsNone(bar(self.row("Mill Bridge", "bridge", classes=["Q1825472", "Q537127"])))       # a covered road bridge
+        self.assertIsNone(bar(self.row("Park Bridge", "bridge", classes=["Q1068842", "Q537127"])))       # also a footbridge
+        self.assertIsNone(bar(self.row("Old Bridge", "bridge", classes=["Q12280"])))                     # no road class given
+
+    def test_the_mapped_class_wins_over_a_waterfall_beach_or_summit(self):
+        self.assertEqual(mapped_kind("waterfall", "nature_reserve"), "nature_reserve")                  # Waterfall Glen Forest Preserve
+        self.assertEqual(mapped_kind("beach", "trail"), "trail")
+        self.assertEqual(mapped_kind("hill", "park"), "park")
+        self.assertEqual(mapped_kind("park", "beach"), "beach")                                          # the map row is the place itself
+        self.assertEqual(mapped_kind("nature_reserve", "hill", after=True), "nature_reserve")           # only a summit named after it
+        self.assertEqual(mapped_kind("park", "garden"), "park")                                          # no waterfall, beach or summit in it
+        self.assertEqual(mapped_kind("waterfall", "waterfall"), "waterfall")
+        glen = dict(wiki("Q8", "Waterfall Glen Forest Preserve", mapped_kind("waterfall", "nature_reserve"), 29.7, -95.3, "way/15", "nature_reserve"), wiki_kind="waterfall")
+        fall = wiki("Q9", "High Falls", "waterfall", 29.7, -95.3, "node/16", "waterfall")
+        self.assertEqual(build_sql_wiki.quality(glen), build_sql_wiki.quality(dict(glen, wiki_kind=None)))   # scored as a reserve
+        self.assertLess(build_sql_wiki.quality(glen), build_sql_wiki.quality(fall))
+
+    def test_a_listed_place_is_left_out(self):
+        i = next(iter(LEFT_OUT))
+        self.assertEqual(bar(dict(self.row("Any Park", "park", signals=["view (mapped)"]), id=i)), ("listed", LEFT_OUT[i]))
 
     def test_trail(self):
         self.assertEqual(self.rule(self.row("Mill Trail", "trail", trail_km=0.0)), "trail")

@@ -4,7 +4,8 @@ not touch the database, and nobody but the lead loads them.
 
 Usage: python3 build_sql_wiki.py OUT [MIGRATIONS]   ->  OUT/sql_wiki/000_prepare_<hash>.sql, 001_wiki_<hash>.sql
        and OUT/manifest_wiki.json. MIGRATIONS is backend/supabase/migrations (the default, next to this folder).
-Load order: 000_prepare once, then 001_wiki. Loading either twice is safe.
+Load order: 000_prepare once, then 001_wiki. Loading either twice is safe. They stay two files: the loader checks every
+statement of a file before it runs any, and 001_wiki needs the "source" column that 000_prepare adds.
 
 Only places that pass the bar are written: bar() in find_places_wiki.py, the "bar" field of each row. A place below
 it stays in wiki_places.jsonl. The manifest counts, rule by rule, the rows not inserted, and lists the rows that fail
@@ -15,7 +16,8 @@ How the rows join the table (the same rules as build_sql.py where they apply):
            script deletes only source = 'wiki', build_sql.py only source = 'osm', so a reload of one never removes the
            other. score_places() is given the same limit, so an OSM reload does not rescore these rows either.
   id       wd:Q123 (a Wikidata item), as in wiki_places.jsonl. A place on Wikivoyage only has no country and is not loaded.
-  kind     hill -> peak; the others keep their name, and the kind list of the table is widened by them
+  kind     hill -> peak; the others keep their name, and the kind list of the table is widened by them. Where
+           Wikipedia and the map disagree about a waterfall, beach or summit the finder has taken the mapped class.
   twice    a place the OSM pull already holds is not added again: its row gets the Wikipedia language count and, where the
            name is shared, the label with the town. An OSM reload puts both back, so load 001_wiki again after one. "Already
            holds" = the mapped feature that let it in is a loaded OSM row, or a loaded OSM row of the same mapped kind
@@ -37,7 +39,8 @@ How the rows join the table (the same rules as build_sql.py where they apply):
            (score_places gives its 0.20 only for a licensed photo_file, and these rows have none until the photo step
            has run on them).
   tags     wikidata (so the photo and other-name steps can use the row), osm (the mapped feature), near (the nearest
-           town), fee, was, why (the park reasons), mentions
+           town), fee, was, wiki_kind (what Wikipedia calls it where the map said otherwise and won), why (the park
+           reasons), mentions
 """
 import glob, hashlib, json, math, os, re, sys
 from build_sql import base, drop_duplicates, junk, lit
@@ -119,7 +122,7 @@ def rows_for_load(out):
             if rule and rule != "country": stays.setdefault(rule, []).append((o["id"], o["name"]))    # an OSM row has its own state
             continue
         if rule: out_.setdefault(rule, []).append(r["name"]); continue
-        tags = {k: v for k, v in (("wikidata", r["qid"]), ("osm", r["osm"]["id"]), ("near", r["locality"]), ("fee", r["fee"]), ("was", r["was"]),
+        tags = {k: v for k, v in (("wikidata", r["qid"]), ("osm", r["osm"]["id"]), ("near", r["locality"]), ("fee", r["fee"]), ("was", r["was"]), ("wiki_kind", r["wiki_kind"]),
                                   ("why", ", ".join(r["signals"]) or None), ("mentions", r["n_mentions"])) if v is not None}
         alt = " | ".join(dict.fromkeys(n.lower() for n in (r["name"] if r["label"] != r["name"] else None, r["wikidata_name"]) if n)) or None
         new.append({"id": r["id"], "kind": KIND.get(r["kind"], r["kind"]), "name": r["label"][:200], "lat": r["lat"], "lon": r["lon"],
@@ -127,10 +130,8 @@ def rows_for_load(out):
                     "quality": quality(r), "alt_names": alt})
     with open(os.path.join(out, "wiki_held.jsonl")) as f: held = [json.loads(l) for l in f]
     for r in sorted(held, key=lambda r: r["id"]):                   # held by an access rule of the bar, yet an OSM row all the same
-        if r.get("at") and r.get("osm") and "osm:" + r["osm"]["id"] in osm:
-            rule = "island" if r["at"]["island"] else "lighthouse" if r["kind"] == "lighthouse" else "reserve" if r["kind"] == "nature_reserve" else None
-            if rule and r["reason"].startswith(("on ", "a lighthouse with no mapped public ground", "a research", "a refuge")):
-                stays.setdefault(rule, []).append(("osm:" + r["osm"]["id"], osm["osm:" + r["osm"]["id"]]["name"]))
+        if r.get("osm") and "osm:" + r["osm"]["id"] in osm:
+            if r.get("rule"): stays.setdefault(r["rule"], []).append(("osm:" + r["osm"]["id"], osm["osm:" + r["osm"]["id"]]["name"]))
     return new, merged, len(rows), out_, stays
 
 def main():
