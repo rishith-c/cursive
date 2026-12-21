@@ -18,6 +18,7 @@ stored for that version (`supabase_migrations.schema_migrations`), named `<versi
 | `20261221052609_block_leaves_plans_private_home_area.sql` | A block removes the guest from the other person's plan; home area moves to `profile_private` |
 | `20261221053924_places_database.sql` | The places table (no direct access), its scoring, `search_places`, `get_places`, the call limit |
 | `20261221060311_search_places_ranking.sql` | Search fixes from real misspellings: edit-distance word match, name match weighs 70%, common words, "mt" as mount |
+| `20261221090000_places_quality_and_aliases.sql` | Other names (`alt_names`), a lone bump no longer scores as a summit, kind words ("mt", "falls") as a hint, only the 400 closest name matches scored in detail |
 
 `tests/` holds the attack tests. Each one makes three test accounts, has one of them try to break in, and
 reports what happened.
@@ -27,7 +28,7 @@ reports what happened.
 | `attack_1_core.sql` | Accounts, friends, plans, chat, live location, trips, patches, invite links |
 | `attack_2_saves_blocks_pro_storage.sql` | Saved places, Pro, the free plan limit, reports, file storage, blocks, account deletion |
 | `attack_3_blocks_in_plans_home_area.sql` | Blocks inside plans, the home area |
-| `attack_4_places_search.sql` | The places database: no account, no direct table access, caps on radius, rows and calls |
+| `attack_4_places_search.sql` | The places database: no account, no direct table access, caps on radius, rows and calls, other names, kind words, a lone bump's score (25 checks) |
 
 ## Running the attack tests
 
@@ -91,8 +92,18 @@ in git:
 
 1. `python3 ../places/pull_places.py ../places/out` (one request a state to OpenStreetMap; can be stopped and restarted)
 2. `python3 ../places/enrich_photos.py ../places/out` (photos and their licences from Wikidata and Wikimedia Commons)
-3. `cd ../places && python3 build_sql.py out`
-4. From `backend/`: `supabase db push --include-seed` (the tool must be linked to the project; it asks before it writes)
+3. `python3 ../places/enrich_aliases.py ../places/out` (other English names from Wikidata)
+4. `cd ../places && python3 build_sql.py out` (drops junk pins and duplicates; prints the counts)
+5. From `backend/`: `supabase db push --include-seed` (the tool must be linked to the project; it asks before it writes)
 
-Loading twice is safe: rows are updated in place. After a full load, score every region once more so peaks near a state
-line see the peaks across it: `select region, private.score_places(region) from (select distinct region from public.places) r;`
+Loading twice is safe: each state's file first deletes that state's rows. After a full load, score every region once
+more so peaks near a state line see the peaks across it (a few states a call; all 50 in one call times out):
+`select private.score_places(region) from (select distinct region from public.places where region < 'US-ID') r;`
+
+Then check the load against the build, state by state. The numbers must equal `places/out/manifest.json`:
+`select region, count(*), count(photo_file), count(alt_names) from public.places group by region order by region;`
+
+A trap, met on 2026-12-20: the Supabase tool records each seed file by its path. A file whose content changed under
+the same path is **not run again**; the tool only stores the new hash, and says nothing. Alaska's photos went missing
+that way. `build_sql.py` now puts a content hash in every file name, so a changed file is a new path. If a state ever
+looks stale, delete its row from `supabase_migrations.seed_files` and push again.

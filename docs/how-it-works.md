@@ -63,7 +63,7 @@ every name, distance, time and height comes from a tool afterwards.
 ### 3.2 Where places come from
 | Source | Holds | State |
 |---|---|---|
-| **Places database** (Supabase) | Named peaks, volcanoes, viewpoints, waterfalls, hot springs, geysers, arches, caves, beaches and lighthouses from OpenStreetMap, with a licence-checked photo where one exists. Counts: on 2026-12-20, 51,095 places in 14 states (AK, AZ, CA, CO, HI, ID, MT, NM, NV, OR, TX, UT, WA, WY), after 412 duplicates were dropped: 42,216 peaks, 3,356 viewpoints, 1,707 waterfalls, 1,413 beaches, 653 volcanoes, 533 geysers, 417 caves, 333 hot springs, 309 arches, 158 lighthouses. Only 1,264 (2.5%) have a photo we may show; 689 are marked known. California alone: 8,834 | **live**; the other 36 states are being pulled |
+| **Places database** (Supabase) | Named peaks, volcanoes, viewpoints, waterfalls, hot springs, geysers, arches, caves, beaches and lighthouses from OpenStreetMap, with a licence-checked photo where one exists. Counts on 2026-12-20, all 50 states: 93,582 places after 605 junk pins and 828 duplicates were dropped: 74,299 peaks, 6,723 viewpoints, 4,577 waterfalls, 4,253 beaches, 887 caves, 792 lighthouses, 657 volcanoes, 537 geysers, 525 arches, 332 hot springs. 3,080 have a photo we may show (3.3%), 2,363 have other names, 2,229 are marked known. | **live**, all 50 states; the app is not wired to it yet |
 | Apple Maps (MapKit) | Named places, cafés, parking, drive and walk times | built |
 | Curated photos | Hero photos chosen by eye, with credit | built |
 | Your saves and trips | What you kept or did | built on the phone |
@@ -85,12 +85,19 @@ How the data gets there (all in `backend/places/`, source of truth for the steps
 2. `enrich_photos.py`: for places with a Wikidata entry, the entry's photo and how many Wikipedia languages
    write about it; then each photo's licence and author from Wikimedia Commons. A photo is kept only if its
    licence allows use with credit (public domain, CC0, CC BY, CC BY-SA) and it is at least 1000 px wide.
-3. `build_sql.py`, then `supabase db push --include-seed` from `backend/`: loads the rows and scores them.
+3. `enrich_aliases.py`: other English names from Wikidata, so "Clingmans Dome" finds Kuwohi and "Mount McKinley"
+   finds Denali.
+4. `build_sql.py`, then `supabase db push --include-seed` from `backend/`: drops junk pins (landfills, sledding
+   hills, car parks, a viewpoint named only "Overlook") and duplicates, loads the rows and scores them. The exact
+   steps, the check against the build's own counts, and a trap in the loader are in `backend/supabase/README.md`.
 
 **What "quality" is, exactly.** A number from 0 to 1 computed from the map data. It is evidence, not a rating by
 people; nobody has reviewed these places.
 - Peaks and volcanoes: how far away the nearest higher named peak is (up to 30 km). A peak that stands alone
-  has the wide view. A peak with no height on the map scores low.
+  has the wide view. That only counts in full where there are at least eight other peaks within 30 km, or the
+  peak has 150 m of mapped prominence, or it is known; otherwise a 60 m bump in a flat city would score like a
+  summit. A peak with no height on the map scores low.
+- Viewpoints: a low base, more when the map says anything about it (a Wikidata entry, a description, a height).
 - Waterfalls: the mapped height where there is one.
 - Other kinds: a fixed base for the kind.
 - Every kind: more when there is a photo we are allowed to show.
@@ -102,23 +109,36 @@ it; closures, seasons and trail conditions are not in the data. The place page m
 The app must show two credits: "© OpenStreetMap contributors" and, on each photo, its author and licence.
 Today the app still asks OpenStreetMap's public server live (`OSM.swift`); `search_places` replaces that.
 
-Known weak spots, seen in real results on 2026-12-20:
-- The map's tags are sometimes wrong: near San Francisco a hotel bar and a rooftop lounge are tagged as viewpoints,
-  and a park fountain as a waterfall. Nothing filters these yet; a "has a height, a photo or a Wikidata entry" bar
-  for city viewpoints is the likely fix.
+Known weak spots, seen in real results on 2026-12-20 (the top 8 "hidden first" places within 60 km of 13 large
+cities were read by the lead):
+- **Mountain and coast cities are acceptable** (Phoenix, Boston, Seattle, Atlanta, Los Angeles, Philadelphia):
+  real hills, lighthouses, beaches and waterfalls.
+- **Flat cities are not good enough.** Houston has 50 places within 100 km and one photo; Dallas has 65 and no
+  photo. Their lists hold map pins such as "Pond Overlook" and "Lower spillway"-type names. New York and San
+  Francisco lists include paid observation decks and a hotel bar tagged as viewpoints. The map alone cannot fix
+  this: these cities need a second source (park units, Wikipedia places near a point) or a hand-picked list.
+  Release gate line 12 covers it and fails today.
+- So the feed cannot be photo-only everywhere. Rule for the app: Today's gem asks for photo places within 150 km,
+  then 400 km, then falls back to the best place without a photo; the list asks within 100 km and widens to
+  250 km when fewer than eight places score 0.5 or more.
 - "Hidden" only means "few Wikipedia language editions", so a small city hill counts as hidden.
+- Some famous summits are on the map under another name: Katahdin is "Baxter Peak" and Grandfather Mountain is
+  "Calloway Peak", and Wikidata lists no other name for them, so those two searches miss.
 - Ten stored photos were opened: all ten load and show the place; two are poor pictures (one through a plane
   window, one a far ridge with antennas). Photo quality is not judged by the loader.
 
 ### 3.3 Ranking
 Stage 1, on the server, in `search_places(q, near_lat, near_lon, radius_km, kinds, hidden_first, photo_only, lim)`
 (live, tested):
-1. Words: close spellings are found with the trigram index, then each typed word is matched to its best word in
-   the name by edit distance (same word 1, start of a word 0.95). "mt" reads as "mount"; common words (mount,
-   peak, point...) do not decide the match when other words remain.
+1. Words: close spellings are found with the trigram index over names and other names; the 400 closest are kept
+   (nearest first among equals), then each typed word is matched to its best word in the name by edit distance
+   (same word 1, start of a word 0.95). "mt" reads as "mount" and "mountian" as "mountain". A kind word (mount,
+   peak, falls, beach, lighthouse, cave, arch, overlook, hot springs) is a hint for the kind of place and does
+   not decide the name match when other words remain: "mt mitchel" gives Mount Mitchell, not Mitchell Falls.
 2. Distance: inside the asked radius (1 to 500 km) when there are no words; a nearer match ranks higher when
    there are.
-3. Score: with words, 70% name match, 15% quality, 15% nearness. Without words, 65% quality, 35% nearness.
+3. Score: with words, 70% name match, 15% quality, 15% nearness, and a small lift when the kind fits a typed
+   kind word. Without words, 65% quality, 35% nearness.
    "Hidden first" lifts places that are not known and lowers known ones.
 4. At most 30 rows a call and 60 calls a minute for one person. `get_places(ids)` returns up to 50 places by id
    for Saved and plans.
@@ -149,15 +169,16 @@ sentence on the phone; only the place words go out.
 ### 3.7 Tests for search
 - 30 fixed sentences with the kind of place each must return first.
 - 10 misspelled names that must still find the place.
-- Twenty misspelled or shortened names were tried from San Francisco on the real data (2026-12-20). Nineteen put
-  the right place first ("mount shatsa", "yosemtie falls", "mt ranier", "half doem", "pikes peek"...); "old
-  faithfull" puts California's Old Faithful geyser first and Yellowstone's second.
-- Stage 1 answers in under 300 ms on the server. Measured once, inside the database, 51,095 places: a name or a
-  misspelling 3 to 231 ms, the bare word "falls" 284 ms. A common word alone with no position ("mount") scans
-  every name and took 1.5 s before it was limited to the radius; with no position it is still slow. Not yet
-  measured from a phone or under load.
-- Attack test 4 (`backend/supabase/tests/attack_4_places_search.sql`, 22 checks): no account, no direct table
-  access, caps on radius, rows and calls, wildcard and bad input, misspelling, common word alone. All pass.
+- 35 misspelled, shortened or older names were tried on the real data for all 50 states (2026-12-20), judged by
+  the exact place returned first. 31 are right ("mt mitchel", "stone mountian", "pikes peek", "niagra falls",
+  "clingmans dome" for Kuwohi, "mount mckinley" for Denali...). Two return a part of the right place ("Mount
+  Tamalpais East Peak", "Lower Yosemite Fall"). Two miss because the map has the summit under another name
+  (Katahdin, Grandfather Mountain). An earlier count of "19 of 20" used a looser check and is withdrawn.
+- Speed, measured once inside the database on 93,582 places: 10 to 433 ms for those 35. Before only the 400
+  closest matches were scored in detail, "stone mountian" took 2.9 s. Not yet measured from a phone or under load.
+- Attack test 4 (`backend/supabase/tests/attack_4_places_search.sql`, 25 checks): no account, no direct table
+  access, caps on radius, rows and calls, wildcard and bad input, misspelling, common word alone, another name,
+  kind words, a lone bump's score. All pass on the final data.
 - With the network off, Saved and the last results still open.
 - A wish with no match says so plainly and offers the nearest fit; it never invents a place.
 

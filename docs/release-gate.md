@@ -48,6 +48,7 @@ date and a path to the evidence. "Ready" is never said from memory.
 | 9 | Attack tests pass; advisors clean; sign-up limits and bot check on in the Supabase dashboard | |
 | 10 | Privacy manifest, App Privacy labels, terms and privacy pages live | |
 | 11 | Rishith has used the whole loop on his own phone for a real outing and says yes | |
+| 12 | The first screen of gems is good in the 20 largest US metros: testers read the top 10 "hidden first" places for each and flag anything that is not a place worth a trip (a landfill, a hotel bar, a car park); no flagged place in any top 10, and no grey tile where a photo place exists within reach | 2026-12-20, 13 metros read by the lead: **fails** (section 3.2 of `how-it-works.md`) |
 
 ## 4. Log
 | Date | Round | Build | Sev 1 | Sev 2 | Sev 3 | Notes |
