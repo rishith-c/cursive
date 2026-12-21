@@ -121,16 +121,10 @@ extension View {
     func actionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
         floatingBar { ActionBar(quiet: quiet(), main: main()).background(alignment: .top) { PaperUnderBar() } }
     }
-    /// The black-and-white bar (A8 option 2, A14): the quiet text button centred above one full-width black button.
-    /// With `fade`, content marked `fadesUnderBar()` is clear by the bar's top (the quiet button has no surface).
+    /// The same bar with no paper under it: content marked `fadesUnderBar()` fades clear over `fade` points by the
+    /// bar's top instead (the sky screen).
     func stackedActionBar<Quiet: View, Main: View>(fade: CGFloat? = nil, @ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
-        floatingBar(fade: fade) {
-            VStack(spacing: Spacing.x8) { quiet(); main() }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16).padding(.bottom, Spacing.x12)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .accessibilityElement(children: .contain).accessibilityIdentifier("actionBar")
-        }
+        floatingBar(fade: fade) { ActionBar(quiet: quiet(), main: main()) }
     }
 
     /// Something that floats over the bottom of a page on its own (the word bar, the action bar): content scrolls
@@ -148,6 +142,8 @@ extension View {
 }
 
 extension EnvironmentValues {
+    /// How tall a quiet text action is: 56 in a page, 44 in the action bar's row above the filled action.
+    @Entry var quietHeight: CGFloat = Pill.height
     /// Where the floating bar starts, in global points, and the length of the fade above it; nil without a fade.
     @Entry var barFade: (top: CGFloat, length: CGFloat)? = nil
 }
@@ -192,11 +188,11 @@ struct HRow<Content: View>: View {
     }
 }
 
-/// The green pill's measures.
+/// The filled action's measures.
 enum Pill {
     static let height: CGFloat = 56
     static let padding: CGFloat = 28
-    static let minWidth: CGFloat = 148
+    static let shape = RoundedRectangle(cornerRadius: Spacing.x16, style: .continuous)
 }
 
 extension Color {
@@ -285,23 +281,34 @@ struct Pressed: ButtonStyle {
     }
 }
 
-/// The one filled look (dark green pill) and the one quiet look (ink text, no fill). Also for ShareLink and other labels.
+/// The one filled look and the one quiet look (TOKENS.md, buttons.css, A8 column 1). Filled: ink with white text,
+/// the full content width, 56 tall, 16 pt continuous corners, a single-line 17 pt label at 550; off, #E5E6E5 with
+/// #404348 text. Quiet: ink text with no fill, 56 tall in a page and in the 44 pt row of the action bar. Also for
+/// ShareLink and other labels.
 struct PillLook: ViewModifier {
     var main = true
-    func body(content: Content) -> some View {
-        content
-            .font(Kit.inter(17, 550))
-            .padding(.horizontal, main ? Pill.padding : 0).frame(minWidth: main ? Pill.minWidth : 44)
-            .frame(height: Pill.height)
-            .foregroundStyle(main ? Kit.onAccent : Kit.ink)
-            .background { if main { Capsule().fill(Kit.accent) } }
-            .contentShape([.interaction, .accessibility], .capsule)
+    var enabled = true
+    @Environment(\.quietHeight) private var quietHeight
+    @ViewBuilder func body(content: Content) -> some View {
+        if main {
+            content.font(Kit.inter(17, 550)).lineLimit(1)
+                .padding(.horizontal, Pill.padding)
+                .frame(maxWidth: .infinity).frame(height: Pill.height)
+                .foregroundStyle(enabled ? Color.white : Color(hex: "#404348"))
+                .background(Pill.shape.fill(enabled ? Kit.ink : Color(hex: "#E5E6E5")))
+                .contentShape([.interaction, .accessibility], Pill.shape)
+        } else {
+            content.font(Kit.inter(17, 550))
+                .frame(minWidth: 44).frame(height: quietHeight)
+                .foregroundStyle(Kit.ink)
+                .contentShape([.interaction, .accessibility], .rect)
+        }
     }
 }
 
 struct KitButton: View {
-    /// black: the full-width black button of the black-and-white bar (A14), grey when it cannot be used.
-    enum Style { case main, quiet, black }
+    /// main: the one filled action; quiet: a text action.
+    enum Style { case main, quiet }
     var text: String
     var icon: String?
     var style = Style.main
@@ -314,9 +321,8 @@ struct KitButton: View {
                 if let icon { Image(systemName: icon).font(.system(size: 16, weight: .regular)) }
                 Text(busy ? "One moment…" : text).lineLimit(style == .quiet ? 2 : 1)
             }
-            .fixedSize(horizontal: style == .main, vertical: true)
-            .modifier(BlackLook(on: style == .black, enabled: enabled))
-            .modifier(PillLook(main: style == .main))
+            .fixedSize(horizontal: false, vertical: true)
+            .modifier(PillLook(main: style == .main, enabled: enabled))
         }
         .buttonStyle(Pressed())
         .disabled(busy || !enabled)
@@ -324,26 +330,6 @@ struct KitButton: View {
     }
 }
 
-/// The full-width black button: white Inter 600 on black, 56 tall, 12 corner; a pale grey with muted text when off.
-struct BlackLook: ViewModifier {
-    var on: Bool
-    var enabled: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if on {
-            content.font(Kit.inter(17, 550)).padding(.vertical, Spacing.x12)
-                .frame(maxWidth: .infinity, minHeight: Pill.height)
-                .foregroundStyle(enabled ? Color.white : Kit.muted)
-                .background(RoundedRectangle(cornerRadius: Spacing.x12).fill(enabled ? Color.black : Kit.ink.opacity(0.08)))
-                .contentShape([.interaction, .accessibility], RoundedRectangle(cornerRadius: Spacing.x12))
-        } else {
-            content
-        }
-    }
-}
-
-/// The bottom of a page (docs/feel.md): the quiet text button on the left margin and the green pill on the right margin,
-/// centred on one line; 16 above, 12 above the home indicator; a soft fade behind. Labels never wrap or shrink: at the
-/// largest text sizes the bar stacks instead, and it stops growing at accessibility size 2 so a label always fits.
 /// Paper behind the action bar to the screen's foot, rising from clear over the 32 pt above it.
 private struct PaperUnderBar: View {
     var body: some View {
@@ -358,14 +344,15 @@ private struct PaperUnderBar: View {
     }
 }
 
+/// The bottom of a page (TOKENS.md, A8 column 1): the quiet text action centred in the 44 pt row above the one
+/// full-width filled action; 16 above, 12 above the home indicator. It stops growing at accessibility size 2 so a
+/// label always fits.
 struct ActionBar<Quiet: View, Main: View>: View {
     var quiet: Quiet
     var main: Main
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: Spacing.x16) { quiet; Spacer(minLength: 0); main }
-            VStack(spacing: Spacing.x8) { main; quiet }.frame(maxWidth: .infinity)
-        }
+        VStack(spacing: 0) { quiet.environment(\.quietHeight, 44); main }
+            .frame(maxWidth: .infinity)
         .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16).padding(.bottom, Spacing.x12)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain).accessibilityIdentifier("actionBar")
@@ -647,22 +634,22 @@ struct HoldButton: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        Text(hint ? "Hold to confirm" : text).lineLimit(1).fixedSize()
-            .font(Kit.inter(17, 600)).foregroundStyle(Kit.onAccent)
-            .padding(.horizontal, Pill.padding).frame(minWidth: Pill.minWidth).frame(height: Pill.height)
+        Text(hint ? "Hold to confirm" : text).lineLimit(1)
+            .font(Kit.inter(17, 550)).foregroundStyle(.white)
+            .padding(.horizontal, Pill.padding).frame(maxWidth: .infinity).frame(height: Pill.height)
             .background {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Kit.accent)
-                        // The hold fills in a lighter tone of the same navy, left to right.
+                        Pill.shape.fill(Kit.ink)
+                        // The hold fills in a lighter tone of the ink, left to right.
                         Rectangle().fill(.white.opacity(0.18)).frame(width: g.size.width * progress)
                     }
-                    .clipShape(.capsule)
+                    .clipShape(Pill.shape)
                 }
             }
             .scaleEffect(started != nil ? 0.97 : 1)
             .animation(.spring(response: 0.35, dampingFraction: 0.8), value: started != nil)
-            .contentShape(.capsule)
+            .contentShape(Pill.shape)
             .onLongPressGesture(minimumDuration: seconds) {
                 Haptics.stopRise(); Haptics.play(.click)
                 started = nil; progress = 0

@@ -43,7 +43,7 @@ struct PlanBuilder: View {
                     if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
                 }
                 Toggle("Meet here first", isOn: Binding(get: { meet != nil }, set: { meet = $0 ? "here" : nil }))
-                    .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
+                    .kitType(.text).foregroundStyle(Kit.ink).toggleStyle(KitSwitch()).frame(minHeight: Spacing.rowHeight)
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
             }
             .padding(.top, Spacing.x12)

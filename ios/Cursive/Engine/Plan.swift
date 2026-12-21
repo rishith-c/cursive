@@ -157,7 +157,12 @@ enum PlanMath {
 /// Plans made on this phone, kept as one JSON file in Application Support, so the Plans tab can show them.
 enum PlanStore {
     static var url: URL { URL.applicationSupportDirectory.appending(path: "plans.json") }
-    static func all() -> [Plan] { (try? JSONDecoder().decode([Plan].self, from: Data(contentsOf: url))) ?? [] }
+    static func all() -> [Plan] {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-noplans") { return [] }
+        #endif
+        return (try? JSONDecoder().decode([Plan].self, from: Data(contentsOf: url))) ?? []
+    }
     /// Plans still ahead, soonest first.
     static func upcoming(_ now: Date = .now) -> [Plan] { all().filter { $0.moment > now }.sorted { $0.moment < $1.moment } }
     static func save(_ plan: Plan) {

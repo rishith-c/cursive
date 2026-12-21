@@ -91,7 +91,7 @@ struct PlanView: View {
                 HStack(alignment: .top, spacing: 16) {
                     Text(step.time.formatted(time)).font(Kit.inter(15, 600).monospacedDigit()).foregroundStyle(Kit.ink).frame(width: 72, alignment: .leading)
                     VStack(spacing: 0) {
-                        Circle().fill(i == plan.steps.count - 1 ? Kit.accent : Kit.icon).frame(width: 7, height: 7).padding(.top, 8)
+                        Circle().fill(i == plan.steps.count - 1 ? Kit.ink : Kit.icon).frame(width: 7, height: 7).padding(.top, 8)
                         if i < plan.steps.count - 1 { Rectangle().fill(Kit.line).frame(width: 1).frame(maxHeight: .infinity) }
                     }
                     VStack(alignment: .leading, spacing: 4) {

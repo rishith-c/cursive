@@ -75,7 +75,7 @@ struct WhosIn: View {
         return Button { if on { chosen.remove(f.id) } else { chosen.insert(f.id) } } label: {
             Face(text: Person(id: f.id, name: f.name).initials, caption: f.name.split(separator: " ").first.map(String.init))
                 .overlay(alignment: .top) {
-                    Circle().strokeBorder(on ? Kit.accent : .clear, lineWidth: 2).frame(width: 56, height: 56).offset(y: -2)
+                    Circle().strokeBorder(on ? Kit.ink : .clear, lineWidth: 2).frame(width: 56, height: 56).offset(y: -2)
                 }
                 .overlay(alignment: .topTrailing) {
                     // The stub that flew here on Send.
@@ -116,7 +116,7 @@ struct WhosIn: View {
 /// A small torn-off ticket stub.
 struct Stub: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 4).fill(Kit.accent)
+        RoundedRectangle(cornerRadius: 4).fill(Kit.ink)
             .overlay(Rectangle().fill(Kit.paper.opacity(0.7)).frame(width: 1).padding(.vertical, 4).offset(x: -5))
             .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
             .accessibilityHidden(true)

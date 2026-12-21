@@ -67,7 +67,7 @@ struct SunPath: View {
             .frame(height: labelHeight)
             if let window {
                 GeometryReader { g in
-                    Capsule().fill(Kit.accent).frame(width: max(4, x(window.upperBound, g.size.width) - x(window.lowerBound, g.size.width)), height: 2)
+                    Capsule().fill(Kit.ink).frame(width: max(4, x(window.upperBound, g.size.width) - x(window.lowerBound, g.size.width)), height: 2)
                         .offset(x: x(window.lowerBound, g.size.width))
                 }
                 .frame(height: 2)

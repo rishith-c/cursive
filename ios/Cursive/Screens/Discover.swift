@@ -415,7 +415,7 @@ struct Filters: View {
                     HStack {
                         Text(k.noun.capitalized).kitType(.text).foregroundStyle(Kit.ink)
                         Spacer()
-                        Capsule().fill(on.wrappedValue ? Kit.accent : Color(uiColor: .systemGray5)).frame(width: 51, height: 31)
+                        Capsule().fill(on.wrappedValue ? Kit.ink : Color(uiColor: .systemGray5)).frame(width: 51, height: 31)
                             .overlay(alignment: on.wrappedValue ? .trailing : .leading) {
                                 Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).frame(width: 27, height: 27).frame(width: 31, height: 31)
                             }

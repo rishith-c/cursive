@@ -172,11 +172,11 @@ struct PatchView: View {
                 HStack {
                     Text("Hide place name").kitType(.text).foregroundStyle(Kit.ink)
                     Spacer()
-                    Toggle("Hide the name", isOn: $hideName).labelsHidden().tint(Kit.accent)
+                    Toggle("Hide the name", isOn: $hideName).labelsHidden().toggleStyle(KitSwitch())
                 }
                 if let story {
                     ShareLink(item: story, preview: SharePreview("My patch", image: story)) {
-                        Label("Share to Stories", systemImage: "square.and.arrow.up").modifier(PillLook())
+                        Label("Share to Stories", systemImage: "square.and.arrow.up").modifier(PillLook(main: false))
                     }
                 }
             }

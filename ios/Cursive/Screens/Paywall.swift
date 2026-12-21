@@ -71,7 +71,7 @@ struct Paywall: View {
                 HStack {
                     Text(id == Store.yearly ? "Yearly" : "Monthly").font(Kit.inter(15, 600))
                     Spacer()
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .light)).foregroundStyle(on ? Kit.accent : Kit.line)
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .light)).foregroundStyle(on ? Kit.ink : Kit.line)
                 }
                 Text(p.map { $0.displayPrice } ?? "—").font(Kit.manrope(24, 700)).contentTransition(.numericText())
                 Text(p.map { id == Store.yearly ? "a year, about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : "a month" } ?? (store.problem == nil ? "Loading prices" : "Not loaded"))
@@ -79,7 +79,7 @@ struct Paywall: View {
             }
             .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall))
-            .overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(on ? Kit.accent : Kit.line, lineWidth: on ? 2 : 1))
+            .overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(on ? Kit.ink : Kit.line, lineWidth: on ? 2 : 1))
         }
         .buttonStyle(Pressed())
         .sensoryFeedback(.selection, trigger: choice)

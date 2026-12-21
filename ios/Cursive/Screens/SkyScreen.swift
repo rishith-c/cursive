@@ -103,7 +103,7 @@ struct SkyScreen: View {
             // No plan for a time too dark to see the view, nor for one already gone (audit 6).
             let e = m.sunAltitude, gone = time <= .now
             KitButton(text: gone ? "That time has passed" : e >= -6 ? "Use this time" : minute < 720 ? "Before first light" : "After last light",
-                      style: .black, enabled: e >= -6 && !gone) { chosen = true }
+                      enabled: e >= -6 && !gone) { chosen = true }
         }
         .onChange(of: day) { _, d in minute = opening ?? best(in: d); opening = nil }
         .navigationDestination(isPresented: $chosen) {
