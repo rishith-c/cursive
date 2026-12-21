@@ -224,7 +224,10 @@ enum PlanStore {
         if ProcessInfo.processInfo.arguments.contains("-noplans") { return [] }
         if ProcessInfo.processInfo.arguments.contains("-planfixture") { return fixture() }
         #endif
-        return (try? JSONDecoder().decode([Plan].self, from: Data(contentsOf: url))) ?? []
+        return (try? read(Data(contentsOf: url))) ?? []
+    }
+    static func read(_ data: Data) throws -> [Plan] {
+        try JSONDecoder().decode([Plan].self, from: data).map { p in var p = p; p.shot = p.shot?.own; return p }
     }
     /// Plans still ahead, soonest first.
     static func upcoming(_ now: Date = .now) -> [Plan] { all().filter { $0.moment > now }.sorted { $0.moment < $1.moment } }
