@@ -39,8 +39,8 @@ proportion below). Ties by file name. At most two pictures of one numbered serie
 Stores only: file, page, author, license, width, height, rule. No image file is ever downloaded.
 Requests: the User-Agent carries no contact, so Wikimedia allows 10 requests a minute (200 with a contact; see
 mediawiki.org/wiki/Wikimedia_APIs/Rate_limits). So: one call every --gap seconds (7) across all hosts, 50 titles
-a call where the API allows, maxlag=5. On a 429 it waits out Retry-After once; a second 429, any 403, or servers
-that stay lagged stop the run, and it says so. A search answered "too busy" is tried once more a minute later,
+a call where the API allows, maxlag=5. On a 429 it waits out Retry-After once; a second 429 on the same day (the
+progress file remembers), any 403, or servers that stay lagged stop the run, and it says so. A search answered "too busy" is tried once more a minute later,
 then left out and counted; five of those stop the run too. Run it again and it goes on where it stopped.
 --cache FILE keeps every answer, so a rule can be changed and the same places judged again (--redo) with no new
 calls; --offline makes sure of it: a question that is not in the cache gets no answer and no call is made. Places are taken in a fixed shuffled order, so any run cut short is a fair sample of what it was given.
@@ -231,7 +231,8 @@ class Stop(Exception):
 class Api:
     def __init__(self, counts=None, refusals=None, cache=None, offline=False):
         self.counts, self.refusals, self.offline = collections.Counter(counts or {}), list(refusals or []), offline
-        self.last, self.limited, self.cache_path, self.cache = 0.0, 0, cache, {}
+        self.last, self.cache_path, self.cache = 0.0, cache, {}
+        self.limited = sum(1 for x in self.refusals if x.startswith(time.strftime("%Y-%m-%d")) and " 429 " in x + " ")
         if cache and os.path.exists(cache):
             for l in open(cache):
                 k, v = json.loads(l); self.cache[k] = v
@@ -270,9 +271,9 @@ class Api:
                     with open(self.cache_path, "a") as f: f.write(json.dumps([k, j], ensure_ascii=False) + "\n")
                 return j
             if code in ("429", "ratelimited"):
-                self.limited += 1; self.refusals.append(f"{time.strftime('%H:%M:%S')} {code} {host} {what}, retry after {wait} s")
-                print(f"  refused: {code} from {host} on {what}", flush=True)
-                if self.limited >= 2: raise Stop(f"{code} from {host} on {what}, the second in this run")
+                self.limited += 1; self.refusals.append(f"{time.strftime('%Y-%m-%d %H:%M:%S')} 429 {host} {what}, retry after {wait} s")
+                print(f"  refused: 429 from {host} on {what}", flush=True)
+                if self.limited >= 2: raise Stop(f"429 from {host} on {what}, the second today")
                 time.sleep(wait + 30); continue
             if code == "maxlag":
                 lagged += 1; self.counts["lagged"] += 1
