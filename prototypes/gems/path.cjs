@@ -1,91 +1,139 @@
 const {chromium}=require('playwright')
-const path=require('node:path')
+const sharp=require('sharp')
+const {PNG}=require('pngjs')
+const {join}=require('node:path')
 const {pathToFileURL}=require('node:url')
+const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const url=pathToFileURL(path.join(__dirname,'path.html')).href
-const output=path.resolve(__dirname,'../../.concepts/gems/A4-path.png')
-const expected={
- discover:[0,1,3,0], results:[1,1,0,0], place:[1,1,0,0],
- sky:[1,1,3,1], ticket:[1,1,0,0], invite:[1,1,0,0]
-}
-async function audit(p){
- await p.goto(url+'?sheet')
+const url=pathToFileURL(join(__dirname,'path.html')).href
+async function ready(p){
  await p.evaluate(()=>Promise.all([document.fonts.ready,...Array.from(document.images,i=>i.decode())]))
- const audit=await p.locator('article').evaluateAll(phones=>phones.map(phone=>{
-   const all=s=>Array.from(phone.querySelectorAll(s))
-   const bg=b=>getComputedStyle(b).backgroundColor
-   const counts=['.filled','.quiet','.chip','input[switch]'].map(s=>all(s).length)
-   const errors=[]
-   for(const b of all('button,input,[role=slider]')){
-     if(b.offsetHeight<44||b.offsetWidth<44||b.scrollWidth>b.offsetWidth+1)errors.push('target '+(b.dataset.do||b.tagName))
-     if(b.matches('.filled')&&(bg(b)!=='rgb(20, 43, 72)'||b.offsetHeight!==56))errors.push('primary')
-     if(b.matches('.quiet,.chip')&&bg(b)!=='rgba(0, 0, 0, 0)')errors.push('text control')
-   }
-   if(all('footer .quiet').length>1||all('footer .filled').length>1)errors.push('footer')
-   if(bg(phone)!=='rgb(255, 254, 250)'||phone.offsetWidth!==393||phone.offsetHeight!==852)errors.push('canvas')
-   const box=phone.getBoundingClientRect()
-   const bottom=phone.querySelector('footer,nav').getBoundingClientRect()
-   for(const row of all('section,.copy,.feed,footer,form,nav')){
-     const r=row.getBoundingClientRect()
-     if(r.left-box.left!==24||box.right-r.right!==24)errors.push('margin '+row.className)
-     if(row.matches('section,.feed')&&bottom.top-r.bottom<16)errors.push('inset')
-   }
-   for(const button of all('footer button')){
-     if(parseFloat(getComputedStyle(button).fontSize)<17||button.scrollWidth>button.offsetWidth)errors.push('action label')
-   }
-   const section=phone.querySelector('section')
-   if(section&&section.scrollHeight>section.clientHeight+1)errors.push('overflow '+(section.scrollHeight-section.clientHeight))
-   return {phone:phone.className,counts,errors}
+}
+const lin=Array.from({length:256},(_,k)=>k<11?k/3294.6:((k/255+.055)/1.055)**2.4)
+const lum=(data,k=0)=>.05+.2126*lin[data[k]]+.7152*lin[data[k+1]]+.0722*lin[data[k+2]]
+async function checkEdges(p){
+ const crops=await p.locator('article[data-period=sunrise]:not(.sky)').evaluateAll(phones=>phones.map(a=>{
+   const img=a.querySelector('.hero img'),r=img.getBoundingClientRect()
+   const edge=a.querySelector('.pane').getBoundingClientRect().top-r.top
+   return {name:img.src.split('/').pop(),focus:parseFloat(getComputedStyle(img).objectPosition)/100,width:r.width,height:r.height,edge,
+     stops:getComputedStyle(a).getPropertyValue('--edge-tones').match(/#[0-9a-f]{6}/gi)}
  }))
- console.log('Phone / primary / text including inline links / chip / switch')
- console.table(audit.map(a=>({...a,counts:a.counts.join(" / ")})))
- assert.deepEqual(Object.fromEntries(audit.map(a=>[a.phone,a.counts])),expected)
- for(const a of audit)assert.deepEqual(a.errors,[],a.phone+' '+a.errors.join(', '))
- assert.equal(await p.locator('.sky h1').textContent(),'7:26 AM')
+ for(const {name,focus,width,height,edge,stops} of crops){
+   const photo=sharp(join(__dirname,'photos',name))
+   const info=await photo.metadata(),w=Math.round(info.width*height/info.height)
+   const left=Math.round((w-width)*focus)
+   const data=await photo.resize(w,height,{fit:'fill'}).extract({top:edge-48,left,width,height:48}).removeAlpha().raw().toBuffer()
+   const means=stops.map((hex,i)=>{
+     const sum=[0,0,0],first=Math.round(width*i/5),last=Math.round(width*(i+1)/5)
+     for(let y=0;y<48;y++)for(let x=first;x<last;x++)for(let c=0;c<3;c++)sum[c]+=data[(y*width+x)*3+c]
+     return sum.map(v=>Math.round(v/(48*(last-first))))
+   })
+   console.log(name,means.map(rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('')).join(','))
+   means.forEach((rgb,i)=>rgb.forEach((v,k)=>assert(Math.abs(v-parseInt(stops[i].slice(1+k*2,3+k*2),16))<=4)))
+ }
 }
-async function exercise(p){
- await p.goto(url)
- const click=s=>p.locator(s).first().click()
- await p.locator('form input').press('Enter')
- await click('.result')
- await click('.save')
- await click('.place .filled')
- const band=p.locator('.skyband'), grade=()=>p.locator('.sky .hero img').evaluate(i=>getComputedStyle(i).filter)
- const before=await grade()
- await band.press('Home')
- assert(await p.locator('.sky .filled').isDisabled())
- await band.click({position:{x:276,y:24}})
- assert.notEqual(await grade(),before)
- assert.equal(await p.locator('h1').innerText(),'9:48 AM')
- await band.press('ArrowRight')
- assert.equal(await p.locator('h1').innerText(),'9:53 AM')
- await click('.days button:last-child')
- assert(await p.locator('.window i').isHidden())
- await click('.days button:first-child')
- assert.match(await p.locator('.window').innerText(),/Fair/)
- await click('input[switch]')
- assert(await p.locator('input[switch]').isChecked())
- await p.locator('.sky .filled').click({delay:650})
- assert.match(await p.locator('.ticket .copy p').innerText(),/Friday, Jan 1 · 9:53 AM/)
- await click('.ticket .filled')
- assert.match(await p.locator('.invite .copy p').innerText(),/Friday, Jan 1/)
- await click('[data-do=person]')
- assert.equal(await p.locator('.guest[aria-pressed=true]').count(),1)
- await click('.invite .filled')
- assert.match(await p.locator('#notice').innerText(),/No invites sent/)
+async function check(p,shot){
+ const report=await p.locator('article').evaluateAll(phones=>phones.map(a=>{
+   const sel=s=>a.querySelector(s),all=s=>Array.from(a.querySelectorAll(s))
+   const screen=a.classList[0]
+   const box=a.getBoundingClientRect(),bar=sel('footer,nav'),flow=sel('.feed,section')
+   const gap=bar.getBoundingClientRect().top-flow.getBoundingClientRect().bottom
+   const counts=['.filled','.quiet','.chip','nav button','input','.symbol','[role=slider]'].map(s=>all(s).length)
+   const errors=[]
+   if(box.width!==393||box.height!==852||counts[0]>1)errors.push('bounds or primary count')
+   if(gap<24)errors.push('bar clearance')
+   if(!sel('.feed')&&flow.scrollHeight>flow.clientHeight)errors.push('overflow '+(flow.scrollHeight-flow.clientHeight))
+   if(sel('nav')&&(getComputedStyle(a,'::after').content!=='none'||getComputedStyle(bar).borderTopWidth!=='0px'))errors.push('navigation backing')
+   const rects=[]
+   for(const b of all('button,input,[role=slider]')){
+     const r=b.getBoundingClientRect()
+     if(r.width<44||r.height<44||(!b.matches(".skyband")&&b.scrollWidth>b.clientWidth+1))errors.push('target '+b.dataset.do)
+     // Only the portion inside the scrollport can receive a tap.
+     if(flow.contains(b)){
+       const clip=flow.getBoundingClientRect()
+       if(r.top>=clip.bottom||r.bottom<=clip.top)continue
+       r.height=Math.min(r.bottom,clip.bottom)-r.top
+     }
+     for(const q of rects)if(r.x<q.right&&q.x<r.right&&r.y<q.bottom&&q.y<r.bottom)errors.push('overlap '+b.dataset.do)
+     rects.push(r)
+   }
+   if(sel('.stub')&&(!sel('.stub small').textContent.includes('Scan to join')||!sel('.stub img[src="demo-invite.svg"]')))errors.push('ticket')
+   const lines=[],walker=document.createTreeWalker(a,NodeFilter.SHOW_TEXT)
+   function line(r,fg,text){
+     if(r.width&&r.height)lines.push({x:r.x,y:r.y,w:r.width,h:r.height,fg,text})
+   }
+   for(let t=walker.nextNode();t;t=walker.nextNode()){
+     const e=t.parentElement
+     if(!t.textContent.trim()||e.closest('svg'))continue
+     const range=document.createRange()
+     range.selectNodeContents(t)
+     for(const r of range.getClientRects()){
+       if(flow.contains(e)&&r.y>=flow.getBoundingClientRect().bottom)continue
+       line(r,getComputedStyle(e).color.match(/\d+/g).map(Number),t.textContent.trim())
+     }
+   }
+   if(sel('input[placeholder]'))line(sel('input[placeholder]').getBoundingClientRect(),getComputedStyle(sel('input'),'::placeholder').color.match(/\d+/g).map(Number),'Ask field')
+   return {screen,gap,counts,errors,lines}
+ }))
+ const mask=await p.addStyleTag({content:'article *,input::placeholder{-webkit-text-fill-color:transparent!important}'})
+ const bg=PNG.sync.read(await p.locator('main').screenshot())
+ await mask.evaluate(e=>e.remove())
+ const fg=PNG.sync.read(shot)
+ for(const [n,row] of report.entries()){
+   let least=21
+   for(const l of row.lines){
+     let peak=1,min=21
+     const ink=lum(l.fg)
+     for(let y=Math.ceil(l.y);y<l.y+l.h;y++)for(let x=Math.ceil(l.x);x<l.x+l.w;x++){
+       const k=4*(y*bg.width+x),paper=lum(bg.data,k),r=lum(fg.data,k)/paper
+       peak=Math.max(peak,r,1/r)
+       min=Math.min(min,Math.max(paper/ink,ink/paper))
+     }
+     least=Math.min(min,least,peak)
+     if(Math.min(peak,min)<4.5)console.log(n,l.text,'contrast',min.toFixed(2),'peak',peak.toFixed(2))
+   }
+   console.log(row.screen,row.counts.join('/'),'gap',row.gap,'contrast',least.toFixed(2),row.errors)
+   if(least<4.5)row.errors.push('contrast')
+ }
+ assert.equal(report.length,6)
+ report.forEach(r=>assert.deepEqual(r.errors,[]))
 }
-;(async()=>{
+async function run(){
  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
  try{
-   const sheet=await browser.newPage({viewport:{width:2879,height:884}})
-   const phone=await browser.newPage({viewport:{width:393,height:852}})
-   for(const p of [sheet,phone]){
-     p.setDefaultTimeout(4000)
-     p.on('pageerror',e=>{throw e})
-   }
-   await audit(sheet)
-   await exercise(phone)
-   await sheet.locator('main').screenshot({path:output})
-   console.log('Verified A4 path and captured',output)
+   const p=await browser.newPage({viewport:{width:2470,height:884}})
+   p.setDefaultTimeout(6000)
+   p.on('pageerror',e=>{throw e})
+   await p.goto(url+'?sheet')
+   await ready(p)
+   const shot=await p.locator('main').screenshot()
+   fs.writeFileSync('/private/tmp/cursive-path-check.png',shot)
+   await checkEdges(p)
+   await check(p,shot)
+   await p.setViewportSize({width:393,height:852})
+   await p.goto(url)
+   await p.locator('form input').press('Enter')
+   await p.locator('.result').first().click()
+   await p.locator('footer .filled').click()
+   const strip=p.locator('.skyband')
+   await strip.press('End')
+   await strip.press('PageDown')
+   for(let i=0;i<6;i++)await strip.press('ArrowDown')
+   await strip.press('ArrowRight')
+   assert.equal(await p.locator('h1').textContent(),'5:05 PM')
+   await p.locator('footer .filled').press('Enter')
+   assert.match(await p.locator('.ticket .copy p').innerText(),/5:05 PM/)
+   await p.locator('footer .filled').click()
+   await p.locator('.invite footer .filled').click()
+   assert.match(await p.locator('#notice').innerText(),/No invites sent/)
+   await p.goto(url+'#matches')
+   await p.getByText('None of these').click()
+   await p.getByLabel('Place name').fill('Muir')
+   assert.equal(await p.locator('.suggest .pick').count(),2)
+   await p.locator('.suggest .pick').first().click()
+   await p.getByText('Muir Woods saved').waitFor()
+   console.log('Path, PM ticket and compact Reel search passed.')
  }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1})
+}
+module.exports={check,ready,url}
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1})

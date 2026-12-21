@@ -1,55 +1,46 @@
-/* A11. The comparison keeps the approved buttons and paper. */
-.board .daylight{display:grid;grid-template-columns:repeat(4,393px);gap:24px;padding:24px}
-.daylight figcaption{font:700 24px/32px Manrope;color:var(--navy);margin:0 0 16px 12px;letter-spacing:-.04em}
-.daylight .coming{grid-column:1/-1;justify-self:center;background:#fffdf5;border-radius:28px;padding:24px;width:393px;color:#0c2138}
-.coming>div{margin-top:16px;display:flex;justify-content:space-between}
-.coming>div>*{display:flex;align-items:center;flex-direction:column;gap:8px;font:450 15px/20px Inter;letter-spacing:-.018em}
-.coming img,.coming .addPerson span{display:grid;width:52px;height:52px;border-radius:50%;place-items:center}
-.coming .addPerson span{background:white;border:1px solid currentColor}
-.coming .addPerson svg{stroke-width:2}
-
-/* The top wash and the strip sample the very same minute. Keep text on paper
+.board .daylight{display:grid;grid-template-columns:repeat(3,393px);gap:24px;padding:24px}
+.daylight figcaption{font:700 24px/32px Manrope;color:var(--ink,#0b0c0e);margin:0 0 16px 12px;letter-spacing:-.04em}
+/* Blend the selected minute with the clear photo’s own sky. Keep text on paper
    outside the photo mask and let detail return as the view clears. */
-.daylight .solar{--fade:240px;--sky-ink:var(--navy);--copy:312px;--body:460px}
-.daylight .solar.sky .hero{mask-image:linear-gradient(black calc(var(--fade) - 12px),#000e calc(var(--fade) + 16px),transparent calc(var(--fade) + 112px));background:var(--wash)}
-.daylight .solar.sky .hero img{filter:brightness(var(--light));opacity:var(--sunlight)}
-.daylight .solar.sky .hero img.ridgeView{opacity:1;object-position:50% 52%;top:-132px}
-.daylight .solar.sky .hero img.clearView{opacity:var(--clear);height:calc(var(--fade) + 112px);top:0;object-position:50% 52%}
-.daylight .solar.sky .hero:after{
+.route .solar{--fade:212px;--sky-ink:var(--navy);--copy:268px;--body:396px}
+.route .solar.sky .hero{mask-image:linear-gradient(black calc(var(--fade) - 12px),#000e calc(var(--fade) + 16px),transparent calc(var(--fade) + 112px));background:var(--wash)}
+.route .solar.sky .hero img{filter:brightness(var(--light));opacity:var(--sunlight)}
+.route .solar.sky .hero img.ridgeView{opacity:1;object-position:50% 52%;top:-132px}
+.route .solar.sky .hero img.clearView{opacity:var(--clear);height:calc(var(--fade) + 112px);top:0;object-position:50% 52%}
+.route .solar.sky .hero:after{
+ opacity:var(--wash-opacity);
  background:linear-gradient(var(--wash) 88px,transparent calc(var(--fade) - 64px)),color-mix(in srgb,var(--wash) calc(var(--tint)*100%),transparent);
 }
-.daylight .solar.sky :is(.summit,aside){color:var(--sky-ink)}
-.daylight .solar.sky .pane{top:var(--fade)}
-.daylight .solar.sky .pane:after{mask-image:linear-gradient(transparent,#0003 16px,#000d 64px,black 96px);background:var(--paper)}
-.daylight .solar.sky .copy{top:var(--copy);bottom:auto;color:var(--ink);pointer-events:none}
-.daylight .solar.sky section{top:var(--body);display:flex;flex-direction:column;overflow:visible}
-.daylight .solar .days{gap:32px}
-.daylight .solar .skyband{flex-shrink:0;height:44px;margin-top:24px}
-.daylight .solar .skycolor{inset:10px 0;background:var(--strip);border-radius:12px}
-.daylight .solar .skycolor:before,.daylight .solar .skycolor:after{content:none}
-.daylight .solar .pin{position:absolute;left:var(--pos);transform:translateX(-50%);width:5px;height:36px;top:4px;background:white;border-radius:4px;box-shadow:0 0 0 1px #142b4880,0 1px 3px #142b4829}
-.daylight .solar .scale{height:18px;flex:none;display:block;margin:4px 0 0}
-.daylight .solar .scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-.daylight .solar .scale span:first-child{transform:none}
-.daylight .solar .scale span:last-child{transform:translateX(-65%)}
-.daylight .solar .window{margin-top:12px;flex:none}
-.daylight .solar .window span{font-size:15px;line-height:20px;top:12px}
-.daylight .solar label{margin-top:auto}
-.daylight .treatment2{--fade:212px;--copy:268px;--body:400px}
-.daylight .treatment2 .skyband{margin-top:16px;height:112px}
-.daylight .treatment2 .skycolor{inset:0;border-radius:20px;background:linear-gradient(0deg,#fffdf533,transparent 62%,#142b4826),var(--strip)}
-.daylight .treatment2 .skycolor svg{width:100%;height:100%}
-.daylight .treatment2 .pin{top:var(--sun-y);width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 1px 4px #142b4844}
-.daylight .treatment2 .scale{margin-top:8px}
-.daylight .treatment3{--fade:320px;--copy:384px;--body:496px}
-.daylight .treatment3.sky .hero img{top:-24px}
-.daylight .treatment3.sky .hero img.ridgeView{top:-56px}
-.daylight .treatment3 .skyband{margin-top:0}
-.daylight .treatment3 .skycolor{inset:22px 0 auto;overflow:visible;background:var(--navy);border-radius:0;height:1px}
-.daylight .treatment3 .skycolor i{position:absolute;top:0;width:1px;background:#142b4880}
-.daylight .treatment3 .pin{height:32px;top:6px;width:3px;background:var(--navy);box-shadow:none}
-.daylight .treatment3 .window{margin-top:0}
-.daylight .treatment3 .days{margin-top:24px}
-@media(prefers-reduced-transparency:reduce){
- .daylight .solar.sky .pane:after{mask-image:none}
-}
+.route .solar.sky :is(.summit,aside){color:var(--sky-ink)!important}
+.route .solar.sky .pane{top:var(--fade)}
+.route .solar.sky .pane:after{mask-image:linear-gradient(transparent,#0003 16px,#000d 64px,black 96px);background:var(--paper)}
+.route .solar.sky .copy{top:var(--copy);bottom:auto;color:var(--ink);pointer-events:none}
+.route .solar.sky section{top:var(--body);display:flex;flex-direction:column;overflow:visible}
+.route .solar .days{gap:32px}
+.route .solar .skyband{flex:none;touch-action:none}
+.route .solar .skycolor:before,.route .solar .skycolor:after{content:none}
+.route .solar .pin{position:absolute;left:var(--pos);background:white}
+.route .solar .scale{height:18px;flex:none;display:block;margin:4px 0 0}
+.route .solar .scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.route .solar .scale span:first-child{transform:none}
+.route .solar .scale span:last-child{transform:translateX(-65%)}
+.route .solar .window{margin-top:12px;flex:none}
+.route .solar .window span{font-size:15px;line-height:20px;top:12px}
+.route .solar label{margin-top:auto}
+.route .solar .skyband{margin-top:16px;height:112px}
+.route .solar .skycolor{inset:0;border-radius:20px;background:linear-gradient(0deg,#fffdf533,transparent 62%,#142b4826),var(--strip)}
+.route .solar .skycolor svg{width:100%;height:100%}
+.route .solar .pin{top:var(--sun-y);width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 1px 4px #142b4844}
+.route .solar .scale{margin-top:8px}
+
+.route .solar.sky .hero img.duskView{opacity:var(--dusk);height:460px;top:-56px;object-position:center}
+.route .solar.sky .hero img.darkView{opacity:var(--dark);height:460px;top:-20px;object-position:center;filter:brightness(.6) saturate(.45)}
+.route .solar[data-period=overcast] .hero img.ridgeView{filter:grayscale(.88);top:-168px}
+.route .solar[data-period=overcast] .skycolor{background:linear-gradient(180deg,#25374f55,transparent),var(--strip)}
+.route .solar .skycolor svg{filter:drop-shadow(0 1px 1px #15243350)}
+.route .solar .skyband.dragging .pin{height:24px;width:24px;box-shadow:0 2px 6px #0a192933}
+.route .solar .skyband.dragging:after{content:"";position:absolute;left:var(--pos);top:calc(var(--sun-y) + 12px);bottom:0;width:1px;background:#fffc}
+.route .solar.sky .chip{color:var(--ink)}
+.route .solar.sky .skyband{cursor:ew-resize}
+.route .solar.sky .window span{white-space:nowrap}
+@media(prefers-reduced-transparency:reduce){.route .solar.sky .pane:after{mask-image:none}}

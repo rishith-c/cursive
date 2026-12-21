@@ -1,51 +1,39 @@
-/* A8 compares only the material, ink and action treatments. */
-.board .buttons{gap:24px;padding:24px}
-.buttons figure{display:grid;grid-template-rows:36px 852px 852px;gap:16px}
-.buttons figcaption{color:#0b0c0e;font:700 24px/36px Manrope;letter-spacing:-.04em;margin:0 0 0 12px}
-/* New chrome is identical in columns 1–3. */
-.buttons figure:not(.option-0) article.a6{
+/* Shared path controls. Keep the scrolling region above the floating actions. */
+.route .a7.a6:not(.reelEmpty,.reelSaved){
  --paper:rgb(252 252 250);--ink:#0b0c0e;--navy:var(--ink);--muted:var(--ink);
 }
-.buttons figure:not(.option-0) .a7.a6 :is(.credits,.scale,.chip,small,.summit,aside){color:var(--ink)}
-.buttons figure:not(.option-0) footer{height:100px;bottom:24px;flex-direction:column;align-items:center}
-.buttons figure:not(.option-0) footer .filled{
- width:100%;background:var(--ink);color:white;border-radius:16px;corner-shape:superellipse(1.35);
+.route .a7.a6 :is(.credits,.scale,.chip,small,.summit,aside){color:var(--ink)}
+.route .a7.a6:not(.chat,.reelEmpty) footer{height:100px;bottom:24px;flex-direction:column;align-items:center;justify-content:end}
+.route .a7.a6:not(.reelEmpty) footer .filled{
+ width:100%;flex:none;background:var(--ink);color:white;border-radius:16px;corner-shape:superellipse(1.35);
 }
-.buttons figure:not(.option-0) .sky .filled{background:white;color:var(--ink);box-shadow:inset 0 0 0 1px #0b0c0e1a,0 2px 10px #0b0c0e12}
-
-/* Samples from fog and sun at sunrise, forest and bridge for blue sky. */
-.buttons :is(.option-2,.option-3) article{
- --warm:color-mix(in srgb,#f69b50,#244b69 var(--dawn,0%));
- --red:color-mix(in srgb,#df653c,#7392c8 var(--dawn,0%));
- --horizon:color-mix(in srgb,var(--warm),#90b1d7 var(--daylight,0%));
- --coral:color-mix(in srgb,var(--red),#306a96 var(--daylight,0%));
- --rose:color-mix(in srgb,#994a43,#7392c8 var(--daylight,0%));
- --sun:linear-gradient(145deg,var(--horizon) 15%,var(--coral) 85%);
-}
-.buttons .option-2 .a6.full .pane:after{
- background:
-   linear-gradient(transparent 36px,rgb(252 252 250 / .18) 90px,rgb(252 252 250 / .68) 160px,var(--paper) 260px),
-   radial-gradient(ellipse 94% 152px at 10% 22px,var(--horizon) 10%,transparent 100%),
-   linear-gradient(168deg,var(--horizon),var(--coral) 14%,var(--rose) 30%);
- mask-image:linear-gradient(transparent,black 68px);
-}
-.buttons .option-2 .sky h1{font-weight:800}
-.buttons .option-3 .skycolor{
- background:linear-gradient(95deg,#142b48,#306a96 12%,#df653c 28%,#f69b50 36%,#fdd39e 42%,#f3d3ae 50%,#90b1d7 66%,#306a96 90%);
-}
-.buttons .option-3 .skycolor:after{opacity:.22}
-.buttons .option-3 .days .chip{position:relative}
-.buttons .option-3 .days .chip[aria-pressed=true]:after{
- content:"";position:absolute;inset:auto 0 -12px;height:4px;background:var(--sun);border-radius:2px
-}
-.buttons .option-3 .window i{background:var(--sun)}
-.buttons .option-3 .credits span,.buttons .option-3 .row:first-of-type{position:relative;isolation:isolate}
-.buttons .option-3 .credits span:before,.buttons .option-3 .row:first-of-type:before{
- content:"";position:absolute;z-index:-1;left:7px;top:-2px;width:12px;height:12px;background:var(--sun);border-radius:50%
-}
-.buttons .option-3 .row:first-of-type:before{top:15px;left:10px;width:14px;height:14px}
-.buttons .option-3 :is(.row,.credits) svg{fill:var(--paper)}
-.buttons .option-3 .quiet svg{fill:var(--horizon)}
+.route .a7.a6 footer .filled:disabled{background:#e5e6e5;color:#404348;opacity:1;cursor:default}
+.route .a7.a6 footer .quiet{height:44px;flex:none}
+.route .a7.a6:not(.chat,.reelEmpty,.reelSaved,.plans) section{bottom:148px}
+.route .a7.a6.results section{top:296px}
+.route .a7.a6.invite section{top:252px}
+.route .a7.a6.results .copy{bottom:auto;top:124px}
+.route .a7.a6.results .hero img{top:-24px}
+.route .a7.a6.results .pane{top:76px}
+.route .a7.a6.results .copy h1{font-size:34px;line-height:40px}
+.route .a7.a6:is(.results,.invite) .pane:after{background:linear-gradient(rgb(252 252 250 / .55),var(--paper) 208px)}
+.route .a7.a6:is(.results,.invite) .hero{mask-image:linear-gradient(black 252px,transparent 348px)}
+.route .a7.a6 :is(.chip,.result em,.result small,.guest){color:var(--ink)}
+.route .a7.a6 input::placeholder{color:var(--ink);opacity:1}
+.route .a7.a6 :is(nav button,.news,.stack,.destination span,.weather,.flight span){color:var(--ink)}
+.route .a7.a6 .symbol:not(form button){background:#ffffffad}
+.route .a7.a6 .diffuse:after{background:rgb(252 252 250 / .66)}
+.route .a7.a6 nav{box-shadow:0 2px 16px #0b0c0e14}
+.route .a7.a6 .paper{border-color:#0b0c0e38}
+.route .stub{border-color:#0b0c0e66}
+.route .a7 .feed{bottom:109px;padding-bottom:12px}
+.route .a7.place section{top:460px}
+.route .credits,.route .weather{height:20px}
+.route .flight{height:144px}
+.route .paper{mask-position:left 0 top -12px,right 0 top -12px;mask-size:51% calc(100% + 12px)}
+.route .a7.a6 .result{height:120px}
+.route .a7.a6 .result img{height:120px}
+.route .a7.a6.invite .list{gap:8px}
 @media(prefers-reduced-transparency:reduce){
- .buttons .option-2 .a6.full .pane:after{background:var(--paper);mask-image:none}
+ .route .a7.a6 nav,.route .a7.a6 .symbol:not(form button){background:var(--paper)}
 }

@@ -1,10 +1,10 @@
-// A4 review path. Local sample data only. The original A3 reference is a pixel crop.
+// Interactive East Peak path. Local examples only.
 const query='A peak above the clouds for my Insta'
 const weekdays=['Friday','Saturday','Sunday']
 const forecast=[
- {rating:'Fair',window:[436,462]},
- {rating:'Good',window:[410,490]},
- {rating:'None',window:null}
+ {rating:'Poor',window:null},
+ {rating:'Good',window:[417,490]},
+ {rating:'Poor',window:null}
 ]
 const people=['Maya Chen','Eli Torres','Nora Davis','Max Keller','Ada Park','Leo Ortiz']
 const candidates=[
@@ -13,7 +13,7 @@ const candidates=[
  ['hills','Marin hills','Poor','Fog may hide the ridges.']
 ]
 const state={day:1,time:446,alert:false,query,guests:new Set([0,1]),saved:false}
-const fmt=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0')
+const fmt=m=>daylight.clock(m).slice(0,-3)
 const el=(root,sel)=>root.querySelector(sel)
 const face=i=>photo('person'+i,'face')
 const attending=[5,4]
@@ -61,10 +61,8 @@ const screens={
    <div class="summit">${selectedPlace}</div>
    <section>
     <div class="days">${weekdays.map((d,i)=>btn('day',d.slice(0,3)+'<small>'+forecast[i].rating+'</small>','chip',d+', '+forecast[i].rating)).join('')}</div>
-    <div class="skyband" role="slider" tabindex="0" aria-label="Forecast time" aria-valuemin="300" aria-valuemax="660">
-      <div class="skycolor"></div><i class="cursor"></i>
-    </div>
-    <div class="scale"><span>5 am</span><span>7 am</span><span>9 am</span><span>11 am</span></div>
+    <div class="skyband" role="slider" tabindex="0" aria-label="Forecast time"></div>
+    <div class="scale"></div>
     <div class="window"><i></i><span></span></div>
     <label>Alert me if the sky changes<input type="checkbox" switch role="switch"></label>
    </section>
@@ -88,46 +86,7 @@ const screens={
    </section>
    ${footer('link',icon('share',18)+'Copy link','send','Send in Messages')}`
 }
-function paintSky(p){
- const {time,day}=state, {window:w,rating}=forecast[day]
- const band=el(p,'.skyband'),good=w&&time>=w[0]&&time<=w[1]
- const clock=fmt(time)+' AM'
- el(p,'h1').textContent=clock
- el(p,'.copy p').textContent=time<440?'Earliest arrival at the lookout is 7:20 AM':good?rating+' chance above the clouds':'Clouds may cover the summit'
- el(p,'.filled').disabled=time<440
- band.setAttribute('aria-valuenow',time)
- band.setAttribute('aria-valuetext',weekdays[day]+' '+clock)
- band.style.setProperty('--pos',(time-300)/3.6+'%')
- const windowLine=el(p,'.window i')
- windowLine.hidden=!w
- if(w){
-   windowLine.style.left=(w[0]-300)/3.6+'%'
-   windowLine.style.width=(w[1]-w[0])/3.6+'%'
- }
- el(p,'.window span').textContent=w?rating+' window  ·  '+fmt(w[0])+' – '+fmt(w[1])+' AM':'No clear window this morning'
- p.querySelectorAll('.days button').forEach((button,i)=>button.setAttribute('aria-pressed',i===day))
- const offset=(time-446)/146
- el(p,'.hero img').style.filter='brightness('+(.995+.26*Math.min(1,offset))+') saturate('+(1-.46*Math.abs(offset))+') hue-rotate('+(-16*offset)+'deg)'
- el(p,'.hero').style.setProperty('--grade',offset<0?'rgba(13,33,75,'+(-offset*.63)+')':'rgba(82,159,207,'+(offset*.36)+')')
- el(p,'input').checked=state.alert
- if(p.refreshGlass)p.refreshGlass()
-}
-function mountSky(p){
- paintSky(p)
- const band=el(p,'.skyband')
- const seek=x=>{
-  const box=band.getBoundingClientRect()
-  state.time=Math.max(300,Math.min(660,Math.round(300+(x-box.left)*360/box.width)))
-  if(Math.abs(state.time-446)<3)state.time=446
-  paintSky(p)
- }
- band.onpointerdown=e=>{band.setPointerCapture(e.pointerId);seek(e.clientX)}
- band.onpointermove=e=>{if(band.hasPointerCapture(e.pointerId))seek(e.clientX)}
- band.onkeydown=e=>{
-  const step={ArrowLeft:-5,ArrowRight:5,Home:-360,End:360}[e.key]
-  if(step){e.preventDefault();state.time=Math.max(300,Math.min(660,state.time+step));paintSky(p)}
- }
- el(p,'input').onchange=e=>state.alert=e.target.checked
+function holdToPlan(p){
  const use=el(p,'.filled')
  use.setAttribute('aria-description','Hold to make this plan')
  let timer
@@ -141,30 +100,30 @@ function mountSky(p){
    use.classList.remove('holding')
  }
 }
-function mount(id,variant=params.get("fix")){
+function mount(id,skyState){
  const p=document.createElement('article')
  p.className=id
  p.innerHTML=status('9:41')+screens[id]()
- if(variant)prepareFix(p,variant)
  main.append(p)
- if(id==='sky')mountSky(p)
  if(id==='ticket'){
-   if(main.hasAttribute('data-a7'))p.dataset.skin='Navy'
+   p.dataset.skin='Navy'
    el(p,'canvas').dataset.hour=state.time/60
    drawTerrain(el(p,'canvas'))
    const day=planDay()
-   el(p,'.copy p').textContent=day+' · '+(state.time===446?'Sunrise at ':'')+fmt(state.time)+' AM'
+   el(p,'.copy p').textContent=day+' · '+(state.time===daylight.rise?'Sunrise at ':state.time===daylight.set?'Sunset at ':'')+daylight.clock(state.time)
    if(state.time!==446){
-     const start=Math.max(425,state.time-21)
+     const start=state.time-21
      const times=[start-50,start,start+15,start+55]
      p.querySelectorAll('time').forEach((t,i)=>t.textContent=fmt(times[i]))
-     el(p,'.itinerary>div:nth-child(3) small').textContent='View from the summit'
+     el(p,'.itinerary>div:nth-child(3) small').textContent='At the lookout by '+daylight.clock(state.time)
+     el(p,'.itinerary>div:last-child small').textContent='Return to East Peak lot'
    }
  }
  if(id==='results')el(p,'h1').textContent=state.query
  if(id==='place')el(p,'.save').setAttribute('aria-pressed',state.saved)
  if(id==='invite')paintGuests(p)
- if(typeof mountA7==='function')mountA7(p,id)
+ mountA7(p,id,skyState)
+ return p
 }
 function paintGuests(p){
  el(p,'.count').textContent=state.guests.size+' selected'
@@ -175,7 +134,8 @@ function paintGuests(p){
 function show(id){
  if(board)return
  main.replaceChildren()
- mount(Object.hasOwn(screens,id)?id:'discover')
+ const route={swipe:'matches',floating:'matches'}[id]||id
+ mount(Object.hasOwn(screens,route)?route:'discover')
 }
 function notifyUser(text){
  const box=document.querySelector('#notice')
@@ -183,13 +143,7 @@ function notifyUser(text){
  clearTimeout(notifyUser.timer);notifyUser.timer=setTimeout(()=>box.textContent='',2200)
 }
 if(!('switch' in document.createElement('input')))document.documentElement.classList.add('fallback')
-if(main.hasAttribute('data-a7'))document.addEventListener('DOMContentLoaded',()=>startA7())
-else if(board&&params.has('frost'))frostComparison()
-else if(board&&params.has('fix'))comparison()
-else if(board){
- main.innerHTML='<div class="reference"><img src="../../docs/sky-directions.png" alt="Selected A3 Sky screen"></div>'
- Object.keys(screens).forEach(mount)
-}else show(location.hash.slice(1))
+document.addEventListener('DOMContentLoaded',()=>startA7())
 window.onhashchange=()=>show(location.hash.slice(1))
 main.onsubmit=e=>{e.preventDefault();state.query=e.target.querySelector('input').value.trim()||query;show('results')}
 main.onclick=async e=>{
@@ -206,7 +160,6 @@ main.onclick=async e=>{
    return show('ticket')
  }
  if(Object.hasOwn(screens,a))return show(a)
- if(a==='day'){state.day=Array.from(p.querySelectorAll('.days button')).indexOf(b);paintSky(p);return}
  if(a==='example'||a==='dictate'){state.query=a==='example'?b.textContent:query;show('results');return}
  if(a==='save'){state.saved=!state.saved;b.setAttribute('aria-pressed',state.saved);return}
  if(a==='crew'||a==='person'){

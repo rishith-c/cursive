@@ -13,12 +13,13 @@ function view(id,pic,end,prev,title,sub,content,foot='',corner=''){
  edges[id]=end
  views[id]=()=>heroPhoto(pic,title,sub)+(prev?back(prev):'')+corner+'<section>'+content()+'</section>'+foot
 }
-function mountA7(p,id){
+function mountA7(p,id,skyState){
  if(p.querySelector('.reelSheet'))return mountReel(p,id)
  if(id==='discover'){
-   prepareFix(p,'A')
-   p.classList.remove('frost','tall')
-   el(p,'.glass').remove()
+   p.classList.add('homeA')
+   el(p,'header').innerHTML='<h2>Today’s gem</h2>'+btn('map','Map','quiet')+btn('filter','Filters','quiet')
+   if(params.has('noPlan'))el(p,'.friends').remove()
+   else el(p,'.friends').outerHTML='<div class="news">'+portraits([0,1])+'<div>Maya and Eli are going to East&nbsp;Peak on Saturday</div>'+btn('join','Join','quiet')+'</div>'
    el(p,'nav').outerHTML=navBar('Discover')
  }
  p.classList.add('a7')
@@ -29,79 +30,20 @@ function mountA7(p,id){
  p.querySelectorAll('.land canvas').forEach(c=>drawTerrain(c))
  if(gestures[id])gestures[id](p)
  installGlass(p,edges[id])
- if(!board&&['path12','path13'].includes(params.get('set'))){
-   const changed=['discover','place','ticket'].includes(id)
-   main.className=changed?'buttons path12':''
-   if(changed){
-     const sample=document.createElement('figure')
-     applyEdge(sample,p,params.get('set')==='path13'?Number(params.get('look')||3):2)
-     main.append(sample)
-     sample.append(p)
-   }
- }
-}
-const edgeNames=['White base','Moment','Photo','Photo + moment']
-function applyEdge(sample,phone,look){
- sample.className=look?'option-2':'option-0'
- sample.dataset.edge=look
- if(look!==3)return
- const [photo,credit]=phone.matches('.place')?['gold','Taisia Karaseva']:
-   phone.matches('.ticket')?['sun','Ronan Furuta']:['fog','Cedric Letsch']
- el(phone,'.hero img').src='photos/'+photo+'.jpg'
- if(phone.matches('.place'))el(phone,'.credits').lastChild.textContent='Photo by '+credit
-}
-function edgeSheet(set){
- const compare=set==='path13'
- main.className='buttons path12'+(compare?' path13':'')
- for(const [id,title] of [['discover','Discover'],['place','Place'],['ticket','Plan']]){
-   for(const look of compare?[1,2,3]:[0,2]){
-     const sample=document.createElement('figure'),label=document.createElement('figcaption')
-     label.textContent=compare?look+'  '+edgeNames[look]+'  ·  '+title:title+'  ·  '+(look?'Sky gradient':'White base')
-     mount(id,null)
-     const phone=main.lastElementChild
-     applyEdge(sample,phone,look)
-     sample.append(label,phone)
-     main.append(sample)
-   }
- }
+ if(id==='sky')daylight.configure(p,skyState)
+ if(['discover','place','ticket'].includes(id))daylight.setPhoto(p,state.time,state.day)
 }
 function startA7(){
  Object.assign(screens,views)
- if(params.get("set")==="daylight")return daylight.review()
- if(!board)return show(location.hash.slice(1))
- if(['path12','path13'].includes(params.get('set')))return edgeSheet(params.get('set'))
- if(['reel','qr'].includes(params.get('set')))return reviewSheets(params.get('set'))
- if(params.get('set')==='buttons'){
-   main.className='buttons'
-   for(const [i,label] of ['Now','Black and white','Sky gradient','Sky accents'].entries()){
-     const column=document.createElement('figure')
-     column.className='option-'+i
-     const caption=document.createElement('figcaption')
-     caption.textContent=i+'\u2002'+label
-     column.append(caption)
-     for(const id of ['place','sky']){
-       mount(id,null)
-       const phone=main.lastElementChild
-       column.append(phone)
-       if(i>=2&&id==='sky'){
-         // The comparison uses the same 5–11 am scrub range as the path.
-         const band=el(phone,'.skyband')
-         const grade=()=>{
-           const t=Number(band.getAttribute('aria-valuenow'))
-           const mix=Math.max(0,Math.min(100,(t-446)*100/140))
-           phone.style.setProperty('--daylight',mix+'%')
-           phone.style.setProperty('--dawn',Math.max(0,(446-t)*100/146)+'%')
-         }
-         new MutationObserver(grade).observe(band,{attributeFilter:['aria-valuenow']})
-         grade()
-       }
-     }
-     main.append(column)
-   }
-   return
+ const set=params.get('set')
+ if(!board){
+   const first=location.hash.slice(1)
+   return show(first||({daylight:'sky',reel:'matches',qr:'ticket'}[set]||'discover'))
  }
- const ids=sets[params.get('set')||'path']
- ids.forEach(id=>mount(id,null))
+ if(set==='daylight')return daylight.review()
+ if(set==='reel')return reviewReel()
+ const ids=set==='qr'?['ticket']:sets[set]||sets.path
+ ids.forEach(id=>mount(id))
 }
 const events={}
 function handleA7(p,b,a){

@@ -1,4 +1,4 @@
-// A11. Illustrative January Saturday at East Peak. All times are local minutes.
+// Selected A11 sun path. Illustrative January Saturday at East Peak. All times are local minutes.
 const daylight=(()=>{
  const rise=446,set=1025,noon=(rise+set)/2,rad=Math.PI/180
  const clamp=x=>Math.max(0,Math.min(x,1))
@@ -22,10 +22,10 @@ const daylight=(()=>{
  // Low, mid and high cloud fractions. Fog below the ridge has less effect
  // on the sky above it than overcast at the summit.
  const samples=[
-  [[start,.65,.36,.22],[440,.72,.31,.18],[570,.26,.24,.24],[end,.11,.20,.18]],
+  [[start,.13,.06,.12],[rise,.14,.03,.10],[540,.04,.06,.07],[end,.08,.04,.06]],
   [[start,.8,.19,.12],[410,.91,.14,.11],[rise,.9,.07,.08],[490,.74,.10,.10],
    [540,.04,.04,.07],[720,.01,.02,.04],[set,.06,.04,.10],[end,.13,.06,.09]],
-  [[start,.34,.69,.48],[rise,.39,.68,.60],[700,.19,.46,.54],[end,.18,.37,.36]]
+  [[start,.71,.95,.82],[rise,.79,1,.96],[700,.84,1,.95],[end,.87,.91,.76]]
  ]
  // Colour stops in degrees of elevation, interpolated before applying cloud.
  const palette=[
@@ -36,13 +36,18 @@ const daylight=(()=>{
  function weather(t,day){
    const [low,mid,high]=at(samples[day],t),sun=height(t)
    const cover=clamp(low*.16+mid*.74+high*.42)
-   const grey=blend([38,52,74],[210,216,216],(sun+12)/15)
+   const grey=blend([38,52,74],[182,192,203],(sun+12)/15)
    const rgb=blend(at(palette,sun),grey,cover).map(Math.round)
    const score=low-mid-.5*high
-   const verdict=sun< -6?'Too dark to see the view':mid>.5?'Clouds may cover the summit':
+   const verdict=sun< -6?'Too dark to see the view':mid>.8?'Overcast at the summit':
+     day===0?'Clear, with no fog below the peak':
      score>=.55?'Good chance above the clouds':score>=.2?'Fair chance above the clouds':
-     mid>.25?'Clouds may cover the summit':low>.16?'Low cloud is clearing':'Mostly clear over East Peak'
-   return {rgb,verdict,cover,sun}
+     low>.16?'Low cloud is clearing':Math.abs(t-set)<=12?'Clear skies at sunset':'Mostly clear over East Peak'
+   // Average of the top 88 pt of the 393 × 324 hills crop. Bring the
+   // photographed sky through in the transition from gold to daylight.
+   const skyDetail=scene(t,day)==='day'?clamp((sun-5)/3)*clamp((16-sun)/5):0
+   const wash=blend(rgb,[226,224,245],skyDetail).map(Math.round)
+   return {rgb,wash,skyDetail,verdict,cover,sun}
  }
  const color=rgb=>'rgb('+rgb.join(' ')+')'
  function ink(rgb){
@@ -55,96 +60,126 @@ const daylight=(()=>{
  const d=levels.map((t,i)=>(i?'L':'M')+(345*fraction(t)).toFixed(2)+' '+curveY(t).toFixed(2)).join('')
  const arc='<svg viewBox="0 0 345 112" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+'" fill="none" stroke="white" stroke-width="1.5"/></svg>'
  const labels=[360,540,720,900,1080].map((t,i)=>'<span style="left:'+pc(t)+'">'+['6 am','9 am','Noon','3 pm','6 pm'][i]+'</span>').join('')
- const ruler=levels.filter(t=>t%15===0).map(t=>'<i style="left:'+pc(t)+';height:'+(t%60===0?12:4)+'px"></i>').join('')
+ function scene(t,day){
+   if(height(t)<-6)return 'night'
+   if(day===2)return 'overcast'
+   if(Math.abs(t-set)<44)return 'sunset'
+   if(day===1&&t<500)return 'sunrise'
+   return 'day'
+ }
+ const photos={sunrise:'fog',day:'hills',sunset:'sun',overcast:'walk',night:'mist'}
+ const cases=[
+   ['Sunrise · Dragging',rise,1,true],['Noon',720,1],['Sunset',set,1],
+   ['Overcast',600,2],['No good window',515,0],['Night',1085,1]
+ ]
+ function setPhoto(p,t,day){
+   const period=scene(t,day)
+   p.dataset.period=period
+   if(period==='sunrise'){
+     if(p.matches('.place'))el(p,'.credits').lastChild.textContent='Photo by Taisia Karaseva'
+     el(p,'.hero img').src='photos/'+(p.matches('.place')?'gold':p.matches('.ticket')?'sun':'fog')+'.jpg'
+   }else{
+     const pic=photos[period]
+     el(p,'.hero img').src='photos/'+pic+'.jpg'
+     if(p.matches('.place'))el(p,'.credits').lastChild.textContent='Photo by '+({sun:'Ronan Furuta',hills:'Spencer DeMera',walk:'Kevin Wolf',mist:'Karthik Sreenivas'})[pic]
+     p.style.setProperty('--moment',color(weather(t,day).rgb))
+   }
+ }
  function grade(p,t,day){
-   const {rgb,verdict,sun,cover}=weather(t,day)
-   p.style.setProperty('--wash',color(rgb))
-   p.style.setProperty('--sky-ink',ink(rgb))
-   p.style.setProperty('--sunlight',clamp(1-(phase(t)-5)/42)*(1-clamp(cover-.3)))
+   const {wash,skyDetail,verdict,sun}=weather(t,day)
+   const band=el(p,'.skyband')
+   const period=scene(t,day)
+   p.dataset.period=period
+   p.style.setProperty('--wash',color(wash))
+   p.style.setProperty('--wash-opacity',1-.82*skyDetail)
+   p.style.setProperty('--sky-ink',ink(wash))
+   p.style.setProperty('--sunlight',day===1?clamp(1-(Math.abs(t-rise)-5)/42):0)
+   p.style.setProperty('--dusk',day!==2?clamp(1-(Math.abs(t-set)-6)/44):0)
    p.style.setProperty('--light',.30+.73*clamp((sun+10)/9))
-   p.style.setProperty('--clear',clamp((t-485)/55)*clamp((set-t)/45)*(1-clamp((cover-.13)*2)))
-   p.style.setProperty('--tint',.025+.60*clamp((-sun-1)/11)+.18*clamp(sun/16))
+   p.style.setProperty('--clear',day===2?0:clamp((t-(day===1?485:395))/55)*clamp((set-t)/45))
+   p.style.setProperty('--dark',clamp((-sun-4)/6))
+   p.style.setProperty('--tint',.025+.48*clamp((-sun-1)/11)+.18*clamp(sun/16))
    el(p,'h1').textContent=clock(t)
    el(p,'.copy p').textContent=verdict
-   const band=el(p,'.skyband')
    band.setAttribute('aria-valuenow',t)
    band.setAttribute('aria-valuetext',weekdays[day]+' '+clock(t)+'. '+verdict)
    band.style.setProperty('--pos',pc(t))
    band.style.setProperty('--sun-y',curveY(t)+'px')
+   const w=forecast[day].window
+   if(w){
+     const label=t>=w[0]&&t<=w[1]?'Good window':'Day’s best window'
+     el(p,'.window span').textContent=label+' · '+clock(w[0]).slice(0,-3)+' – '+clock(w[1])
+   }
+   const unavailable=t<440||period==='night'
+   const use=el(p,'.filled')
+   use.disabled=unavailable
+   use.textContent=unavailable?(t<440?'Earliest arrival · 7:20 AM':'After last light'):'Use this time'
  }
  function gradient(day){
    return 'linear-gradient(90deg,'+levels.filter((t,i)=>!(i%4)||t===end)
      .map(t=>color(weather(t,day).rgb)+' '+pc(t)).join(',')+')'
  }
- function configure(p,index){
-   let time=rise,day=1
-   p.classList.add('solar','treatment'+index)
-   const hero=el(p,'.hero'),band=el(p,'.skyband'),days=el(p,'.days'),text=el(p,'.copy')
-   el(hero,'img').removeAttribute('style')
-   hero.insertAdjacentHTML('afterbegin',photo('walk','ridgeView')+photo('hills','clearView'))
-   p.insertBefore(text,el(p,'section'))
+ function configure(p,example){
+   const model=example||state
+   p.classList.add('solar')
+   const hero=el(p,'.hero'),band=el(p,'.skyband'),days=el(p,'.days')
+   hero.insertAdjacentHTML('afterbegin',photo('walk','ridgeView')+photo('hills','clearView')+photo('mist','darkView')+photo('sun','duskView'))
+   p.insertBefore(el(p,'.copy'),el(p,'section'))
    band.setAttribute('aria-valuemin',start)
    band.setAttribute('aria-valuemax',end)
-   band.innerHTML='<div class="skycolor">'+(index===2?arc:index===3?ruler:'')+'</div><i class="pin"></i>'
+   band.innerHTML='<div class="skycolor">'+arc+'</div><i class="pin"></i>'
    el(p,'.scale').innerHTML=labels
-   if(index===3)el(p,'label').before(days)
+   const alert=el(p,'input')
+   alert.checked=model.alert
+   alert.onchange=()=>model.alert=alert.checked
    function refresh(){
-     days.querySelectorAll('button').forEach((b,i)=>{
-       b.setAttribute('aria-pressed',day===i)
-       b.onclick=e=>{e.stopPropagation();day=i;refresh()}
-     })
-     if(index!==3)band.style.setProperty('--strip',gradient(day))
-     const w=day===1?[start+60,490]:forecast[day].window,line=el(p,'.window i')
+     const {day,time}=model
+     days.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',day===i))
+     band.style.setProperty('--strip',gradient(day))
+     const w=forecast[day].window,line=el(p,'.window i')
      if(w){
        line.style.left=pc(w[0])
        line.style.width=100*(w[1]-w[0])/(end-start)+'%'
      }
-     line.hidden=!w||index===3
-     el(p,'.window span').textContent=w?forecast[day].rating+' window · '+clock(w[0]).slice(0,-3)+' – '+clock(w[1]):'No clear window this morning'
+     line.hidden=!w
+     if(!w)el(p,'.window span').textContent=day===2?'Cloud cover all day':'No good window today'
      grade(p,time,day)
    }
+   days.querySelectorAll('button').forEach((b,i)=>b.onclick=e=>{
+     e.stopPropagation();model.day=i;refresh()
+   })
    function choose(t){
-     time=Math.max(start,Math.min(end,Math.round(t)))
-     grade(p,time,day)
+     model.time=Math.max(start,Math.min(end,Math.round(t)))
+     grade(p,model.time,model.day)
    }
    const seek=x=>{
      const r=band.getBoundingClientRect(),t=start+(x-r.x)/r.width*(end-start)
      choose(phase(t)<4?(t<noon?rise:set):t)
    }
-   band.onpointerdown=e=>{band.setPointerCapture(e.pointerId);seek(e.clientX)}
+   band.onpointerdown=e=>{
+     band.setPointerCapture(e.pointerId)
+     band.classList.add('dragging')
+     seek(e.clientX)
+   }
    band.onpointermove=e=>{if(band.hasPointerCapture(e.pointerId))seek(e.clientX)}
+   band.onlostpointercapture=band.onpointercancel=()=>band.classList.remove('dragging')
    band.onkeydown=e=>{
-     const keys={Home:start,End:end,ArrowLeft:time-1,ArrowRight:time+1,ArrowDown:time-5,ArrowUp:time+5,PageDown:time-60,PageUp:time+60}
+     const t=model.time
+     const keys={Home:start,End:end,ArrowLeft:t-1,ArrowRight:t+1,ArrowDown:t-5,ArrowUp:t+5,PageDown:t-60,PageUp:t+60}
      if(Object.hasOwn(keys,e.key)){e.preventDefault();choose(keys[e.key])}
    }
-   // Don't hand a full-day selection to the older morning-only ticket.
-   const use=el(p,'.filled')
-   use.onpointerdown=use.onpointerup=use.onpointercancel=use.onpointerleave=null
-   use.onclick=e=>{e.stopPropagation();notifyUser('Preview · '+weekdays[day]+' at '+clock(time))}
-   el(p,'.quiet').onclick=e=>{e.stopPropagation();if(!board)location.href='a7.html#place'}
+   holdToPlan(p)
    refresh()
+   band.classList.toggle('dragging',!!example?.dragging)
  }
  function review(){
-   main.className='daylight'
-   const titles=['Approved sky','Slim strip','Sun path','Sky wash']
-   titles.forEach((title,index)=>{
-     if(!board&&index!==Number(params.get('look')||1))return
-     mount('sky',null)
-     const phone=main.lastElementChild
-     if(index)configure(phone,index)
-     if(!board)return
+   main.classList.add('daylight')
+   for(const [name,time,day,dragging] of cases){
      const col=document.createElement('figure')
-     col.innerHTML='<figcaption>'+index+'\u2002'+title+'</figcaption>'
-     col.append(phone)
+     col.innerHTML='<figcaption>'+name+'</figcaption>'
+     col.append(mount('sky',{time,day,dragging,alert:day===2}))
      main.append(col)
-   })
-   if(!board)return
-   const sample=document.createElement('div')
-   sample.className='coming'
-   sample.innerHTML='<h2>Who’s coming</h2><div>'+[0,1,2,3].map(i=>'<div>'+face(i)+people[i].split(' ')[0]+'</div>').join('')+
-     btn('invite','<span>'+icon('plus',24)+'</span>Add','addPerson','Add a friend')+'</div>'
-   main.append(sample)
-   el(sample,'button').onclick=e=>{e.stopPropagation();location.href='a7.html#invite'}
+   }
  }
- return {review,start,end,height,weather,ink,rise,set}
+ return {review,configure,setPhoto,start,end,height,weather,ink,clock,rise,set,cases,curveY}
 })()

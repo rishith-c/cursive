@@ -1,5 +1,4 @@
-.board .review{display:grid;grid-template-columns:repeat(4,393px);gap:24px;padding:24px}
-.board .review.qr{grid-template-columns:repeat(2,393px)}
+.board .review{display:grid;grid-template-columns:repeat(5,393px);gap:24px;padding:24px}
 .review figcaption{color:var(--navy);font:700 24px/32px Manrope;letter-spacing:-.04em;margin:0 0 16px 12px}
 
 /* The grey field represents a paused, dimmed Reel. No Instagram assets. */
@@ -8,7 +7,7 @@
 .reelStand{height:100%;display:grid;place-items:center;color:#ffffff40}
 .reelStand svg{fill:currentColor;stroke-width:0}
 .extension:after{background:var(--ink)}
-.extension:is(.floating,.dismissed):after{background:white}
+.extension.dismissed:after{background:white}
 .reelSheet{position:absolute;bottom:0;left:0;right:0;background:var(--paper);border-radius:28px 28px 0 0;padding:32px 24px 36px}
 .reelSheet:before{content:"";position:absolute;top:8px;left:calc(50% - 18px);width:36px;height:5px;background:#142b4833;border-radius:3px}
 .reelSheet .dismiss{position:absolute;right:12px;top:24px}
@@ -28,32 +27,6 @@
  body:not(.board) .looking:after{animation:checking 1.1s ease-in-out infinite alternate}
 }
 @keyframes checking{to{transform:translateX(93%)}}
-
-/* A full-height snap gallery with a glimpse of the next place. */
-.swipe .reelSheet{top:56px;display:flex;flex-direction:column}
-.swipe .slides{flex:1;min-height:0;margin:0 -24px}
-.slides .matchesList{height:100%;display:flex;gap:12px;padding:0 24px;scroll-padding-inline:24px;overflow-x:auto;scroll-snap-type:x mandatory}
-.slides .pick{position:relative;flex:0 0 92%;scroll-snap-align:start;overflow:hidden;border-radius:28px}
-.slides .pick img{width:100%;height:100%;position:absolute;inset:0}
-.slides .pick span{position:absolute;inset:auto 0 0;padding:72px 24px 24px;font:700 24px/30px Manrope;letter-spacing:-.04em}
-.slides .pick span:before{position:absolute;content:"";inset:0;backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);background:#fffdf5dc;mask-image:linear-gradient(transparent,black 48%);z-index:-1}
-.slides .pick img{z-index:-2}
-.slides .pick{isolation:isolate;clip-path:inset(0 round 28px)}
-.slides .pick svg{position:absolute;bottom:40px;right:24px}
-.slides .pick small{font:450 15px/20px Inter;letter-spacing:-.018em}
-.slideIndex{text-align:center;font-size:13px;line-height:18px;margin-top:16px}
-.swipe .alternatives{margin-top:16px}
-
-/* Floating contact sheet. */
-.floating .reelSheet{inset:auto 16px 32px;border-radius:28px;padding:24px}
-.floating .dismiss{top:16px}
-.floating .reelSheet:before{display:none}
-.floating .matchesList{grid-template-columns:repeat(3,1fr);gap:8px}
-.floating .pick{flex-direction:column;align-items:start;gap:8px;font-size:15px;line-height:20px}
-.floating .pick img{width:100%;height:108px;border-radius:16px}
-.floating .pick small{font-size:13px;line-height:18px}
-.floating .pick svg{display:none}
-.floating .alternatives{margin-top:16px}
 
 .placeField{display:flex;align-items:center;gap:8px;background:#142b480c;border-radius:16px;padding:0 4px 0 16px;height:52px}
 .placeField input{min-width:0;flex:1;background:none;border:none;outline:none;height:44px;font-weight:500}

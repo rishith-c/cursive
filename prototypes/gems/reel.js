@@ -7,29 +7,14 @@ const reelSpots=[
 ]
 const sampleSaves=[0,2,1]
 const fromReel=new Set([0,1])
-const reelBoards={
- reel:[['place','Approved white'],['matches','Compact list'],['swipe','Photo carousel'],['floating','Floating card'],
-       ['finding','Finding the place'],['manual','No match'],['reelSaved','Saved'],['reelEmpty','Empty Saved']],
- qr:[['ticket','Approved ticket'],['ticket','Scan to join']]
-}
-function reviewSheets(set){
- main.className='review '+set
- reelBoards[set].forEach(([id,label],n)=>{
+function reviewReel(){
+ main.className='review'
+ for(const [id,label] of [['finding','Finding the place'],['matches','Confirm a place'],['manual','No match'],['reelSaved','Saved'],['reelEmpty','Empty Saved']]){
    const frame=document.createElement('figure')
-   const caption=document.createElement('figcaption')
-   caption.textContent=n+'\u2002'+label
-   mount(id,null)
-   const phone=main.lastElementChild
-   // Only the historical A10 baseline retains the superseded caption.
-   if(set==='qr'&&n===0){
-     const code=el(phone,'.stub>img')
-     code.src='invite.svg'
-     code.alt='Previous ticket illustration'
-     el(phone,'.stub small').textContent='Join with TAM-72'
-   }
-   frame.append(caption,phone)
+   frame.innerHTML='<figcaption>'+label+'</figcaption>'
+   frame.append(mount(id))
    main.append(frame)
- })
+ }
 }
 const reelSheet=content=>'<div class="reelStand" aria-hidden="true">'+icon('play',56)+'</div><div class="reelSheet" role="dialog" aria-label="Save from a Reel">'+content+'</div>'
 const closeReel=()=>btn('dismissReel',icon('x',20),'dismiss','Close')
@@ -42,8 +27,6 @@ function reelPick(i){
 const reelHeading=()=>closeReel()+'<h2>Which place is it?</h2><p>Tap a place to save it in Cursive.</p>'
 const choicesReel=()=>'<div class="matchesList">'+[0,1,2].map(reelPick).join('')+'</div>'
 views.matches=()=>reelSheet(reelHeading()+choicesReel()+alternatives())
-views.swipe=()=>reelSheet(reelHeading()+'<div class="slides">'+choicesReel()+'</div><div class="slideIndex" aria-live="polite">1 of 3</div>'+alternatives())
-views.floating=()=>reelSheet(reelHeading()+choicesReel()+alternatives())
 views.finding=()=>reelSheet(closeReel()+'<h2>Finding the place…</h2><p role="status">Checking the Reel for a place name.</p><div class="looking"></div>')
 // A keyboard stand-in only on the static comparison. Phones use their own keyboard.
 function sampleKeyboard(){
@@ -55,10 +38,6 @@ views.manual=()=>reelSheet(closeReel()+'<h2>What’s the place?</h2><p>We couldn
 function mountReel(p,id){
  p.classList.add('extension')
  if(id==='finding'&&!board)setTimeout(()=>{if(p.isConnected)show('matches')},1600)
- if(id==='swipe'){
-   const list=el(p,'.matchesList')
-   list.onscroll=()=>el(p,'.slideIndex').textContent=1+Math.round(list.scrollLeft/(list.firstElementChild.offsetWidth+12))+' of 3'
- }
  if(id!=='manual')return
  const field=el(p,'input')
  field.oninput=()=>{

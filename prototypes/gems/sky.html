@@ -1,11 +1,14 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cursive · East Peak sky studies</title>
-<link rel="stylesheet" href="sky.css">
-<script defer src="dem.js"></script><script defer src="north.js"></script>
-<script defer src="terrain.js"></script><script defer src="sky.js"></script>
-</head><body><main>
-<div class="standard"><img src="../../docs/look-standard.png" alt="Approved place page in Manrope and Inter"></div>
-</main></body></html>
+<title>Cursive · Sun path</title>
+<script>
+const current=new URL('path.html',location.href)
+current.search=location.search
+current.hash='sky'
+location.replace(current)
+</script>
+</head>
+<body><a href="path.html#sky">Open Cursive</a></body>
+</html>

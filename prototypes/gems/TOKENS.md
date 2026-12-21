@@ -1,53 +1,55 @@
-# Cursive · Swift design tokens
+# Cursive · iPhone design tokens
 
-**Current direction** · Rishith chose [A3 direction 3](../../docs/sky-directions.png). Use [the A4 path](path.html) for the six review screens. One navy action, one quiet text action, one plain text chip style and the native iOS switch. The Discover ask field takes the primary position.
-
-Use [the approved place page](../../docs/look-standard.png), pairing 03, and [feel.md](../../docs/feel.md). The reference canvas is 393 × 852 pt. Values below are points at the default content size. Apply Dynamic Type to text and let rows expand.
+Use the [live path](path.html), [Sky states](path.html?sheet&set=daylight) and [compact Reel list](path.html#matches). The [decisions in gems.md](../../docs/gems.md) select A13 photo + moment, A11 sun path and A9 compact list. Historic comparison sheets are for context. Measurements are points on a 393 × 852 canvas at the default content size. Allow Dynamic Type and scroll instead of clipping.
 
 ## Type
 
 | Style | Family | Weight | Size / line |
 |---|---|---|---|
 | Photo title | Manrope | 700 | 34 / 40 |
-| Section title | Manrope | 650 | 24 / 30 |
+| Selected time | Manrope | 700, tabular | 56 / 64 |
+| Section title | Manrope | 700 | 24 / 30 |
 | Reading and actions | Inter | 400, 550 for actions | 17 / 24 |
 | Supporting text | Inter | 400 | 15 / 20 |
 | Captions | Inter | 400 | 13 / 18 |
 
-Use sentence case. Use tabular digits for the changing time. Apply tracking of −0.04 em to titles and −0.012 em to reading text. Use native TTF versions of the same fonts for Swift, with their OFL notices. Web specimens use WOFF2.
+Use sentence case. Use tabular digits for the changing time. Apply tracking of −0.04 em to titles and −0.025 em to reading text. Use native TTF versions of the same fonts for Swift, with their OFL notices. Web specimens use WOFF2.
 
-## Layout
+## Layout and controls
 
-- The only gaps are 4, 8, 12, 16, 24, 32, 48, 64. Use 24 horizontal margins. Use 32 between sections, 12 below headings, 16 between rows. Rows have a minimum height of 56. Minimum hit area is 44 × 44.
-- Photos and cards have radius 28. Small tiles use 20. Pills have a continuous half-height radius. Frosted circle controls are 44, inset 24 and 8 below the status area. Icons are 22 with rounded caps and 1.85 stroke, aligned to the first text line.
-- Action bar has a quiet leading action and one trailing filled pill. Label stays on one line at 17 or larger. Pill height is 56, horizontal padding 28, minimum width 148. Leave 16 above and 12 above the home indicator. Inset scrolling content by the bar height plus 24. Use a soft fade and preserve bottom safe area. At accessibility sizes move the secondary action into content and give the primary action the full usable width.
-- Discover, Map, Plans and You share a flat tab bar 24 from the edges. Show selection in bold navy on paper. Use plain 44 pt portraits.
+- Use 24 pt margins and gaps of 4, 8, 12, 16, 24, 32, 48 or 64. Use 32 between sections, 12 below headings, 16 between rows. Minimum row height is 56. Minimum touch target is 44 × 44.
+- Use radius 28 on photos, 20 on small tiles. Round photo controls measure 44 with a 22 pt glyph, 1.85 pt stroke, 24 side inset and 8 below the status area. Frost uses 68% white and 20 pt blur. Respect Reduce Transparency.
+- Keep one filled action per screen. On paper its fill is ink with white text. On a photo reverse those colours. Use a 345 × 56 continuous rectangle, 16 pt corners, 28 horizontal padding and a single-line 17 pt label. The quiet text action occupies the 44 pt row above. On the reference phone the stack runs from y 728 to 828. Leave at least 24 pt clear above the entire stack, including credits and weather. On other devices measure the actual safe area and controls.
+- Float Discover, Plans and You as words in a single frosted white capsule. Height 60, side inset 32, bottom inset 25. Bold the selection. Map sits beside Filters. The scroll view ends 24 above the capsule. Keep the surrounding area clear of backing strips, borders and duplicate indicators.
+- The search field leads Discover. When friends are going, show the stacked portraits, one line of news and Join. Omit the row otherwise. In Who’s coming use 52 pt circles with 15/20 labels 8 below. Add shares the same baseline and has white fill, a 1 pt ink outline and a 24 pt plus.
 
 ## Colour and material
 
 | Token | sRGB |
 |---|---|
-| Paper | #FFFEFA |
-| Ink, CTA and selected text | #142B48 |
-| Secondary | #545D68 |
-| Hairline | #152E48 at 12% |
-| Route | #F25717 with warm white casing |
-| Golden light | #D6973E |
+| Paper | #FCFCFA |
+| Ink and primary action | #0B0C0E |
+| Inverse label | #FFFFFF |
+| Hairline | #0B0C0E at 12% |
+| Route | #FF8F4D |
+| Relief from low to high | #1D3856 · #849DB6 · #D5E2EE |
+| Relief sky and horizon | #CBDFF0 · #F7FBFF |
 
-Keep the page flat warm white. Confine grading and the fade to the hero photo. Hero image is cover-cropped behind the status bar. Begin blur below the subject, rising to 10–14 pt around the title. Fade the photo between 72% and 95% of its height. Add neutral ink behind white labels until contrast reaches 4.5 to 1. Frosted buttons use white at 53%, a 1 pt white 47% edge and 20 pt background blur. Respect Reduce Transparency with opaque fills.
+Choose a licensed image that matches the selected hour and conditions. Sample five equal horizontal regions across the final 48 pt of its visible crop, before the legibility tint. Interpolate the samples left to right. Blend the edge into the matching sky light and then into neutral paper. Keep the title readable at 4.5:1 or higher and preserve photo detail above the transition.
 
-## Relief and touch
+The sunrise example uses amber #F69B50, coral #DF653C and rose #994A43. The matching hero crops and sampled colours are in [path12.css](path12.css). Blur progressively at 3, 8, 18 and 42 pt. Blend paper over the colour at 12% by 48 pt, 35% by 100, 78% by 164, 96% by 216 and 100% by 260. The plan uses 27% at 48 for its title. Recompute the samples for a different crop. Keep the page below white.
 
-| Skin | Low | Mid | High | Sky | Horizon |
-|---|---|---|---|---|---|
-| Sage | #506E57 | #DBCE9E | #FFF9EE | #ABC9CE | #F8EFDA |
-| Clay | #824831 | #E29469 | #FFE4C8 | #E6AF91 | #FFF2DE |
-| Snow | #607888 | #C6D6DB | #FFFEFD | #9FBACF | #FDFBF6 |
-| Night | #142630 | #486073 | #ABBDC0 | #142438 | #5A7281 |
-| Blueprint | #184577 | #337BB6 | #9DDADF | #20639A | #88B6CE |
+## Sun path
 
+- A single continuous 345 × 112 panel has a 20 pt radius. Calculate the sky colour by solar elevation and cloud cover. Draw the sun’s curve in white at 1.5 pt. A white 16 pt marker grows to 24 while dragging, with a thin guide below. It rides the curve at the chosen minute. The example in [daylight.js](daylight.js) uses sample cloud layers and January light, with 7:26 AM sunrise and 5:05 PM sunset.
+- Begin an hour before civil dawn and end an hour after civil dusk. Hour labels are 13/18 below the panel. The forecast interval has a 2 pt underline and a 15/20 caption. Use “Day’s best window” outside the indicated interval so the forecast stays distinct from the selected time. Omit the line when there is no window. Distinguish overcast skies from too little low cloud. Use an explicit dark-hours message when the view is unavailable.
+- The wash, photo, time, verdict, marker and accessible value update together. Let the actual sky show through when the clear morning photo takes over. Its top 88 pt average #E2E0F5 in the reference crop. Give the slider an adjustable action. Use plain day names and ratings, bold the selection and use the native iOS alert switch. Keep access restrictions separate from the sky forecast.
+
+## Reel, ticket and touch
+
+- The compact share sheet has a 28 pt top radius, 24 pt side padding, 24/30 title and up to three 76 pt rows with an 84 × 76 photo, name, distance and save mark. A row tap confirms the place. Offer None of these and Save the link only. Keep the sheet in the host app.
+- On the plan ticket use the QR of the invite link with “Scan to join”. The prototype QR is a local demo. Keep the quiet zone clear. The chat leads to packing and voting.
 - Build the mesh from the credited elevation samples. One directional light, height ramp, fine 12 m contours and soft terrain shadows. Cloud level and route must come from real data for a real outing. Orbit with one finger, zoom with two. Use a more vertical camera for filtering and a close summit view on the trip.
-- On [Sky](path.html#sky) set the time in Manrope 700 at 56/64 with tabular digits. Scrubbing changes time, verdict and photo grade together. Show a continuous sky strip, one thin line with the forecast window and a plain rating below each day. Mark selection with weight. Give the strip an adjustable accessibility action and speak the day and time. Keep park access constraints separate from weather.
 - Use interruptible springs with 0.35–0.50 s response and 0.8–0.9 damping fraction. Press to 97%. Hold 0.6 s for join, create, start or finish. Early lift cancels. Preserve a single accessible confirm action.
 - Expand the tapped photo in 0.50 s, transfer the title, lift the query in 0.44 s and stagger results by 0.064 s. Fold the ticket in 0.50 s. Tear each stub in 0.52 s. Fill votes in 0.42 s. Draw the flight over 1.6 s, reveal stitching over 1.24 s, turn the postcard in 0.54 s. Reduce Motion uses a 0.14 s dissolve.
 - Native feedback uses a detent per hour, rising hold, single commit, summit impact and stitching. No scroll haptics. Use only licensed or supplied recordings. The browser demo is silent.

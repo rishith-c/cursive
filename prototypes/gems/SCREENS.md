@@ -1,17 +1,19 @@
 # Cursive screen register
 
-**A4 review** · [Open the comparison](../../.concepts/gems/A4-path.png). The left phone is A3 direction 3. Six new views follow in [path.html](path.html). The other groups await A4 review.
+[Current path](path.html?sheet) · [Sky states](path.html?sheet&set=daylight) · [Compact Reel flow](path.html?sheet&set=reel) · [Design tokens](TOKENS.md)
 
-| Screen | Navy action | Quiet action | Text choices | Switch |
+| Screen | Filled action | Quiet action | Text choices | Switch |
 |---|---|---|---|---|
-| [6 Discover](path.html#discover) | Ask field takes priority | Filters | 3 examples | — |
+| [6 Discover](path.html#discover) | — | Join, Map, Filters | 3 examples | — |
 | [7 Ask results](path.html#results) | Open top pick | Filters | — | — |
 | [8 Place](path.html#place) | Plan it | Directions | — | — |
 | [13 Sky](path.html#sky) | Use this time | Back | 3 days | 1 |
 | [14 Ticket](path.html#ticket) | Invite friends | Add to Calendar | — | — |
 | [15 Invite](path.html#invite) | Send in Messages | Copy link | — | — |
 
-Counts cover the four controls in the brief. The sky strip is an adjustable timeline. Navigation icons, tappable content and the search field are separate.
+Discover also has the search field and three text tabs. Join only appears with a friend’s plan. Sky has an adjustable sun path. Its primary is disabled outside the example’s available hours. Place has three round controls. The ticket has two, an interactive relief and a Scan to join QR.
+
+The [compact list](path.html#matches) shows three tappable rows plus None of these and Save the link only. [Manual search](path.html#manual) filters the local examples. [Saved](path.html#reelSaved) includes the source and suggested time. [Empty Saved](path.html#reelEmpty) teaches the share gesture.
 
 ## Archived A2 screens
 

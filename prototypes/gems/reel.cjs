@@ -1,15 +1,7 @@
-// A9 + A10. Review renders only. All images, QR and sample data are local.
+// Compact Reel picker and Saved states. No external requests.
 const {chromium}=require('playwright')
-const {pathToFileURL}=require('node:url')
-const {join}=require('node:path')
-const {PNG}=require('pngjs')
 const assert=require('node:assert/strict')
-const fs=require('node:fs')
-const url=pathToFileURL(join(__dirname,'a7.html')).href
-const preview='/private/tmp/'
-async function ready(p){
- await p.evaluate(()=>Promise.all([document.fonts.ready,...Array.from(document.images,i=>i.decode())]))
-}
+const {url,ready}=require('./path.cjs')
 async function audit(p){
  const report=await p.locator('article').evaluateAll(ps=>ps.map(phone=>{
   const get=s=>Array.from(phone.querySelectorAll(s))
@@ -35,29 +27,13 @@ async function review(){
   const p=await browser.newPage({viewport:{width:1692,height:1872}})
   p.setDefaultTimeout(5000)
   p.on('pageerror',e=>{throw e})
-  for(const [set,name] of [['reel','A9-reel'],['qr','A10-ticket']]){
-   await p.goto(url+'?sheet&set='+set)
-   await ready(p)
-   const shot=await p.locator('main').screenshot()
-   fs.writeFileSync(preview+name+'.png',shot)
-   const im=PNG.sync.read(shot)
-   console.log(name,im.width,im.height)
-   if(set==='qr'){
-    const [before,after]=await Promise.all([0,1].map(i=>p.locator('article').nth(i).screenshot().then(bytes=>PNG.sync.read(bytes))))
-    const stub=await p.locator('article').last().evaluate(a=>{
-      const f=a.getBoundingClientRect(),s=a.querySelector('.stub').getBoundingClientRect()
-      return [s.top-f.y,s.bottom-f.y]
-    })
-    let drift=0
-    for(let y=0;y<852;y++)if(y<stub[0]||y>=stub[1]){
-      for(let k=y*393*4;k<(y+1)*393*4;k++)drift+=Math.abs(before.data[k]-after.data[k])
-    }
-    console.log('Outside stub mean drift',drift/before.data.length)
-    assert(drift/before.data.length<.02)
-    await p.locator('.stub>img').last().screenshot({path:preview+'a10-code.png'})
-   }
-   await audit(p)
-  }
+  await p.goto(url+'?sheet&set=reel')
+  await ready(p)
+  await audit(p)
+  assert.equal(await p.locator('article').count(),5)
+  assert.equal(await p.locator('.matchesList button').count(),3)
+  await p.locator('main').screenshot({path:'/private/tmp/cursive-reel-check.png'})
+  await p.setViewportSize({width:393,height:852})
   await p.goto(url+'#matches')
   await p.getByText('None of these').click()
   await p.getByLabel('Place name').fill('Muir')
@@ -67,21 +43,20 @@ async function review(){
   await p.getByText('Muir Beach saved').waitFor()
   await p.getByText('Done').click()
   assert(await p.locator('.reelSheet').isHidden())
-  await p.goto(url+'#floating')
+  await p.reload()
   await p.getByText('Save the link only').click()
   await p.getByText('Link saved').waitFor()
-  await p.goto(url+'#swipe')
-  await p.locator('.matchesList').evaluate(a=>a.scrollTo({left:400,behavior:'instant'}))
-  await p.getByText('2 of 3').waitFor()
   await p.goto(url+'#finding')
   await p.getByText('Which place is it?').waitFor()
+  await p.locator('.matchesList .pick').first().click()
+  await p.getByText('East Peak saved').waitFor()
   await p.goto(url+'#reelSaved')
   await p.locator('.savedSpot .quiet').first().click()
   await p.locator('.skyband').waitFor()
   await p.goto(url+'#chat')
   await p.getByText('Packing').click()
   await p.getByText('Who brings what?').waitFor()
-  console.log('Passed confirmation, typeahead, link-only, carousel, Saved, Sky and packing.')
+  console.log('Passed confirmation, typeahead, link-only, compact list, Saved, Sky and packing.')
  }finally{await browser.close()}
 }
 review().catch(e=>{console.error(e);process.exitCode=1})
