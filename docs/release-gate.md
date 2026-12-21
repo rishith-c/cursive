@@ -52,4 +52,4 @@ date and a path to the evidence. "Ready" is never said from memory.
 ## 4. Log
 | Date | Round | Build | Sev 1 | Sev 2 | Sev 3 | Notes |
 |---|---|---|---|---|---|---|
-| 2026-12-20 | 1 | `4ada9b5` | running | | | first full audit, one reviewer |
+| 2026-12-20 | 1 | `4ada9b5` | 13 | 20 | 7 | First full audit, one reviewer on the lead's model, iPhone 17 Pro only. `docs/review/2026-12-20/findings.md`; the 81 full-size shots stay on the Mac (15 MB), sheets and crops are in git. Lead checked twelve crops by eye: all real. Not covered: a real phone, purchases, the two other phone sizes, motion. Round 2 uses smaller models, several side by side. |
