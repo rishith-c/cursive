@@ -4,15 +4,24 @@ import XCTest
 /// band under ink labels, 1.15:1. With no photo (`-noheader`) the town, the field's prompt and the first example read
 /// at 4.5:1 or more: the type (the darkest 1 % of the element's frame: the prompt is a small share of the wide field) against its ground (the median).
 @MainActor final class DiscoverHeaderTests: XCTestCase {
-    func testHeaderReadsWithoutAPhoto() throws {
+    func testHeaderReadsWithoutAPhoto() throws { try check("-noheader") }
+    /// The warm clouds of sunrise and sunset, whatever the hour.
+    func testHeaderReadsOnItsPhoto() throws { try check("-header") }
+
+    private func check(_ header: String) throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-noheader"]
+        app.launchArguments = [header]
         app.launch()
         let town = app.descendants(matching: .any)["town"].firstMatch
         XCTAssertTrue(town.waitForExistence(timeout: 120), "no town line on Discover")
-        sleep(2)
+        sleep(header == "-header" ? 8 : 2)
         let shot = XCUIScreen.main.screenshot()
-        let a = XCTAttachment(screenshot: shot); a.name = "Discover with no header photo"; a.lifetime = .keepAlways; add(a)
+        let a = XCTAttachment(screenshot: shot); a.name = "Discover \(header)"; a.lifetime = .keepAlways; add(a)
+        if header == "-header" {
+            app.swipeUp(velocity: .slow); sleep(1)
+            let b = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); b.name = "Discover scrolled"; b.lifetime = .keepAlways; add(b)
+            app.swipeDown(); sleep(1)
+        }
         let cg = shot.image.cgImage!
         let k = CGFloat(cg.width) / app.windows.firstMatch.frame.width
         var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)

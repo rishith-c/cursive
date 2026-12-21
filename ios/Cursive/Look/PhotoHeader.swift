@@ -10,11 +10,16 @@ struct PhotoHeader<Block: View>: View {
     var height: CGFloat
     /// Without a photo the block starts here, just under Back.
     var bare: CGFloat = 0
+    /// Without a photo, the hour's own sky, zenith first (the Sky screen).
+    var sky: [SIMD3<Double>] = []
+    /// A line of type on the sharp part, in the header's own frame: a veil of paper no stronger than it needs is behind it.
+    var line: CGRect?
     @ViewBuilder var block: Block
     @State private var text: CGFloat?
     @State private var width: CGFloat = 393
 
-    private var tall: CGFloat { shot == nil ? bare + (text ?? 0) + HeaderMath.foot : HeaderMath.height(drawn: height, width: width, text: text ?? 0) }
+    private var tall: CGFloat { shot == nil && sky.isEmpty ? bare + (text ?? 0) + HeaderMath.foot
+        : max(HeaderMath.height(drawn: height, width: width, text: text ?? 0), (line?.maxY ?? 0) + Spacing.x24 + (text ?? 0) + HeaderMath.foot) }
 
     var body: some View {
         block
@@ -24,7 +29,7 @@ struct PhotoHeader<Block: View>: View {
             .frame(maxWidth: .infinity, minHeight: tall, alignment: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .background {
-                if shot != nil { HeaderPhoto(shot: shot, textTop: text.map { HeaderMath.frosted(height: tall, text: $0) }) }
+                if shot != nil || !sky.isEmpty { HeaderPhoto(shot: shot, sky: sky, textTop: text.map { HeaderMath.frosted(height: tall, text: $0) }, line: line) }
             }
     }
 }
@@ -33,9 +38,25 @@ struct PhotoHeader<Block: View>: View {
 /// at the top of a scroll view it stretches from its foot, so the frost stays on the title.
 struct HeaderPhoto: View {
     var shot: Shot?
+    var sky: [SIMD3<Double>] = []
     var textTop: CGFloat?
+    var line: CGRect?
+    @State private var frost: Frost?
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityReduceTransparency) private var reduce
     var body: some View {
-        CardPhoto(shot: shot, textTop: textTop)
+        ZStack {
+            Kit.paper
+            if let shot { CardPhoto(shot: shot, textTop: textTop).id(shot.file).transition(.opacity) }
+            else if !sky.isEmpty { drawn.transition(.opacity) }
+        }
+            .animation(still ? nil : .easeOut(duration: 0.25), value: shot?.file)
+            .task(id: shot?.file) { frost = await Frost.load(shot)?.glass }
+            .overlay {
+                GeometryReader { g in
+                    if let line { Kit.paper.opacity(OnPhoto.veil(grounds(line, g.size))).mask(HeaderMath.fall(from: line.maxY, length: Spacing.x64, g.size.height)) }
+                }
+            }
             .overlay {
                 VStack(spacing: 0) {
                     LinearGradient(colors: [Kit.paper.opacity(0.87), Kit.paper.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: HeaderMath.veil)
@@ -48,6 +69,23 @@ struct HeaderPhoto: View {
             }
             .accessibilityHidden(true)
     }
+
+    /// The darkest and the lightest of what is behind a line.
+    private func grounds(_ line: CGRect, _ size: CGSize) -> [Double] {
+        if shot != nil { return frost?.extremes(line, in: size) ?? [] }
+        let end = max(1, (textTop ?? size.height) - 110)
+        return sky.isEmpty ? [] : [line.minY, line.maxY].map { Frost.luminance(sky[Int(min(1, max(0, $0 / end)) * Double(sky.count - 1))]) }
+    }
+
+    /// The sky as a photo of it would look here: whole at the top, its horizon lifted like the frost under the text.
+    private var drawn: some View {
+        GeometryReader { g in
+            let h = max(1, g.size.height), text = textTop ?? h, end = max(1, text - 110)
+            let foot = reduce ? Frost.paper : CardFrost.lifted(sky[sky.count - 1])
+            LinearGradient(stops: sky.indices.map { .init(color: SkyScreen.colour(sky[$0]), location: end / h * Double($0) / Double(sky.count - 1)) }
+                           + [.init(color: SkyScreen.colour(foot), location: text / h)], startPoint: .top, endPoint: .bottom)
+        }
+    }
 }
 
 /// The header's measures, in points.
@@ -59,6 +97,12 @@ enum HeaderMath {
 
     static func height(drawn: CGFloat, width: CGFloat, text: CGFloat) -> CGFloat {
         max(drawn * width / 393, sharp + CardFrost.style(CGSize(width: width, height: drawn)).ramp + lead + text + foot).rounded(.up)
+    }
+    /// Whole down to `from`, then eased away over `length`.
+    static func fall(from: CGFloat, length: CGFloat, _ height: CGFloat) -> LinearGradient {
+        let n = 24, h = max(1, height)
+        return LinearGradient(stops: (0...n).map { i in let t = Double(i) / Double(n); return .init(color: .black.opacity(1 - CardFrost.smooth(t)), location: (from + length * t) / h) },
+                              startPoint: .top, endPoint: .bottom)
     }
     /// Where the frost is whole.
     static func frosted(height: CGFloat, text: CGFloat) -> CGFloat { height - foot - text - lead }
