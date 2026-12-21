@@ -50,11 +50,12 @@ struct TrackingView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if spot == nil { words = $0 } }   // the line stays under the finger
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .fadesUnderBar()
             }
             .ignoresSafeArea(edges: .top)
         }
         .background(Kit.paper)
-        .safeAreaInset(edge: .bottom, spacing: 0) { controls.padding(.horizontal, Kit.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8).background(Kit.paper) }
+        .floatingBar(fade: Spacing.x32) { controls.padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x8) }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .kitSheet(isPresented: $details) { if let live { OutingDetails(run: live.run, elapsed: live.elapsed, moving: live.seconds, pace: live.pace) } }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: Tracker.units) }
