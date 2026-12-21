@@ -5,9 +5,10 @@ kinds, counts); no article text and no pictures are stored, in the output or in 
 
 Python standard library only. Batched, with pauses (one Wikimedia call every 13 s); can be stopped and started
 again (finished steps are read from CACHE). Stops on a 403 or on a second 429 and says so.
-Usage: python3 find_places_wiki.py OUT CACHE [city ...]     find places; cities are keys of CITIES, default all
-       python3 find_places_wiki.py OUT CACHE --top [city ...]  print the top 8 "hidden first" for each city
-Reads OUT/raw/US-*.jsonl (from pull_places.py). Writes OUT/wiki_places.jsonl and OUT/wiki_held.jsonl.
+Usage: python3 find_places_wiki.py OUT CACHE [city ...] [--radius=100]   find places; cities are keys of CITIES, default all
+       python3 find_places_wiki.py OUT CACHE --top [city ...]            print the top 8 "hidden first" for each city
+Reads OUT/raw/US-*.jsonl (from pull_places.py). Writes OUT/wiki_places.jsonl (admitted) and OUT/wiki_held.jsonl (held,
+each with its reason); everything else it keeps is in CACHE. Nothing here touches the database.
 Data: Wikipedia, Wikivoyage (CC BY-SA), Wikidata (CC0), (c) OpenStreetMap contributors (ODbL).
 """
 import glob, gzip, http.client, json, math, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
@@ -49,7 +50,7 @@ def request(url, params, post=False, accept=None, timeout=180, tries=5):
     if accept: head["Accept"] = accept
     why = ""
     for attempt in range(tries):
-        if sum(1 for r in STATE["refusals"] if r["code"] == 403 or not r.get("before_limit")) >= 2:
+        if any(r["code"] == 403 for r in STATE["refusals"]) or sum(1 for r in STATE["refusals"] if not r.get("before_limit")) >= 2:
             raise Refused("stopped earlier on a refusal (see requests.json); not asking again")
         wait = PAUSE[slot] - (time.time() - STATE["last"].get(slot, 0))
         if wait > 0: time.sleep(wait)
@@ -225,7 +226,8 @@ def voyage(city, titles, cache, log):
     roots = sorted({r["t"] for r in rows}); pages, out, subs = [], [], set()
     for title, text in (wikitexts(titles="|".join(roots)) if roots else []):
         pages.append(title); out += listings(text, title)                     # read in memory; the text is not kept
-        subs |= {m.strip().replace("_", " ") for m in re.findall(r"\[\[\s*(%s/[^\]|#]+)" % re.escape(title), text)}   # its district pages
+        subs |= {m.strip().replace("_", " ") for m in re.findall(r"\[\[\s*(%s/[^\]|#]+)" % re.escape(title), text)   # its district pages:
+                 + re.findall(r"region\d+name\s*=\s*\[\[([^\]|#]+)", text)}                                          # sub-pages and the district list
     subs = sorted(subs - set(pages))
     for i in range(0, len(subs), 25):
         for title, text in wikitexts(titles="|".join(subs[i:i + 25]), redirects=1):
