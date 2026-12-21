@@ -76,6 +76,17 @@ The photo fades into a soft white page. Reference: `.concepts/gems/A.png` and `p
 - Font: **pair 03, Manrope (titles) + Inter (text)**, both OFL (Rishith picked, 2026-12-20). No serif, no display experiments.
 New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in this same language.
 
+### Sky screen and controls (Rishith picked "3", 2026-12-20 night; wins over the green pill above)
+`docs/sky-directions.png`, the right-hand phone. He rejected the clock-face Sky Dial ("screams vibecoded").
+- **Sky screen:** the place photo full-bleed, graded by the hour; the time large in title type on the photo with
+  the verdict under it; days as plain text (Fri · Sat · Sun); one strip of hourly sky colours you scrub; a real
+  switch for the alert. No dial, gauge or ring anywhere in the app.
+- **Colour:** deep navy replaces the dark green for the one filled button and selected text. Flat warm-white
+  ground, no cream gradient.
+- **Controls, counted:** one filled button, one quiet text button, one chip style, the real iOS switch.
+- How it was chosen: three directions of one screen beside the approved look, and he picked by number. Do this for
+  any new kind of screen before building it.
+
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
 Goal: $5K a month (Rishith, corrected). At $29.99 a year that is about 2,000 paying members (about 95,000 installs at the 2.1% benchmark; see `pricing.md`), so the app must spread through friends and look worth paying for at first sight.
