@@ -91,11 +91,13 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
   quiet "Join"; nothing when no friend has a plan. Navigation is a floating frosted bar with three words
   (Discover, Plans, You), no icons; Map is a quiet text button beside Filters. The bar must sit clear of the home
   indicator. Ticket relief is navy and blue-grey with the route in sunrise orange (#FF8F4D), no green.
-- **Fade (Rishith, 2026-12-20 night, on the A4 sheet): "fades aren't too good, use like frosted glass fade".** The
-  photo no longer fades to white through a plain gradient. The photo runs on under the top of the content and a
-  progressive blur with a rising warm-white tint takes over: frosted photo, colour still glowing through, no hard
-  line and no milky band. This replaces "fades softly into a warm white page" above. Strength (short or tall)
-  is being shown to him on `A5-fix.png`.
+- **Fade: full glass (`docs/frost-directions.png`, phone 3; phone 4 shows it on the sky screen).** Rishith on the
+  A4 sheet: "fades aren't too good, use like frosted glass fade". On the choice between glass edge and full glass
+  he said he trusts the lead: "whatever looks the smoothest, cleanest, most seamless, no break". So: the photo
+  fills the whole screen behind everything. It is sharp above the title; from the title down the page is the same
+  photo under a progressive blur and a light warm tint, so each place colours its own page. No opaque white
+  except the action bar, and **no break anywhere**: no line, band, step or second surface between photo and
+  content. This replaces "fades softly into a warm white page" above.
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
