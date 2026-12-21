@@ -92,7 +92,7 @@ struct TabBar: View {
             ForEach(Tab.bar, id: \.self) { t in
                 let on = t == tab || (t == .discover && tab == .map)
                 Button { tab = t } label: {
-                    Text(t.rawValue).font(Kit.inter(15, on ? 700 : 400)).foregroundStyle(on ? Kit.accent : Kit.muted)
+                    Text(t.rawValue).font(Kit.inter(15, on ? 700 : 400)).foregroundStyle(Kit.accent)
                         .lineLimit(1).frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(Pressed())
@@ -100,10 +100,10 @@ struct TabBar: View {
             }
         }
         .padding(.horizontal, Spacing.x8)
-        // White frosted, floating over the paper.
+        // White frosted, floating over the paper on a soft shadow, no outline (buttons.css nav).
         .background(Kit.paper.opacity(0.7), in: .capsule)
         .background(.regularMaterial, in: .capsule)
-        .overlay(Capsule().strokeBorder(Kit.line, lineWidth: 0.5))
+        .shadow(color: Kit.ink.opacity(0.08), radius: 8, y: 2)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x12)
         .sensoryFeedback(.selection, trigger: tab)
@@ -342,7 +342,8 @@ struct Discover: View {
                 }
                 if let top = shown.first {
                     // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
-                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, kicker: [top.kind.noun.capitalized, top.distance].joined(separator: " · "),
+                    // The written line already says the kind and distance: no kicker repeating it.
+                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, kicker: finder.lines[top.id] == nil ? [top.kind.noun.capitalized, top.distance].joined(separator: " · ") : nil,
                          subtitle: finder.lines[top.id] ?? (top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil) ?? top.area ?? top.distance)
                 } else {
                     Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
