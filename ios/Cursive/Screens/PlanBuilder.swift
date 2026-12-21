@@ -1,7 +1,7 @@
 import CoreLocation
 import SwiftUI
 
-/// Screen 13: the time comes from the sky screen (09); here who is coming, where to meet and the cars. Main action: Make the plan.
+/// Screen 13: the time comes from the sky screen (09); here who is coming and where to meet. Main action: Make the plan.
 struct PlanBuilder: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -13,7 +13,6 @@ struct PlanBuilder: View {
     var chance: SkyCall.Chance?
     @State private var crew: [Person] = []
     @State private var meet: String?
-    @State private var cars = 1
     @State private var picking = false
     @State private var paywall = false
     @State private var making = false
@@ -45,13 +44,6 @@ struct PlanBuilder: View {
                 }
                 Toggle("Meet here first", isOn: Binding(get: { meet != nil }, set: { meet = $0 ? "here" : nil }))
                     .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
-                section("Cars") {
-                    HStack(spacing: Spacing.x8) {
-                        ForEach(1...4, id: \.self) { n in KitChip(text: "\(n)", on: n == cars) { cars = n } }
-                    }
-                    Text("\(cars * 4) seats").kitType(.secondary).foregroundStyle(Kit.muted)
-                    if crew.count + 1 > cars * 4 { Text("Not enough seats for everyone yet.").kitType(.secondary).foregroundStyle(Kit.muted) }
-                }
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
             }
             .padding(.top, Spacing.x12)
@@ -97,7 +89,7 @@ struct PlanBuilder: View {
         making = true; defer { making = false }
         guard let here = await Here.now() else { problem = "Location is off. Turn it on in Settings to plan the drive."; return }
         guard var p = await Planner.build(gem, wish: wish, sky: sky, from: here, at: moment) else { problem = "That time has passed. Change it to a later one."; return }
-        p.crew = crew; p.meet = meet; p.cars = cars; p.people = crew.count + 1; p.chance = chance
+        p.crew = crew; p.meet = meet; p.people = crew.count + 1; p.chance = chance
         Planned.add(); plan = p
     }
 }

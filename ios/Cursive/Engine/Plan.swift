@@ -33,7 +33,6 @@ struct Plan: Codable, Sendable, Identifiable, Hashable {
     var crew: [Person] = []
     /// Where the group meets: nil is "from where each of us is".
     var meet: String?
-    var cars = 1
     /// The sky chance at the chosen hour, from the Sky Dial.
     var chance: SkyCall.Chance?
     var notes: [String] = []

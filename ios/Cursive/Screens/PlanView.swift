@@ -43,8 +43,7 @@ struct PlanView: View {
                     }
                 }
                 .padding(.top, 12)
-                Text("\(plan.crew.count + 1) of \(plan.cars * 4) seats in \(plan.cars) car\(plan.cars == 1 ? "" : "s")" + (plan.meet != nil ? ", meeting here first" : ""))
-                    .kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8)
+                if plan.meet != nil { Text("Meeting here first").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 ForEach(plan.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 // The host's page: everyone in one message, and the plan in the calendar.
                 VStack(alignment: .leading, spacing: 0) {
