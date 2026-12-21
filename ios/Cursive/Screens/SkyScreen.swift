@@ -63,7 +63,8 @@ struct SkyScreen: View {
                     .padding(.top, Spacing.x16)
                 // The photo or the sky shows here, as on the sheet: the time starts at 36% of the screen, or higher where
                 // that would push the window line under the bar (the free space goes to the top, not above Back).
-                Color.clear.frame(height: max(Spacing.x64, min(screen.height * 0.36 - place.maxY, visibleBottom - place.maxY - lower)))
+                // Never less than the fade and 24 pt, so the top fades into paper below the place line's last line.
+                Color.clear.frame(height: max(Self.fade + Spacing.x24, min(screen.height * 0.36 - place.maxY, visibleBottom - place.maxY - lower)))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(time.formatted(date: .omitted, time: .shortened).replacingOccurrences(of: "\u{202F}", with: " ")).font(Kit.display).tracking(56 * -0.055).monospacedDigit()
                         .foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.6)
@@ -122,7 +123,7 @@ struct SkyScreen: View {
     static let placeTarget = 7.5, placeFloor = 5.0
     /// The most a photo is lightened (under ink) or dimmed (under white) for the place line.
     static let photoCap = 0.10
-    /// Mean luminance step between neighbouring pixels above which the rows behind the place line are not plain sky.
+    /// Mean luminance step between neighbouring pixels above which rows are not plain sky.
     static let busy = 0.02
 
     private var top: Top {
@@ -143,9 +144,11 @@ struct SkyScreen: View {
         }
         // On a photo (its top edge at the top of the screen), on plain sky: ink or white at 7:1, lightened or dimmed by
         // at most 0.10 to get there, and never under 4.5:1.
-        let band = place.minY...place.maxY, size = CGSize(width: screen.width, height: topHeight)
+        let size = CGSize(width: screen.width, height: topHeight)
+        // Plain sky over the top fifth; the type judged against the darkest and the lightest of the photo behind the
+        // whole place line (both lines at the largest text, and any land under the second).
         if let shot, let f = frosts[shot.file], f.busy(0...topHeight * 0.22, in: size, anchorTop: true) <= Self.busy,
-           let fit = OnPhoto.fit(f.ground(band, in: size, anchorTop: true), cap: Self.photoCap, target: Self.placeTarget, floor: Self.placeFloor) {
+           let fit = OnPhoto.fit(f.extremes(place, in: size, anchorTop: true), cap: Self.photoCap, target: Self.placeTarget, floor: Self.placeFloor) {
             return Top(shot: shot, zenith: s.zenith, horizon: s.horizon, white: fit.white, dim: fit.white ? fit.amount : 0, lift: fit.white ? 0 : fit.amount)
         }
         // On the computed sky (alone, or above a photo that starts below the place line): ink where the sky is light

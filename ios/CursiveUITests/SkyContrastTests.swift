@@ -1,13 +1,17 @@
 import XCTest
 
-/// The Sky screen's place line and time read at 7:1 at sunrise, noon, sunset, overcast and night, on whatever the top
-/// shows (the place photo, a sky photo or the computed sky): in each element's frame the type (the brightest or darkest
-/// few per cent) against the ground (the median).
+/// The Sky screen's place line and time read at 7:1 at sunrise, noon, sunset, overcast and night at the default text,
+/// and never under the 4.5:1 floor at the largest text (where a photo may stop at its 0.10 overlay cap short of 7:1), on whatever the top shows (the place photo, a sky photo or the computed sky): in each element's whole
+/// frame (every wrapped line) the type (the brightest or darkest 3 %) against the worst of the ground (the 30th
+/// percentile from the type's side, so a second line over land counts).
 @MainActor final class SkyContrastTests: XCTestCase {
     func testPlaceAndTimeReadAtEveryHour() throws {
-        for (name, fixture, minute) in [("sunrise", "good", 446), ("noon", "good", 720), ("sunset", "good", 1025), ("overcast", "overcast", 600), ("night", "good", 1080)] {
+        let hours = [("sunrise", "good", 446), ("noon", "good", 720), ("sunset", "good", 1025), ("overcast", "overcast", 600), ("night", "good", 1080)]
+        for (size, extra) in [("", [String]()), (" largest", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
+        for (hour, fixture, minute) in hours {
+            let name = hour + size
             let app = XCUIApplication()
-            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-skyfixture", fixture, "-minute", "\(minute)"]
+            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-skyfixture", fixture, "-minute", "\(minute)"] + extra
             app.launch()
             let place = app.descendants(matching: .any)["skyPlace"].firstMatch
             XCTAssertTrue(place.waitForExistence(timeout: 120), "no Sky screen")
@@ -33,11 +37,14 @@ import XCTest
                 }
                 l.sort()
                 let ground = l[l.count / 2], light = l[l.count * 97 / 100], dark = l[l.count * 3 / 100]
-                let ratio = max((light + 0.05) / (ground + 0.05), (ground + 0.05) / (dark + 0.05))
+                // Light type is the pixels above the median; its worst ground is the 30th percentile from the top.
+                let lightType = (light + 0.05) / (ground + 0.05) > (ground + 0.05) / (dark + 0.05)
+                let ratio = lightType ? (light + 0.05) / (l[l.count * 70 / 100] + 0.05) : (l[l.count * 30 / 100] + 0.05) / (dark + 0.05)
                 print("sky \(name) \(label): \(String(format: "%.1f", ratio)):1")
-                XCTAssertGreaterThanOrEqual(ratio, 7, "\(name): the \(label) reads at \(ratio)")
+                XCTAssertGreaterThanOrEqual(ratio, size.isEmpty ? 7 : 4.5, "\(name): the \(label) reads at \(ratio)")
             }
             app.terminate()
+        }
         }
     }
 }

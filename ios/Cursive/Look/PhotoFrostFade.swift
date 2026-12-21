@@ -125,6 +125,9 @@ struct Frost: @unchecked Sendable {
     let panel: SIMD3<Double>
     /// How busy each row of the soft copy is: the mean luminance step between neighbouring pixels (sky is near 0).
     var detail: [Double] = []
+    /// Every pixel's luminance of the downsampled photo before any blur, row by row (`soft`'s size), so land under
+    /// a line of type is not averaged away.
+    var lum: [Double] = []
     /// How much the panel covers the blurred photo behind the text.
     static let panelTop = 0.9
 
@@ -150,9 +153,20 @@ struct Frost: @unchecked Sendable {
     static let paper = SIMD3<Double>(1, 254.0 / 255, 250.0 / 255)
 
     /// WCAG relative luminance of an sRGB colour.
-    /// The photo's mean luminance in each row behind a band of the screen, for a photo filling `size` as `scaledToFill`
-    /// does (centred, cropped): what text in that band sits on.
-    func ground(_ band: ClosedRange<CGFloat>, in size: CGSize, anchorTop: Bool = false) -> [Double] { slice(rows, band, size, anchorTop) }
+    /// The darkest and the lightest of the photo behind a rectangle of the screen (5th and 95th percentile of its
+    /// unblurred pixels), where the photo fills `size` (centred across, its top edge at the top with `anchorTop`): the grounds a
+    /// line of type there must read against, every wrapped line and any land under it included.
+    func extremes(_ rect: CGRect, in size: CGSize, anchorTop: Bool = false) -> [Double] {
+        guard let cg = soft.cgImage, lum.count == cg.width * cg.height, size.width > 0, size.height > 0, !rect.isEmpty else { return [] }
+        let k = max(size.width / CGFloat(cg.width), size.height / CGFloat(cg.height))
+        let top = anchorTop ? 0 : (CGFloat(cg.height) * k - size.height) / 2, left = (CGFloat(cg.width) * k - size.width) / 2
+        func clamp(_ v: CGFloat, _ n: Int) -> Int { max(0, min(n - 1, Int(v))) }
+        let x0 = clamp((rect.minX + left) / k, cg.width), x1 = clamp((rect.maxX + left) / k, cg.width)
+        let y0 = clamp((rect.minY + top) / k, cg.height), y1 = clamp((rect.maxY + top) / k, cg.height)
+        let l = (y0...y1).flatMap { y in (x0...x1).map { lum[y * cg.width + $0] } }.sorted()
+        return [l[l.count / 20], l[l.count * 19 / 20]]
+    }
+
     /// The mean detail of the rows behind a band (see `detail`).
     func busy(_ band: ClosedRange<CGFloat>, in size: CGSize, anchorTop: Bool = false) -> Double {
         let d = slice(detail, band, size, anchorTop); return d.isEmpty ? 0 : d.reduce(0, +) / Double(d.count)
@@ -212,7 +226,10 @@ struct Frost: @unchecked Sendable {
         }
         let lower = Array(px[(px.count * 2 / 3 / w * w)...])
         let mean = lower.isEmpty ? SIMD3<Double>(repeating: 0.8) : lower.reduce(.zero, +) / Double(lower.count)
-        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows, panel: panelColour(mean), detail: detail)
+        let sharp = context.createCGImage(small.cropped(to: extent), from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        let lum = sharp.map { pixels($0).map(luminance) } ?? []
+        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows, panel: panelColour(mean), detail: detail,
+                     lum: lum.count == px.count ? lum : px.map(luminance))
     }
 
     /// The lower third's mean colour, lightened in OKLab (hue kept, chroma kept or raised, so never grey) to luminance
