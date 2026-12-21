@@ -171,7 +171,8 @@ import UserNotifications
         if demo == nil, CMPedometer.authorizationStatus() == .authorized { altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates() }
         return demoRun ?? run
     }
-    private var run: Run { Run(id: id, start: start, mode: kind.rawValue, name: name, target: target > 0 ? target : nil, recorder) }
+    /// What is recorded so far.
+    var run: Run { Run(id: id, start: start, mode: kind.rawValue, name: name, target: target > 0 ? target : nil, recorder) }
 
     // MARK: What the screen shows
 
@@ -184,6 +185,20 @@ import UserNotifications
     var distance: Double { current.d }
     /// Metres until you are back at the start. Nil without a route: then nobody knows.
     var left: Double? { demo == nil ? trip?.left : max(0, target - distance) }
+    /// What lies ahead: along the planned way, or as the crow flies when there is none.
+    enum Ahead: Equatable { case place(Double), back(Double), away(Double), here }
+    var ahead: Ahead? {
+        guard demo == nil, let plan else { return nil }
+        let place = Point(lat: plan.lat, lon: plan.lon), here = recorder.samples.last { $0.point != nil }?.point
+        if let here, here.distance(to: place) < 60 { return .here }
+        if let trip { return trip.back ? .back(trip.left) : trip.guide.off ? here.map { .away($0.distance(to: place)) } : .place(max(0, trip.guide.length - trip.guide.along)) }
+        return here.map { .away($0.distance(to: place)) }
+    }
+    /// When this pause began.
+    var pausedAt: Date? {
+        guard paused, let last = recorder.samples.last, let from = recorder.samples.first(where: { $0.t >= last.t - 0.01 }) else { return nil }
+        return start + (from.at ?? from.t)
+    }
     /// Seconds per metre right now.
     var pace: Double? {
         if let demo { return demoIndex == 0 ? nil : demo.samples[demoIndex][1] / 1609.344 }
@@ -221,8 +236,9 @@ import UserNotifications
             return (c.map { String(Int($0.rounded())) }, c == nil ? "No cadence yet" : "Cadence · steps/min")
         case .averagePace: return (averagePace.map(u.pace), "Average · /\(u.short)")
         case .lastSplit:
-            let whole = Run(start: start, name: "", samples: soFar).splits(u.metres).last { $0.metres >= u.metres - 0.01 }
-            return (whole.map { clock(Double($0.seconds)) }, whole == nil ? "No split yet" : "Last \(u == .miles ? "mile" : "kilometre")")
+            let run = Run(start: start, name: "", samples: soFar), n = Double(Int(run.metres / u.metres))
+            let whole = n < 1 ? nil : run.time(at: n * u.metres) - run.time(at: (n - 1) * u.metres)
+            return (whole.map(clock), whole == nil ? "No split yet" : "Last \(u == .miles ? "mile" : "kilometre")")
         case .gps:
             if demo != nil { return ("\(Int(Self.demoSpeed))×", "Demo speed") }
             return (accuracy.map { "±\(u.height($0))" }, accuracy == nil ? "No GPS yet" : "GPS · \(u.climb)")

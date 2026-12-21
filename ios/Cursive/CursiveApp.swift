@@ -8,16 +8,31 @@ import SwiftUI
 
     init() {
         // A store that cannot open stops the app, as before: going on without it would lose what is recorded next.
-        let container = try! ModelContainer.cursive()
+        var store: URL?
+        #if DEBUG
+        if OutingFixture.name != nil { store = URL.temporaryDirectory.appending(path: "fixture-\(UUID().uuidString).store") }
+        #endif
+        let container = try! ModelContainer.cursive(at: store)
         self.container = container
-        _tracker = State(initialValue: Tracker(container.mainContext))
+        let tracker = Tracker(container.mainContext, file: store?.appendingPathExtension("outing") ?? Tracker.file)
+        #if DEBUG
+        OutingFixture.apply(tracker)
+        #endif
+        _tracker = State(initialValue: tracker)
     }
 
     /// Under unit tests the app stays idle, so the tests own StoreKit and the network.
     private let testing = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    private var fixture: AnyView? {
+        #if DEBUG
+        OutingFixture.name == nil ? nil : AnyView(OutingFixture.screen)
+        #else
+        nil
+        #endif
+    }
     var body: some SwiftUI.Scene {
         WindowGroup {
-            if testing { Color.clear } else {
+            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).tint(Kit.ink) } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
                 Root().modifier(KeepsRecording()).environment(store).environment(tracker).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG

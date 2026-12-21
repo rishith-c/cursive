@@ -124,10 +124,11 @@ struct Unfinished: Codable, Sendable {
 
     /// Goes on with the outing the app was closed in the middle of.
     func resumeUnfinished() {
-        guard live == nil, let u = unfinished else { return }
+        guard let u = unfinished else { return }
         unfinished = nil
-        record(LiveRun(u, units: Self.units))
+        resume(u)
     }
+    func resume(_ u: Unfinished) { if live == nil { record(LiveRun(u, units: Self.units)) } }
     /// Keeps it as it was when the app was closed.
     func saveUnfinished() { if let u = unfinished { keep(u.run, u.plan) } }
 

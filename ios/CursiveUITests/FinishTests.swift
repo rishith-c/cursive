@@ -9,9 +9,8 @@ import XCTest
         app.launch()
         OutingTests.open(app)
         OutingTests.start(app)
-        let finish = app.buttons["Finish"].firstMatch
         sleep(3)
-        finish.tap()
+        OutingTests.finish(app)
         XCTAssertTrue(app.staticTexts["notReached"].firstMatch.waitForExistence(timeout: 10), "the summary does not say the place was not reached")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "summary far from the place"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertFalse(app.buttons["Collect your patch"].exists, "a patch for an outing that never reached the place")

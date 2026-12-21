@@ -120,12 +120,13 @@ struct Run: Codable, Identifiable, Sendable {
         return b.d > a.d ? a.t + (b.t - a.t) * min(1, (metres - a.d) / (b.d - a.d)) : b.t
     }
 
-    /// Whole splits, then what is left over if it is more than 10 metres.
+    /// Whole splits, then what is left over; 10 metres or less belong to the split before. They always add up to the
+    /// distance and the moving time of the run, time spent standing at the end included.
     func splits(_ unit: Double) -> [Split] {
         var result: [Split] = [], from = 0.0
         while metres - from > 10 {
-            let to = min(from + unit, metres)
-            result.append(Split(metres: to - from, seconds: Int(time(at: to).rounded()) - Int(time(at: from).rounded())))
+            let to = metres - from - unit > 10 ? from + unit : metres
+            result.append(Split(metres: to - from, seconds: Int((to == metres ? seconds : time(at: to)).rounded()) - Int(time(at: from).rounded())))
             from = to
         }
         return result
