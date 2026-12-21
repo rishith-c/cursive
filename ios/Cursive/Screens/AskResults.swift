@@ -56,9 +56,9 @@ struct AskResults: View {
         .onChange(of: three.map(\.id), initial: true) { _, ids in deal(ids.count) }
         .task {
             #if DEBUG
-            guard ["place", "sky", "builder", "ticket", "invite", "seats"].contains(Dump.screen) else { return }
+            guard ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) else { return }
             for _ in 0..<300 where finder.answer == nil { try? await Task.sleep(for: .milliseconds(200)) }
-            if ["place", "sky", "builder", "ticket", "invite", "seats"].contains(Dump.screen) { open = finder.answer?.pick }
+            if ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) { open = finder.answer?.pick }
             #endif
         }
     }

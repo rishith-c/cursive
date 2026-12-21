@@ -17,7 +17,6 @@ import XCTest
     func test13Builder() { check("13-builder", args: Self.peak + ["-screen", "builder"], ready: "Make the plan") }
     func test14Ticket() { check("14-ticket", args: Self.peak + ["-screen", "ticket"], ready: "Invite friends") }
     func test15Invite() { check("15-invite", args: Self.peak + ["-screen", "invite"], ready: "Send") }
-    func test16Seats() { check("16-seats", args: Self.peak + ["-screen", "seats"], ready: "Save seat") }
     func test32Pro() { check("32-pro", args: ["-screen", "pro"], ready: "Cursive Pro") }
     func testMapPlansYou() {
         for tab in ["Map", "Plans", "You"] { check("tab-\(tab)", args: [], ready: "Discover", bar: false, tap: tab) }

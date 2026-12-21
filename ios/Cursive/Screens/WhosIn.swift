@@ -54,7 +54,7 @@ struct WhosIn: View {
         .onAppear {
             if friends.isEmpty { friends = plan.crew.map { Friend(id: $0.id, name: $0.name, phone: $0.phone) }; chosen = Set(friends.map(\.id)) }
             #if DEBUG
-            if ["ticket", "seats"].contains(Dump.screen), finder != nil { ticket = true }
+            if Dump.screen == "ticket", finder != nil { ticket = true }
             if Dump.screen == "invite", friends.isEmpty {
                 friends = [Friend(id: "a", name: "Maya Lin", phone: nil), Friend(id: "b", name: "Theo Park", phone: nil), Friend(id: "c", name: "Sam Ortiz", phone: nil)]
                 chosen = ["a", "b"]

@@ -67,7 +67,7 @@ struct PlaceView: View {
         .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: gem.shot) }
         .task {
             #if DEBUG
-            if ["sky", "builder", "ticket", "invite", "seats"].contains(Dump.screen) { building = true }
+            if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
             #endif
         }
     }

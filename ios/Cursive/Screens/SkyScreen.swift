@@ -144,7 +144,7 @@ struct SkyScreen: View {
         // Today's best time may have passed: then tomorrow.
         if time < .now, day == 0 { day = 1; minute = best(in: 1) }
         #if DEBUG
-        if ["builder", "ticket", "invite", "seats"].contains(Dump.screen) { chosen = true }
+        if ["builder", "ticket", "invite"].contains(Dump.screen) { chosen = true }
         #endif
     }
 }

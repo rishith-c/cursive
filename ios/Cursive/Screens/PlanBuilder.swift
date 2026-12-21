@@ -68,7 +68,7 @@ struct PlanBuilder: View {
         .kitSheet(isPresented: $paywall) { Paywall(shot: gem.shot) }
         .task {
             #if DEBUG
-            if ["ticket", "invite", "seats"].contains(Dump.screen) { await make() }
+            if ["ticket", "invite"].contains(Dump.screen) { await make() }
             #endif
         }
     }

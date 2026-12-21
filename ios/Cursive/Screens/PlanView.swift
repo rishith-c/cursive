@@ -9,7 +9,6 @@ struct PlanView: View {
     @State private var go = false
     @State private var everyone = false
     @State private var calendar = false
-    @State private var seats = false
     private let time = Date.FormatStyle(date: .omitted, time: .shortened)
 
     var body: some View {
@@ -48,7 +47,6 @@ struct PlanView: View {
                 ForEach(plan.notes, id: \.self) { Text($0).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 8) }
                 // The host's page: everyone in one message, and the plan in the calendar.
                 VStack(alignment: .leading, spacing: 0) {
-                    KitButton(text: "Seats", icon: "car", style: .quiet) { seats = true }
                     if !plan.crew.isEmpty { KitButton(text: "Message everyone", icon: "message", style: .quiet) { everyone = true } }
                     KitButton(text: "Add to Calendar", icon: "calendar.badge.plus", style: .quiet) { calendar = true }
                 }
@@ -62,12 +60,6 @@ struct PlanView: View {
         }
         .navigationDestination(isPresented: $invite) { WhosIn(plan: plan) }
         .navigationDestination(isPresented: $go) { TrackingView(plan: plan) }
-        .navigationDestination(isPresented: $seats) { Seats(plan: plan) }
-        .onAppear {
-            #if DEBUG
-            if Dump.screen == "seats" { seats = true }
-            #endif
-        }
         .sheet(isPresented: $everyone) { Composer(recipients: plan.crew.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
         .sheet(isPresented: $calendar) { CalendarSheet(plan: plan).ignoresSafeArea() }
     }
