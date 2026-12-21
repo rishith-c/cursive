@@ -84,7 +84,7 @@ struct SkyScreen: View {
                     Text(verdict(m)).kitType(.text, 480).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
                     dayRow.padding(.top, Spacing.x24)
                     SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: days[day].addingTimeInterval($0 * 60), lat: lat, lon: lon) },
-                            cover: { let c = cloud(at: $0, day); return SkyColour.cover(low: c.low, mid: c.mid, high: c.high) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
+                            cover: { [covers = covers(day)] in SunPanel.spread(covers, at: $0) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
                     Text(late && own ? PlanMath.lateLine(time, next: next, legs: legs, now: now) : windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
                         .multilineTextAlignment(.center)
@@ -166,14 +166,16 @@ struct SkyScreen: View {
     private var top: Top {
         let e = Sun.altitude(at: time, lat: lat, lon: lon), c = cloud(at: Double(minute), day)
         let s = SkyColour.at(lat: lat, lon: lon, date: time, low: c.low, mid: c.mid, high: c.high, rain: c.rain)
-        let cover = SkyColour.cover(low: c.low, mid: c.mid, high: c.high), now = SkyColour.light(elevation: e, cover: cover)
+        // The photo goes by the hour the sentence speaks of; only the drawn sky blends between hours.
+        let hour = weather == .ready ? Sky.hour(near: time, in: hours) : nil
+        let now = hour.map { Sky.light($0, elevation: e, summit: relief != nil) } ?? SkyColour.light(elevation: e)
         let own = gem.shot.flatMap { $0.source == .terrain ? nil : SkyColour.light(of: $0.colours.map(Self.rgb)) }
         let chance = weather == .ready ? moment.verdict : nil
         let shot: Shot? = if own == now, let g = gem.shot { g } else {
             switch now {
             case .golden where chance == .good && relief != nil: SkyPhotos.aboveCloud
             // A ridge is wrong behind a sea horizon.
-            case .golden where minute >= 720 && c.low < 0.3 && cover < 0.3 && !seaHorizon: SkyPhotos.sunset
+            case .golden where minute >= 720 && hour.map { $0.low < 0.3 && $0.cover < 0.3 } ?? true && !seaHorizon: SkyPhotos.sunset
             case .overcast: SkyPhotos.overcast
             case .night: SkyPhotos.night
             default: nil
@@ -301,6 +303,12 @@ struct SkyScreen: View {
         return (mix(a.low, b.low), mix(a.mid, b.mid), mix(a.high, b.high), mix(a.rain, b.rain))
     }
 
+    /// The cover of each forecast hour of a day and the four hours either side, by minute of the day.
+    private func covers(_ i: Int) -> [(minute: Double, cover: Double)] {
+        guard weather == .ready else { return [] }
+        return hours.map { ($0.date.timeIntervalSince(days[i]) / 60, $0.cover) }.filter { (-240...1680).contains($0.0) }
+    }
+
     /// The best-rated run of hours on a day, as minutes, cut to daylight (a summit needs light) and to what is ahead.
     private func window(_ i: Int) -> (word: String, minutes: ClosedRange<Int>)? {
         let c = chances(for: i), s = span(of: days[i])
@@ -322,7 +330,7 @@ struct SkyScreen: View {
     /// Thick cloud over the summit in every daylight hour of the day.
     private var overcastAllDay: Bool {
         let light = hours.filter { Calendar.current.isDate($0.date, inSameDayAs: days[day]) && $0.daylight }
-        return weather == .ready && !light.isEmpty && light.allSatisfy { SkyColour.cover(low: $0.low, mid: $0.mid, high: $0.high) > 0.7 }
+        return weather == .ready && !light.isEmpty && light.allSatisfy { $0.cover > SkyColour.overcast }
     }
 
     private var windowLine: String {
@@ -344,31 +352,36 @@ struct SkyScreen: View {
         guard weather == .ready else { return weather == .loading ? "Reading the forecast…" : "No forecast right now" }
         if m.sunAltitude < -6 { return "Too dark to see the view" }
         guard let v = m.verdict, let h = Sky.hour(near: time, in: hours) else { return "No forecast for this hour" }
-        let word = v == .good ? "Good" : v == .fair ? "Fair" : "Poor"
         guard relief != nil else { return Self.openVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, place: gem.name) }
-        if v != .poor { return "\(word) chance above the clouds" }
-        if SkyColour.cover(low: h.low, mid: h.mid, high: h.high) > 0.7 { return "Overcast at the summit" }
-        if h.low < 0.3 {
-            if abs(m.sunAltitude) < 6 { return minute < 720 ? "Clear skies at sunrise" : "Clear skies at sunset" }
-            return window(day) == nil ? "Clear, with no fog below the peak" : "Mostly clear over \(gem.name)"
+        return Self.summitVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, window: window(day) != nil, place: gem.name)
+    }
+
+    /// A summit's: the chance of standing above the clouds, and why when it is poor. `window`: the day has a good one.
+    static func summitVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, window: Bool, place: String) -> String {
+        if v != .poor { return "\(v == .good ? "Good" : "Fair") chance above the clouds" }
+        if h.cover > SkyColour.overcast { return "Overcast at the summit" }
+        if h.low < 0.3, h.cover < 0.5 {
+            if abs(sunAltitude) < 6 { return morning ? "Clear skies at sunrise" : "Clear skies at sunset" }
+            return window ? "Mostly clear over \(place)" : "Clear, with no fog below the peak"
         }
         return "Poor chance above the clouds"
     }
 
     /// A place without a summit, in the peaks' voice: what you will see, from the same hour and verdict.
     static func openVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, place: String) -> String {
-        let cover = SkyColour.cover(low: h.low, mid: h.mid, high: h.high)
+        let cover = h.cover
         let at = morning ? "at sunrise" : "at sunset"
         if h.rain >= 0.4 { return "Rain likely over \(place)" }
         if abs(sunAltitude) < 6 {
-            if v == .poor { return cover > 0.7 ? "Overcast \(at)" : "Cloudy \(at)" }
+            // Poor may only mean that the hour itself falls just into the night: that is not cloud.
+            if Sky.light(h, elevation: 0, summit: false) == .overcast { return cover > SkyColour.overcast ? "Overcast \(at)" : "Cloudy \(at)" }
             if h.low >= 0.3 { return "Low cloud on the horizon" }
-            return v == .good ? "Clear \(at)" : "Some cloud \(at)"
+            return v == .good || max(h.low, h.mid, h.high) < 0.4 ? "Clear \(at)" : "Some cloud \(at)"
         }
         switch v {
         case .good: return "Mostly clear over \(place)"
         case .fair: return "Some cloud over \(place)"
-        case .poor: return cover > 0.7 ? "Overcast over \(place)" : "Cloudy over \(place)"
+        case .poor: return cover > SkyColour.overcast ? "Overcast over \(place)" : "Cloudy over \(place)"
         }
     }
 
