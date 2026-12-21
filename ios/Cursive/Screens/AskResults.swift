@@ -199,7 +199,8 @@ struct PlansHome: View {
                             Text(plan.placeName).kitType(.heading).foregroundStyle(Kit.ink)
                             Text("\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().hour().minute()))")
                                 .kitType(.text).foregroundStyle(Kit.muted)
-                            Text("In \(plan.moment, style: .relative)").kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("countdown")
+                            TimelineView(.countdown(to: plan.moment)) { t in Text(Plan.countdown(to: plan.moment, now: t.date)) }
+                                .kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("countdown")
                         }
                         .frame(maxWidth: .infinity, minHeight: Spacing.rowHeight, alignment: .leading)
                         .padding(.vertical, Spacing.x12)
@@ -226,3 +227,20 @@ struct YouHome: View {
         }
     }
 }
+
+/// Ticks on the minutes still left before a time, then each second of the last minute.
+struct Countdown: TimelineSchedule {
+    var moment: Date
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var next: Date? = start
+        return AnyIterator {
+            guard let t = next else { return nil }
+            let left = moment.timeIntervalSince(t)
+            // Just under a whole minute left, so the text shown is the new one.
+            if left > 60 { next = moment.addingTimeInterval(-(ceil(left / 60) - 1) * 60 + 0.01) }
+            else { next = left > 0 ? t.addingTimeInterval(1) : nil }
+            return t
+        }
+    }
+}
+extension TimelineSchedule where Self == Countdown { static func countdown(to moment: Date) -> Countdown { Countdown(moment: moment) } }
