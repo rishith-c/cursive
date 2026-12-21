@@ -113,16 +113,20 @@ ALLOW = [
     ("bridge", "Q12280 bridge"),
     ("historic_site", "Q839954 archaeological site|Q4895508 battlefield|Q1785071 fort|Q109607 ruins|Q1081138 historic site|Q1584134 mound"),
 ]
-DENY = ("Q1076486 sports venue|Q483110 stadium|Q1048525 golf course|Q1137210 country club|Q3681673 private club|Q1855011 yacht club|"
-        "Q1236680 gentlemen's club|Q988108 club|Q194195 amusement park|Q2416723 theme park|Q43501 zoo|Q740326 water park|Q27686 hotel|"
-        "Q11707 restaurant|Q187456 bar|Q212198 pub|Q622425 nightclub|Q11315 shopping center|Q31374404 shopping mall|Q3914 school|"
-        "Q3918 university|Q189004 college|Q2385804 educational institution|Q39614 cemetery|Q177305 observation deck|"
-        "Q1440300 observation tower|Q11303 skyscraper|Q133215 casino|Q245016 military base|Q1248784 airport|Q40357 prison|"
-        "Q1777138 race track|Q130003 ski resort|Q875157 resort|Q12323 dam|Q152810 landfill|Q721207 marina|Q4830453 business|"
-        "Q33506 museum|Q909906 skatepark|Q11875349 playground|Q38516 dog park|Q15243209 historic district|Q2087181 historic house museum")
+# DENY rules a thing out whatever else it is. SOFT rules it out only when it has no clean scenic class of its own:
+# Fort Tryon Park is an "urban park", a former "military base" and a "historic district", and stays a park.
+DENY = ("Q1048525 golf course|Q1137210 country club|Q3681673 private club|Q1855011 yacht club|Q1236680 gentlemen's club|Q988108 club|"
+        "Q194195 amusement park|Q2416723 theme park|Q43501 zoo|Q740326 water park|Q27686 hotel|Q11707 restaurant|Q187456 bar|"
+        "Q212198 pub|Q622425 nightclub|Q11315 shopping center|Q31374404 shopping mall|Q3914 school|Q3918 university|Q189004 college|"
+        "Q2385804 educational institution|Q39614 cemetery|Q177305 observation deck|Q1440300 observation tower|Q11303 skyscraper|"
+        "Q133215 casino|Q1248784 airport|Q40357 prison|Q1777138 race track|Q130003 ski resort|Q875157 resort|Q12323 dam|"
+        "Q152810 landfill|Q721207 marina|Q4830453 business")
+SOFT = ("Q1076486 sports venue|Q483110 stadium|Q245016 military base|Q33506 museum|Q909906 skatepark|Q11875349 playground|"
+        "Q38516 dog park|Q15243209 historic district|Q2087181 historic house museum")
 ROOT_KIND = [(x.split()[0], k) for k, ids in ALLOW for x in ids.split("|")]                # in order: (root id, kind)
 KIND_OF = dict(ROOT_KIND)
-DENIED = {x.split()[0]: x.split(" ", 1)[1] for x in DENY.split("|")}                      # root id -> label
+DENIED = {x.split()[0]: x.split(" ", 1)[1] for x in (DENY + "|" + SOFT).split("|")}       # root id -> label
+HARD = {x.split()[0] for x in DENY.split("|")}
 ROOTS = sorted(set(KIND_OF) | set(DENIED))
 
 #                 city centre           English Wikipedia articles whose Wikivoyage twins (and their sub-pages) are read
@@ -218,11 +222,14 @@ def voyage(city, titles, cache, log):
     # the Wikivoyage article is found through the Wikidata entry of the Wikipedia article, never by a guessed title
     rows = sparql("SELECT ?t WHERE { VALUES ?n { %s } ?a schema:name ?n; schema:isPartOf <https://en.wikipedia.org/>; schema:about ?i . "
                   "?s schema:about ?i; schema:isPartOf <https://en.wikivoyage.org/>; schema:name ?t }" % " ".join(json.dumps(t) + "@en" for t in titles))
-    roots = sorted({r["t"] for r in rows}); pages, out = [], []
-    for params in [dict(titles="|".join(roots))] + [dict(generator="allpages", gapprefix=t + "/", gapnamespace=0, gaplimit=50,
-                                                         gapfilterredir="nonredirects") for t in roots]:
-        for title, text in (wikitexts(**params) if roots else []):
-            pages.append(title); out += listings(text, title)                 # read in memory; the text is not kept
+    roots = sorted({r["t"] for r in rows}); pages, out, subs = [], [], set()
+    for title, text in (wikitexts(titles="|".join(roots)) if roots else []):
+        pages.append(title); out += listings(text, title)                     # read in memory; the text is not kept
+        subs |= {m.strip().replace("_", " ") for m in re.findall(r"\[\[\s*(%s/[^\]|#]+)" % re.escape(title), text)}   # its district pages
+    subs = sorted(subs - set(pages))
+    for i in range(0, len(subs), 25):
+        for title, text in wikitexts(titles="|".join(subs[i:i + 25]), redirects=1):
+            pages.append(title); out += listings(text, title)
     log(f"  {city}: Wikivoyage {len(pages)} pages ({', '.join(roots)}), {len(out)} See/Do listings with a position or id")
     save(path, {"pages": pages, "listings": out}); save_counts()
     return out
@@ -254,18 +261,20 @@ def roots_of(cache):
     return c["of"]
 
 def kind_of(classes, roots):
-    """(kind, None), or (None, the DENY label that ruled it out), or (None, None) when it is not a scenic outdoor kind.
-    A DENY class that an ALLOW class of the thing itself sits under does not count (Wikidata files "sculpture
-    garden" under "museum")."""
-    kinds = []
+    """(kind, None), or (None, the DENY or SOFT label that ruled it out), or (None, None) when it is not a scenic outdoor
+    kind. A ruled-out class that an ALLOW class of the thing itself sits under does not count (Wikidata files
+    "sculpture garden" under "museum")."""
+    kinds, soft = [], []
     for c in classes:
         hit = set(roots.get(c, []))
         shield = {d for a in hit if a in KIND_OF for d in roots.get(a, []) if d in DENIED}
-        bad = [DENIED[d] for d in hit if d in DENIED and (c in DENIED or d not in shield)]
-        if bad: return None, sorted(bad)[0]
-        if c in KIND_OF: kinds.append((-1, KIND_OF[c]))
+        bad = sorted(d for d in hit if d in DENIED and (c in DENIED or d not in shield))
+        hard = [DENIED[d] for d in bad if d in HARD]
+        if hard: return None, hard[0]
+        if bad: soft.append(DENIED[bad[0]])
+        elif c in KIND_OF: kinds.append((-1, KIND_OF[c]))
         else: kinds += [(n, k) for n, (r, k) in enumerate(ROOT_KIND) if r in hit][:1]
-    return (min(kinds)[1] if kinds else None), None
+    return (min(kinds)[1], None) if kinds else (None, soft[0] if soft else None)
 
 def facts(ids, cache, log):
     """{Qid: {name, lat, lon, area_km2, p18, commons, gone, langs, en, voyage}} for the scenic ones. Counts and
@@ -305,6 +314,7 @@ WORDS = frozenset("park parks state county city regional national municipal metr
 BLOCKED = frozenset("private no customers permit members residents military restricted delivery agricultural forestry unknown".split())
 REACH = {"park": 2, "garden": 2, "pier": 2, "view": 2, "beach": 2, "bridge": 2, "lighthouse": 2, "waterfall": 2, "cave": 2,
          "arch": 2, "spring": 2, "river": 10, "trail": 10, "canyon": 10}                  # km; other kinds 5
+STREET = re.compile(r"\b(street|avenue|road|boulevard|drive|lane|way|highway|st|ave|blvd|rd)\b\.?$", re.I)
 RAW_CLASS = {"peak": "hill", "volcano": "hill", "view": "view", "waterfall": "waterfall", "hot_spring": "spring", "geyser": "spring",
              "arch": "arch", "cave": "cave", "beach": "beach", "lighthouse": "lighthouse"}
 
@@ -377,12 +387,12 @@ def matches(c, by_q, by_word):
     """Mapped features that are this place, best first: by Wikidata id, then the same name, then the name plus unit words."""
     reach = min(20.0, max(REACH.get(c["kind"], 5), 1.5 * math.sqrt(c.get("area_km2") or 0)))
     found = [(0, km(c["lat"], c["lon"], f["lat"], f["lon"]), f) for f in by_q.get(c.get("qid"), [])]
-    found = [x for x in found if x[1] <= 30]
+    found = [x for x in found if x[1] <= max(6, 2 * reach)]
     core = c["t"] - WORDS
     if core:
         for f in by_word.get(min(core, key=lambda w: len(by_word.get(w, ()))), []):
             s, d = same(c["t"], f["t"]), km(c["lat"], c["lon"], f["lat"], f["lon"])
-            if s and d <= reach: found.append((3 - s, d, f))
+            if s and d <= (reach, 3 * reach)[s - 1]: found.append((3 - s, d, f))    # the same full name: three times as far
     return sorted(found, key=lambda x: x[:2])
 
 def judge(c, by_q, by_word):
@@ -394,6 +404,9 @@ def judge(c, by_q, by_word):
     if c["kind"] == "bridge":
         ok = [m for m in ok if m[2]["class"] in ("bridge", "trail", "pier")]
         if not ok: return None, "bridge with no mapped foot access"
+    if c["kind"] is None:                                           # on Wikivoyage only: a street that has a named footway is not a place
+        ok = [m for m in ok if m[2]["class"] not in ("trail", "bridge") or not STREET.search(c["name"])]
+        if not ok: return None, "a street name; no mapped park, reserve, viewpoint or the like"
     how, d, f = ok[0]
     if c["kind"] == "view" and f["fee"] == "yes": return None, "viewpoint with an entry fee"
     return {"id": f["id"], "class": f["class"], "access": f["access"], "fee": f["fee"], "lat": f["lat"], "lon": f["lon"],
@@ -477,7 +490,8 @@ def write_outputs(out, cache):
 
 # ---- 6. The "hidden first" list ---------------------------------------------------------------------------------------
 # score = 0.30 kind + 0.25 mentions + 0.20 hidden + 0.10 photo + 0.15 near, minus 0.10 when the map says there is a fee
-#   kind      KIND_SCORE below: a view or a walk in nature first, a town park lower, a river or bridge you look at lower still
+#   kind      KIND_SCORE below: a view or a walk in nature first, a town park lower, a river or bridge you look at lower still;
+#             0.4 for a park or garden whose name says plaza, square, triangle, circle, playground, mall or courtyard
 #   mentions  (n - 2) / 3, n = how many of Wikipedia en, another Wikipedia language, Wikivoyage, Wikidata, OpenStreetMap
 #             carry it. An English article brings Wikidata with it, so n starts at 2 and only the other three count.
 #   hidden    1 with fewer than 5 Wikipedia languages (the "known" line of the places table), 0.5 with 5 to 9, 0 from 10
@@ -487,10 +501,14 @@ KIND_SCORE = {"view": 1.0, "waterfall": 1.0, "nature_reserve": 0.9, "garden": 0.
               "cape": 0.85, "canyon": 0.85, "cave": 0.85, "arch": 0.85, "spring": 0.85, "park": 0.75, "island": 0.75, "wetland": 0.75,
               "lighthouse": 0.75, "lake": 0.7, "river": 0.6, "bridge": 0.6, "historic_site": 0.5}
 
+SQUARE = re.compile(r"\b(plaza|square|triangle|circle|playground|mall|malls|courtyard)\b", re.I)
+
 def score(r):
+    kind = KIND_SCORE.get(r["kind"], 0.5)
+    if r["kind"] in ("park", "garden") and SQUARE.search(r["name"]) and "state park" not in r["name"].lower(): kind = 0.4
     hidden = 1.0 if r["langs"] < 5 else 0.5 if r["langs"] < 10 else 0.0
     photo = 1.0 if r["has_p18"] else 0.5 if r["has_commons"] else 0.0
-    return round(0.30 * KIND_SCORE.get(r["kind"], 0.5) + 0.25 * min(1, max(0, (r["n_mentions"] - 2) / 3)) + 0.20 * hidden + 0.10 * photo
+    return round(0.30 * kind + 0.25 * min(1, max(0, (r["n_mentions"] - 2) / 3)) + 0.20 * hidden + 0.10 * photo
                  + 0.15 * max(0, 1 - r["dist_km"] / 100) - (0.10 if (r["osm"] or {}).get("fee") == "yes" else 0), 3)
 
 def top(out, cities, n=8):
