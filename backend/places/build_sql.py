@@ -4,6 +4,7 @@ One file per state (split under 3 MB), each ending with the scoring call for tha
 safe: rows are updated in place.
 
 Usage: python3 build_sql.py OUT   ->  OUT/sql/NN_US-XX[_k].sql and OUT/manifest.json
+The delete names source = 'osm', a column that OUT/sql_wiki/000_prepare (from build_sql_wiki.py) adds: load that first.
 """
 import glob, hashlib, json, math, os, re, sys, urllib.parse
 from enrich_photos import commons_name, load
@@ -95,7 +96,8 @@ def main():
         if cur: chunks.append(cur)
         for k, c in enumerate(chunks):
             n_file += 1
-            body = f"delete from public.places where region = {lit(region)};\n" if k == 0 else ""
+            # only this source's rows: places from other sources (build_sql_wiki.py) live in the same regions
+            body = f"delete from public.places where region = {lit(region)} and source = 'osm';\n" if k == 0 else ""
             for i in range(0, len(c), 500):
                 body += f"insert into public.places {COLS} values\n" + ",\n".join(c[i:i + 500]) + UPSERT
             if k == len(chunks) - 1: body += f"select private.score_places({lit(region)});\n"
