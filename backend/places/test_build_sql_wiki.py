@@ -202,6 +202,8 @@ class Bar(unittest.TestCase):
         fall = wiki("Q9", "High Falls", "waterfall", 29.7, -95.3, "node/16", "waterfall")
         self.assertEqual(build_sql_wiki.quality(glen), build_sql_wiki.quality(dict(glen, wiki_kind=None)))   # scored as a reserve
         self.assertLess(build_sql_wiki.quality(glen), build_sql_wiki.quality(fall))
+        falls = self.row("Cataract Falls", "park")                       # a waterfall on Wikipedia, mapped as a park: that is its reason
+        self.assertIsNone(bar(dict(falls, wiki_kind="waterfall"))); self.assertEqual(bar(falls)[0], "park")
 
     def test_a_listed_place_is_left_out(self):
         i = next(iter(LEFT_OUT))

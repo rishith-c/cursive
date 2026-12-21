@@ -501,7 +501,7 @@ def judge(c, m):
 #   listed      in LEFT_OUT: looked at by hand and not a place to send someone
 #   park        a mapped viewpoint, summit, beach, pier, waterfall or garden, or a Wikidata lake, river or wetland (a
 #               separate one beside the park, not the lake or creek the park is named after and came from), within
-#               reach, or 2 km2 and more. A word in the name or the state-park class is not enough. Plazas, squares,
+#               reach, or Wikipedia calls it a waterfall, beach or summit and the map a park, or 2 km2 and more. A word in the name or the state-park class is not enough. Plazas, squares,
 #               playgrounds, boat ramps and sports grounds never. A community or school garden or a lawn is no reason.
 #   trail       its rows on the map stretch 1.5 km or more, or a mapped viewpoint, waterfall or summit lies on it. Streets,
 #               alleys, paseos and places never.
@@ -526,6 +526,15 @@ LEFT_OUT = {
     "wd:Q1575175": "Downtown Manhattan Heliport: a heliport on a pier",
     "wd:Q7191695": "Pier 41: a ferry terminal",
     "wd:Q6721719": "MacArthur Causeway: a six-lane highway causeway",
+    "wd:Q6485346": "Lane Avenue Bridge: a road bridge",
+    "wd:Q6433023": "Kosciuszko Bridge: a highway bridge",
+    "wd:Q7961591": "Waldo Water Tower: a water tower in a small park",
+    "wd:Q20979451": "Williamsbridge Oval: a neighbourhood ball field; its reservoir was drained",
+    "wd:Q7191704": "Pier 63: a numbered working pier",
+    "wd:Q66078528": "Pier 3: offices and a ferry landing",
+    "wd:Q66080037": "Pier 45: a working fishing pier",
+    "wd:Q66081065": "Pier 29: a warehouse pier",
+    "wd:Q5567029": "Glass Beach: Wikipedia and the map put it 1.3 km apart; needs a look before anyone is sent there",
 }
 REACH_AT = 0.15                                                      # km: "at the place"
 PARK_BAR = ("view (mapped)", "height (mapped)", "water (mapped)", "garden (mapped)", "water (wikidata)", "2 km2 or more")
@@ -578,7 +587,7 @@ def bar(r):
     if k == "park":
         if SQUARE.search(name): return "park", "a plaza, square or playground"
         if DULL_PARK.search(name): return "park", "a boat ramp, access site or sports ground"
-        if not set(r["signals"]) & set(PARK_BAR): return "park", "a park with no mapped viewpoint, summit, water or garden, and under 2 km2"
+        if not set(r["signals"]) & set(PARK_BAR) and r["wiki_kind"] not in SPOT: return "park", "a park with no mapped viewpoint, summit, water or garden, and under 2 km2"
     if k == "trail":
         if NOT_A_TRAIL.search(name): return "trail", "a street, alley, paseo or campus walk"
         if (at["trail_km"] or 0) < 1.5 and not at["on_trail"]: return "trail", "a trail whose rows on the map stretch under 1.5 km, with no mapped viewpoint, waterfall or summit on it"
