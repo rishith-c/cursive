@@ -15,14 +15,14 @@ struct Paywall: View {
     var body: some View {
         // With no photo the page starts at the top, the title just under the close button, so the title, the prices and
         // the first facts are in the first view on the smallest phone.
-        HeroPage(shot: shot, title: "Cursive Pro", subtitle: subtitle, height: shot == nil ? 190 : 380, closes: true) {
+        HeroPage(shot: shot, title: "Cursive Pro", subtitle: subtitle, height: 280, closes: true) {
             VStack(alignment: .leading, spacing: 24) {
                 // The prices first, so at rest they end above the bar (audit 3).
                 if !store.pro { prices }
                 if let problem = store.problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("storeProblem") }
                 VStack(alignment: .leading, spacing: 8) {
                     // Only what Pro does today, from the one list in docs/pricing.md.
-                    KitFact(icon: "ticket", title: "Unlimited plans", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week; joining is always free.")
+                    KitFact(icon: "ticket", title: "Unlimited plans", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week.")
                     KitFact(icon: "mountain.2", title: "Every terrain style", detail: "\(styles) for the 3D land. Free has Sage.")
                 }
                 // Stacked at the accessibility sizes, where "Terms" was cut to "T...".
@@ -32,7 +32,6 @@ struct Paywall: View {
                     KitButton(text: "Privacy", style: .quiet) { privacy = true }
                 }
             }
-            .padding(.top, 8)
         }
         .actionBar {
                 KitButton(text: store.pro ? "" : "Not now", style: .quiet) { dismiss() }.opacity(store.pro ? 0 : 1)
@@ -62,9 +61,11 @@ struct Paywall: View {
 
     @ViewBuilder private var prices: some View {
         VStack(alignment: .leading, spacing: 12) {
+            // Both as tall as the taller.
             HStack(spacing: 12) {
                 ForEach([Store.yearly, Store.monthly], id: \.self) { id in tile(id) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if let p = chosen { Text(terms(p)).kitType(.fine).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
         }
     }
@@ -83,7 +84,7 @@ struct Paywall: View {
                 Text(p.map { id == Store.yearly ? "a year, about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : "a month" } ?? (store.problem == nil ? "Loading prices" : "Not loaded"))
                     .kitType(.fine).foregroundStyle(Kit.muted).lineLimit(2)
             }
-            .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall))
             .overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(on ? Kit.ink : Kit.line, lineWidth: on ? 2 : 1))
         }

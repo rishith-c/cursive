@@ -26,23 +26,14 @@ struct SkyScreen: View {
     @State private var legs: Legs?
     /// The person moved the time: it is theirs, no longer the page's best time.
     @State private var own = false
-    /// Live frames in global points: the place line on the photo or sky, and the time, above which the top fades out.
-    @State private var place = CGRect(x: 0, y: 60, width: 300, height: 24)
-    @State private var caption = CGRect(x: 0, y: 280, width: 300, height: 64)
-    @State private var screen = CGSize(width: 402, height: 874)
-    /// Where the scroll view ends (above the bar: the bar is a safe-area inset), and the height of everything from the time down.
-    @State private var visibleBottom: CGFloat = 760
-    @State private var lower: CGFloat = 420
-    /// The blurred copies of the place photo and the sky photos, by file, once loaded.
-    @State private var frosts: [String: Frost] = [:]
+    /// The status bar's height, and the place line in the header.
+    @State private var clock: CGFloat = 47
+    @State private var place = CGRect(x: 24, y: 63, width: 300, height: 24)
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
 
     enum Weather { case loading, ready, unavailable }
 
-    /// How long the top takes to fade into paper, ending just above the time.
-    static let fade: CGFloat = 80
     #if DEBUG
     private let held = Dump.dragging
     #else
@@ -66,23 +57,27 @@ struct SkyScreen: View {
         let m = moment, top = self.top
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text([gem.name, gem.area].compactMap { $0 }.joined(separator: " · "))
-                    .font(Kit.inter(17, 570)).foregroundStyle(top.white ? Color.white : Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place = $0 }
-                    .accessibilityIdentifier("skyPlace")
-                    .padding(.top, Spacing.x16)
-                // The photo or the sky shows here, as on the sheet: the time starts at 36% of the screen, or higher where
-                // that would push the window line under the bar (the free space goes to the top, not above Back).
-                // Never less than the fade and 24 pt, so the top fades into paper below the place line's last line.
-                Color.clear.frame(height: max(Self.fade + Spacing.x24, min(screen.height * 0.36 - place.maxY, visibleBottom - place.maxY - lower)))
+                // The photo or the sky, sharp under the place line and frosted under the time (A21).
+                PhotoHeader(shot: top.shot, height: 352, sky: top.sky, line: place) {
+                    VStack(alignment: .leading, spacing: Spacing.x8) {
+                        Text(time.formatted(date: .omitted, time: .shortened).replacingOccurrences(of: "\u{202F}", with: " ")).font(Kit.display).tracking(56 * -0.055).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .contentTransition(.numericText())
+                            .accessibilityIdentifier("frostCaption")
+                        Text(verdict(m)).kitType(.text, 480)
+                    }
+                    .foregroundStyle(Kit.ink)
+                }
+                .overlay(alignment: .topLeading) {
+                    Text([gem.name, gem.area].compactMap { $0 }.joined(separator: " · "))
+                        .kitType(.text, 570).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("skyPlace")
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("sky")) } action: { place = $0 }
+                        .padding(.top, clock + Spacing.x16).padding(.horizontal, Spacing.margin)
+                }
+                .coordinateSpace(.named("sky"))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(time.formatted(date: .omitted, time: .shortened).replacingOccurrences(of: "\u{202F}", with: " ")).font(Kit.display).tracking(56 * -0.055).monospacedDigit()
-                        .foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { caption = $0 }
-                        .accessibilityIdentifier("frostCaption")
-                    Text(verdict(m)).kitType(.text, 480).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
-                    dayRow.padding(.top, Spacing.x24)
+                    dayRow
                     SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: days[day].addingTimeInterval($0 * 60), lat: lat, lon: lon) },
                             cover: { [covers = covers(day)] in SunPanel.spread(covers, at: $0) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
@@ -92,18 +87,16 @@ struct SkyScreen: View {
                     // The photo's credit while one shows; its line is kept so the top does not jump.
                     Text(top.shot?.shortCredit ?? " ").kitType(.fine).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, Spacing.x8)
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lower = $0 }
+                .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x24).padding(.bottom, Spacing.x24)
             }
-            .padding(.horizontal, Spacing.margin).padding(.bottom, Spacing.x24)
             .fadesUnderBar()
         }
         .scrollBounceBehavior(.basedOnSize)
-        .onGeometryChange(for: CGSize.self) { CGSize(width: $0.size.width, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: { screen = $0 }
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { visibleBottom = $0 }
-        .background { background(top).ignoresSafeArea() }
-        .task(id: gem.shot?.file) {
-            for s in [gem.shot].compactMap({ $0 }) + SkyPhotos.all where frosts[s.file] == nil { frosts[s.file] = await Frost.load(s)?.glass }
-        }
+        .ignoresSafeArea(edges: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { clock = $0 }
+        .background(Kit.paper)
+        // Decoded ahead, so a photo is there when the sun is dragged to its hour.
+        .task { for s in SkyPhotos.all { _ = await Frost.load(s) } }
         .toolbar(.hidden, for: .navigationBar)
         .stackedActionBar(fade: Spacing.x32) {
             KitButton(text: "Back", style: .quiet) { dismiss() }
@@ -147,21 +140,8 @@ struct SkyScreen: View {
 
     // MARK: The top: the place photo when it fits the hour, else a sky photo that fits, else the computed sky.
 
-    struct Top {
-        /// The photo shown, if any, and whether it starts below the place line (its top is not plain sky).
-        var shot: Shot?; var below = false
-        var zenith: SIMD3<Double>; var horizon: SIMD3<Double>; var white: Bool; var dim: Double
-        /// White over a photo under ink, at most `photoCap`.
-        var lift = 0.0
-    }
-
-    /// Type on the top aims for 7:1 and never goes under 4.5:1 (the sheet's place line sits on sky); chosen at 7.5 and
-    /// 5, since a row's mean hides its darker and brighter parts.
-    static let placeTarget = 7.5, placeFloor = 5.0
-    /// The most a photo is lightened (under ink) or dimmed (under white) for the place line.
-    static let photoCap = 0.10
-    /// Mean luminance step between neighbouring pixels above which rows are not plain sky.
-    static let busy = 0.02
+    /// The photo, or the sky drawn for the hour, zenith first.
+    struct Top { var shot: Shot?; var sky: [SIMD3<Double>] = [] }
 
     private var top: Top {
         let e = Sun.altitude(at: time, lat: lat, lon: lon), c = cloud(at: Double(minute), day)
@@ -181,66 +161,11 @@ struct SkyScreen: View {
             default: nil
             }
         }
-        // On a photo (its top edge at the top of the screen), on plain sky: ink or white at 7:1, lightened or dimmed by
-        // at most 0.10 to get there, and never under 4.5:1.
-        let size = CGSize(width: screen.width, height: topHeight)
-        // Plain sky over the top fifth; the type judged against the darkest and the lightest of the photo behind the
-        // whole place line (both lines at the largest text, and any land under the second).
-        if let shot, let f = frosts[shot.file], f.busy(0...topHeight * 0.22, in: size, anchorTop: true) <= Self.busy,
-           let fit = OnPhoto.fit(f.extremes(place, in: size, anchorTop: true), cap: Self.photoCap, target: Self.placeTarget, floor: Self.placeFloor) {
-            return Top(shot: shot, zenith: s.zenith, horizon: s.horizon, white: fit.white, dim: fit.white ? fit.amount : 0, lift: fit.white ? 0 : fit.amount)
-        }
-        // On the computed sky (alone, or above a photo that starts below the place line): ink where the sky is light
-        // enough or can be made so by lightening it; white on a dark sky.
-        var z = s.zenith, h = s.horizon
-        let sharp = max(1, caption.minY - Spacing.x8 - Self.fade)
-        func grounds() -> [Double] { [place.minY, place.maxY].map { y in Frost.luminance(z + (h - z) * Double(min(1, max(0, y / sharp)))) } }
-        var pick = OnPhoto.pick(grounds(), maxDim: 0.6, target: Self.placeTarget)
-        if pick.dim > 0, (grounds().max() ?? 0) > 0.1 {
-            var lz = OKLab.from(z), lh = OKLab.from(h)
-            while !OnPhoto.reaches(grounds(), white: false, target: Self.placeTarget), lz.x < 1 {
-                lz.x += 0.01; lh.x = max(lh.x, lz.x); z = OKLab.to(lz); h = OKLab.to(lh)
-            }
-            pick = OnPhoto.Choice(white: false, dim: 0)
-        }
-        let below = shot != nil && frosts[shot!.file] != nil
-        return Top(shot: below ? shot : nil, below: below, zenith: z, horizon: h, white: pick.white, dim: pick.dim)
+        return shot == nil ? Top(sky: SkyColour.ramp(s.zenith, s.horizon)) : Top(shot: shot)
     }
 
     /// A beach or a lighthouse looks out over the sea: no ridge photo at its sunset.
     private var seaHorizon: Bool { gem.kind == .beach || gem.name.localizedCaseInsensitiveContains("lighthouse") }
-
-    /// The photo's frame: from the top of the screen to where it has faded into paper, just above the time.
-    private var topHeight: CGFloat { max(1, caption.minY - Spacing.x8) }
-
-    @ViewBuilder private func background(_ t: Top) -> some View {
-        let sharp = caption.minY - Spacing.x8 - Self.fade, h = max(1, screen.height)
-        // A photo below the place line starts here, fading in from the sky over 24 pt.
-        let start = t.below ? place.maxY + Spacing.x16 : 0
-        ZStack(alignment: .top) {
-            Kit.paper
-            if t.shot == nil || t.below {
-                let ramp = SkyColour.ramp(t.zenith, t.horizon), end = max(0.01, sharp / h)
-                LinearGradient(stops: ramp.indices.map { .init(color: Self.colour(ramp[$0]), location: end * Double($0) / Double(ramp.count - 1)) }, startPoint: .top, endPoint: .bottom)
-                    .mask(GlassLayers.ease(from: sharp, length: Self.fade, h, rising: false))
-                    .transition(.opacity)
-            }
-            if let shot = t.shot {
-                // The photo fills only the top, its top edge first, so its sky (not its middle) sits under the status bar.
-                PhotoFrostFade(shot: shot, sharp: sharp - start, fade: Self.fade, ramp: Self.fade, anchorTop: true)
-                    .frame(height: max(1, topHeight - start))
-                    .mask(GlassLayers.ease(from: 0, length: t.below ? Spacing.x24 : 0.01, max(1, topHeight - start), rising: true))
-                    .padding(.top, start)
-                    .id(shot.file)
-                    .transition(.opacity)
-            }
-            // Behind the place line only: the least dimming (under white) or lightening (under ink) that lets it read;
-            // on a photo at most 0.10.
-            Color.black.opacity(t.dim).mask(GlassLayers.ease(from: place.maxY + Spacing.x16, length: Spacing.x64, h, rising: false))
-            Color.white.opacity(t.lift).mask(GlassLayers.ease(from: place.maxY + Spacing.x16, length: Spacing.x64, h, rising: false))
-        }
-        .animation(still ? nil : .easeOut(duration: 0.25), value: t.shot?.file)
-    }
 
     // MARK: Days, the panel and the window.
 

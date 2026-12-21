@@ -22,8 +22,9 @@ struct CardPhoto: View {
                 Kit.paper
                 if let image, !reduce { Image(uiImage: image).resizable() }
                 else if reduce, let photo = Frost.cached(shot)?.photo ?? made, let textTop {
-                    // Reduce Transparency: the photo ends above the text, which sits on plain paper.
+                    // Reduce Transparency: the photo fades out above the text, which sits on plain paper.
                     Color.clear.frame(height: max(1, textTop - Spacing.x12)).overlay { Image(uiImage: photo).resizable().scaledToFill() }.clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
@@ -42,6 +43,7 @@ enum CardFrost {
     /// The ramp's length and the final blur, by the crop's size (points): a tile, a low row, the large card.
     static func style(_ size: CGSize) -> (ramp: CGFloat, sigma: Double) { size.width < 240 ? (80, 10) : size.height < 200 ? (72, 12) : (110, 15) }
     static let softSigma = 3.0
+    static func smooth(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
 
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
     /// Blurs and mixes in display sRGB, as the recipe does.
@@ -85,7 +87,7 @@ enum CardFrost {
         let start = textTop - ramp
         for y in min(h, max(0, Int(start * scale)))..<h {
             let t = Double(((CGFloat(y) + 0.5) / scale - start) / ramp)
-            let a = Float(GlassLayers.smooth(t / 0.65)), b = Float(GlassLayers.smooth((t - 0.16) / 0.84))
+            let a = Float(smooth(t / 0.65)), b = Float(smooth((t - 0.16) / 0.84))
             for i in stride(from: y * w * 4, to: (y + 1) * w * 4, by: 1) where i & 3 != 3 {
                 let mixed = Float(sharp.bytes[i]) * (1 - a) + Float(soft.bytes[i]) * a
                 sharp.bytes[i] = UInt8(mixed * (1 - b) + Float(frost.bytes[i]) * b + 0.5)

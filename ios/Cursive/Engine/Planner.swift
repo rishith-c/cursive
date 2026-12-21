@@ -16,8 +16,8 @@ import MapKit
         var legs = if let known { known } else { await travel(to: gem, from: here) }
         let first = PlanMath.earliest(now: now, lead: PlanMath.lead(legs, metres: gem.candidate.metres))
         if let chosen, chosen < first { return .late(legs) }
-        let end = legs.drive.last.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } ?? destination.coordinate
-        legs.parkingName = await nearest(.parking, around: end, within: 800)?.name
+        legs.parkingName = await parking(for: gem, legs)
+        let end = end(of: legs, gem)
         // Coffee near the far end of the drive, so it is on the way back.
         let coffeeAt = legs.drive.count > 4 ? legs.drive[legs.drive.count * 3 / 4] : [end.latitude, end.longitude]
         if let cafe = await nearest(.cafe, around: .init(latitude: coffeeAt[0], longitude: coffeeAt[1]), within: 4_000, skipChains: true) {
@@ -29,6 +29,12 @@ import MapKit
         guard let (moment, name) = picked ?? PlanMath.moment(for: wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, ready: first.timeIntervalSince(now))
         else { return .none }
         return .plan(PlanMath.make(place: gem, wish: wish, moment: moment, momentName: name, legs: legs, sky: sky, hours: hours))
+    }
+
+    /// The car park nearest to where the drive ends, if there is one within 800 m.
+    static func parking(for gem: Gem, _ legs: Legs) async -> String? { await nearest(.parking, around: end(of: legs, gem), within: 800)?.name }
+    private static func end(of legs: Legs, _ gem: Gem) -> CLLocationCoordinate2D {
+        legs.drive.last.map { .init(latitude: $0[0], longitude: $0[1]) } ?? gem.coordinate
     }
 
     /// The drive there, and the walk from where the road ends.

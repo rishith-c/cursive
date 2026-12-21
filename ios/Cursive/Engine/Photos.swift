@@ -11,6 +11,8 @@ struct Shot: Codable, Hashable, Sendable {
     var page: URL?            // the photo's page, for the credit link
     var colours: [String]     // 3 to 5 hex colours, most common first
     var quality: Double       // 0 to 1, used in ranking
+    /// The Sky screen's own sky photos are in the app; every other photo is in the photo cache.
+    var path: String { source == .bundled ? Bundle.main.path(forResource: file, ofType: nil) ?? "" : Photos.folder.appending(path: file).path }
     /// The credit as a page shows it; the link goes to the file on Commons.
     var shortCredit: String? { credit.map { $0.replacingOccurrences(of: ", Wikimedia Commons", with: "") } }
     /// This photo, unless it is one kept from when a place without a photo borrowed a nearby place's: then none.

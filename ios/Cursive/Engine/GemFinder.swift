@@ -308,4 +308,9 @@ extension Kind {
         } catch {}
         return nil
     }
+    /// The street address of a point, in Apple Maps' short form.
+    static func address(_ l: CLLocation) async -> String? {
+        guard let item = try? await MKReverseGeocodingRequest(location: l)?.mapItems.first else { return nil }
+        return item.address?.shortAddress ?? item.address?.fullAddress ?? item.name
+    }
 }

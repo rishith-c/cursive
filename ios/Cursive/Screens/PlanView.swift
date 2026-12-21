@@ -14,12 +14,12 @@ struct PlanView: View {
     private let time = Date.FormatStyle(date: .omitted, time: .shortened)
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, height: 340) {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, height: 288) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(plan.momentName + " at " + plan.moment.formatted(.dateTime.hour().minute())).kitTitle(28).foregroundStyle(Kit.ink)
-                    Text([plan.leave.map { "Leave \($0.formatted(time))" }, plan.driveMinutes.map { "\($0) min drive" }].compactMap { $0 }.joined(separator: " · "))
-                        .font(Kit.inter(16, 500)).foregroundStyle(Kit.muted)
+                    Text(plan.momentName + " at " + plan.moment.formatted(.dateTime.hour().minute())).kitType(.heading).foregroundStyle(Kit.ink)
+                    Text([plan.leave.map { "Leave at \($0.formatted(time))" }, plan.driveMinutes.map { "\($0) min drive" }].compactMap { $0 }.joined(separator: " · "))
+                        .kitType(.text).foregroundStyle(Kit.ink)
                 }
                 Perforation().padding(.vertical, 24)
                 if plan.drive.count > 1 || plan.walk.count > 1 {
@@ -35,7 +35,7 @@ struct PlanView: View {
                                 detail: sameHour ? sky.reason : "For \(plan.moment.formatted(.dateTime.weekday(.wide).hour().minute())). A chance, not a promise.")
                     }
                     if let weather = plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
-                    KitFact(icon: "backpack", title: "Bring along", detail: plan.bring.joined(separator: ", "))
+                    KitFact(icon: "backpack", title: "Bring along", detail: bring)
                     if let parking = plan.parking { KitFact(icon: "parkingsign", title: "Parking", detail: parking) }
                 }
                 .padding(.top, 8)
@@ -48,7 +48,7 @@ struct PlanView: View {
                     }
                 }
                 .padding(.top, 12)
-                if plan.meet != nil { Text("Meeting here first").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
+                if let meet = plan.meet { Text("Meet first at \(meet)").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 ForEach(plan.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 // The host's page: everyone in one message, and the plan in the calendar.
                 VStack(alignment: .leading, spacing: 0) {
@@ -79,6 +79,9 @@ struct PlanView: View {
 
     /// The answer's own hour is the planned one (within the 90 minutes an hour's forecast covers).
     private var sameHour: Bool { plan.sky?.hour.map { abs($0.timeIntervalSince(plan.moment)) <= 5400 } ?? false }
+
+    /// "Water, a warm layer".
+    private var bring: String { let list = plan.bring.joined(separator: ", ").lowercased(); return list.prefix(1).uppercased() + list.dropFirst() }
 
     /// The day and the sky chance, under the title.
     private var subtitle: String {
@@ -140,10 +143,9 @@ struct RouteFlight: View {
 
     var body: some View {
         let route = (plan.drive.suffix(60) + plan.walk).map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
-        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment, skin: .navy, paperSky: true)
+        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment, skin: .navy, paperSky: true, replay: fly)
             // On the model only: on the whole card it hid the turn and fly buttons from VoiceOver.
             .accessibilityLabel("Route to \(plan.placeName) on a 3D model")
-            .id(fly)
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: Spacing.x8) {
                     Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")

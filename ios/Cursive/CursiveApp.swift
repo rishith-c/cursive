@@ -10,12 +10,13 @@ import SwiftUI
         // A store that cannot open stops the app, as before: going on without it would lose what is recorded next.
         var store: URL?
         #if DEBUG
-        if OutingFixture.name != nil { store = URL.temporaryDirectory.appending(path: "fixture-\(UUID().uuidString).store") }
+        if OutingFixture.name != nil || Dump.places != nil { store = URL.temporaryDirectory.appending(path: "fixture-\(UUID().uuidString).store") }
         #endif
         let container = try! ModelContainer.cursive(at: store)
         self.container = container
         let tracker = Tracker(container.mainContext, file: store?.appendingPathExtension("outing") ?? Tracker.file, lockScreen: testing ? nil : LockScreen())
         #if DEBUG
+        Dump.seed(.success(container))
         OutingFixture.apply(tracker)
         #endif
         _tracker = State(initialValue: tracker)

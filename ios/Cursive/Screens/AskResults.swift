@@ -2,8 +2,8 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-/// Screen 7, as drawn in docs/white-base-approved.jpg: the top pick's photo fading to paper behind your sentence and
-/// where and when, then the places as a compact list (photo, name, why it fits, its sky), Filters and Open top pick.
+/// Screen 7 (A21): on plain paper your sentence and where and when, then the places as a compact list (photo, name,
+/// facts, its forecast on a line of its own), Filters and Open top pick.
 /// "None fit" offers to look farther.
 struct AskResults: View {
     @Environment(\.dismiss) private var dismiss
@@ -22,7 +22,7 @@ struct AskResults: View {
     private var shown: [Gem] { three.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
 
     var body: some View {
-        HeroPage(shot: shown.first?.shot, title: finder.sentence, subtitle: subline, height: 300) {
+        HeroPage(title: finder.sentence, subtitle: subline, quoted: true) {
             VStack(alignment: .leading, spacing: 24) {
                 if let q = finder.followUp {
                     Text(q.text).font(Kit.headline).foregroundStyle(Kit.ink)
@@ -39,8 +39,7 @@ struct AskResults: View {
                     else if shown.isEmpty {
                         Text("Filters hide all \(three.count) places.").kitType(.text).foregroundStyle(Kit.muted)
                     } else {
-                        // 16 apart, so three are whole above the bar on the smallest phone.
-                        VStack(spacing: Spacing.x16) {
+                        VStack(spacing: Spacing.x24) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { i, gem in
                                 GemRow(gem: gem, sky: gem.id == a.pick?.id ? a.sky : nil, pictured: true, zoom: zoom) { open = gem }
                                     .accessibilityIdentifier("resultRow")
@@ -214,17 +213,6 @@ struct PlansHome: View {
         .scrollEdgeEffectHidden(true, for: .bottom)
         .fadesUnderClock()
         .fadesUnderBar()
-    }
-}
-
-/// The You tab: saved places and places you have been.
-struct YouHome: View {
-    var finder: Finder
-    @Binding var tab: Tab
-    var body: some View {
-        NavigationStack {
-            Saved(finder: finder, root: true).floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
-        }
     }
 }
 

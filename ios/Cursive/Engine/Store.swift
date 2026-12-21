@@ -64,8 +64,9 @@ import StoreKit
 
     func restore() async {
         busy = true; defer { busy = false }
-        do { try await AppStore.sync() } catch { problem = "Nothing could be restored." }
+        do { try await AppStore.sync() } catch { problem = "Nothing could be restored."; return }
         await refresh()
+        if !pro { problem = "No purchase was found for this Apple Account." }
     }
 }
 

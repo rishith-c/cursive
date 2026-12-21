@@ -195,11 +195,11 @@ enum PlanMath {
         if let drive {
             plan.steps.append(.init(time: arrive - drive * 60, title: "Leave", detail: "\(Int(drive)) min drive" + (legs.driveMetres.map { ", \(miles($0))" } ?? "")))
         } else { plan.notes.append("The driving time could not be found.") }
-        plan.steps.append(.init(time: arrive, title: "Arrive", detail: legs.parkingName.map { "Park at \($0)" } ?? "Find parking near the start"))
+        plan.steps.append(.init(time: arrive, title: "Arrive", detail: legs.parkingName.map { "Park at \($0)" } ?? "Look for parking near \(place.name)"))
         if let walk, let metres = legs.walkMetres, metres > 80 {
             plan.steps.append(.init(time: walkStart, title: "Walk", detail: "\(miles(metres)), about \(Int(walk)) min"))
         }
-        plan.steps.append(.init(time: moment - 5 * 60, title: "Set up", detail: [.peak, .view].contains(place.kind) ? "Find your spot and face the light" : "Find your spot"))
+        plan.steps.append(.init(time: moment - setUp, title: "Set up", detail: "At \(place.name)" + ([.peak, .view].contains(place.kind) ? ", facing the light" : "")))
         plan.steps.append(.init(time: moment, title: momentName, detail: place.name))
         if let coffee = legs.coffeeName {
             plan.coffee = coffee

@@ -109,8 +109,11 @@ struct Discover: View {
     @State private var open: Gem?
     @State private var asking = false
     @State private var filtering = false
-    /// The search field in the scroll view, live: the frost begins behind it and the page is paper 180 pt below it.
-    @State private var field = CGRect(x: 0, y: 110, width: 0, height: 52)
+    /// The town line and the top of the examples, in the header.
+    @State private var town = CGRect(x: 24, y: 63, width: 200, height: 44)
+    @State private var asksTop: CGFloat = 207
+    @State private var headHeight: CGFloat = 267
+    @State private var scrolled: CGFloat = 0
     /// The status bar's height and the screen's, live: the header starts below the one, and Today's gem fits the other.
     @State private var topInset: CGFloat = 47
     @State private var screen: CGFloat = 874
@@ -127,9 +130,14 @@ struct Discover: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header.fadesUnderBar()
+                    VStack(alignment: .leading, spacing: 0) {
+                        header.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { asksTop = $0 }
+                        asks.padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x16)
+                    }
+                    .fadesUnderBar()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
+                    .coordinateSpace(.named("top"))
                     VStack(alignment: .leading, spacing: Spacing.x16) {
-                        asks.fadesUnderBar()
                         if let news = Friends.news.first { friendsLine(news).fadesUnderBar() }
                         feed
                         footer.fadesUnderBar()
@@ -142,13 +150,20 @@ struct Discover: View {
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
                 topInset = $0.width; screen = $0.height
             }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { scrolled = $1 }
             .fadesUnderClock()
-            // The header's calm sky, sharp to the search field's foot, then frosting into the white page. Until the
-            // photo is in (loading, offline) the header is white paper, so its ink labels read.
-            .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240, fallback: [Kit.paper, Kit.paper]).ignoresSafeArea() }
+            // The hour's own photo (docs/gems.md) behind the town, frosted from the examples on; paper without one. It
+            // moves with the page, outside its fade under the clock, so it reaches the top of the screen.
+            .background(alignment: .top) {
+                if let sky = finder.header {
+                    HeaderPhoto(shot: sky, textTop: asksTop - HeaderMath.lead, line: town).frame(height: headHeight).offset(y: -scrolled).ignoresSafeArea()
+                }
+            }
+            .background(Kit.paper)
             .task {
                 #if DEBUG
                 if Dump.args.contains("-noheader") { return }
+                if Dump.args.contains("-header") { finder.header = await finder.engine.header() ?? SkyPhotos.aboveCloud; return }
                 #endif
                 // The header photo fits the moment (docs/gems.md): its warm clouds only near sunrise and sunset;
                 // at other hours the top is paper.
@@ -194,10 +209,10 @@ struct Discover: View {
     /// The top of Discover: the town and the ask on a calm sky of its own, frosting into the page.
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.x16) {
-            Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.accent).frame(minHeight: 44)
+            Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(minHeight: 44)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("top")) } action: { town = $0 }
                 .accessibilityIdentifier("town")
             KitField(text: $text, prompt: "What do you want to see?") { submit() }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { field = $0 }
         }
         .padding(.horizontal, Kit.margin).padding(.top, topInset + Spacing.x16).padding(.bottom, Spacing.x24)
     }

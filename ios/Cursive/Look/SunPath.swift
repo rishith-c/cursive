@@ -44,7 +44,7 @@ struct SunPath: View {
                     let down = dragging || held, dx = min(max(x(minute, w), Spacing.x12), w - Spacing.x12), dy = min(y(minute, h, hs), h - Spacing.x12)
                     if down { Rectangle().fill(.white).frame(width: 1, height: max(0, h - dy)).position(x: dx, y: (dy + h) / 2) }
                     Circle().fill(.white).frame(width: down ? 24 : 16, height: down ? 24 : 16)
-                        .shadow(color: Kit.accent.opacity(0.27), radius: 2, y: 1)
+                        .shadow(color: Kit.ink.opacity(0.27), radius: 2, y: 1)
                         .position(x: dx, y: dy)
                 }
                 .contentShape(.rect)

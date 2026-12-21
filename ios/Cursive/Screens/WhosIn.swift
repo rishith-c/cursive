@@ -38,7 +38,6 @@ struct WhosIn: View {
                 if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
                 if let note { Text(note).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
-            .padding(.top, 8)
         }
         .actionBar {
             if finder != nil { KitButton(text: "Ticket", icon: "ticket", style: .quiet) { ticket = true } }
@@ -109,7 +108,7 @@ struct WhosIn: View {
 
     private func messages() {
         if MFMessageComposeViewController.canSendText() { composing = true }
-        else { note = "Messages is not available on this device. On an iPhone this opens Messages with your friends added; or use Share link." }
+        else { note = "Text messages are not set up here. Share link sends the plan another way." }
     }
 }
 

@@ -2,6 +2,7 @@
 import CoreLocation
 import MapKit
 import Foundation
+import SwiftData
 
 /// Debug only: `-dump "sentence"` runs the whole ask on the simulator's location and prints what was found, then quits.
 @MainActor enum Dump {
@@ -14,6 +15,20 @@ import Foundation
         // -peaks: three more, so the results show a full list.
         let more = args.contains("-peaks") ? #"{"type":"node","id":358772163,"lat":37.8606,"lon":-122.4307,"tags":{"natural":"peak","name":"Mount Livermore","ele":"240"}},{"type":"node","id":358772164,"lat":37.6930,"lon":-122.4390,"tags":{"natural":"peak","name":"San Bruno Mountain","ele":"400"}},{"type":"node","id":358772165,"lat":37.7544,"lon":-122.4477,"tags":{"natural":"peak","name":"Twin Peaks","ele":"281"}},"# : ""
         OSM.fixture = Data((#"{"elements":["# + more + #"{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}},{"type":"node","id":358772170,"lat":37.8320,"lon":-122.5390,"tags":{"natural":"beach","name":"Rodeo Beach"}}]}"#).utf8)
+    }
+
+    /// -places N: N places saved and visited, in memory only, for the You pages.
+    static var places: Int? { args.firstIndex(of: "-places").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
+    static func seed(_ made: Result<ModelContainer, any Error>) {
+        guard let n = places, let context = try? made.get().mainContext else { return }
+        let names: [(String, Kind)] = [("East Peak", .peak), ("Mount Davidson", .peak), ("Lands End Lookout", .view), ("Rodeo Beach", .beach), ("Corona Heights Summit", .peak), ("Immigrant Point Overlook", .view)]
+        for i in 0..<n {
+            let (name, kind) = names[i % names.count]
+            let p = Place(Gem(candidate: Candidate(id: "seed\(i)", name: name, kind: kind, metres: 0, latitude: 37.8, longitude: -122.5), shot: i % 3 == 2 ? nil : SkyPhotos.all[i % 4]))
+            p.saved = true; p.savedAt = Clock.now - Double(i) * 86_400
+            p.visit(Clock.now - Double(i) * 86_400 * 3); if i % 2 == 1 { p.visit(Clock.now - Double(i) * 86_400 * 9) }
+            context.insert(p)
+        }
     }
 
     /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
