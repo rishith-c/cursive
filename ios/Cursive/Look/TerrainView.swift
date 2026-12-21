@@ -17,6 +17,9 @@ import SwiftUI
     let sun = DirectionalLight()
     let sea = ModelEntity()
     let sky = ModelEntity()
+    /// The ground alone: what the explorer's camera frames and turns round. Not the root: that holds the sky sphere,
+    /// eight times wider, which framed the land as a postage stamp with the sphere's round edge in the corners.
+    let land: ModelEntity
     let grid: HeightGrid
     let skin: Skin
     /// The summit in model space, and its height in metres.
@@ -42,7 +45,7 @@ import SwiftUI
         let texture = try await TextureResource(image: image, options: .init(semantic: .color))
         var ground = PhysicallyBasedMaterial()
         ground.baseColor = .init(texture: .init(texture)); ground.roughness = .init(floatLiteral: 1); ground.metallic = .init(floatLiteral: 0)
-        let land = ModelEntity(mesh: try Self.mesh(grid), materials: [ground])
+        land = ModelEntity(mesh: try Self.mesh(grid), materials: [ground])
         land.components.set(GroundingShadowComponent(castsShadow: true, receivesShadow: true))
         root.addChild(land)
 
@@ -382,7 +385,7 @@ struct TerrainView: View {
                 RealityView { content in
                     content.camera = .virtual
                     content.add(model.root)
-                    if touch { content.cameraTarget = model.root }
+                    if touch { content.cameraTarget = model.land }
                     if let env = try? await EnvironmentResource(equirectangular: TerrainModel.gradient(model.skin.skyTones, size: CGSize(width: 64, height: 32))!.cgImage!) {
                         model.root.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0.4))
                         model.root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: model.root))
