@@ -84,7 +84,7 @@ class Names(unittest.TestCase):
             self.assertFalse(common_name(n), n)
         self.assertEqual(radius_km("view", "Lookout"), 0.5)
         self.assertEqual(radius_km("peak", "Lookout"), 3.0)
-        self.assertEqual(radius_km("peak", "Eagle Peak"), 12)
+        self.assertEqual(radius_km("peak", "Eagle Peak"), 10)
         self.assertEqual(radius_km("waterfall", "Alamere Falls"), 1.5)
         self.assertEqual(radius_km("view", "Glacier Point"), 1.0)
 
@@ -143,15 +143,16 @@ class Ranking(unittest.TestCase):
     def test_order(self):
         s = lambda rule, kind="peak", title=False, **k: score(self.m(**k), rule, title, kind)
         self.assertGreater(s("wikidata-image"), s("depicts")); self.assertGreater(s("depicts"), s("category"))
-        self.assertGreater(s("category"), s("title+near")); self.assertGreater(s("title+near"), s("category+near"))
+        self.assertGreater(s("category"), s("article+title")); self.assertGreater(s("article+title"), s("title+near"))
+        self.assertGreater(s("title+near"), s("article+category"))
         self.assertGreater(s("category", title=True), s("category"))
         self.assertGreater(s("category", assess="featured"), s("wikidata-image"))            # a featured picture leads
         self.assertGreater(s("title+near", assess="quality"), s("title+near", assess="valued"))
         self.assertGreater(s("title+near"), s("title+near", w=3000, h=4000))                 # landscape before portrait
         self.assertGreater(s("title+near"), s("title+near", w=12000, h=1500))                # and before a long strip
         self.assertGreater(s("title+near"), s("title+near", w=1600, h=1200))                 # larger before smaller
-        self.assertGreater(s("category+near"), s("depicts" + FROM))                          # "view from" last ...
-        self.assertGreater(s("title+near" + FROM, kind="view"), s("category+near", kind="view"))   # ... except at a viewpoint
+        self.assertGreater(s("article+category"), s("depicts" + FROM))                       # "view from" last ...
+        self.assertGreater(s("title+near" + FROM, kind="view"), s("article+category", kind="view"))  # ... except at a viewpoint
 
     def test_pick(self):
         pics = [(50 - i, {"file": f"Alamere Falls ({8483493648 + i}).jpg"}) for i in range(4)] + [(10, {"file": "Top of Alamere Falls.jpg"})]
@@ -159,6 +160,7 @@ class Ranking(unittest.TestCase):
         self.assertEqual(got, ["Alamere Falls (8483493648).jpg", "Alamere Falls (8483493649).jpg", "Top of Alamere Falls.jpg"])
         self.assertEqual(len(pick([(i, {"file": f"{chr(65 + i)} view.jpg"}) for i in range(9)])), 5)
         self.assertEqual(series("Half Dome 2.jpg"), series("Half Dome 3.jpg"))
+        self.assertEqual(series("Sharp Park Beach 6 2018-06-18.jpg"), series("Sharp Park Beach 7 2018-06-18.jpg"))
         self.assertNotEqual(series("Half Dome.jpg"), series("Half Dome at dusk.jpg"))
 
 if __name__ == "__main__":
