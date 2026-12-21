@@ -37,6 +37,9 @@ struct Point: Codable, Sendable, Equatable {
     }
 }
 
+/// What an outing is.
+enum OutingKind: String, Codable, CaseIterable, Sendable { case hike, run, ride }
+
 /// The state of a run at one moment. Anything the phone did not measure is nil.
 struct Sample: Codable, Sendable, Equatable {
     var t: Double            // moving seconds, pauses left out
@@ -46,6 +49,7 @@ struct Sample: Codable, Sendable, Equatable {
     var heart: Double?
     var cadence: Double?     // steps per minute
     var point: Point?
+    var at: Double?          // seconds since Start by the clock on the wall, pauses included
 }
 
 struct Split: Equatable, Sendable { var metres: Double, seconds: Int }
@@ -58,13 +62,21 @@ struct Run: Codable, Identifiable, Sendable {
     var target: Double?
     var samples: [Sample]
 
+    /// Moving seconds: pauses are left out.
     var seconds: Double { samples.last?.t ?? 0 }
+    /// Seconds from Start to Finish, pauses included.
+    var elapsed: Double { samples.last.map { $0.at ?? $0.t } ?? 0 }
+    var route: [Point] { samples.compactMap(\.point) }
     var metres: Double { samples.last?.d ?? 0 }
     var climb: Double? { samples.last { $0.climb != nil }?.climb }
     /// Seconds per metre over the whole run.
     var pace: Double? { metres >= 10 ? seconds.rounded() / metres : nil }
     var heart: Double? { average(\.heart) }
     var cadence: Double? { average(\.cadence) }
+
+    /// The recording came to this place.
+    func reached(_ place: Point) -> Bool { route.contains { $0.distance(to: place) <= Self.near } }
+    static let near = 200.0
 
     private func average(_ key: KeyPath<Sample, Double?>) -> Double? {
         var sum = 0.0, time = 0.0
@@ -124,6 +136,7 @@ struct Fix: Sendable { var time: Date, point: Point, accuracy: Double }
 
 /// Turns raw readings into a run.
 struct Recorder: Sendable {
+    let start: Date
     private(set) var samples: [Sample]
     private(set) var climb: Double?
     var heart: Double?, cadence: Double?
@@ -138,7 +151,7 @@ struct Recorder: Sendable {
     static let worstAccuracy = 25.0       // metres
     static let topSpeed = 12.0            // metres per second, faster than any runner
 
-    init(start: Date) { since = start; samples = [Sample(t: 0, d: 0)] }
+    init(start: Date) { self.start = start; since = start; samples = [Sample(t: 0, d: 0, at: 0)] }
 
     var distance: Double { samples[samples.count - 1].d }
     var paused: Bool { since == nil }
@@ -152,6 +165,11 @@ struct Recorder: Sendable {
         anchor = nil; jump = nil; low = nil // moving while paused must not count
     }
     mutating func resume(at now: Date) { if paused { since = now; lastMove = before } }
+    /// Stops for good. The last sample is at Finish, also when the outing was paused before it.
+    mutating func finish(at now: Date) {
+        pause(at: now)
+        append(at: now, distance: distance, point: nil)
+    }
 
     /// False when the reading was left out.
     @discardableResult mutating func add(_ fix: Fix) -> Bool {
@@ -199,7 +217,7 @@ struct Recorder: Sendable {
 
     private mutating func append(at time: Date, distance: Double, point: Point?) {
         samples.append(Sample(t: max(samples[samples.count - 1].t, elapsed(at: time)), d: distance, climb: climb,
-                              height: height, heart: heart, cadence: cadence, point: point))
+                              height: height, heart: heart, cadence: cadence, point: point, at: time.timeIntervalSince(start)))
     }
 
     /// Seconds per metre over the last 25 seconds. Nil when standing, or too early to say.

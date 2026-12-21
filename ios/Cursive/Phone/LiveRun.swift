@@ -5,7 +5,7 @@ import UserNotifications
 
 /// A run in progress: the real one from the phone's sensors, or the Demo replayed from run.json.
 @MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate {
-    let id = UUID(), name: String, target: Double, units: Units, start = Date.now
+    let id = UUID(), plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start = Date.now
     private(set) var guide: Guide?
     private(set) var recorder: Recorder
     private(set) var now = Date.now
@@ -24,11 +24,11 @@ import UserNotifications
     @ObservationIgnored private var warned: Double?
     @ObservationIgnored private var demoTime = 0.0
     @ObservationIgnored var say: (String) -> Void = { _ in }
-    @ObservationIgnored var keep: (Run) -> Void = { _ in }
     private(set) var demoRun: Run?
 
-    init(name: String, target: Double, route: Route?, units: Units, demo: DemoFile?) {
-        self.name = name; self.target = target; self.units = units; self.demo = demo
+    /// Made at Start, never before: its clock runs from the moment it exists.
+    init(plan: Plan? = nil, kind: OutingKind = .hike, name: String, target: Double, route: Route?, units: Units, demo: DemoFile? = nil) {
+        self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo
         guide = route.map(Guide.init)
         recorder = Recorder(start: start)
         super.init()
@@ -85,20 +85,20 @@ import UserNotifications
             // An old reading is not your heart rate now.
             if now.timeIntervalSince(heardAt) > 60 { recorder.heart = nil }
             recorder.tick(at: now)
-            if Int(now.timeIntervalSince(start)) % 60 == 0, recorder.distance > 50 { keep(run) }   // survives a crash
         }
         announce()
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        MainActor.assumeIsolated {
-            for l in locations {
-                accuracy = l.horizontalAccuracy
-                let fix = Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy)
-                recorder.add(fix)
-                if !barometer, l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, noise: 4) }
-                if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { guide?.update(fix.point) }
-            }
+        MainActor.assumeIsolated { take(locations) }
+    }
+    func take(_ locations: [CLLocation]) {
+        for l in locations {
+            accuracy = l.horizontalAccuracy
+            let fix = Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy)
+            recorder.add(fix)
+            if !barometer, l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, noise: 4) }
+            if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { guide?.update(fix.point) }
         }
     }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
@@ -121,19 +121,22 @@ import UserNotifications
 
     /// Stops every sensor and returns what was recorded.
     func finish() -> Run {
-        if !paused, demo == nil { recorder.pause(at: .now) }
+        if demo == nil { recorder.finish(at: .now) }
         tasks.forEach { $0.cancel() }
         location.stopUpdatingLocation()
         if demo == nil, CMPedometer.authorizationStatus() == .authorized { altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates() }
         return demoRun ?? run
     }
-    private var run: Run { Run(id: id, start: start, name: name, target: target, samples: recorder.samples) }
+    private var run: Run { Run(id: id, start: start, mode: kind.rawValue, name: name, target: target, samples: recorder.samples) }
 
     // MARK: What the screen shows
 
     private var demoIndex: Int { demoRun!.samples.lastIndex { $0.t <= demoTime + 0.01 } ?? 0 }
     var current: Sample { demo == nil ? recorder.samples.last! : demoRun!.samples[demoIndex] }
+    /// Moving seconds: pauses are left out.
     var seconds: Double { demo == nil ? recorder.elapsed(at: now) : demoTime }
+    /// Seconds since Start, pauses included.
+    var elapsed: Double { demo == nil ? now.timeIntervalSince(start) : demoTime }
     var distance: Double { current.d }
     var left: Double { max(0, target - distance) }
     /// Seconds per metre right now.

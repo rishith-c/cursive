@@ -1,33 +1,27 @@
-import SwiftData
 import SwiftUI
 
 /// Go: the outing is recorded with the tracking built for runs, with the place's photo and tint behind it.
 struct TrackingView: View {
     var plan: Plan
-    @State private var live: LiveRun
-    @State private var health = Health()
+    @Environment(Tracker.self) private var tracker
     @State private var finished: Run?
-    @State private var started = false
-    /// Set by Finish: a finished outing cannot be resumed (audit 13).
-    @State private var over = false
+    /// The recording Finish ended, still shown under the summary. It cannot be resumed (audit 13).
+    @State private var over: LiveRun?
     @Environment(\.goHome) private var goHome
-    private let units: Units = Locale.current.measurementSystem == .metric ? .kilometres : .miles
+    private let units = Tracker.units
 
-    init(plan: Plan) {
-        self.plan = plan
-        let route = plan.walk.count > 1
-            ? Route(name: plan.placeName, metres: plan.walkMetres ?? 0, points: plan.walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []) : nil
-        _live = State(initialValue: LiveRun(name: plan.placeName, target: plan.walkMetres ?? 0, route: route,
-                                            units: Locale.current.measurementSystem == .metric ? .kilometres : .miles, demo: nil))
-    }
+    /// The recording in progress, which outlives this screen.
+    private var live: LiveRun? { over ?? tracker.live }
 
     var body: some View {
-        let toMoment = max(0, plan.moment.timeIntervalSince(live.now))
+        // One outing at a time: while another is being recorded, this shows that one.
+        let plan = live?.plan ?? plan
+        let toMoment = max(0, plan.moment.timeIntervalSince(live?.now ?? .now))
         HeroPage(shot: plan.shot, title: plan.placeName, subtitle: plan.momentName, height: 320) {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Ticking(value: live.current.climb.map { "\(units.height($0))" } ?? "–", unit: units.climb)
+                        Ticking(value: live?.current.climb.map { "\(units.height($0))" } ?? "–", unit: units.climb)
                         Text("Climbed").kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     Spacer()
@@ -39,30 +33,31 @@ struct TrackingView: View {
                     }
                     Spacer()
                 }
-                route
+                route(plan)
                 HStack(spacing: 8) {
-                    Text("\(units.distance(live.distance)) \(units.short) walked").font(Kit.headline.monospacedDigit())
+                    Text("\(units.distance(live?.distance ?? 0)) \(units.short) walked").font(Kit.headline.monospacedDigit())
                     Text("·").foregroundStyle(Kit.muted)
-                    Text("\(clock(live.seconds)) elapsed").font(Kit.headline.monospacedDigit())
+                    Text("\(clock(live?.elapsed ?? 0)) elapsed").font(Kit.headline.monospacedDigit())
                 }
                 .foregroundStyle(Kit.ink).frame(maxWidth: .infinity)
-                if let a = live.accuracy, a > 30 { Text("GPS is weak here, so distance may be off.").kitType(.secondary).foregroundStyle(Kit.muted) }
+                if let a = live?.accuracy, a > 30 { Text("GPS is weak here, so distance may be off.").kitType(.secondary).foregroundStyle(Kit.muted) }
+                if let failure = tracker.failure { Text(failure).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
         }
         .actionBar {
-            if started && !over { KitButton(text: live.paused ? "Resume" : "Pause", icon: live.paused ? "play.fill" : "pause.fill", style: .quiet) { live.toggle() } }
+            if let live, over == nil { KitButton(text: live.paused ? "Resume" : "Pause", icon: live.paused ? "play.fill" : "pause.fill", style: .quiet) { live.toggle() } }
         } main: {
-            if over { KitButton(text: "Done") { goHome(.you) } }
-            else if started { KitButton(text: "Finish", icon: "flag") { Haptics.play(.thud); over = true; finished = live.finish() } }
-            else { HoldButton(text: "Start trip") { started = true; live.begin(health: health) } }
+            if over != nil { KitButton(text: "Done") { goHome(.you) } }
+            else if live != nil { KitButton(text: "Finish", icon: "flag") { Haptics.play(.thud); over = tracker.live; finished = tracker.finish() } }
+            else { HoldButton(text: "Start trip") { tracker.start(plan) } }
         }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: units) }
     }
 
     /// The way up, dotted, with what you have walked drawn over it in the one bright colour.
-    private var route: some View {
+    private func route(_ plan: Plan) -> some View {
         let shape = RouteLine.fit(plan.walk)
-        let done = plan.walkMetres.map { $0 > 0 ? min(1, live.distance / $0) : 0 } ?? 0
+        let done = plan.walkMetres.map { $0 > 0 ? min(1, (live?.distance ?? 0) / $0) : 0 } ?? 0
         return ZStack {
             RouteLine(points: shape, progress: 1).stroke(Kit.ink.opacity(0.5), style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [2, 7]))
             RouteLine(points: shape, progress: done).stroke(Kit.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
@@ -81,7 +76,6 @@ extension Run: Hashable {
 /// Finish: what was done, drawn in, and the patch it earned. Done leaves for the You tab; there is no way back
 /// to the finished recording (audit 13).
 struct SummaryView: View {
-    @Environment(\.modelContext) private var context
     @Environment(\.goHome) private var goHome
     var run: Run
     var plan: Plan
@@ -99,7 +93,7 @@ struct SummaryView: View {
                     }
                     Spacer()
                     VStack(alignment: .leading) {
-                        Ticking(value: shown ? clock(run.seconds) : "0:00", unit: nil)
+                        Ticking(value: shown ? clock(run.elapsed) : "0:00", unit: nil)
                         Text("Time out").kitType(.secondary).foregroundStyle(Kit.muted)
                     }
                     Spacer()
@@ -124,21 +118,13 @@ struct SummaryView: View {
             else { KitButton(text: "Done") { goHome(.you) } }
         }
         .navigationBarBackButtonHidden(true)
-        .onAppear {
-            withAnimation(.snappy(duration: 0.9)) { shown = true }
-            // Been there: only an outing that reached the place goes into the history on the phone (audit 8).
-            if reached { context.place(for: plan.gem).visit(run.start) }
-        }
+        .onAppear { withAnimation(.snappy(duration: 0.9)) { shown = true } }
         .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: units) }
     }
 
-    /// The recording came within `SummaryView.near` of the place.
+    /// The outing counts as a visit. `Outings.save` keeps the visit by the same rule at Finish (audit 8).
     private var reached: Bool { Self.reached(run, plan) }
-    static let near = 200.0
-    static func reached(_ run: Run, _ plan: Plan) -> Bool {
-        let place = Point(lat: plan.lat, lon: plan.lon)
-        return run.samples.contains { $0.point.map { $0.distance(to: place) <= near } ?? false }
-    }
+    static func reached(_ run: Run, _ plan: Plan) -> Bool { run.reached(Point(lat: plan.lat, lon: plan.lon)) }
 
     /// Height along the way, drawn in when the page opens.
     private var profile: some View {
