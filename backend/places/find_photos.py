@@ -51,6 +51,8 @@ then left out and counted; five of those stop the run too. Run it again and it g
 calls; --offline makes sure of it: a question that is not in the cache gets no answer and no call is made. Places are taken in a fixed shuffled order, so any run cut short is a fair sample of what it was given.
 
 Python standard library only.
+--missing: only places the loader gives no picture. --wiki: also the loaded Wikipedia places. --again: judge every
+place done before once more with the current rules (answers come from --cache).
 Usage: python3 find_photos.py OUT [--near LAT,LON,KM ...] [--regions US-CA,US-TX] [--limit N] [--gap SECONDS] [--cache FILE]
                                   [--redo] [--offline] [--wikivoyage]
        python3 find_photos.py OUT --report [--near LAT,LON,KM,NAME ...]
@@ -67,7 +69,8 @@ COMMONS, WIKI, VOYAGE = "commons.wikimedia.org", "en.wikipedia.org", "en.wikivoy
 GAP, CHUNK = 7.0, 40                                         # seconds between calls; places worked on together
 EM = "LicenseShortName|Artist|Categories|Assessments|ImageDescription"
 
-RADIUS = {"peak": 10, "volcano": 10, "lighthouse": 3, "beach": 2, "waterfall": 1.5, "arch": 1.5}
+RADIUS = {"peak": 10, "volcano": 10, "hill": 10, "lighthouse": 3, "beach": 2, "waterfall": 1.5, "arch": 1.5,
+          "nature_reserve": 3, "trail": 3, "lake": 2, "park": 1.5}
 RULE = {"wikidata-image": 40, "depicts": 35, "category": 25, "article+title": 22, "title+near": 20,
         "article+category": 15}
 FROM = " (view from)"
@@ -95,7 +98,12 @@ PUNCT = re.compile(r"[,;:()\[\]{}/|–—.\-]")
 KIND_TITLE = {"view": "view viewpoint overlook lookout vista point scenic", "peak": "peak mountain mount summit hill butte ridge dome rock",
               "volcano": "peak mountain mount summit hill butte crater volcano cone", "beach": "beach cove", "waterfall": "falls fall waterfall cascade",
               "cave": "cave caves cavern caverns", "arch": "arch bridge", "lighthouse": "lighthouse light", "hot_spring": "spring springs",
-              "geyser": "geyser"}
+              "geyser": "geyser",
+              # the kinds of the places that came from Wikipedia
+              "hill": "peak mountain mount summit hill butte ridge dome rock", "park": "park", "garden": "garden gardens arboretum conservatory",
+              "nature_reserve": "preserve reserve refuge sanctuary park forest", "trail": "trail greenway path", "bridge": "bridge",
+              "lake": "lake pond reservoir", "pier": "pier wharf", "wetland": "marsh wetland wetlands swamp", "spring": "spring springs",
+              "historic_site": ""}
 COMMON = KIND_WORDS | set("""peak hill mountain rock rocks falls fall cave arch spring springs hot lighthouse summit
  bench north south east west upper lower big little old sunset sunrise top end bluff cliff cliffs trail park""".split())
 
@@ -206,11 +214,20 @@ KIND_CAT = {k: re.compile(v, re.I) for k, v in {
     "peak": HIGH, "volcano": HIGH, "beach": r"\b(beaches|coves)\b", "waterfall": r"\b(waterfalls|cascades)\b",
     "lighthouse": r"\b(lighthouses|light stations)\b", "cave": r"\b(caves|caverns|lava tubes|grottoes)\b",
     "arch": r"\b(arches|natural bridges|rock formations)\b", "view": r"\b(viewpoints|overlooks|vistas|lookouts|observation)\b",
-    "hot_spring": r"\b(springs|geothermal)\b", "geyser": r"\b(geysers|geothermal)\b"}.items()}
+    "hot_spring": r"\b(springs|geothermal)\b", "geyser": r"\b(geysers|geothermal)\b", "hill": HIGH,
+    "park": r"\b(parks|gardens|squares|plazas|preserves|forests|recreation areas|open spaces?|greenways|waterfronts?|playgrounds)\b",
+    "garden": r"\b(gardens|arboreta|arboretums|conservatories|parks)\b",
+    "nature_reserve": r"\b(reserves|preserves|parks|refuges|wilderness|forests|protected areas|natural areas|sanctuaries|wetlands|"
+                      r"marshes|open spaces?|landmarks|islands|recreation areas|seashores|lakeshores)\b",
+    "trail": r"\b(trails|greenways|paths|walks|parks|linear parks|footpaths|cycleways|boardwalks|esplanades|promenades)\b",
+    "bridge": r"\bbridges\b", "lake": r"\b(lakes|reservoirs|ponds|lagoons)\b", "pier": r"\b(piers|wharves|jetties)\b",
+    "wetland": r"\b(wetlands|marshes|swamps|bogs|sloughs)\b", "spring": r"\bsprings\b",
+    "historic_site": r"\b(historic|historical|history|monuments|memorials|forts|fortifications|landmarks|ruins|museums|"
+                     r"buildings|houses|heritage|archaeological|battlefields|cemeteries|missions|mills|castles)\b"}.items()}
 
 def category_is_kind(parents, kind):
     """Do a category's parent categories say it is about this kind of place, and not about a town?"""
-    return not any(TOWN_CAT.search(p) for p in parents) and any(KIND_CAT[kind].search(p) for p in parents)
+    return not any(TOWN_CAT.search(p) for p in parents) and (kind not in KIND_CAT or any(KIND_CAT[kind].search(p) for p in parents))
 
 def km(a, b, c, d):
     p, q = math.radians(a), math.radians(c)
@@ -478,7 +495,7 @@ class Finder:
         for g in ((j or {}).get("query") or {}).get("geosearch", []):
             f = g["title"][5:]
             how = self.names_it(r, f, True) if re.search(r"\.jpe?g$", f, re.I) else None
-            if how and common_name(r["name"]) and not set(tokens(f)) & set(KIND_TITLE[r["kind"]].split()): continue
+            if how and common_name(r["name"]) and not set(tokens(f)) & set(KIND_TITLE.get(r["kind"], "").split()): continue
             if how and nearest_owner(r, (g["lat"], g["lon"]), same):
                 cand[r["id"]].setdefault(f, "title+near" + (FROM if how == "from" else ""))
 
@@ -523,7 +540,7 @@ class Finder:
                 if not title: return None
                 rule = "depicts"
             if rule in ("depicts", "category") and title == "from": rule += FROM
-            if not title and set(tokens(m["file"])) & set(KIND_TITLE[r["kind"]].split()):
+            if not title and set(tokens(m["file"])) & set(KIND_TITLE.get(r["kind"], "").split()):
                 return None                                  # titled after another thing of this kind ("Mile Rocks Lighthouse")
         pic = {"file": m["file"], "page": "https://commons.wikimedia.org/wiki/File:" + urllib.parse.quote(m["file"].replace(" ", "_")),
                "author": m["author"], "license": m["lic"], "width": m["w"], "height": m["h"], "rule": rule}
@@ -569,6 +586,22 @@ BAD_TITLE = re.compile(r"[|#<>\[\]{}]")
 def read_rows(out):
     return [json.loads(l) for f in sorted(glob.glob(os.path.join(out, "raw", "US-*.jsonl"))) for l in open(f)]
 
+def read_wiki(out):
+    """The places that came from Wikipedia and were loaded (their ids are in sql_wiki/), in the shape of a map row."""
+    ids = set(re.findall(r"^\('(wd:Q\d+)'", "".join(open(f).read() for f in glob.glob(os.path.join(out, "sql_wiki", "*.sql"))), re.M))
+    path = os.path.join(out, "wiki_places.jsonl")
+    rows = [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+    return [{"id": r["id"], "kind": r["kind"], "name": r["name"], "lat": r["lat"], "lon": r["lon"], "region": r.get("region") or "",
+             "source": "wiki", "tags": dict({"wikidata": r["qid"]}, **({"wikipedia": "en:" + r["enwiki"]} if r.get("enwiki") else {}))}
+            for r in rows if r["id"] in ids]
+
+def old_file(r, wd, ph):
+    """The picture the loader already gives this place (build_sql.py's rule), or None. Wikipedia places have none."""
+    t = r["tags"]
+    if r.get("source") == "wiki": return None
+    return next((f for f in (wd.get(t.get("wikidata", ""), {}).get("file"), commons_name(t.get("wikimedia_commons")), commons_name(t.get("image")))
+                 if f and ph.get(f)), None)
+
 def report(out, circles):
     """Coverage before (the one Wikidata photo) and after (photos2.json), counted on the rows the loader keeps."""
     wd, ph, p2 = load(os.path.join(out, "wikidata.json")), load(os.path.join(out, "photos.json")), load(os.path.join(out, "photos2.json"))
@@ -597,7 +630,8 @@ def main():
     ap.add_argument("out"); ap.add_argument("--near", action="append", default=[]); ap.add_argument("--regions", default="")
     ap.add_argument("--limit", type=int, default=0); ap.add_argument("--wikivoyage", action="store_true"); ap.add_argument("--report", action="store_true")
     ap.add_argument("--cache"); ap.add_argument("--redo", action="store_true"); ap.add_argument("--gap", type=float, default=GAP)
-    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--offline", action="store_true"); ap.add_argument("--wiki", action="store_true")
+    ap.add_argument("--missing", action="store_true"); ap.add_argument("--again", action="store_true")
     a = ap.parse_args()
     circles = [(float(x[0]), float(x[1]), float(x[2]), x[3] if len(x) > 3 else f"{x[0]},{x[1]}") for x in (n.split(",") for n in a.near)]
     if a.report: return report(a.out, circles)
@@ -607,14 +641,18 @@ def main():
     p2, pr = load(p2_path), load(pr_path)
     done = set(pr.get("done", []))
     regions = set(filter(None, a.regions.split(",")))
+    wd, ph = load(os.path.join(a.out, "wikidata.json")), load(os.path.join(a.out, "photos.json"))
     good = [r for r in rows if not junk(r)]
+    if a.missing: good = [r for r in drop_duplicates(good, wd, ph) if not old_file(r, wd, ph)]
+    if a.wiki: wiki = read_wiki(a.out); good += wiki; rows = rows + wiki
     order = lambda rs: sorted(rs, key=lambda r: hashlib.sha1(r["id"].encode()).hexdigest())      # fixed shuffle
     first = [r for lat, lon, d, _ in circles for r in order([r for r in good if km(lat, lon, r["lat"], r["lon"]) <= d])]
     rest = order([r for r in good if (r["region"] in regions or not (regions or circles))])
     todo = list(dict((r["id"], r) for r in first + rest).values())
     todo = [r for r in (todo[:a.limit] if a.limit else todo) if a.redo or r["id"] not in done]
+    if a.again: todo = [r for r in order(rows + read_wiki(a.out)) if r["id"] in done]
     api = Api(pr.get("requests"), pr.get("refusals"), a.cache, a.offline)
-    finder = Finder(api, load(os.path.join(a.out, "wikidata.json")), load(os.path.join(a.out, "aliases.json")), rows, a.wikivoyage)
+    finder = Finder(api, wd, load(os.path.join(a.out, "aliases.json")), rows, a.wikivoyage)
     print(f"{len(rows)} places read, {len(done)} done before, {len(todo)} to do now", flush=True)
     start, stopped = time.time(), None
     def keep():
