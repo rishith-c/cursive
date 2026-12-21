@@ -3,8 +3,10 @@
 APIs. A picture is kept only when all four hold:
   1. licence is public domain, CC0, CC BY or CC BY-SA (the OK_LICENSE gate of enrich_photos.py);
   2. it is at least 1000 px wide;
-  3. it is a photograph: JPEG, no more than four times as wide as high (that drops banner crops), and neither
-     its title nor a category says map, sign, plaque, scan, postcard, banner, town hall ...;
+  3. it is a photograph of a place: JPEG, no more than four times as wide as high (that drops banner crops), and
+     neither its title nor a category says map, sign, plaque, scan, postcard, banner, town hall ..., and neither
+     those nor the start of its description say its subject is an animal, a plant or people (a sanderling "at
+     Ocean Beach" is in the beach's category and names the beach, and is still a picture of a bird);
   4. its title, a category or a "depicts" statement NAMES the place. Being near the point never admits a picture.
 
 Where candidates come from, and the rule written on each kept picture:
@@ -41,11 +43,11 @@ a call where the API allows, maxlag=5. On a 429 it waits out Retry-After once; a
 that stay lagged stop the run, and it says so. A search answered "too busy" is tried once more a minute later,
 then left out and counted; five of those stop the run too. Run it again and it goes on where it stopped.
 --cache FILE keeps every answer, so a rule can be changed and the same places judged again (--redo) with no new
-calls. Places are taken in a fixed shuffled order, so any run cut short is a fair sample of what it was given.
+calls; --offline makes sure of it: a question that is not in the cache gets no answer and no call is made. Places are taken in a fixed shuffled order, so any run cut short is a fair sample of what it was given.
 
 Python standard library only.
 Usage: python3 find_photos.py OUT [--near LAT,LON,KM ...] [--regions US-CA,US-TX] [--limit N] [--gap SECONDS] [--cache FILE]
-                                  [--redo] [--wikivoyage]
+                                  [--redo] [--offline] [--wikivoyage]
        python3 find_photos.py OUT --report [--near LAT,LON,KM,NAME ...]
 With no --near and no --regions: every place. Places given by --near come first. --limit N: the first N of them.
 Reads OUT/raw/*.jsonl, OUT/wikidata.json, OUT/photos.json, OUT/aliases.json.
@@ -146,15 +148,29 @@ NOT_PHOTO = set("""map maps logo diagram chart sign signs signage plaque plaques
  condominium cemetery bank mall library citizens mayor council parade festival concert wedding portrait selfie""".split())
 NOT_PHOTO_CAT = re.compile(r"\b(maps?|signs?|plaques?|markers|postcards?|paintings?|drawings?|engravings?|logos?|diagrams?|"
                            r"satellite pictures|banners|documents|illustrations|lithographs|photochroms?|stereo cards|coats of arms|"
-                           r"historic american (buildings|engineering) survey|detroit publishing|black and white photographs)\b", re.I)
+                           r"historic american (buildings|engineering) survey|detroit publishing|black and white photographs|"
+                           r"national archives|digital public library of america|library of congress)\b", re.I)
 
-def is_photo(title, cats, mime, names=()):
-    """A photograph of a place, as far as title, categories and file type can tell: not a map, a sign or a scan, and
-    not the town hall or the post office. Words of the place's own name don't count against it ("Sign Hill")."""
+# What the picture is of, when it is not the place: seen in the title, a category or the start of the description.
+SUBJECT = set("""bird birds shorebirds gull gulls pelican pelicans crow crows animal animals mammal mammals wildlife fauna
+ whale whales seal seals dog dogs horse horses deer elk coyote snake snakes lizard lizards fish crab crabs jellyfish
+ insect insects butterfly butterflies flower flowers wildflowers plant plants flora fungi mushroom mushrooms lichen
+ people person men women man woman boy girl child children family scouts hikers climbers surfers swimmers tourists
+ crowd selfie carcass dead graffiti litter trash car cars automobile automobiles vehicle vehicles aircraft
+ helicopter protest demonstration""".split())
+
+def is_photo(title, cats, mime, names=(), description=""):
+    """A photograph of a place, as far as title, categories, description and file type can tell: not a map, a sign
+    or a scan, not the town hall or the post office, and not a bird, a plant or people who happen to be there.
+    Words of the place's own name don't count against it ("Sign Hill", "Seal Rocks")."""
     if mime != "image/jpeg": return False
     own = {w for n in names for w in tokens(n)}
-    if any(w in NOT_PHOTO and w not in own for w in tokens(title)): return False
-    return not any(NOT_PHOTO_CAT.search(c) and not any(names_place(c, n) for n in names) for c in cats)
+    if any(w in NOT_PHOTO | SUBJECT and w not in own for w in tokens(title)): return False
+    if any(w in SUBJECT and w not in own for w in tokens(description)[:20]): return False
+    for c in cats:
+        rest = [w for w in tokens(c) if w not in own]
+        if NOT_PHOTO_CAT.search(" ".join(rest)) or any(w in SUBJECT for w in rest): return False
+    return True
 
 TOWN_CAT = re.compile(r"\b(cities|towns|villages|census-designated|unincorporated|communities|populated places|"
                       r"neighbou?rhoods|municipalities|boroughs|hamlets|suburbs|districts)\b", re.I)
@@ -213,8 +229,8 @@ class Stop(Exception):
     pass
 
 class Api:
-    def __init__(self, counts=None, refusals=None, cache=None):
-        self.counts, self.refusals = collections.Counter(counts or {}), list(refusals or [])
+    def __init__(self, counts=None, refusals=None, cache=None, offline=False):
+        self.counts, self.refusals, self.offline = collections.Counter(counts or {}), list(refusals or []), offline
         self.last, self.limited, self.cache_path, self.cache = 0.0, 0, cache, {}
         if cache and os.path.exists(cache):
             for l in open(cache):
@@ -226,6 +242,7 @@ class Api:
         q = urllib.parse.urlencode(sorted(p.items()))
         k = hashlib.sha1(f"{host}?{q}".encode()).hexdigest()
         if k in self.cache: self.counts["from cache"] += 1; return self.cache[k]
+        if self.offline: self.counts["not in cache"] += 1; return None
         url, data = (f"https://{host}/w/api.php", q.encode()) if len(q) > 3000 else (f"https://{host}/w/api.php?{q}", None)
         lagged = broken = busy = 0
         while True:
@@ -288,8 +305,8 @@ class Api:
             if not cont or any(k[0] == "g" for k in cont if k != "continue"): break
         return out
 
-def clean(v):
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", v))).strip()[:80]
+def clean(v, n=80):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", v))).strip()[:n]
 
 def meta(pg):
     """What we need to know of a Commons file, from one page of an imageinfo answer; None if it has no file."""
@@ -298,7 +315,8 @@ def meta(pg):
     v = lambda k: ((ii.get("extmetadata") or {}).get(k) or {}).get("value", "") or ""
     return {"file": pg["title"][5:], "lic": v("LicenseShortName").strip(), "author": clean(v("Artist")) or "Unknown",
             "w": ii.get("width", 0), "h": ii.get("height", 0), "mime": ii.get("mime"),
-            "cats": [c for c in v("Categories").split("|") if c], "assess": v("Assessments").lower()}
+            "cats": [c for c in v("Categories").split("|") if c], "assess": v("Assessments").lower(),
+            "desc": clean(v("ImageDescription"), 300)}
 
 FILE_PROPS = dict(prop="imageinfo", iiprop="extmetadata|size|mime", iiextmetadatafilter=EM)
 
@@ -460,7 +478,7 @@ class Finder:
         if rule == "wikidata-image":
             if m["mime"] not in ("image/jpeg", "image/png"): return None
         else:
-            if m["w"] > 4 * max(m["h"], 1) or not is_photo(m["file"], m["cats"], m["mime"], names): return None
+            if m["w"] > 4 * max(m["h"], 1) or not is_photo(m["file"], m["cats"], m["mime"], names, m["desc"]): return None
             if rule in ("article", "voyage"):
                 hows = [self.names_it(r, c) for c in m["cats"]]
                 if title: rule = "article+title" + (FROM if title == "from" else "")
@@ -539,6 +557,7 @@ def main():
     ap.add_argument("out"); ap.add_argument("--near", action="append", default=[]); ap.add_argument("--regions", default="")
     ap.add_argument("--limit", type=int, default=0); ap.add_argument("--wikivoyage", action="store_true"); ap.add_argument("--report", action="store_true")
     ap.add_argument("--cache"); ap.add_argument("--redo", action="store_true"); ap.add_argument("--gap", type=float, default=GAP)
+    ap.add_argument("--offline", action="store_true")
     a = ap.parse_args()
     circles = [(float(x[0]), float(x[1]), float(x[2]), x[3] if len(x) > 3 else f"{x[0]},{x[1]}") for x in (n.split(",") for n in a.near)]
     if a.report: return report(a.out, circles)
@@ -554,7 +573,7 @@ def main():
     rest = order([r for r in good if (r["region"] in regions or not (regions or circles))])
     todo = list(dict((r["id"], r) for r in first + rest).values())
     todo = [r for r in (todo[:a.limit] if a.limit else todo) if a.redo or r["id"] not in done]
-    api = Api(pr.get("requests"), pr.get("refusals"), a.cache)
+    api = Api(pr.get("requests"), pr.get("refusals"), a.cache, a.offline)
     finder = Finder(api, load(os.path.join(a.out, "wikidata.json")), load(os.path.join(a.out, "aliases.json")), rows, a.wikivoyage)
     print(f"{len(rows)} places read, {len(done)} done before, {len(todo)} to do now", flush=True)
     start, stopped = time.time(), None

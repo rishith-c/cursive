@@ -117,6 +117,7 @@ class Photos(unittest.TestCase):
         self.assertFalse(is_photo("Eagle Peak.jpg", ["Satellite pictures of California"], J))
         self.assertFalse(is_photo("Jamaica Beach TX banner.jpg", ["Jamaica Beach, Texas"], J))
         self.assertFalse(is_photo("Eagle Peak.jpg", ["Wikivoyage banners of Texas"], J))
+        self.assertFalse(is_photo("Texas - Bolivar Point - DPLA - ff60.jpg", ["Media contributed by the Digital Public Library of America"], J))
 
     def test_own_name_is_not_held_against_it(self):
         J = "image/jpeg"
@@ -132,6 +133,15 @@ class Photos(unittest.TestCase):
             self.assertFalse(is_photo(t, [], J, ["Surfside beach", "Jamaica Beach", "Stinson Beach"]) and
                              any(names_place(t, n) for n in ("Surfside beach", "Jamaica Beach", "Stinson Beach")), t)
         self.assertTrue(is_photo("Church Rock at dawn.jpg", [], J, ["Church Rock"]))
+
+    def test_subject_is_not_the_place(self):
+        J, n = "image/jpeg", ["Ocean Beach", "Sharp Park Beach", "Sugarloaf Mountain", "Seal Rocks"]
+        self.assertFalse(is_photo("Calidris alba at Ocean Beach, San Francisco.jpg", ["Birds of Ocean Beach, San Francisco", "Ocean Beach"], J, n))
+        self.assertFalse(is_photo("Beach whale, Sharp Park Beach.jpg", ["Sharp Park Beach"], J, n))
+        self.assertFalse(is_photo("Sharp Park Beach.jpg", ["Sharp Park Beach", "People with dead whales"], J, n))
+        self.assertFalse(is_photo("Laurelwood Park and Sugarloaf Mountain.jpg", [], J, n, "Cub Scouts, Laurelwood Park and Sugarloaf Mountain"))
+        self.assertTrue(is_photo("Seal Rocks from Ocean Beach.jpg", ["Seal Rocks", "Ocean Beach"], J, n, "Seal Rocks at sunset"))
+        self.assertTrue(is_photo("Ocean Beach at dusk.jpg", ["Ocean Beach", "Sunsets of California"], J, n, "Ocean Beach, looking south"))
 
     def test_category_is_this_kind_of_place(self):
         town = ["Cities in Brazoria County, Texas", "Beaches of Texas", "Populated coastal places in Texas"]
