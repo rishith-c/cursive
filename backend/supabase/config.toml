@@ -1,8 +1,8 @@
 # Only what the command-line tool needs to load the places data. Run from backend/:
 #   supabase db push --include-seed
-# The data files are made by ../places/build_sql.py and are not kept in git.
+# The data files are made by ../places/build_sql.py and build_sql_wiki.py and are not kept in git.
 project_id = "cursive"
 
 [db.seed]
 enabled = true
-sql_paths = ["../places/out/sql/*.sql"]
+sql_paths = ["../places/out/sql/*.sql", "../places/out/sql_wiki/*.sql"]
