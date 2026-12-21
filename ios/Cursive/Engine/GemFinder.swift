@@ -68,8 +68,10 @@ extension Kind {
     private(set) var photoLog: [String] = []
     private(set) var foundCount = 0
     var searchErrors: [String] = []
+    /// After a `pictured` search: the best eight places it left out for want of a photograph.
+    private(set) var unpictured: [Gem] = []
 
-    /// `pictured`: only places with a photograph of their own (Discover); otherwise a place without one is listed plain.
+    /// `pictured`: only places with a photograph of their own (Discover; the rest are in `unpictured`); otherwise a place without one is listed plain.
     func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20, pictured: Bool = false) async -> [Gem] {
         var found: [Candidate] = []
         let searches = kinds.filter { $0.categories != nil || $0.words != nil }.map { kind in
@@ -97,19 +99,25 @@ extension Kind {
             let jobs = batch.map { c in Task { @MainActor in _ = await self.shot(for: c) } }
             for j in jobs { await j.value }
         }
-        likely = likely.compactMap { c in
-            let s = shots[c.id] ?? nil
-            if pictured, s == nil || s?.source == .terrain { return nil }
-            var c = c; c.photo = s?.quality ?? 0; return c
+        likely = likely.map { c in var c = c; c.photo = (shots[c.id] ?? nil)?.quality ?? 0; return c }
+        if pictured {
+            let bare = { (c: Candidate) in (self.shots[c.id] ?? nil).map { $0.source == .terrain } ?? true }
+            unpictured = await placed(Hidden.rank(likely.filter(bare), radius: radius, count: 8).map { Gem(candidate: $0, area: items[$0.id]?.addressRepresentations?.cityName, shot: shots[$0.id] ?? nil) })
+            likely.removeAll(where: bare)
         }
         // The same photo never shows twice in one list.
         var pages = Set<URL>()
-        var gems = Hidden.rank(likely, radius: radius, count: count * 2).compactMap { c -> Gem? in
+        let gems = Hidden.rank(likely, radius: radius, count: count * 2).compactMap { c -> Gem? in
             let shot = shots[c.id] ?? nil
             if let page = shot?.page { guard pages.insert(page).inserted else { return nil } }
             return Gem(candidate: c, area: items[c.id]?.addressRepresentations?.cityName, shot: shot)
         }.prefix(count).map { $0 }
-        // Places from OpenStreetMap carry no town: ask Apple Maps where they are.
+        return await placed(gems)
+    }
+
+    /// Places from OpenStreetMap carry no town: ask Apple Maps where they are.
+    private func placed(_ list: [Gem]) async -> [Gem] {
+        var gems = list
         for i in gems.indices where gems[i].area == nil {
             guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: gems[i].candidate.latitude, longitude: gems[i].candidate.longitude)),
                   let item = try? await request.mapItems.first else { continue }

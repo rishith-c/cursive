@@ -24,7 +24,7 @@ import SwiftData
     }
     var gem: Gem {
         Gem(candidate: Candidate(id: id, name: name, kind: Kind(rawValue: kind) ?? .park, metres: 0, latitude: latitude, longitude: longitude, ele: ele), area: area,
-            shot: shotData.flatMap { try? JSONDecoder().decode(Shot.self, from: $0) })
+            shot: shotData.flatMap { (try? JSONDecoder().decode(Shot.self, from: $0))?.own })
     }
 }
 

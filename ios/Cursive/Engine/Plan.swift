@@ -37,6 +37,13 @@ struct Plan: Codable, Sendable, Identifiable, Hashable {
     var chance: SkyCall.Chance?
     var notes: [String] = []
     var leave: Date? { steps.first?.time }
+
+    /// "In 2 days, 4 hr", "In 17 min"; seconds only in the last minute, "In 51 sec".
+    static func countdown(to moment: Date, now: Date = .now) -> String {
+        let left = max(0, moment.timeIntervalSince(now))
+        let units: Set<Duration.UnitsFormatStyle.Unit> = left < 60 ? [.seconds] : left < 86_400 ? [.hours, .minutes] : [.days, .hours]
+        return "In " + Duration.seconds(left.rounded(.down)).formatted(.units(allowed: units, width: .abbreviated, maximumUnitCount: 2, fractionalPart: .hide(rounded: .down)))
+    }
 }
 
 /// What the plan needs to know about getting there, from Apple Maps.
@@ -209,7 +216,6 @@ enum PlanMath {
     }
 }
 
-/// Free accounts: one plan a week.
 /// Plans made on this phone, kept as one JSON file in Application Support, so the Plans tab can show them.
 enum PlanStore {
     static var url: URL { URL.applicationSupportDirectory.appending(path: "plans.json") }
@@ -218,7 +224,10 @@ enum PlanStore {
         if ProcessInfo.processInfo.arguments.contains("-noplans") { return [] }
         if ProcessInfo.processInfo.arguments.contains("-planfixture") { return fixture() }
         #endif
-        return (try? JSONDecoder().decode([Plan].self, from: Data(contentsOf: url))) ?? []
+        return (try? read(Data(contentsOf: url))) ?? []
+    }
+    static func read(_ data: Data) throws -> [Plan] {
+        try JSONDecoder().decode([Plan].self, from: data).map { p in var p = p; p.shot = p.shot?.own; return p }
     }
     /// Plans still ahead, soonest first.
     static func upcoming(_ now: Date = .now) -> [Plan] { all().filter { $0.moment > now }.sorted { $0.moment < $1.moment } }

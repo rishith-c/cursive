@@ -65,12 +65,9 @@ final class EngineTests: XCTestCase {
     }
 
     @MainActor func testSevenDayTrialPurchase() async throws {
-        let session = try SKTestSession(configurationFileNamed: "Cursive")
-        session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
+        let session = try await Self.shop()
         let store = Store()
         await store.load()
-        // The test StoreKit session can take a moment to serve products after it is made (longer on a busy Mac).
-        for _ in 0..<30 where store.products.isEmpty { try await Task.sleep(for: .milliseconds(500)); await store.load() }
         XCTAssertNil(store.problem)
         XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
         let yearly = try XCTUnwrap(store.products.first)
@@ -86,5 +83,36 @@ final class EngineTests: XCTestCase {
         for await e in Transaction.currentEntitlements { if case .verified(let v) = e { offer = v.offer } }
         XCTAssertEqual(offer?.type, .introductory)
         XCTAssertEqual(offer?.paymentMode, .freeTrial)
+    }
+
+    /// The paywall opened while the App Store cannot be reached, then "Try again": the second load brings the prices and
+    /// takes the problem line away, in the same store.
+    @MainActor func testPricesCanBeLoadedAgainAfterAFailure() async throws {
+        let session = try await Self.shop()
+        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
+        let store = Store()
+        await store.load()
+        XCTAssertTrue(store.products.isEmpty, "the failure was not simulated")
+        XCTAssertNotNil(store.problem)
+        XCTAssertFalse(store.busy, "Try again stays off")
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        await store.load()
+        XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
+        XCTAssertNil(store.problem)
+        XCTAssertTrue(store.trialAvailable)
+    }
+
+    /// The simulator's test App Store, once it answers for both products: on a simulator's first launch it starts late.
+    /// Asks StoreKit itself, so a store that never starts is not read as a fault in the app's own loading.
+    @MainActor static func shop() async throws -> SKTestSession {
+        let session = try SKTestSession(configurationFileNamed: "Cursive")
+        session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        let start = Date.now
+        while (try? await Product.products(for: [Store.yearly, Store.monthly]))?.count != 2 {
+            guard Date.now.timeIntervalSince(start) < 120 else { throw NSError(domain: "The simulator's test App Store never started", code: 0) }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        return session
     }
 }

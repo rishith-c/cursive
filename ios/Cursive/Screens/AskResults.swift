@@ -42,7 +42,8 @@ struct AskResults: View {
                         // 16 apart, so three are whole above the bar on the smallest phone.
                         VStack(spacing: Spacing.x16) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { i, gem in
-                                row(gem, sky: gem.id == a.pick?.id ? a.sky : nil)
+                                GemRow(gem: gem, sky: gem.id == a.pick?.id ? a.sky : nil, pictured: true, zoom: zoom) { open = gem }
+                                    .accessibilityIdentifier("resultRow")
                                     .opacity(dealt > i ? 1 : 0).offset(y: dealt > i || still ? 0 : 40)
                             }
                         }
@@ -109,39 +110,6 @@ struct AskResults: View {
         return "\(date.formatted(.dateTime.weekday(.wide))) \(part)"
     }
 
-    /// A row: the photo, the name, what, how far and how high, and the pick's forecast.
-    private func row(_ gem: Gem, sky: SkyCall?) -> some View {
-        let stacked = type.isAccessibilitySize
-        return Button { open = gem } label: {
-            (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))) {
-                // No picture of the place itself: none, never one of somewhere else.
-                if gem.shot != nil {
-                    Photo(shot: gem.shot)
-                        .frame(width: stacked ? nil : 112, height: stacked ? 180 : 120).frame(maxWidth: stacked ? .infinity : nil)
-                        .clipShape(.rect(cornerRadius: Kit.radiusSmall, style: .continuous))
-                        .matchedTransitionSource(id: gem.id, in: zoom).accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: Spacing.x4) {
-                    Text(gem.name).font(Kit.inter(17, 600)).foregroundStyle(Kit.ink)
-                    Text(Line.facts(gem)).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("resultLine")
-                    if let sky {
-                        HStack(spacing: Spacing.x8) {
-                            Image(systemName: "cloud").accessibilityHidden(true)
-                            Text("\(sky.chance.rawValue.capitalized) chance")
-                        }
-                        .kitType(.fine).foregroundStyle(Kit.muted)
-                    }
-                }
-                .multilineTextAlignment(.leading)
-                .padding(.top, stacked ? 0 : Spacing.x4)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-        }
-        .buttonStyle(Pressed())
-        .accessibilityIdentifier("resultRow")
-    }
-
     private func none(_ a: Answer) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("None fit yet").kitType(.heading).foregroundStyle(Kit.ink)
@@ -150,7 +118,6 @@ struct AskResults: View {
         }
     }
 }
-
 
 /// The Map tab: the places found near you as small photo pins on 3D terrain.
 struct GemMap: View {
@@ -232,7 +199,8 @@ struct PlansHome: View {
                             Text(plan.placeName).kitType(.heading).foregroundStyle(Kit.ink)
                             Text("\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().hour().minute()))")
                                 .kitType(.text).foregroundStyle(Kit.muted)
-                            Text("In \(plan.moment, style: .relative)").kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("countdown")
+                            TimelineView(.countdown(to: plan.moment)) { t in Text(Plan.countdown(to: plan.moment, now: t.date)) }
+                                .kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("countdown")
                         }
                         .frame(maxWidth: .infinity, minHeight: Spacing.rowHeight, alignment: .leading)
                         .padding(.vertical, Spacing.x12)
@@ -259,3 +227,20 @@ struct YouHome: View {
         }
     }
 }
+
+/// Ticks on the minutes still left before a time, then each second of the last minute.
+struct Countdown: TimelineSchedule {
+    var moment: Date
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
+        var next: Date? = start
+        return AnyIterator {
+            guard let t = next else { return nil }
+            let left = moment.timeIntervalSince(t)
+            // Just under a whole minute left, so the text shown is the new one.
+            if left > 60 { next = moment.addingTimeInterval(-(ceil(left / 60) - 1) * 60 + 0.01) }
+            else { next = left > 0 ? t.addingTimeInterval(1) : nil }
+            return t
+        }
+    }
+}
+extension TimelineSchedule where Self == Countdown { static func countdown(to moment: Date) -> Countdown { Countdown(moment: moment) } }
