@@ -72,7 +72,7 @@ struct SunPath: View {
                     let gw = g.size.width
                     ForEach(labels, id: \.self) { m in
                         let cx = x(m, gw)
-                        Text(Self.hour(m / 60)).kitType(.fine).foregroundStyle(Kit.ink).fixedSize().dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        Text(Self.hour(m / 60)).kitType(.fine).foregroundStyle(Kit.ink).fixedSize()
                             .alignmentGuide(.leading) { d in -max(0, min(cx - d.width / 2, gw - d.width)) }
                     }
                 }

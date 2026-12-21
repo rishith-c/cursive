@@ -34,8 +34,10 @@ enum Kit {
         let d = base.addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: NSNumber(value: Double(weight))]])
         return UIFont(descriptor: d, size: size)
     }
-    static func font(_ family: String, _ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle) -> Font {
-        Font(UIFontMetrics(forTextStyle: style).scaledFont(for: uiFont(family, size, weight)))
+    /// Made by name (each weight on the axis has its own, "Inter-Regular_wght2260000"), so it grows with the text size of
+    /// the view it is on and a `.dynamicTypeSize(...)` limit holds; a font from UIFontMetrics follows only the phone's.
+    static func font(_ family: String, _ size: CGFloat, _ weight: CGFloat, _ style: Font.TextStyle) -> Font {
+        .custom(uiFont(family, size, weight).fontName, size: size, relativeTo: style)
     }
     /// Every size asked for snaps to one of the five text styles (docs/feel.md); the weight is free.
     static func manrope(_ size: CGFloat, _ weight: CGFloat) -> Font { style(size >= 28 ? .title : size >= 18 ? .heading : TextStyle.snap(size), weight) }
@@ -107,7 +109,7 @@ enum TextStyle: CaseIterable {
     var weight: CGFloat { switch self { case .title: 700; case .heading: 650; default: 400 } }
     /// Letter-spacing in em: titles −0.04, reading text −0.025, small text −0.018.
     var tracking: CGFloat { switch self { case .title, .heading: -0.04; case .text: -0.025; case .secondary, .fine: -0.018 } }
-    var scales: UIFont.TextStyle { switch self { case .title: .largeTitle; case .heading: .title2; case .text: .body; case .secondary: .subheadline; case .fine: .footnote } }
+    var scales: Font.TextStyle { switch self { case .title: .largeTitle; case .heading: .title2; case .text: .body; case .secondary: .subheadline; case .fine: .footnote } }
     /// The Inter style nearest a size asked for.
     static func snap(_ size: CGFloat) -> TextStyle { size >= 16 ? .text : size >= 14 ? .secondary : .fine }
 }
@@ -310,8 +312,9 @@ struct PillLook: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if main {
             content.font(Kit.inter(17, 550)).lineLimit(1).minimumScaleFactor(0.5)
-                .padding(.horizontal, Pill.padding)
-                .frame(maxWidth: .infinity).frame(height: Pill.height)
+                .padding(.horizontal, Pill.padding).padding(.vertical, Spacing.x8)
+                // 56 tall; taller only when the words are (the largest text sizes).
+                .frame(maxWidth: .infinity, minHeight: Pill.height)
                 .foregroundStyle(enabled ? Color.white : Color(hex: "#404348"))
                 .background(Pill.shape.fill(enabled ? Kit.ink : Color(hex: "#E5E6E5")))
                 .contentShape([.interaction, .accessibility], Pill.shape)
