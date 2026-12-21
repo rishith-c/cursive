@@ -140,10 +140,11 @@ function mountSky(p){
    use.classList.remove('holding')
  }
 }
-function mount(id){
+function mount(id,variant=params.get("fix")){
  const p=document.createElement('article')
  p.className=id
  p.innerHTML=status('9:41')+screens[id]()
+ if(variant)prepareFix(p,variant)
  main.append(p)
  if(id==='sky')mountSky(p)
  if(id==='ticket'){
@@ -179,7 +180,8 @@ function notifyUser(text){
  clearTimeout(notifyUser.timer);notifyUser.timer=setTimeout(()=>box.textContent='',2200)
 }
 if(!('switch' in document.createElement('input')))document.documentElement.classList.add('fallback')
-if(board){
+if(board&&params.has('fix'))comparison()
+else if(board){
  main.innerHTML='<div class="reference"><img src="../../docs/sky-directions.png" alt="Selected A3 Sky screen"></div>'
  Object.keys(screens).forEach(mount)
 }else show(location.hash.slice(1))
@@ -192,6 +194,10 @@ main.onclick=async e=>{
  if(p.matches('.sky')&&a==='ticket'&&e.detail){
    notifyUser('Hold “Use this time” to make a plan.')
    return
+ }
+ if(a==='join'){
+   if(!attending.includes(0))attending.splice(0,attending.length,0,1,5)
+   return show('ticket')
  }
  if(Object.hasOwn(screens,a))return show(a)
  if(a==='day'){state.day=Array.from(p.querySelectorAll('.days button')).indexOf(b);paintSky(p);return}

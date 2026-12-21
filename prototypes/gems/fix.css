@@ -1,0 +1,70 @@
+/* A5 review captions sit outside the phone. */
+.board figure{margin:0}
+.board figcaption{font:600 17px/24px Manrope;color:var(--navy);white-space:pre;margin:0 0 12px 12px}
+.original{position:relative;width:393px;height:852px;overflow:hidden}
+.original img{position:absolute;top:-16px;width:2879px}
+
+/* The photograph runs beneath the content. The four masks overlap so the
+   transition from sharp to diffuse stays continuous across the title edge. */
+.frost .hero{height:calc(var(--edge) + var(--depth));pointer-events:none}
+.frost .hero img{height:var(--image);object-position:center;filter:saturate(1.06)}
+.frost .hero:after{height:calc(var(--edge) + 20px);background:linear-gradient(#05152980,transparent 36%,#08142120 55%,#081421b0 83%,#09182785 91%,transparent)}
+.frost .copy{bottom:calc(var(--depth) + 8px);z-index:1}
+.glass{position:absolute;inset:var(--edge) 0 0}
+.glass i,.glass:after{position:absolute;inset:0}
+.glass i{backdrop-filter:blur(var(--blur)) saturate(1.12);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.12);mask-image:linear-gradient(transparent var(--from),black var(--to))}
+.glass i:first-child{--blur:2px;--from:0%;--to:8%}
+.glass i:nth-child(2){--blur:6px;--from:3%;--to:14%}
+.glass i:nth-child(3){--blur:14px;--from:8%;--to:24%}
+.glass i:nth-child(4){--blur:28px;--from:14%;--to:34%}
+.glass:after{content:"";background:var(--paper);mask-image:linear-gradient(transparent,#0001 6%,#0006 18%,#000a 30%,#000b 49%,#000d 70%,#000f 100%)}
+.frost.place{--edge:396px;--depth:264px;--image:660px}
+.frost.place .hero:after{height:436px;mask-image:linear-gradient(black 85%,transparent);background:linear-gradient(transparent 39%,#14273a18 57%,#0a1728a8 80%,#07172680 92%,#07172650)}
+.frost.place .hero img{height:726px;top:-66px;object-position:center}
+.frost.place .glass{top:360px}
+.frost.place .glass:after{mask-image:linear-gradient(transparent 9%,#0001 15%,#0005 24%,#000a 39%,#000b 55%,#000d 73%,black)}
+.frost.place.short .glass{top:372px;bottom:0}
+.frost.place.short .copy{bottom:104px}
+.frost.place.short .hero{height:492px}
+.frost.place.short .glass:after{mask-image:linear-gradient(transparent 12%,#0001 20%,#0005 38%,#000a 62%,#000e 86%,black)}
+.frost.place section>p,.frost.place .row small{color:#334456}
+
+.frost.results{--edge:248px;--depth:220px;--image:468px}
+.frost.invite{--edge:260px;--depth:236px;--image:496px}
+.frost.sky{--edge:400px;--depth:232px;--image:632px}
+.frost.sky .copy{top:296px;bottom:auto}
+.frost.sky .hero:after{background:linear-gradient(#11192d96,transparent 42%,#101e32c9 85%,transparent),var(--grade,transparent)}
+.frost.ticket{--edge:184px;--depth:276px;--image:460px}
+.frost.ticket .hero:after{background:linear-gradient(#0c1e3388,transparent 36%,#09192da6 72%,#0a172baa 92%,transparent)}
+.frost.ticket .flight:before{background:linear-gradient(transparent 40%,#0b203bf2 94%)}
+.frost.discover{--edge:164px;--depth:252px;--image:416px}
+.frost.discover .hero:after{background:linear-gradient(#08152585,#07192e80 46%,transparent 80%)}
+.frost.discover .glass{top:148px}
+.frost.discover .glass:after{mask-image:linear-gradient(transparent 3%,#0005 12%,#000b 25%,#000c 44%,#000e 76%,black)}
+.frost.discover .examples{top:192px;justify-content:space-between}
+.frost.discover .chip{font-weight:500}
+.frost.discover .feed{top:248px;bottom:0;padding-bottom:48px}
+.frost.discover header{gap:16px}
+.frost.discover header h2{margin-right:auto}
+.frost.discover .quiet{font-size:15px;font-weight:550;justify-content:end}
+.news,.savedBy{display:flex;align-items:center;gap:12px}
+.news{min-height:56px;font:450 15px/20px Inter;letter-spacing:-.018em;margin-bottom:16px}
+.news .quiet{margin-left:auto}
+.news .stack img{width:36px;height:36px}
+.frost.homeA .feed{padding-bottom:112px}
+.homeA nav{height:60px;bottom:32px;left:32px;right:32px;gap:0;border:0;border-radius:30px;background:#ffffffad;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 3px 18px #0a203815}
+.homeA nav button{font-size:17px;line-height:24px;font-weight:480;color:#334456}
+.homeA nav button[aria-current]{font-weight:700;color:var(--navy)}
+.frost .destination{min-height:280px}
+.homeA .destination:first-child{min-height:352px}
+.homeB>.plans{left:auto;right:80px}
+.homeB>.you{left:auto;right:24px}
+.homeB .destination:first-child{min-height:408px}
+.homeB .destination:first-child span{background:linear-gradient(transparent 30%,#08172980 60%,#061323f2)}
+.savedBy{font-size:13px;line-height:18px;font-weight:500;gap:8px;margin-top:12px}
+.savedBy .stack img{position:static;width:24px;height:24px;outline-width:1.5px}
+.savedBy .stack img+img{margin-left:-8px}
+@media(prefers-reduced-transparency:reduce){
+ article.frost .glass:after{mask-image:none!important}
+ .frost nav,article.frost>.symbol{background:var(--paper)}
+}

@@ -1,5 +1,13 @@
 # Cursive · hidden gems
 
+**A5 review** · [Eight-phone sheet](../../.concepts/gems/A5-fix.png) · [Live comparison](path.html?sheet&fix=A)
+
+- Compare [Discover A](path.html?fix=A) with [Discover B](path.html?fix=B). A shows an upcoming plan and a floating text bar. [Without a plan](path.html?fix=A&noPlan), the news and Join disappear. B shows saves on the gem and puts Plans and You in the photo header.
+- The [navy ticket](path.html?fix=A#ticket) keeps the interactive terrain. The route uses #FF8F4D sampled from the sunrise photo.
+- Compare [7, short frost](path.html?fix=short#place) and [8, tall frost](path.html?fix=tall#place). Both use overlapping 2, 6, 14 and 28 px blur masks with a separately masked warm-white tint. The two homes and ticket use tall frost for review.
+
+Run `node prototypes/gems/fix.cjs` with Chrome, Playwright and pngjs. It checks the buttons and tap areas, samples the background behind text, exercises Join and the flight, and verifies the three A4 crops pixel by pixel. The prototype uses sample people and local navigation. Map, filters and profile remain placeholders.
+
 **A4 review** · [Try the six screens](path.html) · [Comparison sheet](../../.concepts/gems/A4-path.png) · [Jump to Sky](path.html#sky). Rishith chose A3 direction 3. Its original crop sits at the far left beside the six new phones. With Playwright and Chrome installed, run `node prototypes/gems/path.cjs` to check the controls, layout and interactions and render this sheet only.
 
 Press Return in Discover or tap the mic for the sample request. Open the first result and tap Plan it. Compare days, drag the sunrise strip or use the arrow keys, then hold Use this time for 0.6 seconds to make the ticket. Keyboard activation works without holding. Tap Invite friends and select individuals or a crew. Weather, timing and people are illustrative. The preview sends no messages or notifications. On browsers without native switch support it shows a visual fallback.

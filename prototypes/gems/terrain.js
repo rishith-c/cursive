@@ -6,6 +6,8 @@ const styles={
  Night:['#142630','#486073','#abbdc0','#142438','#5a7281'],
  Blueprint:['#184577','#337bb6','#9ddadf','#20639a','#88b6ce']
 }
+// A5 ticket only. Keep this out of the legacy selectable skins.
+const navyLand=['#1d3856','#849db6','#d5e2ee','#cbdff0','#f7fbff']
 const stage=document.createElement('canvas')
 const gl=stage.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true})
 const grid=new Float32Array([...north,...dem].map(v=>v*.1))
@@ -43,7 +45,7 @@ function setup(){
  uniform highp sampler2D heights;
  uniform highp int layer;
  uniform float sun,sea,progress;
- uniform vec2 res;
+ uniform bool navy;
  float H(vec2 p){return texelFetch(heights,ivec2(clamp(p,vec2(0.),vec2(127.,255.))),0).r;}
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float noise(vec2 p){vec2 a=floor(p),b=smoothstep(0.,1.,fract(p));return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
@@ -55,6 +57,7 @@ function setup(){
      vec3 cloud=mix(pal[3],pal[4],.06+f*.86);
      vec3 tint=mix(vec3(.40,.49,.74),vec3(1.,.70,.43),(1.-smoothstep(2.8,3.65,sun)));
      tint=mix(tint,vec3(.64,.84,1.),1.-smoothstep(.65,2.45,sun));
+     if(navy){color=vec4(cloud,den*(.43+f*.4));return;}
      color=vec4(mix(cloud,tint,.42),den*(.42+f*.46));return;
    }
    vec3 n=normalize(vec3((H(p-vec2(1,0))-H(p+vec2(1,0)))*.085,1.,(H(p-vec2(0,1))-H(p+vec2(0,1)))*.085));
@@ -63,13 +66,19 @@ function setup(){
    float light=dot(n,normalize(vec3(dir.x,.8,dir.y)));
    vec3 base=mix(pal[0],pal[1],smoothstep(575.,765.,h));
    base=mix(base,pal[2],smoothstep(727.,786.,h));
-   base*=.84+.31*light-.21*shade;
+   base*=navy ? .83+.21*light-.17*shade : .84+.31*light-.21*shade;
    float edge=abs(fract(h/12.+.5)-.5)/max(.001,fwidth(h/12.));
-   base=mix(base,pal[2],.31*(1.-smoothstep(.15,.92,edge)));
+   base=mix(base,navy?vec3(20.,43.,72.)/255.:pal[2],.31*(1.-smoothstep(.15,.92,edge)));
    base=mix(base,pal[3],.28*(1.-smoothstep(24.,105.,p.y)));
    float t=clamp((p.x-34.)/55.,0.,1.);
    float d=length(p-vec2(34.+55.*t,101.-6.*t+sin(t*18.)*2.4+sin(t*32.)*.8));
-   if(t<=progress){base=mix(base,vec3(1.,.968,.88),1.-smoothstep(.72,1.,d));base=mix(base,vec3(.95,.34,.09),1.-smoothstep(.38,.66,d));}
+   // Scale the line in screen space so it stays legible even on a foreshortened slope.
+   float lineDistance=d/max(.001,length(vec2(dFdx(d),dFdy(d))));
+   if(navy && t<=progress){
+     base=mix(base,vec3(.06,.14,.26),.87*(1.-smoothstep(2.7,4.,lineDistance)));
+     // Sample from fog.jpg at (955,471).
+     base=mix(base,vec3(255.,143.,77.)/255.,1.-smoothstep(1.55,2.65,lineDistance));
+   }else if(t<=progress){base=mix(base,vec3(1.,.968,.88),1.-smoothstep(.72,1.,d));base=mix(base,vec3(.95,.34,.09),1.-smoothstep(.38,.66,d));}
    color=vec4(base,1.);
  }`)
  gl.linkProgram(program)
@@ -94,7 +103,7 @@ let uniform
 function drawTerrain(el,phase=1) {
  uniform ||= setup()
  const skin=el.closest('[data-skin]')?.dataset.skin || 'Sage'
- const palette=styles[skin], rgb=palette.flatMap(col=>col.slice(1).match(/../g).map(x=>parseInt(x,16)/255))
+ const palette=skin==='Navy'?navyLand:styles[skin], rgb=palette.flatMap(col=>col.slice(1).match(/../g).map(x=>parseInt(x,16)/255))
  const [yaw,zoom,pitch,rise,offset]=Object.entries({
    kit:[-.5,1.2,.92,.018,.08],friendsMap:[-.33,.92,.66,.11,-.05],map:[.08,1.1,.62,.12,-.04],
    live:[-.45,1.36,.53,.123,-.22],relief:[.42,1.08,.32,.165,-.22],
@@ -107,6 +116,9 @@ function drawTerrain(el,phase=1) {
  stage.width=el.width;stage.height=el.height
  gl.viewport(0,0,el.width,el.height)
  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+ // Keep the fog translucent without adding the page colour to already opaque land.
+ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,skin==='Navy'?gl.ONE:gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+ gl.uniform1i(uniform('navy'),skin==='Navy'?1:0)
  gl.uniform3fv(uniform('pal[0]'),rgb)
  gl.uniform1f(uniform('progress'),phase)
  gl.uniform1f(uniform('sun'),2.9-(hour-7)*.51)
