@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Second source of places: scenic outdoor places near a point, found through Wikipedia, Wikidata and Wikivoyage
-and admitted only when OpenStreetMap shows a public feature of that name. Facts only (names, coordinates, ids,
+and admitted only when OpenStreetMap shows a public feature of that name. A place must be one spot you can go to:
+a river, valley or ridge comes in as the mapped park, trail or viewpoint named after it; long trails, offshore
+lighthouses and islands with no way across are held. Facts only (names, coordinates, ids,
 kinds, counts); no article text and no pictures are stored, in the output or in the cache.
 
 Python standard library only. Batched, with pauses (one Wikimedia call every 13 s); can be stopped and started
@@ -99,7 +101,7 @@ ALLOW = [
               "Q2293148 sculpture trail"),
     ("park", "Q22698 park|Q22746 urban park|Q1761072 state park|Q46169 national park|Q5177940 county park|Q6063204 regional park|"
              "Q6553474 linear park|Q338112 recreation area|Q113033132 state recreation area|Q22652 urban green space"),
-    ("nature_reserve", "Q179049 nature reserve|Q473972 protected area|Q1377575 wildlife refuge|Q2714144 bird sanctuary|"
+    ("nature_reserve", "Q179049 nature reserve|Q1377575 wildlife refuge|Q2714144 bird sanctuary|"
                        "Q8001309 wildlife management area|Q936257 conservation area|Q4421 forest|Q2324919 state forest|"
                        "Q194281 prairie|Q1006733 grassland|Q16761700 nature center"),
     ("garden", "Q1107656 garden"),
@@ -113,6 +115,7 @@ ALLOW = [
     ("river", "Q4022 river|Q47521 stream|Q812585 bayou|Q1437299 creek|Q12284 canal"),
     ("bridge", "Q12280 bridge"),
     ("historic_site", "Q839954 archaeological site|Q4895508 battlefield|Q1785071 fort|Q109607 ruins|Q1081138 historic site|Q1584134 mound"),
+    ("nature_reserve", "Q473972 protected area"),                   # last: a national historic site is a historic site first
 ]
 # DENY rules a thing out whatever else it is. SOFT rules it out only when it has no clean scenic class of its own:
 # Fort Tryon Park is an "urban park", a former "military base" and a "historic district", and stays a park.
@@ -130,6 +133,11 @@ ORDER = {r: n for n, (r, _) in enumerate(ROOT_KIND)}
 DENIED = {x.split()[0]: x.split(" ", 1)[1] for x in (DENY + "|" + SOFT).split("|")}       # root id -> label
 HARD = {x.split()[0] for x in DENY.split("|")}
 ROOTS = sorted(set(KIND_OF) | set(DENIED))
+BROAD = "Q473972"                                                   # a thing that is only this takes its kind from the map
+# Areas and lines, not spots: a valley, a ridge, a peninsula, a bay, an estuary, and every river or canyon. Such a thing
+# is let in only as the mapped park, trail or viewpoint that carries its name, under that feature's name and kind.
+REGION = frozenset("Q39816 Q740445 Q34763 Q39594 Q47053".split())
+MUSEUM = frozenset("Q33506 Q2087181".split())
 
 #                 city centre           English Wikipedia articles whose Wikivoyage twins (and their sub-pages) are read
 CITIES = {
@@ -319,14 +327,38 @@ REACH = {"park": 2, "garden": 2, "pier": 2, "view": 2, "beach": 2, "bridge": 2, 
          "arch": 2, "spring": 2, "river": 10, "trail": 10, "canyon": 10}                  # km; other kinds 5
 STREET = re.compile(r"\b(street|avenue|road|boulevard|drive|lane|way|highway|st|ave|blvd|rd)\b\.?$", re.I)
 PLAIN = frozenset("beach lake river creek pier garden gardens bridge island hill fountain memorial".split())
+NAMED_AFTER = ("park", "nature_reserve", "garden", "hill", "view", "beach", "trail")
+BY = ("wikidata", "name", "name+unit", "contains")
+LAND = ("park", "nature_reserve", "garden", "view", "beach", "trail", "historic_site", "bridge")
+LONG_KM = 10                                                        # a trail whose named ways stretch further has no one spot
+OLD_HOUSE = re.compile(r"\b(church|chapel|cathedral|house|mansion|homestead|birthplace|headquarters|historic site|"
+                       r"historical park|memorial|battlefield|mill)\b", re.I)
+ISLE, CROSSING = frozenset("island islands isle key keys".split()), frozenset("bridge ferry causeway connector".split())
+HIST_SITE = re.compile(r"\b(historic site|historical park|battlefield)\b", re.I)
+LOOKS_AT = re.compile(r"\b(overlook|viewpoint|lookout|vista|view)\b", re.I)
 RAW_CLASS = {"peak": "hill", "volcano": "hill", "view": "view", "waterfall": "waterfall", "hot_spring": "spring", "geyser": "spring",
              "arch": "arch", "cave": "cave", "beach": "beach", "lighthouse": "lighthouse"}
 
-def tokens(name):
+def words(name):
     s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
     s = re.sub(r"\(.*?\)", " ", s).replace("&", " and ").replace("'", "")
     s = re.sub(r"\bst\b\.?", "saint", s); s = re.sub(r"\bmt\b\.?", "mount", s); s = re.sub(r"\bft\b\.?", "fort", s)
-    return frozenset(re.findall(r"[a-z0-9]+", s)) - {"the", "and", "of", "at", "in"}
+    return [w for w in re.findall(r"[a-z0-9]+", s) if w not in ("the", "and", "of", "at", "in")]
+
+def tokens(name):
+    return frozenset(words(name))
+
+def plain(name):
+    """The name without a bracket or a ", Town" tail: "China Beach, San Francisco" -> "China Beach"."""
+    n = re.sub(r"\s*\(.*?\)\s*$", "", name).strip()
+    head, _, tail = n.partition(", ")
+    return head if tail and len(head) > 3 and len(tail.split()) <= 3 and " and " not in tail else n
+
+def inside(a, b):
+    """The words of a (two or more, not unit words only) stand together inside the longer b: "Twin Peaks" in
+    "Twin Peaks Ridge Trail"."""
+    n = len(a)
+    return n >= 2 and len(b) > n and bool(set(a) - WORDS) and any(b[i:i + n] == a for i in range(len(b) - n + 1))
 
 def same(a, b):
     """2: the same words. 1: one name is the other plus unit words only. 0: different."""
@@ -380,15 +412,35 @@ def osm_features(city, lat, lon, radius, raw, cache, log):
         save(path, rows); save_counts(); log(f"  {city}: Overpass {len(j['elements'])} features, {len(rows)} kept")
     rows = rows + [[r["id"][4:], r["name"], r["lat"], r["lon"], RAW_CLASS[r["kind"]], None, None, r["tags"].get("wikidata")]
                    for r in raw if km(lat, lon, r["lat"], r["lon"]) <= radius + 20]
-    by_q, by_word = {}, {}
+    m = {"q": {}, "word": {}, "name": {}, "grid": {}}
     for r in rows:
-        f = {"id": r[0], "name": r[1], "t": tokens(r[1]), "lat": r[2], "lon": r[3], "class": r[4], "access": r[5], "fee": r[6]}
-        if r[7]: by_q.setdefault(r[7], []).append(f)
-        for w in f["t"] - WORDS: by_word.setdefault(w, []).append(f)
-    return by_q, by_word
+        w = words(r[1])
+        f = {"id": r[0], "name": r[1], "w": w, "t": frozenset(w), "lat": r[2], "lon": r[3], "class": r[4], "access": r[5], "fee": r[6]}
+        if r[7]: m["q"].setdefault(r[7], []).append(f)
+        for x in f["t"] - WORDS: m["word"].setdefault(x, []).append(f)
+        m["name"].setdefault((f["t"], f["class"]), []).append(f)
+        m["grid"].setdefault((int(f["lat"] * 50), int(f["lon"] * 50)), []).append(f)
+    return m
 
-def matches(c, by_q, by_word):
-    """Mapped features that are this place, best first: by Wikidata id, then the same name, then the name plus unit words."""
+def near(m, lat, lon, r):
+    """(km, feature) for the mapped features within r km, nearest first."""
+    n = int(r / 1.4) + 1; a, b = int(lat * 50), int(lon * 50)
+    out = [(km(lat, lon, f["lat"], f["lon"]), f) for i in range(a - n, a + n + 1) for j in range(b - n, b + n + 1) for f in m["grid"].get((i, j), ())]
+    return sorted((x for x in out if x[0] <= r), key=lambda x: x[0])
+
+def extent(m, f):
+    """How far the ways that carry this trail's name stretch, km: the widest pair in the chain of them (links up to
+    3 km) that holds f. The map is read as one row per name and ~1 km square, so a long trail is many rows."""
+    rest = [g for g in m["name"].get((f["t"], "trail"), []) if g is not f]; chain, todo = [f], [f]
+    while todo:
+        x = todo.pop(); hit = [g for g in rest if km(x["lat"], x["lon"], g["lat"], g["lon"]) <= 3]
+        rest = [g for g in rest if g not in hit]; chain += hit; todo += hit
+    return max((km(x["lat"], x["lon"], y["lat"], y["lon"]) for x in chain for y in chain), default=0.0)
+
+def matches(c, m):
+    """Mapped features that are this place, best first: by Wikidata id, the same name, the name plus unit words, then
+    a park, reserve, summit, viewpoint, beach or trail within 1 km whose name holds the whole name."""
+    by_q, by_word = m["q"], m["word"]
     reach = min(20.0, max(REACH.get(c["kind"], 5), 1.5 * math.sqrt(c.get("area_km2") or 0)))
     found = [(0, km(c["lat"], c["lon"], f["lat"], f["lon"]), f) for f in by_q.get(c.get("qid"), [])]
     found = [x for x in found if x[1] <= max(6, 2 * reach)]
@@ -397,11 +449,12 @@ def matches(c, by_q, by_word):
         for f in by_word.get(min(core, key=lambda w: len(by_word.get(w, ()))), []):
             s, d = same(c["t"], f["t"]), km(c["lat"], c["lon"], f["lat"], f["lon"])
             if s and d <= (reach, 3 * reach)[s - 1]: found.append((3 - s, d, f))    # the same full name: three times as far
+            elif not s and c["kind"] and d <= 1.0 and f["class"] in NAMED_AFTER and inside(c["w"], f["w"]): found.append((3, d, f))
     return sorted(found, key=lambda x: x[:2])
 
-def judge(c, by_q, by_word):
+def judge(c, m):
     """(the mapped feature that lets it in, None) or (None, why it is held)."""
-    ms = matches(c, by_q, by_word)
+    ms = matches(c, m)
     if not ms: return None, "no mapped public feature of this name nearby"
     tier = [m for m in ms if m[0] == ms[0][0]]                      # the best kind of match decides: a path named after a closed
     ok = [m for m in tier if m[2]["access"] not in BLOCKED]         # place does not open it
@@ -413,11 +466,50 @@ def judge(c, by_q, by_word):
         ok = [m for m in ok if m[2]["class"] not in ("trail", "bridge") or not STREET.search(c["name"])]
         if not ok or not c["t"] - WORDS - PLAIN: return None, "a street or a plain word; no mapped park, reserve, viewpoint or the like"
     how, d, f = ok[0]
+    if c["kind"] == "hill" and f["class"] not in ("hill", "view"):   # the summit or viewpoint of that name is the spot, not the park around it
+        how, d, f = next((x for x in ms if x[2]["class"] in ("hill", "view") and x[2]["access"] not in BLOCKED and x[1] <= 1.0), ok[0])
     if c["kind"] == "view" and f["fee"] == "yes": return None, "viewpoint with an entry fee"
     return {"id": f["id"], "name": f["name"], "class": f["class"], "access": f["access"], "fee": f["fee"], "lat": f["lat"], "lon": f["lon"],
-            "by": ("wikidata", "name", "name+unit")[how], "km": round(d, 2)}, None
+            "by": BY[how], "km": round(d, 2), "f": f}, None
 
 # ---- 5. One city ----------------------------------------------------------------------------------------------------
+TOWN = {}
+# Read off their member titles in the cache: ghost towns, former settlements, counties. Not a "near" anyone knows.
+NOT_TOWN = frozenset("Q74047 Q22674925 Q13410438".split())
+
+def town_classes(cache):
+    """Wikidata classes whose articles are titled "Name, State" (85 in 100, of 30 or more): cities, towns, villages,
+    townships, neighbourhoods. Found from the cached articles, so no class id is taken from memory."""
+    if "c" not in TOWN:
+        n, k = {}, {}
+        for p in glob.glob(os.path.join(cache, "geo_*.json")):
+            g = load(p)
+            for q, v in g["pages"].items():
+                for c in g["p31"].get(q, []):
+                    n[c] = n.get(c, 0) + 1; k[c] = k.get(c, 0) + bool(re.search(r", [A-Z][A-Za-z .]+$", v[0]))
+        TOWN["c"] = {c for c in n if n[c] >= 30 and k[c] >= 0.85 * n[c]} - NOT_TOWN
+    return TOWN["c"]
+
+VIEW_W = re.compile(r"\b(view|overlook|vista|lookout|point|heights|bluffs?|hills?|mount|mountain|summit|ridge|peak|cliffs?|palisades|knob|butte)\b", re.I)
+WATER_W = re.compile(r"\b(lakes?|pond|beach|bay|harbor|harbour|river|creek|falls|shores?|cove|lagoon|island|pier|waterfront|riverside|"
+                     r"riverfront|lakefront|lakeside|bayfront|canal|marsh|slough|bayou|reservoir|springs?|brook|dunes?|seashore|inlet)\b", re.I)
+GARDEN_W = re.compile(r"\b(gardens?|arboretum|botanic|botanical|conservatory)\b", re.I)
+
+def park_signals(r, own, big, m, waters):
+    """Why a park is more than a lawn, from the map first: a mapped viewpoint, summit, beach, pier, waterfall or garden
+    inside its reach (400 m, more for a large park), a Wikidata lake, river or wetland there, its size, then its name."""
+    reach = max(0.4, min(1.5, 0.6 * math.sqrt(r["area_km2"] or 0))); got = set()
+    for d, f in near(m, r["lat"], r["lon"], reach):
+        if f["id"] == own or f["access"] in BLOCKED: continue
+        got |= {{"view": "view (mapped)", "hill": "height (mapped)", "beach": "water (mapped)", "pier": "water (mapped)",
+                 "waterfall": "water (mapped)", "garden": "garden (mapped)"}.get(f["class"])}
+    if r["was"] in ("lake", "river", "wetland", "island") or any(abs(la - r["lat"]) < 0.02 and km(r["lat"], r["lon"], la, lo) <= reach for la, lo in waters):
+        got.add("water (mapped)")
+    if big or (r["area_km2"] or 0) >= 2: got.add("large")
+    for rx, s in ((VIEW_W, "view (name)"), (WATER_W, "water (name)"), (GARDEN_W, "garden (name)")):
+        if rx.search(r["name"]) and s.replace("name", "mapped") not in got: got.add(s)
+    return sorted(got - {None})
+
 def city_places(city, radius, raw, cache, log):
     lat, lon, titles = CITIES[city]
     arts, p31 = articles(city, lat, lon, radius, cache, log)
@@ -435,11 +527,14 @@ def city_places(city, radius, raw, cache, log):
     for q, k in kinds.items():
         d = wd[q]; title, la, lo = arts.get(q) or (None, d.get("lat"), d.get("lon"))
         if la is None or km(lat, lon, la, lo) > radius: continue
-        name = d.get("name") or re.sub(r"\s*\(.*?\)$|,[^,]*$", "", title or "")
+        name = plain(d.get("name") or title or "")
         if not name: continue
-        cands.append({"id": "wd:" + q, "qid": q, "name": name, "kind": k, "lat": la, "lon": lo, "t": tokens(name), "langs": d["langs"],
-                      "area_km2": d.get("area_km2"), "has_p18": d.get("p18", False), "has_commons": d.get("commons", False),
-                      "enwiki": title, "en": d["en"] or bool(title), "voyage": d["voyage"], "gone": d.get("gone", False), "listing": listed.get(q)})
+        up = {r for c in p31[q] for r in roots.get(c, [])} | set(p31[q])              # its classes and the listed classes above them
+        cands.append({"id": "wd:" + q, "qid": q, "name": name, "kind": k, "lat": la, "lon": lo, "w": words(name), "t": tokens(name),
+                      "langs": d["langs"], "area_km2": d.get("area_km2"), "has_p18": d.get("p18", False), "has_commons": d.get("commons", False),
+                      "enwiki": title, "en": d["en"] or bool(title), "voyage": d["voyage"], "gone": d.get("gone", False), "listing": listed.get(q),
+                      "region": k in ("river", "canyon") or bool(up & REGION), "broad": not any(r in ORDER and r != BROAD for r in up),
+                      "museum": bool(up & MUSEUM), "big": bool(up & {"Q1761072", "Q46169", "Q6063204"})})
     by_word = {}
     for c in cands:
         for w in c["t"] - WORDS: by_word.setdefault(w, []).append(c)
@@ -447,89 +542,142 @@ def city_places(city, radius, raw, cache, log):
     for l in wv:                                                    # listings with no Wikidata id: join by name and distance
         if l["qid"] or l["lat"] is None: continue
         t = tokens(l["name"]); core = t - WORDS
-        near = [c for w in core for c in by_word.get(w, []) if km(l["lat"], l["lon"], c["lat"], c["lon"]) <= (0, 2, 5)[same(t, c["t"])]]
-        if near: min(near, key=lambda c: km(l["lat"], l["lon"], c["lat"], c["lon"]))["listing"] = l
+        near_c = [c for w in core for c in by_word.get(w, []) if km(l["lat"], l["lon"], c["lat"], c["lon"]) <= (0, 2, 5)[same(t, c["t"])]]
+        if near_c: min(near_c, key=lambda c: km(l["lat"], l["lon"], c["lat"], c["lon"]))["listing"] = l
         elif core: loose.setdefault((t, round(l["lat"], 2), round(l["lon"], 2)), l)
     for (t, _, _), l in loose.items():                              # on Wikivoyage only: the kind can only come from the map
         cands.append({"id": "wv:%s@%.4f,%.4f" % ("-".join(sorted(t)), l["lat"], l["lon"]), "qid": None, "name": l["name"], "kind": None,
-                      "lat": l["lat"], "lon": l["lon"], "t": t, "langs": 0, "area_km2": None, "has_p18": False, "has_commons": False,
-                      "enwiki": None, "en": False, "voyage": False, "gone": False, "listing": l})
-    try: by_q, by_word = osm_features(city, lat, lon, radius, raw, cache, log)
+                      "lat": l["lat"], "lon": l["lon"], "w": words(l["name"]), "t": t, "langs": 0, "area_km2": None, "has_p18": False,
+                      "has_commons": False, "enwiki": None, "en": False, "voyage": False, "gone": False, "listing": l,
+                      "region": False, "broad": False, "museum": False, "big": False})
+    try: m = osm_features(city, lat, lon, radius, raw, cache, log)
     except NoAnswer as ex:                                          # no access check, so nothing is admitted
-        log(f"  {city}: {ex}. Every place of this city is held until the map answers; run again later."); by_q = None
-    admitted, held, taken = [], [], {}
+        log(f"  {city}: {ex}. Every place of this city is held until the map answers; run again later."); m = None
+    tc = town_classes(cache)
+    towns = [(t.split(",")[0], la, lo) for q, (t, la, lo) in arts.items() if tc & set(p31[q]) and not t.split(",")[0].endswith(" County")]
+    waters = [(c["lat"], c["lon"]) for c in cands if c["kind"] in ("lake", "river", "wetland")]
+    admitted, held, taken, big, changed = [], [], {}, {}, 0
     for c in sorted(cands, key=lambda c: c["id"]):
-        osm, why = judge(c, by_q, by_word) if by_q is not None else (None, "access not checked: the map server gave no answer")
+        osm, why = judge(c, m) if m is not None else (None, "access not checked: the map server gave no answer")
         if c["gone"]: osm, why = None, "Wikidata says it no longer exists"
-        if osm and c["kind"] is None: c["kind"] = osm["class"]
-        if osm and c["kind"] == "nature_reserve" and osm["class"] in ("park", "garden"):
-            c["kind"] = osm["class"]                                # Wikidata's "protected area" is broad; the map knows a city park
+        name, kind, was, pin = c["name"], c["kind"], None, (c["lat"], c["lon"])
+        if osm:
+            f = osm.pop("f"); after = osm["by"] in ("name+unit", "contains")           # let in by a feature named after it
+            if after: pin = (f["lat"], f["lon"])
+            if kind is None: kind = osm["class"]
+            elif c["region"] or (after and kind in ("lake", "wetland", "island")):      # an area or a line: it becomes the mapped spot
+                name, kind, was, pin = (name if osm["by"] == "contains" else f["name"]), osm["class"], kind, (f["lat"], f["lon"]); changed += 1
+            elif c["broad"]:                                        # only "protected area" on Wikidata: the map says what it is
+                if osm["class"] in ("park", "garden", "historic_site", "beach", "view"): kind = osm["class"]
+                if c["museum"] or re.search(r"\bmuseum\b", name, re.I): osm, why = None, "a museum, filed as a protected area"
+                elif OLD_HOUSE.search(name): kind = "historic_site"
+        if osm and kind in ("park", "nature_reserve") and HIST_SITE.search(name): kind = "historic_site"
+        if osm and kind == "trail" and osm["class"] == "bridge": kind = "bridge"       # a footbridge is a "footpath" on Wikidata
+        if osm and kind == "trail" and f["class"] == "trail" and extent(m, f) > LONG_KM:
+            osm, why = None, f"a trail whose named ways stretch over {LONG_KM} km: no single spot to go to"
+        if osm and c["kind"] == "lighthouse" and f["class"] not in LAND and not any(
+                g["class"] in LAND and g["access"] not in BLOCKED for _, g in near(m, pin[0], pin[1], 0.4)):
+            osm, why = None, "a lighthouse with no mapped public land within 400 m (offshore, or closed ground)"
+        if osm and c["kind"] == "island" and osm["class"] != "view" and not LOOKS_AT.search(f["name"]):
+            core = c["t"] - WORDS - ISLE                              # a view of it stays; else there must be a way across
+            if not any(g["access"] not in BLOCKED and (g["class"] in ("pier", "bridge") or g["t"] & CROSSING) and (d <= 0.3 or core and core <= g["t"])
+                       for d, g in near(m, pin[0], pin[1], 3)):
+                osm, why = None, "an island with no mapped foot bridge, causeway, ferry or pier of its name within 3 km or any within 300 m"
         l = c["listing"]
         mentions = (["wikipedia_en"] if c["en"] else []) + (["wikipedia_other"] if c["langs"] > (1 if c["en"] else 0) else []) \
             + (["wikivoyage"] if l or c["voyage"] else []) + (["wikidata"] if c["qid"] else []) + (["osm"] if osm else [])
-        # "Bachman Lake" let in through "Bachman Lake Trail": the public place is the trail, so the pin goes there
-        pin = (osm["lat"], osm["lon"]) if osm and osm["by"] == "name+unit" else (c["lat"], c["lon"])
-        row = {"id": c["id"], "qid": c["qid"], "name": c["name"], "kind": c["kind"], "lat": pin[0], "lon": pin[1], "city": city,
-               "dist_km": round(km(lat, lon, *pin), 1), "langs": c["langs"], "area_km2": c["area_km2"],
+        row = {"id": c["id"], "qid": c["qid"], "name": name, "kind": kind, "was": was, "wikidata_name": c["name"] if name != c["name"] else None,
+               "lat": pin[0], "lon": pin[1], "city": city, "dist_km": round(km(lat, lon, *pin), 1), "langs": c["langs"], "area_km2": c["area_km2"],
                "has_p18": c["has_p18"], "has_commons": c["has_commons"], "mentions": mentions, "n_mentions": len(mentions),
                "wikivoyage": {"type": l["type"], "page": l["page"]} if l else None, "enwiki": c["enwiki"], "osm": osm}
-        if osm: admitted.append(row); taken.setdefault(osm["id"], []).append(row)
+        if osm: admitted.append(row); taken.setdefault(osm["id"], []).append(row); big[row["id"]] = c["big"]
         else: row["reason"] = why; held.append(row)
+
+    def hold(r, keep, why):
+        admitted.remove(r); r["reason"] = why + " " + keep["id"]; held.append(r)
+        if r["wikivoyage"] and not keep["wikivoyage"]:              # the listing was about the kept place
+            keep["wikivoyage"] = r["wikivoyage"]
+            if "wikivoyage" not in keep["mentions"]: keep["mentions"].append("wikivoyage"); keep["n_mentions"] += 1
     for rows in taken.values():                                     # two entries let in by one mapped feature: keep the closer fit
-        rows.sort(key=lambda r: (r["qid"] is None, ("wikidata", "name", "name+unit").index(r["osm"]["by"]), r["osm"]["km"]))
-        for r in rows[1:]:
-            admitted.remove(r); r["reason"] = "same mapped feature as " + rows[0]["id"]; held.append(r)
-            if r["wikivoyage"] and not rows[0]["wikivoyage"]:       # the listing was about the kept place
-                rows[0]["wikivoyage"] = r["wikivoyage"]
-                if "wikivoyage" not in rows[0]["mentions"]: rows[0]["mentions"].append("wikivoyage"); rows[0]["n_mentions"] += 1
-    stats = {"articles": len(arts), "listings": len(wv), "scenic": len(kinds), "ruled_out": ruled, "admitted": len(admitted), "held": len(held)}
+        rows.sort(key=lambda r: (r["qid"] is None, BY.index(r["osm"]["by"]), r["osm"]["km"]))
+        for r in rows[1:]: hold(r, rows[0], "same mapped feature as")
+    for r in admitted:
+        r["fee"] = r["osm"]["fee"]
+        r["signals"] = park_signals(r, r["osm"]["id"], big[r["id"]], m, waters) if r["kind"] == "park" else []
+        best = min(((km(r["lat"], r["lon"], la, lo), t) for t, la, lo in towns if abs(la - r["lat"]) < 0.25), default=(99, None))
+        r["locality"] = best[1] if best[0] <= 25 else None
+    kept = {}                                                       # one place under two names ("X" and "X State Park"), 1.5 km apart or less
+    for r in sorted(admitted, key=lambda r: (-score(r), r["id"])):
+        t = tokens(r["name"]); core = t - WORDS
+        twin = next((k for w in core for k, kt in kept.get(w, []) if same(t, kt) and km(r["lat"], r["lon"], k["lat"], k["lon"]) <= 1.5), None)
+        if twin: hold(r, twin, "same place under another name as")
+        else:
+            for w in core: kept.setdefault(w, []).append((r, t))
+    stats = {"articles": len(arts), "listings": len(wv), "scenic": len(kinds), "ruled_out": ruled, "admitted": len(admitted), "held": len(held),
+             "became_the_mapped_feature": changed}
     save(os.path.join(cache, f"res_{city}.json"), {"radius": radius, "stats": stats, "admitted": admitted, "held": held})
     log(f"{city}: {len(arts)} articles, {len(wv)} listings, {len(kinds)} scenic by class, {len(admitted)} admitted, {len(held)} held")
 
 def write_outputs(out, cache):
-    """The two files, from every finished city; a place in reach of two cities is written once, for the nearer."""
+    """The two files, from every finished city; a place in reach of two cities is written once, for the nearer. A name
+    that two or more admitted places share gets its town beside it in "label"."""
     for name, key in (("wiki_places.jsonl", "admitted"), ("wiki_held.jsonl", "held")):
         best = {}
         for p in sorted(glob.glob(os.path.join(cache, "res_*.json"))):
             for r in load(p)[key]:
                 if r["id"] not in best or r["dist_km"] < best[r["id"]]["dist_km"]: best[r["id"]] = r
+        count = {}
+        for r in best.values(): count[r["name"].lower()] = count.get(r["name"].lower(), 0) + 1
         with open(os.path.join(out, name + ".part"), "w") as f:
-            for r in sorted(best.values(), key=lambda r: (r["city"], r["dist_km"])): f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            for r in sorted(best.values(), key=lambda r: (r["city"], r["dist_km"], r["id"])):
+                if key == "admitted":
+                    r["label"] = f"{r['name']} (near {r['locality']})" if count[r["name"].lower()] > 1 and r["locality"] else r["name"]
+                    r["score"] = score(r)
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
         os.replace(os.path.join(out, name + ".part"), os.path.join(out, name))
 
 # ---- 6. The "hidden first" list ---------------------------------------------------------------------------------------
-# score = 0.30 kind + 0.25 mentions + 0.20 hidden + 0.10 photo + 0.15 near, minus 0.10 when the map says there is a fee
-#   kind      KIND_SCORE below: a view or a walk in nature first, a town park lower, a river or bridge you look at lower still;
-#             0.4 for a park or garden whose name says plaza, square, triangle, circle, playground, mall or courtyard
-#   mentions  (n - 2) / 3, n = how many of Wikipedia en, another Wikipedia language, Wikivoyage, Wikidata, OpenStreetMap
-#             carry it. An English article brings Wikidata with it, so n starts at 2 and only the other three count.
-#   hidden    1 with fewer than 5 Wikipedia languages (the "known" line of the places table), 0.5 with 5 to 9, 0 from 10
-#   photo     1 with a Wikidata picture, 0.5 with only a Commons category, else 0
-#   near      1 - distance / 100 km
-KIND_SCORE = {"view": 1.0, "waterfall": 1.0, "nature_reserve": 0.9, "garden": 0.9, "beach": 0.9, "trail": 0.85, "pier": 0.85, "hill": 0.85,
-              "cape": 0.85, "canyon": 0.85, "cave": 0.85, "arch": 0.85, "spring": 0.85, "park": 0.75, "island": 0.75, "wetland": 0.75,
-              "lighthouse": 0.75, "lake": 0.7, "river": 0.6, "bridge": 0.6, "historic_site": 0.5}
-
+# The aim: someone near would say "I did not know that was there, and I want to go". Distance is left to the search.
+# score = 0.50 kind + 0.25 hidden + 0.10 mentions + 0.15 picture, minus 0.05 when the map says there is a fee
+#   kind      KIND_SCORE below. A park is 0.40 unless the map gives a reason (PARK_WHY, the best one counts); a park or
+#             garden named plaza, square, triangle, circle, playground, mall or courtyard is 0.30 unless a reason is mapped
+#   hidden    1 with 0 to 2 Wikipedia languages, 0.7 with 3 or 4, 0.3 with 5 to 9, 0 from 10
+#   mentions  (n - 1) / 3, at most 1; n = how many of Wikipedia en, another Wikipedia language, Wikivoyage, Wikidata,
+#             OpenStreetMap carry it
+#   picture   1 with a Wikidata picture, 0.5 with only a Commons category, else 0
+# A row that became the mapped feature ("was" is set: the trail named after a creek) has no article of its own. The
+# creek's picture does not count for it, and the creek's Wikipedia and Wikidata entries count as one mention together.
+KIND_SCORE = {"view": 1.0, "waterfall": 1.0, "cave": 1.0, "arch": 1.0, "cape": 0.95, "canyon": 0.95, "beach": 0.9, "hill": 0.85, "island": 0.85,
+              "nature_reserve": 0.8, "lighthouse": 0.8, "spring": 0.8, "trail": 0.75, "garden": 0.7, "pier": 0.7, "lake": 0.6, "wetland": 0.6,
+              "park": 0.4, "bridge": 0.4, "historic_site": 0.35, "river": 0.3}
+PARK_WHY = {"view (mapped)": 0.8, "height (mapped)": 0.8, "water (mapped)": 0.65, "large": 0.65, "garden (mapped)": 0.6,
+            "view (name)": 0.65, "water (name)": 0.55, "garden (name)": 0.55}
 SQUARE = re.compile(r"\b(plaza|square|triangle|circle|playground|mall|malls|courtyard)\b", re.I)
 
+def kind_value(r):
+    k = KIND_SCORE.get(r["kind"], 0.4)
+    if r["kind"] == "park": k = max([k] + [PARK_WHY[s] for s in r["signals"]])
+    if r["kind"] in ("park", "garden") and SQUARE.search(r["name"]) and not any("(mapped)" in s for s in r["signals"]): k = 0.3
+    return k
+
 def score(r):
-    kind = KIND_SCORE.get(r["kind"], 0.5)
-    if r["kind"] in ("park", "garden") and SQUARE.search(r["name"]) and "state park" not in r["name"].lower(): kind = 0.4
-    hidden = 1.0 if r["langs"] < 5 else 0.5 if r["langs"] < 10 else 0.0
-    photo = 1.0 if r["has_p18"] else 0.5 if r["has_commons"] else 0.0
-    return round(0.30 * kind + 0.25 * min(1, max(0, (r["n_mentions"] - 2) / 3)) + 0.20 * hidden + 0.10 * photo
-                 + 0.15 * max(0, 1 - r["dist_km"] / 100) - (0.10 if (r["osm"] or {}).get("fee") == "yes" else 0), 3)
+    hidden = 1.0 if r["langs"] <= 2 else 0.7 if r["langs"] <= 4 else 0.3 if r["langs"] <= 9 else 0.0
+    picture = 0.0 if r["was"] else 1.0 if r["has_p18"] else 0.5 if r["has_commons"] else 0.0
+    n = 2 + ("wikivoyage" in r["mentions"]) if r["was"] else r["n_mentions"]
+    return round(0.50 * kind_value(r) + 0.25 * hidden + 0.10 * min(1, max(0, (n - 1) / 3)) + 0.15 * picture
+                 - (0.05 if r.get("fee") == "yes" else 0), 3)
 
 def top(out, cities, n=8):
     rows = [json.loads(l) for l in open(os.path.join(out, "wiki_places.jsonl"))]
     for city in cities:
         print(f"\n{city}: top {n} hidden first of {sum(1 for r in rows if r['city'] == city)} admitted")
-        for i, r in enumerate(sorted((r for r in rows if r["city"] == city), key=lambda r: (-score(r), r["name"]))[:n], 1):
-            wv = r["wikivoyage"]
-            print(f"{i}. {r['name']} ({r['kind']}, {r['dist_km']:.0f} km) {score(r):.3f}: {r['n_mentions']} of 5 sources ({', '.join(r['mentions'])}"
-                  + (f"; Wikivoyage {wv['type'].capitalize()} listing" if wv else "") + f"); {r['langs']} Wikipedia language(s); "
-                  + ("picture on Wikidata" if r["has_p18"] else "Commons category only" if r["has_commons"] else "no picture known")
-                  + f"; mapped as {r['osm']['class']} ({r['osm']['by']})" + ("; fee" if r["osm"].get("fee") == "yes" else ""))
+        ranked = sorted((r for r in rows if r["city"] == city), key=lambda r: (-r["score"], -r["n_mentions"], not r["wikivoyage"], r["dist_km"], r["id"]))
+        for i, r in enumerate(ranked[:n], 1):
+            print(f"{i}. {r['label']} ({r['kind']}" + (f", on Wikidata a {r['was']}" + (f" \"{r['wikidata_name']}\"" if r["wikidata_name"] else "") if r["was"] else "") + f", {r['dist_km']:.0f} km) "
+                  f"{r['score']:.3f}: " + (f"park with {', '.join(r['signals'])}; " if r["signals"] else "") + f"{r['langs']} Wikipedia language(s); "
+                  f"{r['n_mentions']} of 5 sources" + ("; Wikivoyage listing" if r["wikivoyage"] else "") + "; "
+                  + ("the picture is of its namesake" if r["was"] else "picture on Wikidata" if r["has_p18"] else "Commons category only" if r["has_commons"] else "no picture known")
+                  + f"; mapped as {r['osm']['class']} \"{r['osm']['name']}\" ({r['osm']['by']})" + ("; fee" if r["fee"] == "yes" else ""))
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
