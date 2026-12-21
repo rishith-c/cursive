@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor @Observable final class Finder {
     let engine = GemFinder()
     var feed: [Gem] = []
+    /// The best places near you that have no photograph of their own.
+    var more: [Gem] = []
     var answer: Answer?
     var sentence = ""
     var followUp: FollowUp?
@@ -25,6 +27,7 @@ import SwiftUI
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
         if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName }
         feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8, pictured: true)
+        more = engine.unpictured
         status = feed.isEmpty ? "Nothing with a good photo was found within \(Gem.distance(10_000))." : nil
         if let first = feed.first, let hours = try? await Sky.live.hours(at: first.coordinate) { todaySky = Finder.best(hours) }
     }
@@ -97,7 +100,6 @@ extension EnvironmentValues {
 
 /// Screen 6, Discover: the ask, friends' rings, today's gem full width, then a feed with rhythm.
 struct Discover: View {
-    @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var type
     var finder: Finder
     @Binding var tab: Tab
@@ -118,13 +120,6 @@ struct Discover: View {
     /// The warm-clouds header fits the hour only while the sun is low: from civil dawn to 12° up, and back.
     static func warmHeader(at date: Date, lat: Double, lon: Double) -> Bool {
         (-6.0...12.0).contains(Sun.altitude(at: date, lat: lat, lon: lon))
-    }
-
-    private var thursday: Bool {
-        #if DEBUG
-        if Dump.args.contains("-thursday") { return true }
-        #endif
-        return Calendar.current.component(.weekday, from: .now) == 5
     }
 
     var body: some View {
@@ -309,7 +304,6 @@ struct Discover: View {
                     Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
                 }
             }
-            if thursday { scout.fadesUnderBar() }
             ForEach(Array(stride(from: 0, to: rest.count, by: 6)), id: \.self) { i in
                 if i < rest.count { card(rest[i], height: 360) }
                 if i + 2 < rest.count { HStack(spacing: 12) { card(rest[i + 1], height: 250, small: true); card(rest[i + 2], height: 250, small: true) } }
@@ -323,27 +317,18 @@ struct Discover: View {
                     }
                 }
             }
+            if !more.isEmpty {
+                VStack(alignment: .leading, spacing: Spacing.x16) {
+                    Text("More nearby").kitType(.heading).foregroundStyle(Kit.ink).padding(.top, Spacing.x16)
+                    ForEach(more) { g in GemRow(gem: g) { open = g }.accessibilityIdentifier("moreRow") }
+                }
+                .fadesUnderBar()
+            }
         }
     }
 
-    /// Thursdays: Scout, three plans for the weekend. Pro.
-    private var scout: some View {
-        Button {
-            if store.pro { text = "Something for the weekend"; submit() } else { paywall = true }
-        } label: {
-            HStack(spacing: 16) {
-                HStack(spacing: -Spacing.x16) { ForEach(finder.feed.prefix(3)) { Photo(shot: $0.shot).frame(width: 46, height: 46).clipShape(.circle).overlay(Circle().strokeBorder(Kit.paper, lineWidth: 2)) } }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Scout: three plans for the weekend").font(Kit.inter(16, 600)).foregroundStyle(Kit.ink)
-                    Text(store.pro ? "Picked from the forecast" : "Comes with Pro").kitType(.secondary).foregroundStyle(Kit.muted)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").kitType(.secondary).foregroundStyle(Kit.muted)
-            }
-            .padding(16).background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall)).overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(Kit.line))
-        }
-        .buttonStyle(Pressed())
-    }
+    /// The best places near here without a photograph of their own, as plain rows.
+    private var more: [Gem] { finder.more.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
 
     private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, subtitle: String? = nil) -> some View {
         Button { open = gem } label: {
