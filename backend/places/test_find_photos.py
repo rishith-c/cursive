@@ -55,6 +55,11 @@ class Names(unittest.TestCase):
         self.yes("Eagle Peak August 2019.jpg", "Eagle Peak")
         self.yes("Birds of Ocean Beach, San Francisco", "Ocean Beach")             # named, then dropped as a picture of birds
 
+    def test_view_from_just_below_the_summit(self):
+        self.assertEqual(names_place("2024-08-21 10 09 17 View southwest towards Mount Minsi from just below the summit of Mount Tammany "
+                                     "near the border of Knowlton and Hardwick Townships.jpg", "Mount Tammany", "peak"), "from")
+        self.assertEqual(names_place("2024-08-12 09 49 37 The summit of Laurel Hill in Secaucus, Hudson County, New Jersey.jpg", "Laurel Hill", "peak"), "plain")
+
     def test_head_of_the_title(self):
         h = lambda text, name: names_place(text, name, None, True)
         self.assertIsNone(h("Bean Creek - Mount Hermon,CA - 2023.jpg", "Mount Hermon"))
@@ -170,7 +175,8 @@ class Photos(unittest.TestCase):
         self.assertTrue(is_photo("Ocean Beach at dusk.jpg", ["Ocean Beach", "Sunsets of California"], J, n, "Ocean Beach, looking south"))
 
     def test_species_categories(self):
-        for c in ("Calidris alba", "Aurelia labiata", "Megaptera novaeangliae", "Calidris alba (flocks)"): self.assertTrue(species(c), c)
+        for c in ("Calidris alba", "Aurelia labiata", "Megaptera novaeangliae", "Calidris alba (flocks)", "Limosa fedoa in flight"):
+            self.assertTrue(species(c), c)
         for c in ("Ocean Beach", "Retouched pictures", "Extracted images", "Sea stacks", "Low tide", "Rock formations",
                   "Coastal erosion", "Self-published work", "Mountain vista", "Baker Beach"): self.assertFalse(species(c), c)
         self.assertFalse(is_photo("Negative low tide at Ocean Beach 1.jpg", ["Aurelia labiata", "Ocean Beach, San Francisco"], "image/jpeg", ["Ocean Beach"]))

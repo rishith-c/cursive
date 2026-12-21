@@ -138,8 +138,8 @@ def names_place(text, name, kind=None, head=False):
         j = i + len(n)
         if j < len(t) and not (PUNCT.search(w[j][1]) or t[j].isdigit() or t[j] in AFTER_OK or t[j] in KIND_OK.get(kind, ())): continue
         if i and not ((PUNCT.search(w[i][1]) and not head) or all(x.isdigit() for x in t[:i]) or t[i - 1] in BEFORE_OK): continue
-        back = t[max(0, i - 5):i]
-        if "from" in back and all(x in ("the", "top", "of", "summit", "a", "atop") for x in back[len(back) - back[::-1].index("from"):]):
+        back = t[max(0, i - 7):i]
+        if "from" in back and all(x in ("the", "top", "of", "summit", "a", "atop", "just", "below", "near") for x in back[len(back) - back[::-1].index("from"):]):
             best = best or "from"
         else:
             return "plain"
@@ -192,11 +192,11 @@ def is_photo(title, cats, mime, names=(), description=""):
     return True
 
 NOT_LATIN = set("area vista sierra mesa lava tundra panorama plaza delta marina campus status museum stadium album aquarium "
-                "tennis analysis oasis ski taxi data media".split())
+                "tennis analysis oasis ski taxi data media peninsula caldera cordillera savanna".split())
 
 def species(category):
     """Is this category the Latin name of a species ("Calidris alba", "Aurelia labiata")? Then the picture is of it."""
-    m = re.fullmatch(r"[A-Z][a-z]{3,} ([a-z]{4,})(?: \(.*\))?", category)
+    m = re.fullmatch(r"[A-Z][a-z]{3,} ([a-z]{4,})(?: \(.*\)| in .*)?", category)
     return bool(m) and m.group(1) not in NOT_LATIN and bool(re.search(r"(a|us|um|is|ae|i|ii|ensis|oides)$", m.group(1)))
 
 TOWN_CAT = re.compile(r"\b(cities|towns|villages|census-designated|unincorporated|communities|populated places|"
