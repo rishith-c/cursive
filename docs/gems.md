@@ -86,6 +86,11 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
 - **Controls, counted:** one filled button, one quiet text button, one chip style, the real iOS switch.
 - How it was chosen: three directions of one screen beside the approved look, and he picked by number. Do this for
   any new kind of screen before building it.
+- **Fade (Rishith, 2026-12-20 night, on the A4 sheet): "fades aren't too good, use like frosted glass fade".** The
+  photo no longer fades to white through a plain gradient. The photo runs on under the top of the content and a
+  progressive blur with a rising warm-white tint takes over: frosted photo, colour still glowing through, no hard
+  line and no milky band. This replaces "fades softly into a warm white page" above. Strength (short or tall)
+  is being shown to him on `A5-fix.png`.
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
