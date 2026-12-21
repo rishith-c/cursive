@@ -16,7 +16,7 @@ enum Permission: Equatable, Sendable { case notAsked, denied, restricted, approx
     func askMotion() async
 }
 
-@MainActor final class Access: NSObject, Asking, CLLocationManagerDelegate {
+@MainActor final class PhonePermissions: NSObject, Asking, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private lazy var pedometer = CMPedometer()
     var changed: () -> Void = {}

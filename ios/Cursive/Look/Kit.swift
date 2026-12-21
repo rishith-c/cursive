@@ -83,6 +83,9 @@ enum Spacing {
     /// Row to row; rows are at least `rowHeight` tall.
     static let row = x16
     static let rowHeight: CGFloat = 56
+    /// Two exceptions to the grid, as drawn in the approved tab bar (A18 option 3, a18.css): 6 round the grey pill, so it
+    /// shares the bar's centres, and 2 between an icon and its word.
+    static let tabInset: CGFloat = 6, tabGap: CGFloat = 2
 }
 
 /// The five text styles, and no others: size / line height.
@@ -131,14 +134,29 @@ extension View {
     /// underneath it to the screen's edge, and only the thing itself has any surface. The system's scroll-edge
     /// effect is off, so there is no strip or line behind it.
     /// With `fade`, scrolling content marked `fadesUnderBar()` fades to clear over that many points and is clear by
-    /// the bar's top, so the bar floats on the bare page (the word bar on Discover, as approved).
+    /// the bar's top, so no words show through the bar; photos may pass behind it (A18).
     func floatingBar<Bar: View>(fade: CGFloat? = nil, @ViewBuilder _ bar: () -> Bar) -> some View {
         modifier(FloatingBar(fade: fade, bar: bar()))
     }
 
-    /// Scrolling content fades out above the floating bar and is clear by its top. A mask on the content only: the
-    /// page's photo and paper behind it are untouched.
+    /// Text and controls fade out above the floating bar and are clear by its top. A mask on this content only: photos
+    /// and paper behind it are untouched.
     func fadesUnderBar() -> some View { modifier(FadeUnderBar()) }
+
+    /// Scrolling content is clear behind the clock and whole 16 pt below the status area, so no text runs into it.
+    /// `bar`: as far again below it, where a page's Back floats.
+    func fadesUnderClock(bar: CGFloat = 0) -> some View {
+        scrollEdgeEffectHidden(true, for: .top).mask {
+            GeometryReader { g in
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: g.safeAreaInsets.top + bar)
+                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x16)
+                    Color.black
+                }
+                .ignoresSafeArea()
+            }
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -318,7 +336,7 @@ struct KitButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
-                if let icon { Image(systemName: icon).font(.system(size: 16, weight: .regular)) }
+                if let icon { Image(systemName: icon).font(Kit.inter(16, 400)) }
                 Text(busy ? "One moment…" : text).lineLimit(style == .quiet ? 2 : 1)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -366,7 +384,7 @@ struct KitField: View {
     @FocusState private var focused: Bool
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .regular)).foregroundStyle(Kit.ink).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").font(Kit.inter(17, 400)).foregroundStyle(Kit.ink).accessibilityHidden(true)
             // The prompt is drawn under the field, not as its placeholder, so it wraps at large sizes ("What do y...").
             ZStack(alignment: .topLeading) {
                 if text.isEmpty { Text(prompt).kitType(.text).foregroundStyle(Kit.ink.opacity(0.75)).accessibilityHidden(true).allowsHitTesting(false) }
@@ -436,15 +454,12 @@ struct KitSlider: View {
 
 
 /// A tall photo card with the title on the photo.
-struct KitCard<Badge: View>: View {
+struct KitCard: View {
     var shot: Shot?
     var title: String
     var subtitle: String
-    /// A small line above the title ("Peak · 16 mi").
-    var kicker: String? = nil
     var height: CGFloat = 440
     var titleSize: CGFloat = 30
-    @ViewBuilder var badge: Badge
     /// The height of the text at the foot, measured, so the frost is whole at its first line.
     @State private var text: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduce
@@ -460,23 +475,17 @@ struct KitCard<Badge: View>: View {
             .frame(maxWidth: .infinity).frame(height: height)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
-                    badge
-                    if let kicker { Text(kicker).font(Kit.inter(13, 500)).foregroundStyle(Kit.ink) }
                     Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.5 : 0.8)
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
+                // The photo passes behind the floating bar; the words on it fade out above it.
+                .fadesUnderBar()
                 .padding(pad)
             }
             .clipShape(.rect(cornerRadius: radius))
             .overlay { if reduce { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
             .contentShape(.rect(cornerRadius: radius))
-    }
-}
-
-extension KitCard where Badge == EmptyView {
-    init(shot: Shot?, title: String, subtitle: String, kicker: String? = nil, height: CGFloat = 440, titleSize: CGFloat = 30) {
-        self.init(shot: shot, title: title, subtitle: subtitle, kicker: kicker, height: height, titleSize: titleSize) { EmptyView() }
     }
 }
 
@@ -566,14 +575,14 @@ struct HeroPage<Content: View>: View {
                 content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x48).padding(.bottom, 48)
             }
         }
+        .ignoresSafeArea(edges: .top)
+        .fadesUnderClock(bar: 40)
         .background {
             let sharp = caption.minY - Spacing.glass
             // A short top fits the photo to itself (to past where the paper is whole), so the place is behind the title
             // and not only its sky.
             PhotoFrostFade(shot: shot, sharp: sharp, ramp: caption.maxY + 100 - sharp, photoHeight: height < 470 ? height + Spacing.x64 : nil).ignoresSafeArea()
         }
-        .ignoresSafeArea(edges: .top)
-        .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
         .overlay(alignment: .top) {
             let folded = min(1, max(0, (scrolled - height + 150) / 60))
@@ -623,7 +632,7 @@ struct KitFact: View {
     var detail: String?
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Kit.icon).frame(width: 24)
+            Image(systemName: icon).font(Kit.inter(18, 300)).foregroundStyle(Kit.icon).frame(minWidth: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
                 if let detail { Text(detail).kitType(.secondary).foregroundStyle(Kit.muted) }

@@ -6,7 +6,6 @@ import SwiftUI
 @MainActor @Observable final class Finder {
     let engine = GemFinder()
     var feed: [Gem] = []
-    var lines: [String: String] = [:]
     var answer: Answer?
     var sentence = ""
     var followUp: FollowUp?
@@ -20,31 +19,30 @@ import SwiftUI
     /// Today's gem: how open its sky is in the next daylight hours, and when.
     var todaySky: (chance: SkyCall.Chance, when: String)?
 
-    func loadFeed(pro: Bool) async {
+    func loadFeed() async {
         guard feed.isEmpty else { return }
         status = "Finding places near you…"
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
         if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName }
-        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8)
+        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8, pictured: true)
         status = feed.isEmpty ? "Nothing with a good photo was found within \(Gem.distance(10_000))." : nil
         if let first = feed.first, let hours = try? await Sky.live.hours(at: first.coordinate) { todaySky = Finder.best(hours) }
-        await write(feed)
     }
 
-    func ask(_ sentence: String, pro: Bool) async {
+    func ask(_ sentence: String) async {
         self.sentence = sentence
         busy = true; defer { busy = false }
         answer = nil; followUp = nil
         let (wish, _) = await Wish.read(sentence)
         if let question = wish.followUp { pending = wish; followUp = question; return }
-        await run(wish, pro: pro)
+        await run(wish)
     }
 
-    func reply(_ option: String, pro: Bool) async {
+    func reply(_ option: String) async {
         guard var wish = pending else { return }
         busy = true; defer { busy = false }
         wish.answer(option); followUp = nil; pending = nil
-        await run(wish, pro: pro)
+        await run(wish)
     }
 
     /// The best open sky in the next 24 daylight hours, said as "today" or "tomorrow".
@@ -55,65 +53,20 @@ import SwiftUI
         return (Sky.open(h), Calendar.current.isDateInToday(h.date) ? "today" : "tomorrow")
     }
 
-    /// "None fit": look twice as far, up to what the plan allows. False when it is already as far as it can go.
-    func widen(pro: Bool) async -> Bool {
+    /// "None fit": look twice as far, up to 50 miles. False when it is already as far as it can go.
+    func widen() async -> Bool {
         guard var wish = answer?.wish else { return false }
-        let now = wish.reach(pro: pro)
-        guard now < FreeTier.reach(pro: pro) else { return false }
+        let now = wish.reach()
+        guard now < Wish.farthest else { return false }
         wish.driveMinutes = Int(now / 750) * 2
         busy = true; defer { busy = false }
-        await run(wish, pro: pro)
+        await run(wish)
         return true
     }
 
-    private func run(_ wish: Wish, pro: Bool) async {
+    private func run(_ wish: Wish) async {
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
-        let a = await Asker.answer(wish, byModel: false, here: here, pro: pro, finder: engine)
-        answer = a
-        await write([a.pick].compactMap { $0 } + a.others)
-    }
-
-    private func write(_ gems: [Gem]) async {
-        for gem in gems where lines[gem.id] == nil { lines[gem.id] = await Line.write(gem) }
-    }
-}
-
-/// The places in the app. The bar shows three words; Map opens from Discover and belongs to it.
-enum Tab: String, CaseIterable {
-    case discover = "Discover", map = "Map", plans = "Plans", you = "You"
-    static let bar: [Tab] = [.discover, .plans, .you]
-}
-
-/// A floating frosted bar of three words, no icons (Rishith's Discover A), 12 pt above the home indicator.
-struct TabBar: View {
-    @Binding var tab: Tab
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Tab.bar, id: \.self) { t in
-                let on = t == tab || (t == .discover && tab == .map)
-                Button { tab = t } label: {
-                    // The words grow with the text size up to 22 pt, all three alike (Kit's fonts ignore the
-                    // dynamicTypeSize cap below, so the cap is in the font itself).
-                    Text(t.rawValue).font(Font(UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: Kit.uiFont("Inter", 15, on ? 700 : 400), maximumPointSize: 22)))
-                        .foregroundStyle(Kit.accent)
-                        .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(Pressed())
-                // As the system tab bar: a long press shows the word large.
-                .accessibilityShowsLargeContentViewer()
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, Spacing.x8)
-        // White frosted, floating over the paper on a soft shadow, no outline (buttons.css nav).
-        .background(Kit.paper.opacity(0.7), in: .capsule)
-        .background(.regularMaterial, in: .capsule)
-        .shadow(color: Kit.ink.opacity(0.08), radius: 8, y: 2)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x12)
-        .sensoryFeedback(.selection, trigger: tab)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("tabBar")
+        answer = await Asker.answer(wish, byModel: false, here: here, finder: engine)
     }
 }
 
@@ -150,7 +103,6 @@ struct Discover: View {
     @Binding var tab: Tab
     @State private var text = ""
     @State private var paywall = false
-    @State private var opened = Opened.today()
     @State private var open: Gem?
     @State private var asking = false
     @State private var filtering = false
@@ -179,12 +131,12 @@ struct Discover: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    header
+                    header.fadesUnderBar()
                     VStack(alignment: .leading, spacing: Spacing.x16) {
-                        asks
-                        if let news = Friends.news.first { friendsLine(news) }
+                        asks.fadesUnderBar()
+                        if let news = Friends.news.first { friendsLine(news).fadesUnderBar() }
                         feed
-                        footer
+                        footer.fadesUnderBar()
                     }
                     .padding(.horizontal, Kit.margin)
                 }
@@ -194,9 +146,7 @@ struct Discover: View {
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
                 topInset = $0.width; screen = $0.height
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            // The cards fade to the bare page over the last 120 pt, so the word bar floats on paper (as approved).
-            .fadesUnderBar()
+            .fadesUnderClock()
             // The header's calm sky, sharp to the search field's foot, then frosting into the white page. Until the
             // photo is in (loading, offline) the header is white paper, so its ink labels read.
             .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240, fallback: [Kit.paper, Kit.paper]).ignoresSafeArea() }
@@ -215,7 +165,7 @@ struct Discover: View {
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $asking) { AskResults(finder: finder) }
             .navigationDestination(item: $open) { gem in
-                PlaceView(gem: gem, line: finder.lines[gem.id], sky: nil, wish: Wish(), finder: finder)
+                PlaceView(gem: gem, sky: nil, wish: Wish(), finder: finder)
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall(shot: finder.feed.first?.shot) }
@@ -226,14 +176,14 @@ struct Discover: View {
                 if let sentence = Dump.open {
                     // Unstructured, like a real tap: pushing the results ends this view's task.
                     text = sentence
-                    Task { await finder.ask(sentence, pro: true) }
+                    Task { await finder.ask(sentence) }
                     asking = true
                     return
                 }
                 // The paywall shot opens at once, without waiting for the feed.
                 if Dump.screen == "pro" { paywall = true }
                 #endif
-                await finder.loadFeed(pro: store.pro)
+                await finder.loadFeed()
             }
         }
     }
@@ -241,7 +191,7 @@ struct Discover: View {
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { return }
-        Task { await finder.ask(sentence, pro: store.pro); if finder.followUp == nil { asking = true } }
+        Task { await finder.ask(sentence); if finder.followUp == nil { asking = true } }
         if Wish.template(sentence).followUp == nil { asking = true }
     }
 
@@ -272,7 +222,7 @@ struct Discover: View {
             if let q = finder.followUp {
                 HStack(spacing: Spacing.x8) {
                     Text(q.text).font(Kit.inter(14, 600)).foregroundStyle(Kit.ink)
-                    ForEach(q.options, id: \.self) { o in KitChip(text: o) { asking = true; Task { await finder.reply(o, pro: store.pro) } } }
+                    ForEach(q.options, id: \.self) { o in KitChip(text: o) { asking = true; Task { await finder.reply(o) } } }
                 }
             }
         }
@@ -349,22 +299,27 @@ struct Discover: View {
                     Spacer(minLength: Spacing.x16)
                     tools
                 }
+                .fadesUnderBar()
                 if let top = shown.first {
                     // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
-                    // The written line already says the kind and distance: no kicker repeating it.
-                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, kicker: finder.lines[top.id] == nil ? [top.kind.noun.capitalized, top.distance].joined(separator: " · ") : nil,
-                         subtitle: finder.lines[top.id] ?? (top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil) ?? top.area ?? top.distance)
+                    // Under the facts, the one thing known about it now: its sky, when there is a forecast.
+                    let sky = top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil
+                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, subtitle: [Line.facts(top), sky].compactMap { $0 }.joined(separator: "\n"))
                 } else {
                     Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
                 }
             }
-            if thursday { scout }
+            if thursday { scout.fadesUnderBar() }
             ForEach(Array(stride(from: 0, to: rest.count, by: 6)), id: \.self) { i in
                 if i < rest.count { card(rest[i], height: 360) }
                 if i + 2 < rest.count { HStack(spacing: 12) { card(rest[i + 1], height: 250, small: true); card(rest[i + 2], height: 250, small: true) } }
                 if i + 3 < rest.count {
-                    HRow {
-                        HStack(spacing: 12) { ForEach(rest[(i + 3)..<min(rest.count, i + 6)]) { card($0, height: 200, small: true).frame(width: 170) } }
+                    let tiles = rest[(i + 3)..<min(rest.count, i + 6)]
+                    // Three scroll sideways; one or two share the page's width.
+                    if tiles.count == 3 {
+                        HRow { HStack(spacing: 12) { ForEach(tiles) { card($0, height: 200, small: true).frame(width: 170) } } }
+                    } else {
+                        HStack(spacing: 12) { ForEach(tiles) { card($0, height: 200, small: true) } }
                     }
                 }
             }
@@ -390,16 +345,10 @@ struct Discover: View {
         .buttonStyle(Pressed())
     }
 
-    private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, kicker: String? = nil, subtitle: String? = nil) -> some View {
-        let allowed = FreeTier.canOpen(gem.id, pro: store.pro, openedToday: opened)
-        return Button {
-            if allowed { Opened.add(gem.id); opened = Opened.today(); open = gem } else { paywall = true }
-        } label: {
-            KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : [gem.kind.noun.capitalized, gem.distance, gem.height].compactMap { $0 }.joined(separator: " · ")),
-                    kicker: kicker, height: height, titleSize: titleSize ?? (small ? 20 : 28)) {
-                if !allowed { Label("Pro", systemImage: "lock.fill").font(Kit.inter(13, 600)).foregroundStyle(Kit.ink)
-                    .padding(.horizontal, 12).padding(.vertical, 4).background(.ultraThinMaterial, in: .capsule) }
-            }
+    private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, subtitle: String? = nil) -> some View {
+        Button { open = gem } label: {
+            KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : Line.facts(gem)),
+                    height: height, titleSize: titleSize ?? (small ? 20 : 28))
         }
         .buttonStyle(Pressed())
         .matchedTransitionSource(id: gem.id, in: zoom)
@@ -407,7 +356,6 @@ struct Discover: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !store.pro { Text("\(max(0, FreeTier.gemsPerDay - opened.count)) of \(FreeTier.gemsPerDay) free places left today") }
             if finder.feed.contains(where: \.candidate.osm) { Text("Places: Apple Maps and \(OSM.credit)") }
             if finder.feed.contains(where: { $0.shot?.source == .commons }) { Text("Photos: Wikimedia Commons; each photo is credited on its page.") }
             if let sky = finder.header?.shortCredit { Text("Sky: " + sky) }

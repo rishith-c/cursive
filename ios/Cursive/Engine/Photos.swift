@@ -13,23 +13,9 @@ struct Shot: Codable, Hashable, Sendable {
     var quality: Double       // 0 to 1, used in ranking
     /// The credit as a page shows it; the link goes to the file on Commons.
     var shortCredit: String? { credit.map { $0.replacingOccurrences(of: ", Wikimedia Commons", with: "") } }
-    /// The curated photo of the nearest place of the same kind, standing in where the place's own relief does not
-    /// read (GemFinder.nearby): not a picture of this place.
-    var standIn: Bool { credit?.hasPrefix("Nearby: ") == true }
-    /// The photo a map pin may show: a picture of this place, never one that only looks like it (nil: a plain pin).
-    /// Its own street view, its curated hero, or a Commons file whose name names it. A nearby place's photo, a scenic
-    /// file from the area, and the grey relief render (one looks like the next at 44 pt) are not.
-    static func pin(_ shot: Shot?, name: String, lat: Double, lon: Double) -> Shot? {
-        guard let shot, !shot.standIn else { return nil }
-        switch shot.source {
-        case .lookAround: return shot
-        case .terrain, .bundled: return nil
-        case .commons:
-            if Curated.hero(name: name, lat: lat, lon: lon) != nil { return shot }
-            let words = Photos.nameWords(name), title = Photos.nameWords(shot.page?.lastPathComponent ?? "")
-            return !words.isEmpty && words.isSubset(of: title) ? shot : nil
-        }
-    }
+    /// The photo a map pin may show: every photo here is of its own place (Photos.names), but one grey relief render
+    /// looks like the next at 44 pt, so it is not a pin (nil: a plain pin).
+    static func pin(_ shot: Shot?) -> Shot? { shot?.source == .commons || shot?.source == .lookAround ? shot : nil }
 }
 
 /// One image from Wikimedia Commons near a place.
@@ -40,6 +26,7 @@ struct CommonsImage: Equatable, Sendable {
     var mime: String
     var featured = false, quality = false
     var author: String?, licence: String?
+    var categories: [String] = []
 
     var credit: String {
         "Photo: " + [author, licence].compactMap { $0 }.joined(separator: ", ") + (author == nil && licence == nil ? "" : ", ") + "Wikimedia Commons"
@@ -57,15 +44,16 @@ struct CommonsImage: Equatable, Sendable {
 enum Photos {
     static let folder = URL.cachesDirectory.appending(path: "photos", directoryHint: .isDirectory)
 
-    /// The Commons query for files taken within `radius` metres.
-    static func commonsURL(lat: Double, lon: Double, radius: Int) -> URL {
+    /// The Commons query for files taken within `radius` metres that mention the place's name.
+    static func commonsURL(_ place: String, lat: Double, lon: Double, radius: Int) -> URL {
+        let name = (wanted(place).last ?? []).joined(separator: " ")
         var c = URLComponents(string: "https://commons.wikimedia.org/w/api.php")!
         c.queryItems = [
             .init(name: "action", value: "query"), .init(name: "format", value: "json"), .init(name: "formatversion", value: "2"),
-            .init(name: "generator", value: "geosearch"), .init(name: "ggscoord", value: "\(lat)|\(lon)"),
-            .init(name: "ggsradius", value: "\(min(10_000, radius))"), .init(name: "ggsnamespace", value: "6"), .init(name: "ggslimit", value: "40"),
+            .init(name: "generator", value: "search"), .init(name: "gsrsearch", value: "\"\(name)\" nearcoord:\(min(10_000, radius))m,\(lat),\(lon)"),
+            .init(name: "gsrnamespace", value: "6"), .init(name: "gsrlimit", value: "40"),
             .init(name: "prop", value: "imageinfo|categories"), .init(name: "iiprop", value: "url|size|mime|extmetadata"),
-            .init(name: "iiurlwidth", value: "1600"), .init(name: "iiextmetadatafilter", value: "Artist|LicenseShortName"),
+            .init(name: "iiurlwidth", value: "1600"), .init(name: "iiextmetadatafilter", value: "Artist|LicenseShortName|Categories"),
             .init(name: "clcategories", value: "Category:Featured pictures on Wikimedia Commons|Category:Quality images|Category:Valued images sorted by promotion date"), .init(name: "cllimit", value: "max"),
         ]
         return c.url!
@@ -99,7 +87,8 @@ enum Photos {
             let cats = (p.categories ?? []).map(\.title)
             return CommonsImage(title: p.title, url: i.url, thumb: i.thumburl, page: i.descriptionurl, width: i.width, height: i.height, mime: i.mime,
                                 featured: cats.contains { $0.contains("Featured") }, quality: cats.contains { $0.contains("Quality") },
-                                author: plain(i.extmetadata?["Artist"]?.value), licence: plain(i.extmetadata?["LicenseShortName"]?.value))
+                                author: plain(i.extmetadata?["Artist"]?.value), licence: plain(i.extmetadata?["LicenseShortName"]?.value),
+                                categories: (i.extmetadata?["Categories"]?.value ?? "").split(separator: "|").map(String.init))
         } ?? []
     }
 
@@ -139,13 +128,39 @@ enum Photos {
             "ridge", "canyon", "creek", "river", "forest", "park", "spring", "springs", "lagoon", "dunes", "rocks", "fog", "panoramio"])
     }
 
-    /// The pictures worth trying for a place: off-subject files dropped; files that name the place if there are any,
-    /// otherwise ones whose name says scenery. Best by Commons quality first.
+    /// Whether a file's title or category names the place (docs/how-it-works.md 3.8): the whole name, word for word, and
+    /// not as part of another place's ("Muir Beach Overlook" is not Muir Beach, "Golden Gate Bridge" not Golden Gate
+    /// Beach). "Fort Funston Beach" may go by "Fort Funston", since that is a place's whole name too; a summit may not go by its park.
+    static func names(_ text: String, place: String) -> Bool {
+        let words = split(text)
+        let another: Set<String> = ["overlook", "lookout", "vista", "bridge", "road", "street", "avenue", "boulevard", "drive", "lighthouse", "school", "station", "hotel",
+            "house", "museum", "tower", "pier", "county"]
+        return wanted(place).contains { name in
+            words.indices.contains { i in
+                i + name.count <= words.count && Array(words[i..<(i + name.count)]) == name && !(i + name.count < words.count && another.contains(words[i + name.count]))
+            }
+        }
+    }
+
+    private static func split(_ s: String) -> [String] { Hidden.key(s).split(separator: " ").map { $0 == "mt" ? "mount" : String($0) } }
+
+    /// The names a file may use for a place: its own, and the shorter one that is a place's whole name too. None when
+    /// the name says only what kind of place it is ("Vista Point").
+    private static func wanted(_ place: String) -> [[String]] {
+        let full = split(place)
+        guard !nameWords(place).isEmpty else { return [] }
+        let part: Set<String> = ["trail", "trailhead", "beach", "overlook"], whole: Set<String> = ["park", "beach", "heights", "hill", "hills", "point", "peak", "peaks",
+            "mountain", "field", "bluff", "bluffs", "ridge", "canyon", "valley", "lake", "end", "headlands", "falls", "creek", "forest", "gardens"]
+        if full.count > 2, part.contains(full.last!), whole.contains(full[full.count - 2]) || ["fort", "point", "mount", "lake"].contains(full[0]) { return [full, full.dropLast()] }
+        return [full]
+    }
+
+    /// The pictures worth trying for a place, best by Commons quality first: files whose title names it, else ones whose
+    /// category does and whose title says scenery. None is better than a picture of somewhere else.
     static func choices(_ images: [CommonsImage], place: String) -> [CommonsImage] {
         let usable = rank(images).filter { !offSubject($0.title) }
-        let words = nameWords(place)
-        let named = usable.filter { !words.isEmpty && words.isSubset(of: nameWords($0.title)) }
-        return named.isEmpty ? usable.filter { scenic($0.title) } : named
+        let named = usable.filter { names($0.title, place: place) }
+        return named.isEmpty ? usable.filter { i in scenic(i.title) && i.categories.contains { names($0, place: place) } } : named
     }
 
     // MARK: Pixels

@@ -283,11 +283,11 @@ extension CLLocation {
     }
 
     func testEveryStateIsToldApart() {
-        XCTAssertEqual(Access.read(.notDetermined, .fullAccuracy), .notAsked)
-        XCTAssertEqual(Access.read(.denied, .fullAccuracy), .denied)
-        XCTAssertEqual(Access.read(.restricted, .fullAccuracy), .restricted)
-        XCTAssertEqual(Access.read(.authorizedWhenInUse, .reducedAccuracy), .approximate)
-        XCTAssertEqual(Access.read(.authorizedWhenInUse, .fullAccuracy), .allowed)
+        XCTAssertEqual(PhonePermissions.read(.notDetermined, .fullAccuracy), .notAsked)
+        XCTAssertEqual(PhonePermissions.read(.denied, .fullAccuracy), .denied)
+        XCTAssertEqual(PhonePermissions.read(.restricted, .fullAccuracy), .restricted)
+        XCTAssertEqual(PhonePermissions.read(.authorizedWhenInUse, .reducedAccuracy), .approximate)
+        XCTAssertEqual(PhonePermissions.read(.authorizedWhenInUse, .fullAccuracy), .allowed)
         XCTAssertNotEqual(Permission.denied.locationProblem, Permission.restricted.locationProblem)
         XCTAssertFalse(Permission.restricted.fixedInSettings, "a restriction is not the person's to change")
     }

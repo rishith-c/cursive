@@ -24,8 +24,6 @@ enum Kind: String, CaseIterable, Codable, Sendable {
         case .records: "record shop"; case .gear: "outdoor gear shop"
         }
     }
-    /// Free accounts get the outdoor basics; Pro gets every kind.
-    var free: Bool { [.peak, .view, .beach, .trail, .park, .cafe].contains(self) }
     /// How likely this kind of place is to be a find rather than an errand. Outdoors comes first.
     var weight: Double {
         switch self {
@@ -136,11 +134,9 @@ enum Hidden {
 
 /// What a free account can do.
 /// The free limits, all in one place (docs/pricing.md). Joining a plan is always free, and any plan can have any
-/// number of guests: the invite is how Cursive spreads. Free is limited on making plans and on the Pro features.
+/// number of guests: the invite is how Cursive spreads. Discover, asking,
+/// place pages and saving are free without a limit; free is limited on making plans and on the terrain styles.
 enum FreeTier {
-    static let gemsPerDay = 3
-    /// How far an ask may reach, in metres.
-    static func reach(pro: Bool) -> Double { pro ? 80_000 : 25_000 }
     static let plansPerWeek = 1
     /// Guests a plan can have: no limit, free or Pro.
     static let guestsPerPlan: Int? = nil
@@ -152,14 +148,5 @@ enum FreeTier {
     static func week(_ date: Date, calendar: Calendar = .current) -> String {
         let d = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
         return "\(d.yearForWeekOfYear!)-W\(d.weekOfYear!)"
-    }
-
-    /// Free users can open three different gems a day. Opening one again does not count twice.
-    static func canOpen(_ id: String, pro: Bool, openedToday: [String]) -> Bool {
-        pro || openedToday.contains(id) || openedToday.count < gemsPerDay
-    }
-    static func day(_ date: Date, calendar: Calendar = .current) -> String {
-        let d = calendar.dateComponents([.year, .month, .day], from: date)
-        return "\(d.year!)-\(d.month!)-\(d.day!)"
     }
 }

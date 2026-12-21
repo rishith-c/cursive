@@ -50,7 +50,7 @@ struct Unfinished: Codable, Sendable {
     static var units: Units { Locale.current.measurementSystem == .metric ? .kilometres : .miles }
     static var file: URL { URL.applicationSupportDirectory.appending(path: "outing-in-progress") }
 
-    init(_ context: ModelContext, file: URL = Tracker.file, asking: any Asking = Access(), health: any HealthLog = Health()) {
+    init(_ context: ModelContext, file: URL = Tracker.file, asking: any Asking = PhonePermissions(), health: any HealthLog = Health()) {
         outings = Outings(context); self.file = file; self.asking = asking; self.health = health
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         unfinished = Unfinished.read(file)

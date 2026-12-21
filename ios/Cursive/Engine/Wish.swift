@@ -36,10 +36,13 @@ struct Wish: Codable, Equatable, Sendable {
         }
     }
 
+    /// As far as an ask looks, in metres.
+    static let farthest = 80_000.0
+
     /// How far to look: about 0.75 km per minute of driving, an hour for peaks when not said.
-    func reach(pro: Bool) -> Double {
+    func reach() -> Double {
         let minutes = Double(driveMinutes ?? ([.peak, .view].contains(want) || mood == .aboveClouds ? 60 : 30))
-        return min(FreeTier.reach(pro: pro), max(2_000, minutes * 750))
+        return min(Self.farthest, max(2_000, minutes * 750))
     }
 
     /// The one short question Cursive may ask back, or nil.

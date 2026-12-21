@@ -83,8 +83,8 @@ struct SkyScreen: View {
                         .accessibilityIdentifier("frostCaption")
                     Text(verdict(m)).kitType(.text, 480).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
                     dayRow.padding(.top, Spacing.x24)
-                    SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: date($0, day), lat: lat, lon: lon) },
-                            colour: panelColour, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
+                    SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: days[day].addingTimeInterval($0 * 60), lat: lat, lon: lon) },
+                            cover: { let c = cloud(at: $0, day); return SkyColour.cover(low: c.low, mid: c.mid, high: c.high) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
                     Text(late && own ? PlanMath.lateLine(time, next: next, legs: legs, now: now) : windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
                         .multilineTextAlignment(.center)
@@ -164,7 +164,7 @@ struct SkyScreen: View {
     static let busy = 0.02
 
     private var top: Top {
-        let e = Sun.altitude(at: time, lat: lat, lon: lon), c = cloud(at: minute, day)
+        let e = Sun.altitude(at: time, lat: lat, lon: lon), c = cloud(at: Double(minute), day)
         let s = SkyColour.at(lat: lat, lon: lon, date: time, low: c.low, mid: c.mid, high: c.high, rain: c.rain)
         let cover = SkyColour.cover(low: c.low, mid: c.mid, high: c.high), now = SkyColour.light(elevation: e, cover: cover)
         let own = gem.shot.flatMap { $0.source == .terrain ? nil : SkyColour.light(of: $0.colours.map(Self.rgb)) }
@@ -268,11 +268,11 @@ struct SkyScreen: View {
         }
     }
 
-    /// The minutes on the panel: 6 am to 6 pm, widened to an hour around civil dawn and dusk when they fall outside.
+    /// The minutes on the panel: from an hour before civil dawn to an hour after civil dusk.
     private func span(of d: Date) -> ClosedRange<Int> {
-        let civil = Sun.crossings(-6, on: d, lat: lat, lon: lon), cal = Calendar.current
-        let dawn = civil.rise.map { cal.component(.hour, from: $0) } ?? 6, dusk = civil.set.map { cal.component(.hour, from: $0) + 1 } ?? 18
-        return min(6, dawn) * 60...max(18, min(24, dusk)) * 60
+        let civil = Sun.crossings(-6, on: d, lat: lat, lon: lon)
+        let dawn = civil.rise.map { Int($0.timeIntervalSince(d) / 60) - 60 } ?? 360, dusk = civil.set.map { Int($0.timeIntervalSince(d) / 60) + 60 } ?? 1080
+        return max(0, dawn)...min(1440, max(dusk, dawn + 1))
     }
     /// The first minute that may be chosen: the first you can be there and set up, on the day that falls on.
     private func earliest(_ i: Int) -> Int {
@@ -290,20 +290,15 @@ struct SkyScreen: View {
     }
 
     /// The forecast cloud at a minute, between the hours on either side.
-    private func cloud(at m: Int, _ i: Int) -> (low: Double, mid: Double, high: Double, rain: Double) {
+    private func cloud(at m: Double, _ i: Int) -> (low: Double, mid: Double, high: Double, rain: Double) {
         guard weather == .ready else { return (0, 0, 0, 0) }
-        let d = date(m, i), cal = Calendar.current
+        let d = days[i].addingTimeInterval(m * 60), cal = Calendar.current
         let a = hours.last { $0.date <= d }, b = hours.first { $0.date > d }
         guard let a else { return b.map { ($0.low, $0.mid, $0.high, $0.rain) } ?? (0, 0, 0, 0) }
         guard let b, cal.dateComponents([.hour], from: a.date, to: b.date).hour ?? 2 <= 1 else { return (a.low, a.mid, a.high, a.rain) }
         let f = d.timeIntervalSince(a.date) / b.date.timeIntervalSince(a.date)
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * f }
         return (mix(a.low, b.low), mix(a.mid, b.mid), mix(a.high, b.high), mix(a.rain, b.rain))
-    }
-
-    private func panelColour(_ m: Int) -> Color {
-        let d = date(m, day), c = cloud(at: m, day), e = Sun.altitude(at: d, lat: lat, lon: lon)
-        return Self.colour(SkyColour.panel(elevation: e, low: c.low, mid: c.mid, high: c.high, rain: c.rain))
     }
 
     /// The best-rated run of hours on a day, as minutes, cut to daylight (a summit needs light) and to what is ahead.

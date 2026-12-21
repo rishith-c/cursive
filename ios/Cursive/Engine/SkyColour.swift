@@ -25,14 +25,6 @@ enum SkyColour {
         (60, rgb(50, 140, 208), rgb(158, 202, 232)),
     ]
 
-    /// The sun-path panel's keys, from the approved A14 sheet (prototype daylight.js): navy night, slate dawn, rose,
-    /// orange at the crossing, a pale cream step, then light blue deepening toward noon.
-    static let panelKeys: [(elevation: Double, colour: SIMD3<Double>)] = [
-        (-18, rgb(9, 23, 46)), (-10, rgb(19, 48, 91)), (-7, rgb(48, 91, 151)), (-5, rgb(124, 150, 183)),
-        (-3.5, rgb(234, 144, 135)), (-0.8, rgb(255, 150, 67)), (2, rgb(255, 184, 78)), (5, rgb(255, 216, 141)),
-        (9, rgb(247, 224, 193)), (13, rgb(172, 210, 234)), (19, rgb(105, 181, 227)), (31, rgb(52, 145, 210)),
-    ]
-
     /// The sky at a place and moment. Cloud and rain are 0…1.
     static func at(lat: Double, lon: Double, date: Date, low: Double = 0, mid: Double = 0, high: Double = 0, rain: Double = 0) -> Sky {
         sky(elevation: Sun.altitude(at: date, lat: lat, lon: lon), low: low, mid: mid, high: high, rain: rain)
@@ -50,18 +42,6 @@ enum SkyColour {
         z = weather(z, elevation: e, cover: cover, rain: rain)
         h = weather(h, elevation: e, cover: cover, rain: rain, boost: 1 + 0.6 * broken)
         return Sky(zenith: OKLab.to(z), horizon: OKLab.to(h))
-    }
-
-    /// The sun-path panel's colour for a sun elevation: the A14 keys blended in sRGB (as the sheet's gradient is), then
-    /// the same cloud and rain as the sky, so a cloudy hour is a paler, weaker version of its own colour.
-    static func panel(elevation e: Double, low: Double = 0, mid: Double = 0, high: Double = 0, rain: Double = 0) -> SIMD3<Double> {
-        var clear = panelKeys[panelKeys.count - 1].colour
-        if e <= panelKeys[0].elevation { clear = panelKeys[0].colour }
-        else if let i = panelKeys.firstIndex(where: { $0.elevation >= e }) {
-            let a = panelKeys[i - 1], b = panelKeys[i]
-            clear = a.colour + (b.colour - a.colour) * ((e - a.elevation) / (b.elevation - a.elevation))
-        }
-        return OKLab.to(weather(OKLab.from(clear), elevation: e, cover: cover(low: low, mid: mid, high: high), rain: unit(rain)))
     }
 
     /// Overcast keeps the hue: chroma falls to a quarter and lightness settles toward a pale cloud. Rain darkens and greys.

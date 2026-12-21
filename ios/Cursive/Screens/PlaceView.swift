@@ -6,7 +6,6 @@ struct PlaceView: View {
     @Environment(Store.self) private var store
     @Environment(\.modelContext) private var context
     var gem: Gem
-    var line: String?
     var sky: SkyCall?
     var wish = Wish()
     var finder: Finder
@@ -21,7 +20,6 @@ struct PlaceView: View {
         let place = context.existing(gem)
         HeroPage(shot: gem.shot, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
                  trailing: AnyView(Button {
-                     guard store.pro else { paywall = true; return }
                      let p = context.place(for: gem)
                      p.saved.toggle(); p.savedAt = p.saved ? .now : nil
                  } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())),
@@ -31,7 +29,7 @@ struct PlaceView: View {
                         .padding(.trailing, Spacing.margin)) : nil) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
-                if let facts = Line.facts(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
+                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
                 VStack(alignment: .leading, spacing: 4) {
                     if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
                     KitFact(icon: "car", title: "\(gem.distance) away", detail: "Drive time and parking come with the plan")
@@ -42,18 +40,13 @@ struct PlaceView: View {
                 }
                 .padding(.top, 24)
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 12) }
-                // Credits and the report link: one quiet line that scrolls sideways, every link a full tap target.
-                HRow {
-                    HStack(spacing: Spacing.x8) {
-                        if let credit = gem.shot?.shortCredit {
-                            if let page = gem.shot?.page { Link(destination: page) { Text(credit).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
-                            Text("·")
-                        }
-                        Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
-                        if gem.candidate.osm { Text("·"); Text(OSM.credit) }
-                    }
-                    .kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1)
+                // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
+                // tap target.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Spacing.x8) { credits(dots: true) }.lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) { credits(dots: false) }
                 }
+                .kitType(.fine).foregroundStyle(Kit.muted)
                 .padding(.top, 32)
             }
         }
@@ -70,6 +63,15 @@ struct PlaceView: View {
             if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
             #endif
         }
+    }
+
+    @ViewBuilder private func credits(dots: Bool) -> some View {
+        if let credit = gem.shot?.shortCredit {
+            if let page = gem.shot?.page { Link(destination: page) { Text(credit).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
+            if dots { Text("·") }
+        }
+        Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
+        if gem.candidate.osm { if dots { Text("·") }; Text(OSM.credit) }
     }
 
     /// The first plan is free each week. Pro is shown once, right after the first "Plan it", the moment it is most wanted.
@@ -114,6 +116,8 @@ struct Saved: View {
             }
             .padding(Kit.margin)
         }
+        .fadesUnderClock()
+        .fadesUnderBar()
         .background(Kit.paper)
         .kitSheet(isPresented: $paywall) { Paywall(shot: nil) }
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -142,7 +146,7 @@ struct Saved: View {
     private func grid(_ places: [Place]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(places) { p in
-                NavigationLink { PlaceView(gem: p.gem, line: nil, sky: nil, finder: finder) } label: {
+                NavigationLink { PlaceView(gem: p.gem, sky: nil, finder: finder) } label: {
                     KitCard(shot: p.gem.shot, title: p.name, subtitle: p.gem.kind.noun.capitalized, height: 220)
                 }
                 .buttonStyle(.plain)

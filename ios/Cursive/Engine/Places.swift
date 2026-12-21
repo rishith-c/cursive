@@ -60,12 +60,3 @@ extension ModelContext {
         let p = Place(gem); insert(p); return p
     }
 }
-
-/// The gems a free account opened today.
-enum Opened {
-    static func today(_ now: Date = .now) -> [String] { UserDefaults.standard.stringArray(forKey: "opened " + FreeTier.day(now)) ?? [] }
-    static func add(_ id: String, _ now: Date = .now) {
-        let list = today(now)
-        if !list.contains(id) { UserDefaults.standard.set(list + [id], forKey: "opened " + FreeTier.day(now)) }
-    }
-}
