@@ -61,7 +61,7 @@ enum OSM {
         // A busy server answers with an empty list and a remark like "runtime error: Query timed out": that is a failure, not an empty map.
         if let remark = reply.remark, remark.lowercased().contains("error") { throw NSError(domain: "Overpass", code: 1, userInfo: [NSLocalizedDescriptionKey: remark]) }
         return reply.elements.compactMap { e in
-            guard let tags = e.tags, let name = tags["name"], let kind = kind(tags),
+            guard let tags = e.tags, let name = tags["name"], let kind = kind(tags), Access.open(name, kind: kind, tags: tags),
                   let lat = e.lat ?? e.center?.lat, let lon = e.lon ?? e.center?.lon else { return nil }
             return Candidate(id: "osm:\(e.type)/\(e.id)", name: name, kind: kind,
                              metres: CLLocation(latitude: lat, longitude: lon).distance(from: here), latitude: lat, longitude: lon,

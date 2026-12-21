@@ -72,7 +72,7 @@ extension Kind {
         let searches = kinds.filter { $0.categories != nil || $0.words != nil }.map { kind in
             Task { @MainActor in
                 for item in await self.search(kind, around: here, radius: radius) {
-                    guard let name = item.name else { continue }
+                    guard let name = item.name, Access.open(name, kind: kind, category: item.pointOfInterestCategory, host: item.url?.host()) else { continue }
                     let c = item.location.coordinate
                     let id = item.identifier?.rawValue ?? "\(name)@\(c.latitude),\(c.longitude)"
                     items[id] = item
