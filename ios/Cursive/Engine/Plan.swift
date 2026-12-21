@@ -160,17 +160,34 @@ enum PlanStore {
     static func all() -> [Plan] {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-noplans") { return [] }
+        if ProcessInfo.processInfo.arguments.contains("-planfixture") { return fixture() }
         #endif
         return (try? JSONDecoder().decode([Plan].self, from: Data(contentsOf: url))) ?? []
     }
     /// Plans still ahead, soonest first.
     static func upcoming(_ now: Date = .now) -> [Plan] { all().filter { $0.moment > now }.sorted { $0.moment < $1.moment } }
     static func save(_ plan: Plan) {
-        var plans = all().filter { $0.id != plan.id }
-        plans.append(plan)
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(plans).write(to: url, options: .atomic)
+        try? JSONEncoder().encode(merged(all(), plan)).write(to: url, options: .atomic)
     }
+    /// The stored plans with this one in: a plan for the same place at the same minute replaces the old one, never a
+    /// second copy (each "Plan it" makes a new id, so the same plan made twice was kept twice).
+    static func merged(_ plans: [Plan], _ plan: Plan) -> [Plan] {
+        let minute = { (d: Date) in Int(d.timeIntervalSinceReferenceDate / 60) }
+        return plans.filter { $0.id != plan.id && !($0.placeID == plan.placeID && minute($0.moment) == minute(plan.moment)) } + [plan]
+    }
+    #if DEBUG
+    /// Three different plans for screenshots: other places, days and countdowns.
+    static func fixture(_ now: Date = .now) -> [Plan] {
+        let cal = Calendar.current
+        func at(_ days: Int, _ h: Int, _ m: Int) -> Date { cal.date(bySettingHour: h, minute: m, second: 0, of: cal.date(byAdding: .day, value: days, to: now)!)! }
+        return [
+            Plan(placeID: "fixture-east-peak", placeName: "East Peak", kind: .peak, lat: 37.9235, lon: -122.5965, moment: at(1, 7, 22), momentName: "Sunrise"),
+            Plan(placeID: "fixture-davidson", placeName: "Mount Davidson", kind: .peak, lat: 37.7381, lon: -122.4528, moment: at(3, 16, 58), momentName: "Sunset"),
+            Plan(placeID: "fixture-rodeo", placeName: "Rodeo Beach", kind: .beach, lat: 37.8324, lon: -122.5383, moment: at(6, 16, 20), momentName: "Golden hour"),
+        ]
+    }
+    #endif
 }
 
 enum Planned {

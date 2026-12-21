@@ -3,6 +3,24 @@ import XCTest
 /// Audit finding 2: the Plans tab never showed a plan. Make one, relaunch, open Plans: the place and a countdown
 /// are there, and a tap opens its ticket.
 @MainActor final class PlansTabTests: XCTestCase {
+    /// The sheet's Plans list, from a clean fixture: three plans at other places, days and countdowns, once each.
+    func testThreeDifferentPlans() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-planfixture"]
+        app.launch()
+        let plans = app.buttons["Plans"].firstMatch
+        XCTAssertTrue(plans.waitForExistence(timeout: 120), "no Plans tab")
+        plans.tap()
+        for name in ["East Peak", "Mount Davidson", "Rodeo Beach"] {
+            XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 10), "\(name) is not on Plans")
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", name)).count, 1, "\(name) shows more than once")
+        }
+        let countdowns = app.staticTexts.matching(identifier: "countdown").allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(countdowns.count, 3)
+        XCTAssertEqual(Set(countdowns).count, 3, "the countdowns are not all different: \(countdowns)")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "Plans fixture"; shot.lifetime = .keepAlways; add(shot)
+    }
+
     func testAMadePlanShowsAndOpens() {
         let make = XCUIApplication()
         make.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "ticket"]
