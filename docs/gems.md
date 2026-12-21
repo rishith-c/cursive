@@ -14,6 +14,26 @@ Newest brief (2026-12-20). It replaces modes.md, worlds.md, onboarding.md and th
 4. **Go.** Directions in Apple Maps, a Live Activity with the countdown to golden hour, offline details.
 5. **Field log.** After the outing, a photo check-in. You earn a **patch** for the place, like a hiking patch. Patches build a collection and a map of where you have been. Friends see each other's logs.
 
+## The headline feature: say the view you want (added 2026-12-20, this section wins)
+
+The first thing on Discover is one text field, not an orb: **"What do you want to see?"** You can type or dictate. Below it are tappable examples: Above the clouds · A peak for sunset · Swimming hole · Hidden beach · Snowy trail · Easy and pretty · Somewhere nobody goes.
+
+Example: *"I want a peak so I can post on my Insta, I want to be above the clouds."* Cursive answers with one plan, not a list:
+
+1. **Understands it.** The on-device Apple model turns the sentence into a request: kind of place (peak, view, water, forest), mood (above the clouds, sunset, quiet), effort (easy, medium, hard), how far to drive, when, and how many people. It may ask one short question back, for example "Sunrise or sunset?".
+2. **Finds real places.** Peaks, viewpoints, waterfalls, hot springs and beaches come from OpenStreetMap (name, exact position, summit height) and Apple Maps. Chains and famous crowded spots rank lower.
+3. **Checks the sky.** For "above the clouds", it looks for a day and hour when low cloud is thick below and the summit is higher than the cloud layer (Apple WeatherKit gives cloud by height, and the summit height comes from the map data). It gives a **chance** (good, fair, poor) and never a promise. If no day this week works, it says so and offers the best other view.
+4. **Builds the plan.** When to leave, the drive, parking, the walk up (distance, climb, time), where to stand for the photo, sunrise or sunset to the minute, a stop for coffee or food after, and what to bring.
+5. **Makes the chat and invites.** One tap opens Messages with the chosen friends already added and the plan card attached. Sending it creates the group chat. Friends tap In or Out on the card, and the plan page shows who is coming. Apple does not let an app send messages by itself, so the user taps Send once.
+6. **After.** A photo check-in earns the patch, and a share card sized for Instagram Stories.
+
+Rules: the model only words things. Every fact (height, distance, times, weather) comes from a tool. No invented ratings, no safety promises, and a clear note when a walk is steep, snowy or far from help.
+
+### Data sources and limits
+- **OpenStreetMap** (free, needs the credit line "© OpenStreetMap contributors" in the app). The public query server is fine for the prototype. Before launch we need our own copy or a paid host, which costs money: Rishith decides.
+- **Apple WeatherKit** needs the paid Apple Developer account (500,000 calls a month are included).
+- **Photos:** Apple Look Around pictures may be shown inside the app only. They cannot be used in adverts or posts.
+
 ## Accounts and friends, with no server bill
 - Sign in with Apple only.
 - CloudKit: a public database for profiles and friend codes, and shared zones for plans and logs. No server for us to run or pay for.
