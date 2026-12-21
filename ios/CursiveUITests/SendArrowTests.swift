@@ -46,6 +46,21 @@ import XCTest
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         sleep(1)
         XCTAssertNotEqual(first.value as? String, was, "a tap on the row's words did not switch it")
+        // The sheet is opaque paper: nothing of the page shows between a row's word and its switch (audit 29).
+        let shot = XCUIScreen.main.screenshot(), cg = shot.image.cgImage!, k = CGFloat(cg.width) / app.windows.firstMatch.frame.width
+        let a = XCTAttachment(screenshot: shot); a.name = "Filters"; a.lifetime = .keepAlways; add(a)
+        var px = [UInt8](repeating: 0, count: 4)
+        let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        for r in rows.allElementsBoundByIndex {
+            ctx.draw(cg, in: CGRect(x: -r.frame.midX * k, y: r.frame.midY * k - CGFloat(cg.height), width: CGFloat(cg.width), height: CGFloat(cg.height)))
+            XCTAssertGreaterThan(Int(px[0]), 251, "the page shows through"); XCTAssertGreaterThan(Int(px[2]), 246, "the page shows through")
+        }
+        // Closed with a kind off, Discover says so.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        let one = app.buttons["Filters 1"].firstMatch
+        XCTAssertTrue(one.waitForExistence(timeout: 5), "nothing on Discover says a filter is on")
+        let b = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); b.name = "Filters 1"; b.lifetime = .keepAlways; add(b)
+        one.tap(); sleep(2)
         // Put it back, so the feed of the next test is not filtered.
         first.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         sleep(1)

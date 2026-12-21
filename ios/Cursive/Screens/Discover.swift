@@ -179,7 +179,7 @@ struct Discover: View {
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall(shot: finder.feed.first?.shot) }
-            .sheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds).presentationDetents([.medium]) }
+            .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
             .task {
                 #if DEBUG
                 Dump.useFixtures()
@@ -271,7 +271,7 @@ struct Discover: View {
     private var tools: some View {
         HStack(spacing: Spacing.x16) {
             KitButton(text: "Map", style: .quiet) { tab = .map }
-            KitButton(text: "Filters", style: .quiet) { filtering = true }
+            KitButton(text: Filters.word(hiddenKinds), style: .quiet) { filtering = true }
         }
         .fixedSize()
     }
@@ -368,35 +368,41 @@ struct Discover: View {
 struct Filters: View {
     @Binding var hidden: String
     private let kinds: [Kind] = [.view, .peak, .beach, .trail, .park]
+    /// "Filters", with how many kinds are off (audit 29).
+    static func word(_ hidden: String) -> String { hidden.isEmpty ? "Filters" : "Filters \(hidden.split(separator: ",").count)" }
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Show").kitType(.heading).foregroundStyle(Kit.ink).padding(.bottom, Spacing.heading)
-            ForEach(kinds, id: \.self) { k in
-                let on = Binding(get: { !set.contains(k.rawValue) }, set: { on in
-                    var s = set; if on { s.remove(k.rawValue) } else { s.insert(k.rawValue) }
-                    hidden = s.sorted().joined(separator: ",")
-                })
-                // The whole 56 pt row is the target and the one element VoiceOver and tests see (audit 32): a button
-                // drawing the switch, since a system Toggle reports its 27 pt switch as a second, smaller target.
-                Button { on.wrappedValue.toggle() } label: {
-                    HStack {
-                        Text(k.noun.capitalized).kitType(.text).foregroundStyle(Kit.ink)
-                        Spacer()
-                        Capsule().fill(on.wrappedValue ? Kit.ink : Color(uiColor: .systemGray5)).frame(width: 51, height: 31)
-                            .overlay(alignment: on.wrappedValue ? .trailing : .leading) {
-                                Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).frame(width: 27, height: 27).frame(width: 31, height: 31)
-                            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Show").kitType(.heading).foregroundStyle(Kit.ink).padding(.bottom, Spacing.heading)
+                ForEach(kinds, id: \.self) { k in
+                    let on = Binding(get: { !set.contains(k.rawValue) }, set: { on in
+                        var s = set; if on { s.remove(k.rawValue) } else { s.insert(k.rawValue) }
+                        hidden = s.sorted().joined(separator: ",")
+                    })
+                    // The whole 56 pt row is the target and the one element VoiceOver and tests see (audit 32): a button
+                    // drawing the switch, since a system Toggle reports its 27 pt switch as a second, smaller target.
+                    Button { on.wrappedValue.toggle() } label: {
+                        HStack {
+                            Text(k.noun.capitalized).kitType(.text).foregroundStyle(Kit.ink)
+                            Spacer()
+                            Capsule().fill(on.wrappedValue ? Kit.ink : Color(uiColor: .systemGray5)).frame(width: 51, height: 31)
+                                .overlay(alignment: on.wrappedValue ? .trailing : .leading) {
+                                    Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).frame(width: 27, height: 27).frame(width: 31, height: 31)
+                                }
+                        }
+                        .frame(minHeight: Spacing.rowHeight).contentShape([.interaction, .accessibility], .rect)
                     }
-                    .frame(minHeight: Spacing.rowHeight).contentShape([.interaction, .accessibility], .rect)
+                    .buttonStyle(.plain)
+                    .animation(.snappy(duration: 0.2), value: on.wrappedValue)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(k.noun.capitalized).accessibilityValue(on.wrappedValue ? "1" : "0")
+                    .accessibilityAddTraits(.isToggle)
                 }
-                .buttonStyle(.plain)
-                .animation(.snappy(duration: 0.2), value: on.wrappedValue)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(k.noun.capitalized).accessibilityValue(on.wrappedValue ? "1" : "0")
-                .accessibilityAddTraits(.isToggle)
             }
+            .padding(Spacing.margin).padding(.top, Spacing.x8)
         }
-        .padding(Spacing.margin)
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large])
     }
     private var set: Set<String> { Set(hidden.split(separator: ",").map(String.init)) }
 }
