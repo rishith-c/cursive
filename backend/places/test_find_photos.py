@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the picture finder's rules. No network. Run: python3 -m unittest test_find_photos -v"""
 import unittest
-from find_photos import (FROM, OK_LICENSE, all_names, category_is_kind, common_name, is_name, is_photo, names_place, nearest_owner, pick,
+from find_photos import (FROM, OK_LICENSE, all_names, category_is_kind, common_name, species, is_name, is_photo, names_place, nearest_owner, pick,
                          radius_km, score, series, settlement, tokens)
 
 class Names(unittest.TestCase):
@@ -39,6 +39,22 @@ class Names(unittest.TestCase):
         self.no("Piedras Blancas Light.jpg", "Piedras Blancas")
         self.no("Mount Diablo State Park entrance.jpg", "Mount Diablo")
 
+    def test_the_name_must_stand_alone(self):
+        self.no("Mt. Vaca Doppler Radar weather station.jpg", "Mount Vaca")       # three false admits read in the audit
+        self.no("Communications Hill Stairs.jpg", "Communications Hill")
+        self.no("One Rincon Hill, North Tower, under construction.jpg", "Rincon Hill")
+        self.no("Baker Beach path with shrubs and crow.jpg", "Baker Beach")
+        self.no("Yosemite Eagle Peak.jpg", "Eagle Peak")                           # the price: some true ones go too
+        self.yes("Rincon Hill, San Francisco, CA, USA - panoramio (1).jpg", "Rincon Hill")
+        self.yes("Sunrise at Surfside Beach - panoramio.jpg", "Surfside beach")
+        self.yes("USA Galveston beach TX.jpg", "Galveston Beach")
+        self.yes("Gazos Creek State Beach 2 2020-07-25.jpeg", "Gazos Creek State Beach")
+        self.yes("Port Bolivar TX - Point Bolivar Lighthouse.jpg", "Point Bolivar Lighthouse")
+        self.yes("Mission Peak (L), Mount Allison (C) and Monument Peak (R) - panoramio.jpg", "Monument Peak")
+        self.yes("Loma Prieta from Mount Umunhum April 2022 1.jpg", "Loma Prieta")
+        self.yes("Eagle Peak August 2019.jpg", "Eagle Peak")
+        self.yes("Birds of Ocean Beach, San Francisco", "Ocean Beach")             # named, then dropped as a picture of birds
+
     def test_whole_words_in_order(self):
         self.no("Eagles Peak.jpg", "Eagle Peak")
         self.no("Peak Eagle.jpg", "Eagle Peak")
@@ -49,7 +65,7 @@ class Names(unittest.TestCase):
 
     def test_abbreviations(self):
         self.yes("Mt. Diablo from Walnut Creek.jpg", "Mount Diablo")
-        self.yes("Mount Tamalpais East Peak.jpg", "Mt Tamalpais")
+        self.yes("Mount Tamalpais, East Peak.jpg", "Mt Tamalpais")
         self.yes("St. Helena summit.jpg", "Saint Helena")
         self.yes("Pt Reyes Lighthouse.jpg", "Point Reyes Lighthouse")
 
@@ -60,7 +76,7 @@ class Names(unittest.TestCase):
         self.yes("Sunset from the top of Eagle Peak.jpg", "Eagle Peak", how="from")
         self.yes("Views from Mount Diablo", "Mount Diablo", how="from")
         self.yes("Eagle Peak from the valley.jpg", "Eagle Peak")
-        self.yes("View from Eagle Peak - Eagle Peak cairn.jpg", "Eagle Peak")
+        self.yes("View from Eagle Peak - Eagle Peak.jpg", "Eagle Peak")
 
     def test_lighthouse_forms(self):
         names = all_names("Point Montara Light Station", "lighthouse")
@@ -142,6 +158,12 @@ class Photos(unittest.TestCase):
         self.assertFalse(is_photo("Laurelwood Park and Sugarloaf Mountain.jpg", [], J, n, "Cub Scouts, Laurelwood Park and Sugarloaf Mountain"))
         self.assertTrue(is_photo("Seal Rocks from Ocean Beach.jpg", ["Seal Rocks", "Ocean Beach"], J, n, "Seal Rocks at sunset"))
         self.assertTrue(is_photo("Ocean Beach at dusk.jpg", ["Ocean Beach", "Sunsets of California"], J, n, "Ocean Beach, looking south"))
+
+    def test_species_categories(self):
+        for c in ("Calidris alba", "Aurelia labiata", "Megaptera novaeangliae", "Calidris alba (flocks)"): self.assertTrue(species(c), c)
+        for c in ("Ocean Beach", "Retouched pictures", "Extracted images", "Sea stacks", "Low tide", "Rock formations",
+                  "Coastal erosion", "Self-published work", "Mountain vista", "Baker Beach"): self.assertFalse(species(c), c)
+        self.assertFalse(is_photo("Negative low tide at Ocean Beach 1.jpg", ["Aurelia labiata", "Ocean Beach, San Francisco"], "image/jpeg", ["Ocean Beach"]))
 
     def test_category_is_this_kind_of_place(self):
         town = ["Cities in Brazoria County, Texas", "Beaches of Texas", "Populated coastal places in Texas"]

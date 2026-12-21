@@ -14,11 +14,14 @@ Where candidates come from, and the rule written on each kept picture:
   depicts           Commons search haswbstatement:P180=<the place's Qid>, confirmed on the file's own statements
   category          the file sits in the place's own Commons category: the map's wikimedia_commons tag, or
                     Category:<name> whose Wikidata item is the place's Qid, or a category that is exactly the
-                    place's name on a picture already admitted by another rule. In every case the category's
+                    place's name on a picture already admitted by another rule. A file there whose title
+                    has a word for this kind of place but not this place's name is left out: it is titled
+                    after another one ("Mile Rocks Lighthouse" in Point Bonita Lighthouse's category; the same
+                    goes for depicts). In every case the category's
                     own parent categories must say it is this kind of place ("Beaches of Texas" for a beach)
                     and must not say it is a town: "Surfside Beach" the beach is not "Surfside Beach" the city
   title+near        Commons files with coordinates within R of the point (the nearest 500): the title names the
-                    place. (A text search with nearcoord: would also reach names held only in a category, but
+                    place (and, for a one-word or all-kind-word name, also has a word for its kind). (A text search with nearcoord: would also reach names held only in a category, but
                     it answered "too busy" every second time, so it is not used.)
   article+title, article+category   a picture used in the Wikipedia article about the place (the map's wikipedia
                     tag, or the article titled with the place's name when its Wikidata item is the place's or, for
@@ -70,32 +73,43 @@ FROM = " (view from)"
 # ---------------------------------------------------------------- names
 
 FOLD = {"mt": "mount", "mtn": "mountain", "mtns": "mountains", "st": "saint", "pt": "point", "pk": "peak", "ft": "fort"}
-# A name followed by one of these is the name of another thing ("Eagle Peak Road", "Bear Mountain Bridge").
-AFTER = set("""road rd trail trailhead street avenue ave drive dr highway hwy way lane blvd boulevard sign signs
- parking lot campground camp lodge inn hotel motel resort school church cemetery station bridge dam reservoir
- lake lakes pond creek river canyon valley wilderness forest park state national county regional preserve reserve
- recreation monument memorial museum visitor visitors center centre ranger picnic marina harbor harbour pier wharf
- golf ranch mine fire wildfire quadrangle district estates village town city township apartments mall plaza winery
- vineyard vineyards brewery elementary high middle college university library airport hospital tunnel fault
- peak mountain mountains hill hills butte mesa ridge rock rocks dome falls fall waterfall beach cove bay point cape
- head island islands spring springs gulch pass gap meadow meadows flat flats basin glacier cave caves cavern caverns
- arch lighthouse light lookout overlook vista viewpoint house hall tower building farm mill club""".split())
-# ... unless it only repeats what kind of place this is ("Alamere Falls waterfall").
+# Reading 60 admitted pictures showed that a list of words that must NOT follow a name never ends ("Mt. Vaca
+# Doppler Radar weather station", "Communications Hill Stairs", "One Rincon Hill, North Tower"). So it is the other
+# way round: the name must stand alone. Before it: the start, punctuation, a number or one of BEFORE_OK. After it:
+# the end, punctuation, a number, one of AFTER_OK, or a word that only repeats the kind ("Alamere Falls waterfall").
+STATES = set("""alabama alaska arizona arkansas california colorado connecticut delaware florida georgia hawaii idaho
+ illinois indiana iowa kansas kentucky louisiana maine maryland massachusetts michigan minnesota mississippi missouri
+ montana nebraska nevada ohio oklahoma oregon pennsylvania tennessee texas utah vermont virginia washington wisconsin
+ wyoming al ak az ar ca co ct de fl ga hi id il ia ks ky la me md ma mi mn ms mo ne nv nh nj nm ny nc nd oh ok
+ or pa ri sc sd tn tx ut vt va wa wv wi wy usa us""".split())
+BEFORE_OK = STATES | set("at of from near on in the atop above below to toward towards and over behind by around along".split())
+AFTER_OK = STATES | set("""from in at on near seen viewed summit top panorama pano sunset sunrise aerial and with looking
+ during after before winter summer spring autumn snow as is by january february march april may june july august
+ september october november december""".split())
 KIND_OK = {"waterfall": {"waterfall"}, "cave": {"cave", "caves", "cavern", "caverns"}, "arch": {"arch"},
            "volcano": {"volcano", "crater"}, "geyser": {"geyser"}}
-# A name with one of these before it is the name of another place ("Little Bear Peak", "Lake Tahoe").
-BEFORE = set("""little big north south east west northeast northwest southeast southwest upper lower middle old new
- great grand lesser greater inner outer mount lake point cape fort camp port san santa el la los las de del saint
- twin""".split())
+PUNCT = re.compile(r"[,;:()\[\]{}/|–—.\-]")
+# A one-word or all-kind-word name ("Montara", "Lookout") is trusted in a title only beside a word for its kind.
+KIND_TITLE = {"view": "view viewpoint overlook lookout vista point scenic", "peak": "peak mountain mount summit hill butte ridge dome rock",
+              "volcano": "peak mountain mount summit hill butte crater volcano cone", "beach": "beach cove", "waterfall": "falls fall waterfall cascade",
+              "cave": "cave caves cavern caverns", "arch": "arch bridge", "lighthouse": "lighthouse light", "hot_spring": "spring springs",
+              "geyser": "geyser"}
 COMMON = KIND_WORDS | set("""peak hill mountain rock rocks falls fall cave arch spring springs hot lighthouse summit
  bench north south east west upper lower big little old sunset sunrise top end bluff cliff cliffs trail park""".split())
 
-def tokens(text):
-    """Lower-case words of a title or name: accents and apostrophes gone, CamelCase split, Mt -> mount."""
+def words(text):
+    """[(word, text between it and the word before)] of a title or name: lower case, accents and apostrophes gone,
+    CamelCase split, Mt -> mount."""
     text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     text = re.sub(r"\.(jpe?g|png|tiff?|gif|svg|pdf|webp)$", "", text.strip(), flags=re.I)
-    text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text)
-    return [FOLD.get(t, t) for t in re.findall(r"[a-z0-9]+", re.sub(r"['’`]", "", text).lower())]
+    text = re.sub(r"['’`]", "", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text)).lower()
+    out, end = [], 0
+    for m in re.finditer(r"[a-z0-9]+", text):
+        out.append((FOLD.get(m.group(), m.group()), text[end:m.start()])); end = m.end()
+    return out
+
+def tokens(text):
+    return [w for w, _ in words(text)]
 
 def key(name):
     return " ".join(tokens(name))
@@ -110,18 +124,18 @@ def all_names(name, kind, other=()):
 
 def names_place(text, name, kind=None):
     """Does this title or category name the place? Returns "plain", "from" (it says "from <place>") or None.
-    The name must stand as whole words in order, and must not be part of the name of another thing."""
-    t, n = tokens(text), tokens(name)
+    The name must stand as whole words in order, and alone: not as part of the name of another thing."""
+    w, n = words(text), tokens(name)
+    t = [x for x, _ in w]
     if not n or len(n) > len(t): return None
     best = None
     for i in range(len(t) - len(n) + 1):
         if t[i:i + len(n)] != n: continue
-        after = t[i + len(n)] if i + len(n) < len(t) else None
-        before = t[i - 1] if i else None
-        if after in AFTER and after not in KIND_OK.get(kind, ()): continue
-        if before in BEFORE: continue
+        j = i + len(n)
+        if j < len(t) and not (PUNCT.search(w[j][1]) or t[j].isdigit() or t[j] in AFTER_OK or t[j] in KIND_OK.get(kind, ())): continue
+        if i and not (PUNCT.search(w[i][1]) or t[i - 1].isdigit() or t[i - 1] in BEFORE_OK): continue
         back = t[max(0, i - 5):i]
-        if "from" in back and all(w in ("the", "top", "of", "summit", "a", "atop") for w in back[len(back) - back[::-1].index("from"):]):
+        if "from" in back and all(x in ("the", "top", "of", "summit", "a", "atop") for x in back[len(back) - back[::-1].index("from"):]):
             best = best or "from"
         else:
             return "plain"
@@ -149,7 +163,8 @@ NOT_PHOTO = set("""map maps logo diagram chart sign signs signage plaque plaques
 NOT_PHOTO_CAT = re.compile(r"\b(maps?|signs?|plaques?|markers|postcards?|paintings?|drawings?|engravings?|logos?|diagrams?|"
                            r"satellite pictures|banners|documents|illustrations|lithographs|photochroms?|stereo cards|coats of arms|"
                            r"historic american (buildings|engineering) survey|detroit publishing|black and white photographs|"
-                           r"national archives|digital public library of america|library of congress)\b", re.I)
+                           r"national archives|digital public library of america|library of congress|fictional|photomontages?|"
+                           r"manipulated|digital art)\b", re.I)
 
 # What the picture is of, when it is not the place: seen in the title, a category or the start of the description.
 SUBJECT = set("""bird birds shorebirds gull gulls pelican pelicans crow crows animal animals mammal mammals wildlife fauna
@@ -157,7 +172,7 @@ SUBJECT = set("""bird birds shorebirds gull gulls pelican pelicans crow crows an
  insect insects butterfly butterflies flower flowers wildflowers plant plants flora fungi mushroom mushrooms lichen
  people person men women man woman boy girl child children family scouts hikers climbers surfers swimmers tourists
  crowd selfie carcass dead graffiti litter trash car cars automobile automobiles vehicle vehicles aircraft
- helicopter protest demonstration""".split())
+ helicopter protest demonstration ship ships uss shipwreck shipwrecks wreck disaster disasters""".split())
 
 def is_photo(title, cats, mime, names=(), description=""):
     """A photograph of a place, as far as title, categories, description and file type can tell: not a map, a sign
@@ -169,8 +184,16 @@ def is_photo(title, cats, mime, names=(), description=""):
     if any(w in SUBJECT and w not in own for w in tokens(description)[:20]): return False
     for c in cats:
         rest = [w for w in tokens(c) if w not in own]
-        if NOT_PHOTO_CAT.search(" ".join(rest)) or any(w in SUBJECT for w in rest): return False
+        if NOT_PHOTO_CAT.search(" ".join(rest)) or any(w in SUBJECT for w in rest) or species(c): return False
     return True
+
+NOT_LATIN = set("area vista sierra mesa lava tundra panorama plaza delta marina campus status museum stadium album aquarium "
+                "tennis analysis oasis ski taxi data media".split())
+
+def species(category):
+    """Is this category the Latin name of a species ("Calidris alba", "Aurelia labiata")? Then the picture is of it."""
+    m = re.fullmatch(r"[A-Z][a-z]{3,} ([a-z]{4,})(?: \(.*\))?", category)
+    return bool(m) and m.group(1) not in NOT_LATIN and bool(re.search(r"(a|us|um|is|ae|i|ii|ensis|oides)$", m.group(1)))
 
 TOWN_CAT = re.compile(r"\b(cities|towns|villages|census-designated|unincorporated|communities|populated places|"
                       r"neighbou?rhoods|municipalities|boroughs|hamlets|suburbs|districts)\b", re.I)
@@ -328,9 +351,12 @@ class Finder:
         self.aliases = aliases
         self.same = collections.defaultdict(list)          # name -> every point of that name, all states
         for r in rows: self.same[key(r["name"])].append((r["lat"], r["lon"]))
+        for j in api.cache.values():                         # what the cache already knows of each file
+            self.learn((j.get("query") or {}).get("pages") or {}) if isinstance(j, dict) else None
 
     def learn(self, pages):
-        for t, pg in pages.items():
+        for pg in pages.values():
+            t = pg.get("title", "")
             if not t.startswith("File:"): continue
             m = meta(pg)
             for name in [t[5:]] + [a[5:] for a in pg.get("asked", []) if a.startswith("File:")]:
@@ -446,6 +472,7 @@ class Finder:
         for g in ((j or {}).get("query") or {}).get("geosearch", []):
             f = g["title"][5:]
             how = self.names_it(r, f) if re.search(r"\.jpe?g$", f, re.I) else None
+            if how and common_name(r["name"]) and not set(tokens(f)) & set(KIND_TITLE[r["kind"]].split()): continue
             if how and nearest_owner(r, (g["lat"], g["lon"]), same):
                 cand[r["id"]].setdefault(f, "title+near" + (FROM if how == "from" else ""))
 
@@ -486,6 +513,8 @@ class Finder:
                 elif "plain" in hows or "from" in hows: rule = "article+category" + ("" if "plain" in hows else FROM)
                 else: return None
             elif rule in ("depicts", "category") and title == "from": rule += FROM
+            if not title and set(tokens(m["file"])) & set(KIND_TITLE[r["kind"]].split()):
+                return None                                  # titled after another thing of this kind ("Mile Rocks Lighthouse")
         pic = {"file": m["file"], "page": "https://commons.wikimedia.org/wiki/File:" + urllib.parse.quote(m["file"].replace(" ", "_")),
                "author": m["author"], "license": m["lic"], "width": m["w"], "height": m["h"], "rule": rule}
         return score(m, rule, title == "plain", r["kind"]), pic
