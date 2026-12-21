@@ -1,0 +1,47 @@
+/* A6. A single photo continues behind the glass. Only the optical depth,
+   tint and text contrast change. Keep the A4 layout fixed across samples. */
+.a6{--ink:#0c2138;--muted:#0e253b;--start:259px;--diffusion:42px;--tint:.46}
+.a6 .hero{height:100%;pointer-events:none}
+.a6 .hero img{object-fit:cover;object-position:50% 50%}
+.a6 .hero:after{background:var(--grade,transparent)}
+.a6 .copy{bottom:auto;top:324px;z-index:1}
+.a6 .pane{position:absolute;inset:var(--start) 0 0}
+.a6 .pane i,.a6 .pane:after{position:absolute;inset:0}
+.a6 .pane i{
+ -webkit-backdrop-filter:blur(var(--radius)) saturate(var(--sat,1));
+ backdrop-filter:blur(var(--radius)) saturate(var(--sat,1));
+ mask-image:linear-gradient(transparent var(--from),black var(--to));
+}
+.a6 .pane i:first-child{--radius:3px;--from:0px;--to:24px}
+.a6 .pane i:nth-child(2){--radius:8px;--from:8px;--to:40px}
+.a6 .pane i:nth-child(3){--radius:18px;--from:20px;--to:56px}
+.a6 .pane i:nth-child(4){--radius:var(--diffusion);--from:34px;--to:80px;--sat:1.75}
+.a6 .pane:after{
+ content:"";background:rgb(255 253 245 / var(--tint));
+ mask-image:linear-gradient(transparent 8px,#0004 28px,black 76px)
+}
+.a6 section,.a6.full .copy{color:var(--ink)}
+.a6.place section>p,.a6 .row small,.a6 .credits,.a6 .chip,.a6 .scale{color:var(--muted)}
+.a6 .chip[aria-pressed=true]{color:var(--ink)}
+.a6.edge{--start:392px;--diffusion:34px;--tint:.55}
+.a6.edge .hero{height:636px;mask-image:linear-gradient(black 552px,#000e 574px,#0005 610px,transparent 636px)}
+.a6.edge .hero img{object-position:35% center;filter:contrast(1.12) saturate(1.25)}
+.a6.edge .hero:after{background:linear-gradient(transparent 180px,#0b182729 265px,#0a1827a6 335px,#0a182797 392px,transparent 462px)}
+.a6.edge .pane i:nth-child(4){--sat:2.3}
+.a6.full .hero{mask-image:linear-gradient(black 704px,#000e 730px,#0002 778px,transparent 802px)}
+.a6.full.place .hero img{filter:saturate(1.4) contrast(1.14)}
+.a6.full.place .hero:after{
+ background:radial-gradient(ellipse 67% 45% at 8% 74%,#274c3d91,transparent),radial-gradient(ellipse 45% 26% at 85% 84%,#e6a14577,transparent);
+ mix-blend-mode:color
+}
+.a6.full.sky{--start:232px;--tint:.51}
+.a6.full.sky .hero{background:#5c3021}
+.a6.full.sky .hero img{object-position:38% center;top:-100px}
+.a6.full.sky .hero:after{background:linear-gradient(#54251624,transparent 140px),var(--grade,transparent)}
+.a6.full.sky aside,.a6.full.sky .summit{color:#0a1d32}
+.a6.full.sky .copy{top:296px}
+.a6.full.sky .pane i:nth-child(4){--sat:1.55}
+.a6.full.sky .pane:after{mask-image:linear-gradient(transparent 6px,black 54px,#000d 248px,black 430px)}
+@media(prefers-reduced-transparency:reduce){
+ .a6 .pane:after{background:var(--paper);mask-image:none}
+}

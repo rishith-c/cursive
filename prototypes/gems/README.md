@@ -1,5 +1,14 @@
 # Cursive · hidden gems
 
+**A6 fade review** · [Four-phone comparison](../../.concepts/gems/A6-frost.png) · [Live comparison](path.html?sheet&frost)
+
+1. A4 place page, original gradient.
+2. Glass edge. The photo reaches 164 pt into the content. Blur increases to 34 px under a 55% warm tint.
+3. Full glass. The hill photo extends under the rows. A 42 px blur and 46% warm tint start around the title. A colour adjustment brings out the olive and gold in the hill.
+4. The same full glass over sunrise, with a 51% tint and dark text. Scrub the sky strip to change the photo grade.
+
+Run `node prototypes/gems/frost.cjs` with Chrome, Playwright and pngjs to check tap sizes, sample contrast behind the text at the displayed time, verify the A4 crop and render just A6.
+
 **A5 review** · [Eight-phone sheet](../../.concepts/gems/A5-fix.png) · [Live comparison](path.html?sheet&fix=A)
 
 - Compare [Discover A](path.html?fix=A) with [Discover B](path.html?fix=B). A shows an upcoming plan and a floating text bar. [Without a plan](path.html?fix=A&noPlan), the news and Join disappear. B shows saves on the gem and puts Plans and You in the photo header.

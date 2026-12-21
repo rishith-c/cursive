@@ -180,7 +180,8 @@ function notifyUser(text){
  clearTimeout(notifyUser.timer);notifyUser.timer=setTimeout(()=>box.textContent='',2200)
 }
 if(!('switch' in document.createElement('input')))document.documentElement.classList.add('fallback')
-if(board&&params.has('fix'))comparison()
+if(board&&params.has('frost'))frostComparison()
+else if(board&&params.has('fix'))comparison()
 else if(board){
  main.innerHTML='<div class="reference"><img src="../../docs/sky-directions.png" alt="Selected A3 Sky screen"></div>'
  Object.keys(screens).forEach(mount)
