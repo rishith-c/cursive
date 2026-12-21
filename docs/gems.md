@@ -103,6 +103,17 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
   strength and colour where it is a picture; where text sits, it is that same picture blurred under a light tint.
   Never a white or grey wash over a picture, never a separate blurred strip with a start line, never pale relief
   cards. This holds inside cards too: vivid at the top, glass under the text.
+- **White paper base; glass is only the hand-over (Rishith, 2026-12-20 late).** The lead pushed the full glass
+  into a colour wash (every page ending in blue, lavender or tan, sheet A7-plans). Rishith: "Yea no", then
+  pointed at `docs/frost-directions.png`: "This tho", "keep white as base colour", "more premium feels better
+  because less vibecoded". So the reference is that sheet as drawn, phone 3: photo sharp at the top, one
+  continuous frost under the title, and from about the middle of the screen down the page is warm paper white
+  (rgb 255 253 245) with at most a faint trace of the photo. Dark ink text. No page ends in a colour. The sky
+  screen (phone 4) is the one exception: there the photo is the content. This narrows the two rules above:
+  "each place colours its own page" now means the top of the page only. Premium means fewer things: paper, ink,
+  navy fill, sunrise orange on the route line only; no tinted panels or coloured grounds.
+- **Seats screen: keep the drawn car (Rishith: "This is chill, just fix the font and colour").** Labels on the
+  normal type scale, car body paper white with an ink outline, windows a pale navy tint, on the paper base.
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
