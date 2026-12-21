@@ -157,6 +157,11 @@ struct Discover: View {
     @Namespace private var zoom
 
     private let examples = ["Above the clouds", "A peak for sunset", "Swimming hole", "Hidden beach", "Snowy trail", "Easy and pretty", "Somewhere nobody goes"]
+    /// The warm-clouds header fits the hour only while the sun is low: from civil dawn to 12° up, and back.
+    static func warmHeader(at date: Date, lat: Double, lon: Double) -> Bool {
+        (-6.0...12.0).contains(Sun.altitude(at: date, lat: lat, lon: lon))
+    }
+
     private var thursday: Bool {
         #if DEBUG
         if Dump.args.contains("-thursday") { return true }
@@ -193,7 +198,11 @@ struct Discover: View {
                 #if DEBUG
                 if Dump.args.contains("-noheader") { return }
                 #endif
-                if finder.header == nil { finder.header = await finder.engine.header() }
+                // The header photo fits the moment (docs/gems.md): its warm clouds only near sunrise and sunset;
+                // at other hours the top is paper.
+                if finder.header == nil, let here = await Here.now(), Self.warmHeader(at: .now, lat: here.coordinate.latitude, lon: here.coordinate.longitude) {
+                    finder.header = await finder.engine.header()
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
