@@ -7,6 +7,9 @@ enum Friends {
         var names: [String]
         var place: String
         var day: Date
+        /// Where the plan goes, so Join can open it.
+        var kind: Kind = .view
+        var latitude = 0.0, longitude = 0.0
 
         /// "Maya and Eli are going to East Peak on Saturday."
         func sentence(now: Date = .now, calendar: Calendar = .current) -> String {
@@ -30,7 +33,7 @@ enum Friends {
         #if DEBUG
         if Dump.args.contains("-friends") {
             let saturday = Calendar.current.nextDate(after: .now, matching: DateComponents(weekday: 7), matchingPolicy: .nextTime)!
-            return [Plan(names: ["Maya Lin", "Eli Park"], place: "East Peak", day: saturday)]
+            return [Plan(names: ["Maya Lin", "Eli Park"], place: "East Peak", day: saturday, kind: .peak, latitude: 37.9293, longitude: -122.5776)]
         }
         #endif
         return []

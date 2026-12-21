@@ -269,8 +269,14 @@ struct Discover: View {
         }
     }
 
+    /// Opens the place of the friends' plan: the card's own gem when it is in the feed, else the place itself.
     private func join(_ n: Friends.Plan) {
-        if let gem = finder.feed.first(where: { $0.name == n.place }) { open = gem }
+        if let gem = finder.feed.first(where: { $0.name == n.place }) { open = gem; return }
+        let id = "friends-\(n.place)@\(n.latitude),\(n.longitude)"
+        Task {
+            let metres = await Here.now()?.distance(from: CLLocation(latitude: n.latitude, longitude: n.longitude)) ?? 0
+            open = Gem(candidate: Candidate(id: id, name: n.place, kind: n.kind, metres: metres, latitude: n.latitude, longitude: n.longitude))
+        }
     }
 
     /// Map and Filters, quiet words at the end of the "Today's gem" row.
