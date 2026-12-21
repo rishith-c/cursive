@@ -165,7 +165,8 @@ struct PlansHome: View {
                 if plans.isEmpty { empty } else { list }
             }
             .background(Kit.paper)
-            .floatingBar { TabBar(tab: $tab) }
+            // The list fades out in the 32 pt above the word bar, so no plan shows behind it (as on Discover).
+            .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .onAppear { plans = PlanStore.upcoming() }
         }
     }
@@ -205,6 +206,8 @@ struct PlansHome: View {
             }
             .padding(Kit.margin)
         }
+        .scrollEdgeEffectHidden(true, for: .bottom)
+        .fadesUnderBar()
     }
 }
 

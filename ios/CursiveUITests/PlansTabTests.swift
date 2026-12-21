@@ -19,7 +19,27 @@ import XCTest
         let countdown = app.staticTexts["countdown"].firstMatch
         XCTAssertTrue(countdown.exists, "no countdown")
         XCTAssertTrue(countdown.label.hasPrefix("In "), "countdown reads \(countdown.label)")
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "Plans with a plan"; shot.lifetime = .keepAlways; add(shot)
+        let image = XCUIScreen.main.screenshot()
+        let shot = XCTAttachment(screenshot: image); shot.name = "Plans with a plan"; shot.lifetime = .keepAlways; add(shot)
+        // Nothing behind the word bar: the list fades out in the 32 pt above it (as Discover's cards), so across the
+        // screen from the pill's top to 10 pt into it (above its words) every pixel is within 0.06 of paper (the pill's
+        // own soft shadow included).
+        let pill = app.otherElements["tabBar"].firstMatch.frame, window = app.windows.firstMatch.frame
+        let cg = image.image.cgImage!, k = CGFloat(cg.width) / window.width
+        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        let paper: [Double] = [255, 254, 250]
+        var worst = 0.0
+        for y in stride(from: pill.minY + 1, to: pill.minY + 10, by: 1) {
+            for x in stride(from: CGFloat(1), to: window.width - 1, by: 1) {
+                let o = (Int(y * k) * cg.width + Int(x * k)) * 4
+                worst = max(worst, (0..<3).map { abs(Double(bytes[o + $0]) - paper[$0]) / 255 }.max()!)
+            }
+        }
+        print("plans: behind the top of the word bar within \(worst) of paper")
+        XCTAssertLessThanOrEqual(worst, 0.06, "a plan shows behind the word bar")
         app.staticTexts["East Peak"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 10), "a tap did not open the ticket")
     }
