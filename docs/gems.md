@@ -68,7 +68,7 @@ The photo fades into a soft white page. Reference: `.concepts/gems/A.png` and `p
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
-Goal: $10K a month. At $29.99 a year that is about 4,000 paying members, so the app must spread through friends and look worth paying for at first sight.
+Goal: $5K a month (Rishith, corrected). At $29.99 a year that is about 2,000 paying members, so the app must spread through friends and look worth paying for at first sight.
 
 ### Look: his references (pictures in `.concepts/refs/` of duo-app-codex)
 - **Real, high-quality photos with soft blur.** Text and controls sit on blurred, tinted photo (ref-photo-blur-overlay, ref-blur-dial). Round frosted buttons.
