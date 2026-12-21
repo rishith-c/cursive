@@ -10,6 +10,7 @@ enum Kit {
     static let warm = Color(hex: "#f3efe7")
     static let surface = Color(hex: "#fffefa").opacity(0.93)
     static let ink = Color(hex: "#202620")
+    /// Secondary text on paper. On a photo's glass (cards, the Sky screen) secondary text is ink, lighter in weight.
     static let muted = Color(hex: "#686e65")
     static let line = Color(hex: "#202620").opacity(0.12)
     static let control = Color(hex: "#202620").opacity(0.05)
@@ -24,8 +25,6 @@ enum Kit {
     static let radiusSmall: CGFloat = 20
     static let gap = Spacing.x16
     static let margin = Spacing.margin
-    /// How tall the frost is where a hero photo meets the page: Rishith is choosing between about 120 and a taller one.
-    static let frost: CGFloat = 120
 
     // Manrope for titles, Inter for text (pair 03, both OFL, bundled in Resources/Fonts). Both are variable fonts:
     // the weight is set on the font's weight axis, since SwiftUI's .weight() does not reach a custom variable font.
@@ -63,10 +62,8 @@ extension Text {
 enum Spacing {
     static let x4: CGFloat = 4, x8: CGFloat = 8, x12: CGFloat = 12, x16: CGFloat = 16
     static let x24: CGFloat = 24, x32: CGFloat = 32, x48: CGFloat = 48, x64: CGFloat = 64
-    /// Where a hero title sits over a frosted fade of height `frost`: just above the band, where the blur is still zero.
-    static func aboveFrost(_ frost: CGFloat) -> CGFloat { frost * 0.75 + x8 }
-    /// How far the photo runs under the top of the content: a quarter of the frost.
-    static func underFrost(_ frost: CGFloat) -> CGFloat { frost / 4 }
+    /// How far above a caption the frost begins: the caption sits on the frost, in ink.
+    static let glass: CGFloat = 128
     static let allowed: Set<CGFloat> = [0, 4, 8, 12, 16, 24, 32, 48, 64]
     /// The side margin on every screen: one left edge.
     static let margin = x24
@@ -107,9 +104,18 @@ extension View {
         lineSpacing(max(0, t.lineHeight - Kit.uiFont(t.family, t.size, t.weight).lineHeight))
     }
 
-    /// The bottom of a page: the action bar, with scrolling content inset by its height + 24 so nothing is ever under it.
+    /// The bottom of a page: the action bar's buttons straight on the page, with scrolling content inset by its
+    /// height + 24 so the last row can scroll clear of it. No bar surface, no hairline, no edge blur behind it.
     func actionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
-        safeAreaInset(edge: .bottom, spacing: Spacing.x24) { ActionBar(quiet: quiet(), main: main()) }
+        floatingBar { ActionBar(quiet: quiet(), main: main()) }
+    }
+
+    /// Something that floats over the bottom of a page on its own (the word bar, the action bar): content scrolls
+    /// underneath it to the screen's edge, and only the thing itself has any surface. The system's scroll-edge
+    /// effect is off, so there is no strip or line behind it.
+    func floatingBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        scrollEdgeEffectHidden(true, for: .bottom)
+            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) { bar() }
     }
 }
 
@@ -240,7 +246,6 @@ struct ActionBar<Quiet: View, Main: View>: View {
         }
         .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16).padding(.bottom, Spacing.x12)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .background { LinearGradient(stops: [.init(color: Kit.paper.opacity(0), location: 0), .init(color: Kit.paper, location: 0.35)], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
         .accessibilityElement(children: .contain).accessibilityIdentifier("actionBar")
     }
 }
@@ -310,19 +315,22 @@ struct KitCard<Badge: View>: View {
     var height: CGFloat = 440
     var titleSize: CGFloat = 30
     @ViewBuilder var badge: Badge
+    /// The height of the text at the foot, measured, so the glass starts above it.
+    @State private var text: CGFloat = 72
     var body: some View {
-        Photo(shot: shot)
+        let pad = titleSize < 26 ? Spacing.x16 : Kit.margin
+        let top = max(height * 0.4, height - text - pad - Spacing.x16)
+        let sharp = top * 0.45
+        PhotoFrostFade(shot: shot, sharp: sharp, fade: top - sharp + Spacing.x16, ramp: top - sharp + Spacing.x16, textGap: top - sharp, paper: false)
             .frame(maxWidth: .infinity).frame(height: height)
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [.clear, Tint(shot).deep.opacity(0.85)], startPoint: .center, endPoint: .bottom)
-            }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
                     badge
-                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.onPhoto).lineLimit(2).minimumScaleFactor(0.7)
-                    Text(subtitle).font(Kit.inter(14, 500)).foregroundStyle(Kit.onPhoto.opacity(0.9))
+                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
-                .padding(titleSize < 26 ? 16 : Kit.margin)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
+                .padding(pad)
             }
             .clipShape(.rect(cornerRadius: Kit.radius))
             .contentShape(.rect(cornerRadius: Kit.radius))
@@ -395,41 +403,34 @@ struct HeroPage<Content: View>: View {
     var overlay: AnyView?
     /// In a sheet the leading button closes instead of going back.
     var closes = false
-    /// The frosted band where the photo meets the page (PhotoFrostFade).
-    var frost: CGFloat = Kit.frost
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
+    /// The caption in the scroll view, live: the frost begins `Spacing.glass` above it and the page is paper
+    /// 100 pt below it (docs/white-base-approved.jpg: pale photo top, ink title on the frost, paper below).
+    @State private var caption = CGRect(x: 0, y: 300, width: 0, height: 80)
     @State private var scrolled = 0.0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // The photo runs a quarter of the frost under the top of the content, frosting into the page.
-                PhotoFrostFade(shot: shot, height: frost)
-                    .frame(height: height + Spacing.underFrost(frost)).frame(maxWidth: .infinity).clipped()
-                    .visualEffect { c, proxy in
-                        let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
-                        return c.scaleEffect(y > 0 ? 1 + y / height : 1, anchor: .bottom).offset(y: y > 0 ? 0 : -y * 0.35)
-                    }
-                    .overlay { overlay?.mask(LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 0.9)], startPoint: .top, endPoint: .bottom)) }
-                    // Darken under the status bar and a little behind the title, above the frost.
-                    .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.22),
-                                                      .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.22), location: 0.68), .init(color: .clear, location: 0.8)],
-                                              startPoint: .top, endPoint: .bottom) }
-                    .overlay(alignment: .bottomLeading) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(title).kitTitle(38).lineLimit(2).minimumScaleFactor(0.7)
-                            Text(subtitle).font(Kit.inter(16, 500))
-                        }
-                        .foregroundStyle(Kit.onPhoto).shadow(color: .black.opacity(0.3), radius: 8, y: 1)
-                        .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.aboveFrost(frost))
-                    }
-                    .padding(.bottom, -Spacing.underFrost(frost))
-                content.padding(.horizontal, Kit.margin).padding(.top, 4).padding(.bottom, 48)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title).kitTitle(38).lineLimit(2).minimumScaleFactor(0.7).accessibilityIdentifier("frostCaption")
+                    Text(subtitle).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
+                }
+                .foregroundStyle(Kit.ink)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { caption = $0 }
+                .frame(maxWidth: .infinity, minHeight: height - Spacing.x48, alignment: .bottomLeading)
+                .padding(.horizontal, Kit.margin)
+                .overlay(alignment: .bottomTrailing) { overlay }
+                content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x48).padding(.bottom, 48)
             }
         }
-        .background(Kit.paper.ignoresSafeArea())
+        .background {
+            let sharp = caption.minY - Spacing.glass
+            PhotoFrostFade(shot: shot, sharp: sharp, ramp: caption.maxY + 100 - sharp).ignoresSafeArea()
+        }
         .ignoresSafeArea(edges: .top)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
         .overlay(alignment: .top) {
             let folded = min(1, max(0, (scrolled - height + 150) / 60))
@@ -441,7 +442,6 @@ struct HeroPage<Content: View>: View {
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }
             .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8)
-            .background { Rectangle().fill(.regularMaterial).opacity(folded).ignoresSafeArea(edges: .top) }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
     }

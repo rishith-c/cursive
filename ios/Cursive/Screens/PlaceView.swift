@@ -25,11 +25,10 @@ struct PlaceView: View {
                      let p = context.place(for: gem)
                      p.saved.toggle(); p.savedAt = p.saved ? .now : nil
                  } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())),
-                 overlay: gem.shot?.source == .terrain ? AnyView(TerrainView(summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) })
-                    .overlay(alignment: .bottomTrailing) {
-                        Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
-                            .padding(.trailing, Spacing.margin).padding(.bottom, Kit.frost + Spacing.x48)
-                    }) : nil) {
+                 // The relief is the page itself here; this opens it in 3D to turn.
+                 overlay: gem.shot?.source == .terrain ? AnyView(
+                    Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
+                        .padding(.trailing, Spacing.margin)) : nil) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).font(Kit.heading(22)).foregroundStyle(Kit.ink)
                 if let facts = Line.facts(gem, sky: sky) { Text(facts).font(Kit.body).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
@@ -68,7 +67,7 @@ struct PlaceView: View {
         .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: gem.shot) }
         .task {
             #if DEBUG
-            if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
+            if ["sky", "builder", "ticket", "invite", "seats"].contains(Dump.screen) { building = true }
             #endif
         }
     }

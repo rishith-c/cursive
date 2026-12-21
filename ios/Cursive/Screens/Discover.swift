@@ -98,12 +98,14 @@ struct TabBar: View {
             }
         }
         .padding(.horizontal, Spacing.x8)
+        // White frosted, floating over the paper.
+        .background(Kit.paper.opacity(0.7), in: .capsule)
         .background(.regularMaterial, in: .capsule)
-        .background(Kit.paper.opacity(0.5), in: .capsule)
         .overlay(Capsule().strokeBorder(Kit.line, lineWidth: 0.5))
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, Spacing.x48).padding(.bottom, Spacing.x12)
         .sensoryFeedback(.selection, trigger: tab)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tabBar")
     }
 }
@@ -133,6 +135,8 @@ struct Discover: View {
     @State private var open: Gem?
     @State private var asking = false
     @State private var filtering = false
+    /// The search field in the scroll view, live: the frost begins behind it and the page is paper 180 pt below it.
+    @State private var field = CGRect(x: 0, y: 110, width: 0, height: 52)
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
@@ -147,7 +151,7 @@ struct Discover: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 0) {
                     header
                     VStack(alignment: .leading, spacing: 24) {
                         asks
@@ -161,9 +165,10 @@ struct Discover: View {
                 .padding(.bottom, 24)
             }
             .ignoresSafeArea(edges: .top)
-            .background(Kit.paper)
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .background { PhotoFrostFade(shot: finder.feed.first?.shot, sharp: field.minY, ramp: field.maxY + 180 - field.minY).ignoresSafeArea() }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) { TabBar(tab: $tab) }
+            .floatingBar { TabBar(tab: $tab) }
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $asking) { AskResults(finder: finder) }
             .navigationDestination(item: $open) { gem in
@@ -199,25 +204,19 @@ struct Discover: View {
 
     /// The top of Discover: the photo of today's gem with the town and the ask on it, frosting into the page.
     private var header: some View {
-        PhotoFrostFade(shot: finder.feed.first?.shot, height: Kit.frost)
-            .frame(height: 260).frame(maxWidth: .infinity).clipped()
-            .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.3), location: 0), .init(color: .clear, location: 0.45)], startPoint: .top, endPoint: .bottom) }
-            .overlay(alignment: .top) {
-                VStack(alignment: .leading, spacing: Spacing.x16) {
-                    HStack {
-                        Color.clear.frame(width: 80, height: 1)
-                        Spacer()
-                        Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.onPhoto)
-                            .shadow(color: .black.opacity(0.3), radius: 6, y: 1)
-                        Spacer()
-                        Button { paywall = true } label: { Text(store.pro ? "Pro" : "Go Pro").font(Kit.inter(15, 600)).foregroundStyle(Kit.onPhoto).frame(height: 44) }
-                            .buttonStyle(.plain).shadow(color: .black.opacity(0.3), radius: 6, y: 1)
-                    }
-                    KitField(text: $text, prompt: "What view do you want?") { submit() }
-                }
-                .padding(.horizontal, Kit.margin).padding(.top, Spacing.x64)
+        VStack(alignment: .leading, spacing: Spacing.x16) {
+            HStack {
+                Color.clear.frame(width: 80, height: 1)
+                Spacer()
+                Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink)
+                Spacer()
+                Button { paywall = true } label: { Text(store.pro ? "Pro" : "Go Pro").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(height: 44) }
+                    .buttonStyle(.plain)
             }
-            .padding(.bottom, -Spacing.x32)
+            KitField(text: $text, prompt: "What view do you want?") { submit() }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { field = $0 }
+        }
+        .padding(.horizontal, Kit.margin).padding(.top, Spacing.x64).padding(.bottom, Spacing.x32)
     }
 
     /// The examples and any follow-up question, on the frosted foot of the header.
@@ -328,7 +327,7 @@ struct Discover: View {
         } label: {
             KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : [gem.kind.noun.capitalized, gem.distance, gem.height].compactMap { $0 }.joined(separator: " · ")),
                     height: height, titleSize: small ? 20 : 30) {
-                if !allowed { Label("Pro", systemImage: "lock.fill").font(Kit.inter(13, 600)).foregroundStyle(Kit.onPhoto)
+                if !allowed { Label("Pro", systemImage: "lock.fill").font(Kit.inter(13, 600)).foregroundStyle(Kit.ink)
                     .padding(.horizontal, 12).padding(.vertical, 4).background(.ultraThinMaterial, in: .capsule) }
             }
         }

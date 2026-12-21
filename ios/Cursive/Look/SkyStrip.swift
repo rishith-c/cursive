@@ -38,7 +38,7 @@ struct SkyStrip: View {
             .frame(height: 76)
             HStack {
                 ForEach(labels, id: \.self) { h in
-                    Text(label(h)).font(Kit.tiny).foregroundStyle(Kit.muted)
+                    Text(label(h)).font(Kit.tiny).foregroundStyle(Kit.ink)
                     if h != labels.last { Spacer() }
                 }
             }

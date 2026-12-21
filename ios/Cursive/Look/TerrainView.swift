@@ -137,12 +137,23 @@ import SwiftUI
     }
 
     /// A still of the model, for the place page when there is no great photo, cards and the film.
+    /// Frame the ground for a card: steeply down from the south so the land fills the picture, with no sky in it.
+    func frameForCard() {
+        let d = radius * 2.3
+        camera.position = [0, d * 0.88, d * 0.47]
+        camera.look(at: [0, top.y * 0.3, 0], from: camera.position, relativeTo: pivot)
+        // Past the land's edge, if any shows: the low ground's own colour, never white.
+        let e = skin.ramp.first?.1 ?? [0.5, 0.5, 0.5]
+        sky.model?.materials = [UnlitMaterial(color: UIColor(red: CGFloat(e.x), green: CGFloat(e.y), blue: CGFloat(e.z), alpha: 1))]
+    }
+
     func image(size: CGSize) async throws -> UIImage {
         let renderer = try RealityRenderer()
         renderer.entities.append(root)
         renderer.activeCamera = camera
         renderer.lighting.resource = try? await EnvironmentResource(equirectangular: Self.gradient(skin.skyTones, size: CGSize(width: 64, height: 32))!.cgImage!)
-        renderer.cameraSettings.colorBackground = .color(UIColor(red: 0.98, green: 0.97, blue: 0.94, alpha: 1).cgColor)
+        let edge = skin.ramp.first?.1 ?? [0.5, 0.5, 0.5]
+        renderer.cameraSettings.colorBackground = .color(UIColor(red: CGFloat(edge.x), green: CGFloat(edge.y), blue: CGFloat(edge.z), alpha: 1).cgColor)
         renderer.cameraSettings.antialiasing = .multisample4X
         let device = MTLCreateSystemDefaultDevice()!
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: Int(size.width), height: Int(size.height), mipmapped: false)
@@ -219,6 +230,7 @@ import SwiftUI
         var h = [Float](repeating: 0, count: W * H)
         var px = [UInt8](repeating: 255, count: W * H * 4)
         let lo = g.low, span = max(1, g.high - g.low), contour: Float = 30.48, stops = skin.ramp, strength = skin.contour
+        let ink = skin.lineInk, shade = skin.hillshade, sun = simd_normalize(SIMD3<Float>(-0.5, -0.5, 0.7))
         let metresPerPixel = Float(g.spacing) / Float(k), inv = 1 / Float(k)
         g.values.withUnsafeBufferPointer { v in
             h.withUnsafeMutableBufferPointer { h in
@@ -243,10 +255,19 @@ import SwiftUI
                             let slope = max(0.0001, (gx * gx + gy * gy).squareRoot())
                             // Steeper is a little darker: up to 14% at 45 degrees and beyond.
                             c *= 1 - min(0.14, slope / metresPerPixel * 0.14)
+                            if shade > 0 {
+                                // Lambert light from the north-west on the slope, twice exaggerated; flat ground is 1.
+                                // The slope across a whole grid cell either side, so the light follows the land, not the cells.
+                                let cx = (h[row + min(W - 1, i + k)] - h[row + max(0, i - k)]) / (2 * Float(k) * metresPerPixel)
+                                let cy = (h[min(H - 1, j + k) * W + i] - h[max(0, j - k) * W + i]) / (2 * Float(k) * metresPerPixel)
+                                let n = simd_normalize(SIMD3<Float>(-cx * 2, -cy * 2, 1))
+                                let lit = max(0, simd_dot(n, sun)) / sun.z
+                                c = simd_clamp(c * (1 + shade * (lit - 1)), SIMD3<Float>(repeating: 0), SIMD3<Float>(repeating: 1))
+                            }
                             let f = z / contour, frac = f - f.rounded(.down), dist = min(frac, 1 - frac) * contour / slope
                             let line = max(0, 1 - dist / 0.6)
                             let kx = line * strength * (Int(f.rounded()) % 5 == 0 ? 1.8 : 1)
-                            c = kx >= 0 ? c * (1 - kx) : c + (SIMD3<Float>(0.92, 0.95, 1) - c) * min(1, -kx)
+                            c = kx >= 0 ? c + (ink - c) * min(1, kx) : c + (SIMD3<Float>(0.92, 0.95, 1) - c) * min(1, -kx)
                             let o = (row + i) * 4
                             px[o] = UInt8(min(255, max(0, c.x * 255))); px[o + 1] = UInt8(min(255, max(0, c.y * 255))); px[o + 2] = UInt8(min(255, max(0, c.z * 255)))
                         }

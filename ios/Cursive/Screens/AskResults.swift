@@ -56,9 +56,9 @@ struct AskResults: View {
         .onChange(of: three.map(\.id), initial: true) { _, ids in deal(ids.count) }
         .task {
             #if DEBUG
-            guard ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) else { return }
+            guard ["place", "sky", "builder", "ticket", "invite", "seats"].contains(Dump.screen) else { return }
             for _ in 0..<300 where finder.answer == nil { try? await Task.sleep(for: .milliseconds(200)) }
-            if ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) { open = finder.answer?.pick }
+            if ["place", "sky", "builder", "ticket", "invite", "seats"].contains(Dump.screen) { open = finder.answer?.pick }
             #endif
         }
     }
@@ -146,7 +146,7 @@ struct GemMap: View {
                         .padding(.horizontal, 16).padding(.vertical, 12).background(.ultraThinMaterial, in: .capsule).padding(.top, 64)
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) { TabBar(tab: $tab) }
+            .floatingBar { TabBar(tab: $tab) }
             .navigationDestination(item: $open) { PlaceView(gem: $0, line: finder.lines[$0.id], finder: finder) }
             .toolbarVisibility(.hidden, for: .navigationBar)
         }
@@ -169,7 +169,7 @@ struct PlansHome: View {
             }
             .padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
             .background(Kit.paper)
-            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) { TabBar(tab: $tab) }
+            .floatingBar { TabBar(tab: $tab) }
         }
     }
 }
@@ -180,7 +180,7 @@ struct YouHome: View {
     @Binding var tab: Tab
     var body: some View {
         NavigationStack {
-            Saved(finder: finder, root: true).safeAreaInset(edge: .bottom, spacing: Spacing.x24) { TabBar(tab: $tab) }
+            Saved(finder: finder, root: true).floatingBar { TabBar(tab: $tab) }
         }
     }
 }

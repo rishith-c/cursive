@@ -146,9 +146,12 @@ extension Kind {
         let meta = Photos.folder.appending(path: key + ".json")
         if let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta) {
-            let s = try? JSONDecoder().decode(Shot?.self, from: data)
-            shots[c.id] = s ?? nil
-            return s ?? nil
+            let s = (try? JSONDecoder().decode(Shot?.self, from: data)) ?? nil
+            // Reliefs from before the navy cards (no "-r2") are made again.
+            if s?.source != .terrain || s?.file.hasSuffix("-r2.jpg") == true {
+                shots[c.id] = s
+                return s
+            }
         }
         // A curated hero first, then a Commons photo that passes the measured checks, then never a weak photo:
         // outdoors the real place in 3D terrain, in town (cafés and shops) the street from Look Around.
@@ -208,14 +211,42 @@ extension Kind {
         return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page, quality: 1)
     }
 
-    /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still.
+    /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the navy set.
+    /// Flat ground (a beach, a city park) makes a relief that does not read; then a curated photo of the nearest place
+    /// of the same kind stands in, credited as nearby.
     private func terrain(_ c: Candidate, key: String) async -> Shot? {
         let at = CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude)
-        guard let grid = try? await Relief.grid(around: at) else { photoLog.append("\(c.name): terrain failed"); return nil }
-        guard let image = try? await TerrainModel(grid: grid, summit: at).image(size: CGSize(width: 600, height: 750)) else { return nil }
-        guard let bytes = image.jpegData(compressionQuality: 0.9), let cg = image.cgImage else { return nil }
-        photoLog.append("\(c.name): terrain")
-        return save(bytes, cg, key: key, source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
+        if let grid = try? await Relief.grid(around: at), let model = try? await TerrainModel(grid: grid, summit: at, skin: .navy) {
+            model.frameForCard()
+            if let image = try? await model.image(size: CGSize(width: 600, height: 750)), let bytes = image.jpegData(compressionQuality: 0.9),
+               let cg = image.cgImage, Self.reads(cg) {
+                photoLog.append("\(c.name): terrain")
+                return save(bytes, cg, key: key + "-r2", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
+            }
+        }
+        photoLog.append("\(c.name): terrain does not read, nearby photo")
+        return await nearby(c, key: key)
+    }
+
+    /// Whether a relief has enough light and shade to read as a picture: the spread of its luminance.
+    nonisolated static func reads(_ cg: CGImage) -> Bool {
+        let l = Frost.pixels(cg).map(Frost.luminance)
+        guard !l.isEmpty else { return false }
+        let mean = l.reduce(0, +) / Double(l.count)
+        let sd = (l.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(l.count)).squareRoot()
+        return sd > 0.05
+    }
+
+    /// The curated photo of the nearest place of the same kind.
+    private func nearby(_ c: Candidate, key: String) async -> Shot? {
+        guard let hero = Curated.nearest(kind: c.kind, lat: c.latitude, lon: c.longitude) else { return nil }
+        var r = URLRequest(url: Curated.url(hero.file), timeoutInterval: 20)
+        r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: r), let image = try? Photos.parseCommons(data).first else { return nil }
+        var t = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
+        t.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (bytes, _) = try? await URLSession.shared.data(for: t), let cg = Photos.image(bytes) else { return nil }
+        return save(bytes, cg, key: key + "-near", source: .commons, credit: "Nearby: \(hero.name). " + image.credit, page: image.page, quality: 0.5)
     }
 
     private func lookAround(_ c: Candidate, key: String) async -> Shot? {

@@ -21,5 +21,11 @@ final class ReliefRenderTests: XCTestCase {
             print("relief \(name): model \(t1.timeIntervalSince(t0)) s, render \(Date().timeIntervalSince(t1)) s")
             try image.pngData()!.write(to: URL(fileURLWithPath: out).appending(path: "relief-\(name).png"))
         }
+        // The card still: navy set, framed down onto the land; it must read as a picture.
+        let card = try await TerrainModel(grid: grid, summit: peak, skin: .navy)
+        card.frameForCard()
+        let still = try await card.image(size: CGSize(width: 600, height: 750))
+        try still.pngData()!.write(to: URL(fileURLWithPath: out).appending(path: "relief-card.png"))
+        XCTAssertTrue(GemFinder.reads(still.cgImage!), "the card relief has enough light and shade")
     }
 }

@@ -2,73 +2,197 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// Where a hero photo meets the page (docs/gems.md, "Fade"): the photo runs on, and over its last `height` points a
-/// progressive blur takes over, from none at the top of that band to heavy at its foot, with the warm white of the page
-/// rising through it. No hard line and no plain gradient to white. The blurred band is rendered once per photo, size and
-/// height (Core Image's masked variable blur) and cached, so scrolling only moves bitmaps.
+/// The photo-to-page hand-over (docs/gems.md "Fade" and "White paper base", phone 3 of docs/frost-directions.png).
+/// The photo is sharp down to `sharp` (the caption's baseline); below that the same photo, progressively blurred, takes
+/// over by cross-dissolving aligned copies of one image, while warm paper rises over it, so by about the middle of the
+/// screen the page is paper with at most a trace of the photo. No line, band or second surface anywhere.
+/// With `paper` off (the Sky screen, cards) the blurred photo stays the ground under a light tint set for the text.
+/// The blurred copies are made once per photo and cached; scrolling only moves the masks.
 struct PhotoFrostFade: View {
     var shot: Shot?
-    /// The frosted band at the bottom of the frame, in points. Rishith is choosing between about 120 and a taller one.
-    var height: CGFloat = 120
-    @State private var frost: UIImage?
+    /// Where the photo stops being sharp, in this view's frame (moves with the caption as the page scrolls).
+    var sharp: CGFloat
+    /// How long the sharp photo takes to dissolve, and the tint to rise.
+    var fade: CGFloat = 220
+    var ramp: CGFloat = 180
+    /// How far below `sharp` the first text on the glass sits: the tint is set so that text keeps 4.5:1 there.
+    var textGap: CGFloat = Spacing.glass
+    /// Ends in paper (pages) or keeps the photo as the ground (Sky screen, cards).
+    var paper = true
+    /// The hour's grade (Sky screen): colour and dimming over the photo, kept off the glass behind the text.
+    var tone: GlassLayers.Tone?
+    @State private var loaded: Frost.Loaded?
+
+    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil) {
+        self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone
+        _loaded = State(initialValue: Frost.cached(shot))
+    }
+
+    var body: some View {
+        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone)
+            .task(id: shot?.file) { if loaded == nil || loaded?.file != shot?.file { loaded = await Frost.load(shot) } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The layers, given the images: the frosted copy, the softly blurred copy dissolving into it, the sharp photo
+/// dissolving into both, and the warm-white tint rising. All four fill the same frame the same way, so they line up.
+struct GlassLayers: View {
+    var photo: UIImage?
+    var glass: Frost?
+    var fallback: [Color] = []
+    var sharp: CGFloat
+    var fade: CGFloat = 220
+    var ramp: CGFloat = 180
+    var textGap: CGFloat = Spacing.glass
+    var paper = true
+    var tone: Tone?
+    @Environment(\.accessibilityReduceTransparency) private var reduce
+
+    struct Tone: Equatable { var colour: Color; var strength: Double; var dim: Double }
 
     var body: some View {
         GeometryReader { g in
-            let band = min(height, g.size.height)
-            ZStack(alignment: .bottom) {
-                Photo(shot: shot)
-                if let frost {
-                    // The blurred band, faded in over its first fifth so the sharp photo hands over without a seam.
-                    Image(uiImage: frost).resizable().frame(width: g.size.width, height: band)
-                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2)], startPoint: .top, endPoint: .bottom))
+            let h = max(1, g.size.height)
+            ZStack {
+                if let glass, !reduce {
+                    fill(glass.frosted, g.size)
+                    fill(glass.soft, g.size).mask(Self.ease(from: sharp, length: ramp, h, rising: false))
+                    if let photo { fill(photo, g.size).mask(Self.ease(from: sharp, length: fade, h, rising: false)) }
+                    if let tone {
+                        // Full grade over the sharp photo; a faint hint of its colour carries into the glass.
+                        ZStack { tone.colour.opacity(tone.strength).blendMode(.softLight); Color.black.opacity(tone.dim) }
+                            .mask(Self.ease(from: sharp, length: fade, h, rising: false))
+                        tone.colour.opacity(tone.strength * 0.3).blendMode(.softLight)
+                    }
+                    if paper {
+                        // Paper rising to all but a trace of the photo, eased at both ends so it has no start line.
+                        Kit.paper.mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: Frost.paperTop))
+                    } else {
+                        Kit.paper.mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: glass.tint(at: textGap / ramp), curve: Self.easeOut))
+                    }
+                } else {
+                    // Reduce Transparency, or before the glass is made: a flat warm-white page, the photo fading into it.
+                    Kit.paper
+                    if let photo { fill(photo, g.size).mask(Self.ease(from: sharp, length: fade, h, rising: false)) }
+                    else if !fallback.isEmpty { LinearGradient(colors: fallback, startPoint: .top, endPoint: .bottom).mask(Self.ease(from: sharp, length: fade, h, rising: false)) }
                 }
-                // The page's warm white rising with the blur: none at the top of the band, the page itself at its foot.
-                LinearGradient(stops: [.init(color: Kit.paper.opacity(0), location: 0), .init(color: Kit.paper.opacity(0.3), location: 0.4),
-                                       .init(color: Kit.paper.opacity(0.78), location: 0.75), .init(color: Kit.paper, location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: band)
             }
             .frame(width: g.size.width, height: g.size.height)
-            .task(id: "\(shot?.file ?? "")|\(Int(g.size.width))x\(Int(g.size.height))|\(Int(band))") {
-                frost = await Self.render(shot, size: g.size, band: band)
-            }
+            .clipped()
         }
-        .accessibilityHidden(true)
     }
 
-    private static let cache = NSCache<NSString, UIImage>()
+    private func fill(_ image: UIImage, _ size: CGSize) -> some View {
+        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+    }
+
+    nonisolated static func smooth(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
+    nonisolated static func easeOut(_ t: Double) -> Double { let t = min(1, max(0, t)); return 1 - pow(1 - t, 3) }
+
+    /// An eased opacity ramp between `from` and `from + length` (points in a frame `height` tall), as a gradient of many
+    /// stops so the curve has no knee. Rising goes 0 → `top`; falling goes 1 → 0.
+    static func ease(from: CGFloat, length: CGFloat, _ height: CGFloat, rising: Bool, top: Double = 1, curve: @Sendable (Double) -> Double = smooth) -> LinearGradient {
+        let n = 24
+        let stops = (0...n).map { i -> Gradient.Stop in
+            let t = Double(i) / Double(n), v = curve(t)
+            return .init(color: .black.opacity(rising ? v * top : 1 - v), location: t)
+        }
+        return LinearGradient(stops: stops, startPoint: UnitPoint(x: 0.5, y: from / height), endPoint: UnitPoint(x: 0.5, y: (from + max(1, length)) / height))
+    }
+}
+
+/// The two blurred copies of one photo, and the tint its darkest part needs.
+struct Frost: @unchecked Sendable {
+    /// The whole photo at its own aspect, downsampled to `width` pixels: a light blur, and the heavy frost
+    /// (about 40 pt where the photo fills a phone screen). Colour as it is: no page may end in a colour.
+    let soft: UIImage
+    let frosted: UIImage
+    /// The darkest colour of the soft copy (2nd percentile by luminance), sRGB 0…1.
+    let dark: SIMD3<Double>
+    /// The soft copy's mean luminance, row by row from the top.
+    let rows: [Double]
+
+
+    static let width: CGFloat = 160
+    static let frostSigma: Double = 9, softSigma: Double = 2.5
+    /// How much paper covers the photo at the end of the hand-over on a page.
+    static let paperTop = 0.985
+    /// Luminance the glass must reach behind text: Kit.muted (#22344c) then keeps 4.5:1, Kit.ink more.
+    static let target = 0.34
+    /// The tint never goes under this (the page always reads as frosted) or over this (never milky).
+    static let tintRange = 0.15...0.75
+
+    /// The warm-white tint at full ramp, so that where the ramp has reached `k` of the way (eased) the glass behind the
+    /// first text is light enough. Raised only for dark photos.
+    func tint(at k: Double) -> Double {
+        let reach = GlassLayers.easeOut(k)
+        var t = 0.0
+        while t < 1, Frost.luminance(dark * (1 - t) + Frost.paper * t) < Frost.target { t += 0.01 }
+        return min(Frost.tintRange.upperBound, max(Frost.tintRange.lowerBound, t / max(0.2, reach)))
+    }
+
+    static let paper = SIMD3<Double>(1, 254.0 / 255, 250.0 / 255)
+
+    /// WCAG relative luminance of an sRGB colour.
+    static func luminance(_ c: SIMD3<Double>) -> Double {
+        func lin(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(c.x) + 0.7152 * lin(c.y) + 0.0722 * lin(c.z)
+    }
+
+    struct Loaded { var file: String; var photo: UIImage; var glass: Frost? }
+    private final class Box { let value: Loaded; init(_ v: Loaded) { value = v } }
+    nonisolated(unsafe) private static let cache: NSCache<NSString, Box> = { let c = NSCache<NSString, Box>(); c.countLimit = 24; return c }()
     nonisolated(unsafe) private static let context = CIContext(options: [.useSoftwareRenderer: false])
 
-    /// The bottom `band` points of the photo as it fills `size`, blurred from 0 at the top to 40 pt at the foot.
-    static func render(_ shot: Shot?, size: CGSize, band: CGFloat) async -> UIImage? {
-        guard let shot, size.width > 0, band > 0 else { return nil }
-        let key = "\(shot.file)|\(Int(size.width))x\(Int(size.height))|\(Int(band))" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
+    static func cached(_ shot: Shot?) -> Loaded? { shot.flatMap { cache.object(forKey: $0.file as NSString)?.value } }
+
+    /// The photo and its glass, made once per file off the main thread.
+    static func load(_ shot: Shot?) async -> Loaded? {
+        guard let shot else { return nil }
+        if let hit = cached(shot) { return hit }
         let path = Photos.folder.appending(path: shot.file).path
-        let image: UIImage? = await Task.detached(priority: .userInitiated) {
-            guard let ui = UIImage(contentsOfFile: path), let cg = ui.cgImage else { return nil }
-            let source = CIImage(cgImage: cg)
-            let iw = source.extent.width, ih = source.extent.height
-            // Where the frame's bottom band falls on the photo, as scaledToFill centres it.
-            let s = max(size.width / iw, size.height / ih)
-            let ox = (size.width - iw * s) / 2, oy = (size.height - ih * s) / 2
-            let x0 = -ox / s, top = (size.height - band - oy) / s, w = size.width / s, h = band / s
-            let crop = CGRect(x: x0, y: ih - top - h, width: w, height: h)
-            // Down to one point per pixel: the band is blurred, so more is wasted.
-            let k = band / h
-            let part = source.cropped(to: crop).transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY).concatenating(CGAffineTransform(scaleX: k, y: k)))
-            let extent = CGRect(x: 0, y: 0, width: size.width, height: band)
-            let mask = CIFilter.linearGradient()
-            mask.point0 = CGPoint(x: 0, y: band); mask.color0 = CIColor(red: 0, green: 0, blue: 0)
-            mask.point1 = CGPoint(x: 0, y: band * 0.2); mask.color1 = CIColor(red: 1, green: 1, blue: 1)
-            let blur = CIFilter.maskedVariableBlur()
-            blur.inputImage = part.clampedToExtent()
-            blur.mask = mask.outputImage?.cropped(to: extent)
-            blur.radius = 40
-            guard let out = blur.outputImage?.cropped(to: extent), let made = context.createCGImage(out, from: extent) else { return nil }
-            return UIImage(cgImage: made)
+        let made: Loaded? = await Task.detached(priority: .userInitiated) {
+            // Decoded once here, so scrolling never decodes the JPEG again.
+            guard let ui = UIImage(contentsOfFile: path), let photo = ui.preparingForDisplay() ?? Optional(ui), let cg = photo.cgImage else { return nil }
+            return Loaded(file: shot.file, photo: photo, glass: make(cg))
         }.value
-        if let image { cache.setObject(image, forKey: key) }
-        return image
+        if let made { cache.setObject(Box(made), forKey: shot.file as NSString) }
+        return made
+    }
+
+    /// Downsample, clamp the edges, blur, crop back to the photo.
+    static func make(_ cg: CGImage) -> Frost? {
+        let source = CIImage(cgImage: cg)
+        let k = width / source.extent.width
+        let small = source.transformed(by: CGAffineTransform(scaleX: k, y: k))
+        let extent = small.extent.integral
+        func copy(_ sigma: Double) -> CGImage? {
+            let blur = CIFilter.gaussianBlur(); blur.inputImage = small.clampedToExtent(); blur.radius = Float(sigma)
+            guard let out = blur.outputImage?.cropped(to: extent) else { return nil }
+            return context.createCGImage(out, from: extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        }
+        guard let soft = copy(softSigma), let frosted = copy(frostSigma) else { return nil }
+        let px = pixels(soft), w = soft.width
+        let rows = stride(from: 0, to: px.count, by: w).map { i in px[i..<min(px.count, i + w)].map(luminance).reduce(0, +) / Double(w) }
+        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows)
+    }
+
+    /// The colour at the 2nd percentile of luminance.
+    static func darkest(_ cg: CGImage) -> SIMD3<Double> {
+        let px = pixels(cg)
+        guard !px.isEmpty else { return [0, 0, 0] }
+        let sorted = px.sorted { luminance($0) < luminance($1) }
+        return sorted[sorted.count / 50]
+    }
+
+    /// Every pixel of an image as sRGB 0…1.
+    static func pixels(_ cg: CGImage) -> [SIMD3<Double>] {
+        let w = cg.width, h = cg.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        guard let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return [] }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return stride(from: 0, to: bytes.count, by: 4).map { SIMD3(Double(bytes[$0]), Double(bytes[$0 + 1]), Double(bytes[$0 + 2])) / 255 }
     }
 }

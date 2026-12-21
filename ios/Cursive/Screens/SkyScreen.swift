@@ -14,6 +14,8 @@ struct SkyScreen: View {
     @State private var day = 0
     @State private var minute = 7 * 60
     @State private var chosen = false
+    /// The time's top on screen, live: the frost begins `Spacing.glass` above it; the photo stays the ground (phone 4).
+    @State private var timeTop: CGFloat = 300
     @AppStorage("skyAlert") private var alert = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
@@ -30,56 +32,45 @@ struct SkyScreen: View {
     var body: some View {
         let m = moment, grade = m.grade
         VStack(alignment: .leading, spacing: 0) {
-            // The photo, graded by the hour, with the place, the time and the verdict on it.
-            ZStack(alignment: .bottomLeading) {
-                PhotoFrostFade(shot: gem.shot, height: Kit.frost)
-                    .overlay {
-                        // The hour's grade, kept off the frosted foot so the page below stays warm white.
-                        ZStack {
-                            grade.colour.opacity(grade.strength).blendMode(.softLight)
-                            Color.black.opacity(grade.dim)
-                            LinearGradient(colors: [.black.opacity(0.28), .clear, .black.opacity(0.18)], startPoint: .top, endPoint: .bottom)
-                        }
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.7), .init(color: .clear, location: 0.88)], startPoint: .top, endPoint: .bottom))
-                    }
-                    .animation(still ? nil : .easeOut(duration: 0.25), value: minute)
-                VStack(alignment: .leading, spacing: Spacing.x8) {
-                    Text([gem.name, gem.area].compactMap { $0 }.joined(separator: " · "))
-                        .font(Kit.headline).foregroundStyle(Kit.onPhoto).lineLimit(1)
-                    Spacer()
-                    Text(time.formatted(date: .omitted, time: .shortened)).font(Kit.number).foregroundStyle(Kit.onPhoto)
-                        .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(verdict(m)).font(Kit.body).foregroundStyle(Kit.onPhoto).lineLimit(2)
-                }
-                .shadow(color: .black.opacity(0.3), radius: 8, y: 1)
-                .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x64).padding(.bottom, Spacing.aboveFrost(Kit.frost))
+            // On the sharp photo: the place, the time and the verdict.
+            VStack(alignment: .leading, spacing: Spacing.x8) {
+                Text([gem.name, gem.area].compactMap { $0 }.joined(separator: " · "))
+                    .font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1)
+                Spacer()
+                Text(time.formatted(date: .omitted, time: .shortened)).font(Kit.number).foregroundStyle(Kit.ink)
+                    .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { timeTop = $0 }
+                    .accessibilityIdentifier("frostCaption")
+                Text(verdict(m)).font(Kit.body).foregroundStyle(Kit.ink).lineLimit(2)
             }
-            .frame(maxHeight: .infinity)
-            .clipped()
-            .ignoresSafeArea(edges: .top)
-            .padding(.bottom, -Spacing.underFrost(Kit.frost))
+            .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16)
+            .frame(maxHeight: .infinity, alignment: .top)
 
             VStack(alignment: .leading, spacing: Spacing.x24) {
                 HStack(spacing: Spacing.x8) {
                     ForEach(days.indices, id: \.self) { i in
                         Button { day = i } label: {
                             Text(days[i].formatted(.dateTime.weekday(.abbreviated)))
-                                .font(Kit.inter(17, i == day ? 700 : 400)).foregroundStyle(i == day ? Kit.accent : Kit.muted)
+                                .font(Kit.inter(17, i == day ? 700 : 400)).foregroundStyle(i == day ? Kit.accent : Kit.ink)
                                 .frame(minWidth: 44, minHeight: 44)
                         }
                         .buttonStyle(Pressed())
                         .accessibilityLabel("\(days[i].formatted(.dateTime.weekday(.wide))), \(bestWord(i))")
                         .accessibilityAddTraits(i == day ? .isSelected : [])
-                        if i < days.count - 1 { Text("·").font(Kit.body).foregroundStyle(Kit.muted).accessibilityHidden(true) }
+                        if i < days.count - 1 { Text("·").font(Kit.body).foregroundStyle(Kit.ink).accessibilityHidden(true) }
                     }
                 }
                 SkyStrip(minute: $minute, hours: span, colour: stripColour, good: good)
                 Toggle("Alert me if the sky changes", isOn: $alert)
                     .font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: 44)
             }
-            .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16)
+            .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x48)
         }
-        .background(Kit.paper)
+        .background {
+            PhotoFrostFade(shot: gem.shot, sharp: timeTop - Spacing.glass, ramp: 300, textGap: Spacing.glass, paper: false, tone: .init(colour: grade.colour, strength: grade.strength, dim: grade.dim))
+                .animation(still ? nil : .easeOut(duration: 0.25), value: minute)
+                .ignoresSafeArea()
+        }
         .toolbar(.hidden, for: .navigationBar)
         .actionBar {
             KitButton(text: "Back", style: .quiet) { dismiss() }
@@ -153,7 +144,7 @@ struct SkyScreen: View {
         // Today's best time may have passed: then tomorrow.
         if time < .now, day == 0 { day = 1; minute = best(in: 1) }
         #if DEBUG
-        if ["builder", "ticket", "invite"].contains(Dump.screen) { chosen = true }
+        if ["builder", "ticket", "invite", "seats"].contains(Dump.screen) { chosen = true }
         #endif
     }
 }

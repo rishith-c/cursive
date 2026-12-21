@@ -17,6 +17,7 @@ import XCTest
     func test13Builder() { check("13-builder", args: Self.peak + ["-screen", "builder"], ready: "Make the plan") }
     func test14Ticket() { check("14-ticket", args: Self.peak + ["-screen", "ticket"], ready: "Invite friends") }
     func test15Invite() { check("15-invite", args: Self.peak + ["-screen", "invite"], ready: "Send") }
+    func test16Seats() { check("16-seats", args: Self.peak + ["-screen", "seats"], ready: "Save seat") }
     func test32Pro() { check("32-pro", args: ["-screen", "pro"], ready: "Cursive Pro") }
     func testMapPlansYou() {
         for tab in ["Map", "Plans", "You"] { check("tab-\(tab)", args: [], ready: "Discover", bar: false, tap: tab) }
@@ -32,7 +33,12 @@ import XCTest
             guard app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 120) else {
                 XCTFail("\(label): never showed \(ready)"); continue
             }
-            if let tap { app.buttons[tap].firstMatch.tap(); sleep(3) }
+            if let tap {
+                // Map is a word beside Filters once the feed is in; Plans and You are in the bar.
+                let b = app.buttons[tap].firstMatch
+                guard b.waitForExistence(timeout: 120) else { XCTFail("\(label): no \(tap)"); app.terminate(); continue }
+                b.tap(); sleep(3)
+            }
             sleep(2)
             rules(app, label: label, bar: bar)
             app.terminate()
