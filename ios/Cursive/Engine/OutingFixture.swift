@@ -1,4 +1,5 @@
 #if DEBUG
+import CoreLocation
 import SwiftData
 import SwiftUI
 
@@ -12,15 +13,17 @@ import SwiftUI
         let r = 1 - k
         return top.moved(east: -1500 * r + 170 * sin(k * 9) * r, north: side * (-1150 * r + 210 * sin(k * 6 + 1) * r))
     }
-    static func plan(route: Bool = true, moment: Date = .now + 14 * 60) -> Plan {
-        var p = Plan(placeID: "fixture-east-peak", placeName: "East Peak", kind: .peak, lat: top.lat, lon: top.lon, moment: moment, momentName: "Sunrise")
+    /// The day's real sunrise there, or after it the real sunset. Start with `-clock 7:08` for a hike before a winter dawn.
+    static func plan(route: Bool = true) -> Plan {
+        let sun = Sun.crossings(-0.833, on: Clock.now, lat: top.lat, lon: top.lon), rise = sun.rise ?? Clock.now, dawn = rise > Clock.now
+        var p = Plan(placeID: "fixture-east-peak", placeName: "East Peak", kind: .peak, lat: top.lat, lon: top.lon, moment: dawn ? rise : sun.set ?? Clock.now, momentName: dawn ? "Sunrise" : "Sunset")
         guard route else { return p }
         let line = (0...120).map { way(Double($0) / 120) }
         p.walk = line.map { [$0.lat, $0.lon] }; p.walkMetres = zip(line, line.dropFirst()).reduce(0) { $0 + $1.0.distance(to: $1.1) }
         return p
     }
     /// A recorder that has walked to `k` of the way, ending now.
-    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = .now, side: Double = 1, wave: Double = 0.12) -> (Recorder, RoundTrip?) {
+    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = Clock.now, side: Double = 1, wave: Double = 0.12) -> (Recorder, RoundTrip?) {
         var r = Recorder(start: end - seconds, kind: kind), trip = plan().walk.isEmpty ? nil : RoundTrip(to: Route(name: "", metres: 0, points: plan().walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []))
         let n = Int(seconds / 5)
         for i in 0...n {
@@ -36,10 +39,11 @@ import SwiftUI
         let kind: OutingKind = name == "run" ? .run : name == "ride" ? .ride : .hike
         switch name {
         case "live", "paused", "run", "ride", "noroute":
-            var (r, trip) = recorder(to: 0.9, seconds: kind == .hike ? 2730 : kind == .run ? 900 : 420, kind: kind)
-            if name == "paused" { r.pause(at: .now) }
-            let u = Unfinished(id: UUID(), plan: plan(route: name != "noroute"), kind: kind, recorder: r, trip: name == "noroute" ? nil : trip, saved: .now)
+            var (r, trip) = recorder(to: 0.9, seconds: kind == .hike ? 1540 : kind == .run ? 530 : 260, kind: kind)
+            if name == "paused" { r.pause(at: Clock.now) }
+            let u = Unfinished(id: UUID(), plan: plan(route: name != "noroute"), kind: kind, recorder: r, trip: name == "noroute" ? nil : trip, saved: Clock.now)
             t.resume(u)
+            t.live?.take([CLLocation(coordinate: way(0.9).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)])
             if name == "paused" { t.live?.toggle() }
         default: break
         }

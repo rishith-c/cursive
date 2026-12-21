@@ -83,11 +83,8 @@ import XCTest
 
     /// One finger on the line looks back along it, one finger beside it turns the land. Drawn from a made-up recording.
     func testLookingBackAndTurning() {
-        // Where the made-up walk ends, so the phone's own position does not pull the line away.
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.92249, longitude: -122.59802))
-        defer { XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193)) }
         let app = XCUIApplication()
-        app.launchArguments = ["-outing", "live"]
+        app.launchArguments = ["-outing", "live", "-clock", "7:08"]
         app.launch()
         let land = app.descendants(matching: .any)["land"].firstMatch
         XCTAssertTrue(land.waitForExistence(timeout: 20))
@@ -100,11 +97,11 @@ import XCTest
         XCTAssertNotEqual(before, XCUIScreen.main.screenshot().pngRepresentation)
         shot("turned")
         at(0.5, 0.85).press(forDuration: 0.05, thenDragTo: at(0.2, 0.85))
-        at(0.7, 0.53).press(forDuration: 0.05, thenDragTo: at(0.45, 0.58))
+        at(0.7, 0.565).press(forDuration: 0.05, thenDragTo: at(0.4, 0.62))
         XCTAssertTrue(app.buttons["Back to live"].waitForExistence(timeout: 3), "looking back did not start")
         XCTAssertTrue(app.staticTexts["At this point"].exists)
         let there = app.staticTexts["spot"].firstMatch.label
-        XCTAssertTrue(there.contains(" ft") && there.contains("/mi"), "height and pace at that place: \(there)")
+        XCTAssertTrue(there.contains(" ft high") && there.contains("/mi"), "height and pace at that place: \(there)")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Earlier · '")).firstMatch.exists, "no time")
         shot("looking back")
         app.buttons["Back to live"].tap()

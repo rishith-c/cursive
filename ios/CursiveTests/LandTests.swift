@@ -53,16 +53,50 @@ final class LandTests: XCTestCase {
         XCTAssertTrue(r.profile().isEmpty); XCTAssertTrue(r.way().isEmpty)
     }
 
-    /// Ink on the land's sky at every hour, 7:1 or better.
+    /// Ink on the sky at every hour, and on the darkest wood behind the veil at the header's lowest line: 7:1 or better.
     @MainActor func testInkOnTheSky() {
         func light(_ c: SIMD3<Float>) -> Double { func f(_ v: Float) -> Double { v <= 0.04045 ? Double(v) / 12.92 : pow((Double(v) + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c.x) + 0.7152 * f(c.y) + 0.0722 * f(c.z) }
         let ink = light([11 / 255, 12 / 255, 14 / 255]), day = Date(timeIntervalSinceReferenceDate: 780_000_000)
         var worst = 99.0
         for h in 0..<48 {
-            let plan = Plan(placeID: "x", placeName: "x", kind: .peak, lat: 10, lon: -150, moment: day + Double(h) * 1800, momentName: "x"), s = Land.sky(Land.light(plan))
-            for k in stride(from: Float(0), through: 1, by: 0.25) { worst = min(worst, (light(simd_mix(s.top, s.bottom, [k, k, k])) + 0.05) / (ink + 0.05)) }
+            let sky = LandLight(at: day + Double(h) * 1800, lat: 10, lon: -150).sky
+            let wood = simd_mix(sky[0].colour, [0.06, 0.145, 0.16], SIMD3(repeating: Float(1 - LandView.veil[1].1)))
+            for c in sky.map(\.colour) + [wood] { for c in [c, LandLight.quiet(c)] { worst = min(worst, (light(c) + 0.05) / (ink + 0.05)) } }
         }
         print("ink on the sky, worst hour: \(worst)")
         XCTAssertGreaterThanOrEqual(worst, 7)
+    }
+
+    /// The net over the hills: a straight slope in the tiles has to stay straight, also where two tiles meet.
+    func testHeightsBetweenPixels() {
+        func tile(_ kx: Int, _ ky: Int) -> [Float] { (0..<(256 * 256)).map { i in Float(kx * 256 + i % 256) * 2 + Float(ky * 256 + i / 256) * 3 } }
+        let tiles = ["4,7": tile(4, 7), "5,7": tile(5, 7), "4,8": tile(4, 8), "5,8": tile(5, 8)]
+        let z = Relief.resample(tiles, x0: 1200.3, y0: 1990.7, step: 1.327, count: 120)
+        for j in 0..<119 { for i in 0..<119 {
+            XCTAssertEqual(z[j * 120 + i + 1] - z[j * 120 + i], 2.654, accuracy: 0.01); XCTAssertEqual(z[(j + 1) * 120 + i] - z[j * 120 + i], 3.981, accuracy: 0.01)
+        } }
+        XCTAssertEqual(z[0], Float((1200.3 - 0.5) * 2 + (1990.7 - 0.5) * 3), accuracy: 0.01)
+        // Only one tile there: its edge carries on, nothing falls to zero.
+        XCTAssertGreaterThan(Relief.resample(["4,7": tile(4, 7)], x0: 1024, y0: 1792, step: 1, count: 256).min()!, 7_000)
+    }
+
+    /// The matrix the land is drawn with and the points the line is drawn with agree.
+    func testTheLineLiesOnTheLand() throws {
+        let c = LandCamera.fit([[0, 1, 0], [30, 9, -20]], yaw: 0.4, aspect: 0.7, room: .init(), nearest: 110), m = c.matrix(aspect: 0.7)
+        for p in [SIMD3<Float>(3, 2, 1), [40, 12, -60], [-10, 0, 20]] {
+            let q = m * SIMD4(p, 1), s = try XCTUnwrap(c.project(p, aspect: 0.7))
+            XCTAssertEqual((q.x / q.w + 1) / 2, s.x, accuracy: 0.0001); XCTAssertEqual((1 - q.y / q.w) / 2, s.y, accuracy: 0.0001)
+            XCTAssertTrue((0...1).contains(q.z / q.w))
+        }
+    }
+
+    /// The details while the clock runs ahead of the last reading: the splits still add up to the moving time above them.
+    @MainActor func testTheSheetAddsUp() {
+        let r = outing()
+        for ahead in [0.0, 0.4, 2, 17] {
+            let s = OutingDetails.splits(r, r.seconds + ahead)
+            XCTAssertEqual(clock(Double(s.reduce(0) { $0 + $1.seconds })), clock(r.seconds + ahead))
+        }
+        XCTAssertTrue(OutingDetails.splits(Run(start: .now, name: "", samples: []), 5).isEmpty)
     }
 }

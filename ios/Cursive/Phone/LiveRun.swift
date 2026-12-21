@@ -8,7 +8,7 @@ import UserNotifications
     let id: UUID, plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start: Date
     private(set) var trip: RoundTrip?
     private(set) var recorder: Recorder
-    private(set) var now = Date.now
+    private(set) var now = Clock.now
     private(set) var accuracy: Double?
     /// Back at the start after the place, or a Demo at its end.
     private(set) var complete = false
@@ -35,7 +35,7 @@ import UserNotifications
 
     /// Made at Start, never before: its clock runs from the moment it exists.
     init(plan: Plan? = nil, kind: OutingKind = .hike, name: String, target: Double, route: Route?, units: Units, demo: DemoFile? = nil) {
-        id = UUID(); start = .now; checkpointed = start
+        id = UUID(); start = Clock.now; checkpointed = start
         self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo
         trip = route.map(RoundTrip.init(to:))
         recorder = Recorder(start: start, kind: kind)
@@ -50,7 +50,7 @@ import UserNotifications
         self.units = units; start = u.recorder.start; demo = nil; checkpointed = start
         trip = u.trip; recorder = u.recorder
         super.init()
-        recorder.reopen(at: .now, stopped: u.saved)
+        recorder.reopen(at: Clock.now, stopped: u.saved)
     }
     /// What goes on disk while recording.
     var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, trip: trip, saved: now) } }
@@ -94,6 +94,9 @@ import UserNotifications
 
     /// Starts the GPS when it is allowed, and again when it is allowed later.
     private func listen() {
+        #if DEBUG
+        if OutingFixture.name != nil { return }   // the made-up walk does not hear where the phone really is
+        #endif
         guard [.authorizedWhenInUse, .authorizedAlways].contains(location.authorizationStatus) else { return }
         location.allowsBackgroundLocationUpdates = true   // keeps recording with the screen off
         location.showsBackgroundLocationIndicator = true
@@ -101,7 +104,7 @@ import UserNotifications
     }
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { MainActor.assumeIsolated { listen() } }
 
-    func tick(at time: Date = .now) {
+    func tick(at time: Date = Clock.now) {
         let before = now
         now = time
         if demo != nil {
@@ -148,7 +151,7 @@ import UserNotifications
     /// Paused because the person stands still; it goes on by itself.
     var resting: Bool { demo == nil && recorder.resting }
     func toggle() {
-        now = .now
+        now = Clock.now
         if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
         if demo == nil { tune() }
         checkpoint()
@@ -163,7 +166,7 @@ import UserNotifications
     }
 
     /// Stops every sensor and returns what was recorded.
-    func finish(at time: Date = .now) -> Run {
+    func finish(at time: Date = Clock.now) -> Run {
         now = time
         if demo == nil { recorder.finish(at: now) }
         tasks.forEach { $0.cancel() }

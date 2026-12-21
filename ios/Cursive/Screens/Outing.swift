@@ -12,6 +12,8 @@ struct TrackingView: View {
     @State private var past: Run?
     @State private var picked: Int?
     @State private var details = false
+    /// How tall the words under the land are.
+    @State private var words: CGFloat = 260
     @AppStorage("outingKind") private var kind = OutingKind.hike
     @Environment(\.goHome) private var goHome
     @Environment(\.openURL) private var openURL
@@ -25,22 +27,27 @@ struct TrackingView: View {
         // One outing at a time: while another is being recorded, this shows that one.
         let plan = live?.plan ?? plan, run = past ?? live?.run, way = run?.way() ?? []
         let spot = past.flatMap { p in picked.map { p.spot(way[min($0, way.count - 1)]) } }
+        // The light of this quarter of an hour.
+        let moment = Date(timeIntervalSinceReferenceDate: ((live?.now ?? Clock.now).timeIntervalSinceReferenceDate / 900).rounded() * 900)
         GeometryReader { g in
             let large = type.isAccessibilitySize
+            // The land takes whatever the words leave, and never less than two fifths.
+            let full = g.size.height + g.safeAreaInsets.top
             VStack(spacing: 0) {
-                LandView(place: Point(lat: plan.lat, lon: plan.lon), light: Land.light(plan),
+                LandView(place: Point(lat: plan.lat, lon: plan.lon), light: LandLight(at: moment, lat: plan.lat, lon: plan.lon),
                          planned: plan.walk.map { Point(lat: $0[0], lon: $0[1]) }, walked: way.compactMap { run?.samples[$0].point },
                          picked: Binding { picked } set: { look(at: $0) }, quiet: live?.paused == true && spot == nil,
-                         room: .init(y: large ? 0.55...0.85 : 0.36...0.74), words: spot.map { Say.spot($0, live?.kind ?? kind) + ", " + Say.distance($0.metres) } ?? "", veil: 150)
+                         room: .init(y: large ? 0.55...0.85 : 0.36...0.74), words: spot.map { Say.spot($0, live?.kind ?? kind) + ", " + Say.distance($0.metres) } ?? "", veil: large ? 88 : 176)
                     .overlay(alignment: .bottom) { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x64).allowsHitTesting(false) }
                     .overlay(alignment: .top) { header(plan, spot, back: g.safeAreaInsets.top) }
-                    .frame(height: (g.size.height + g.safeAreaInsets.top) * (large ? 0.28 : live?.kind == .run && live?.pace != nil && live?.paused == false ? 0.52 : 0.6))
+                    .frame(height: large ? full * 0.28 : max(full * 0.4, full - words))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if large, spot != nil || live == nil { Text(title(plan, spot)).kitType(.title).foregroundStyle(Kit.ink).padding(.bottom, Spacing.x8) }
                         if let spot { looking(spot) } else if let live { now(live, plan) } else { before(plan) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x16)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x8)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if spot == nil { words = $0 } }   // the line stays under the finger
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -94,7 +101,7 @@ struct TrackingView: View {
         Words(all: OutingKind.allCases, chosen: $kind) { $0.rawValue.capitalized }
         Text(plan.walk.count > 1 ? "\(Say.distance((plan.walkMetres ?? 0) * 2)) there and back" : "No walking route from the road. Your way is recorded as you go.")
             .kitType(.text).foregroundStyle(Kit.ink).padding(.top, Spacing.x12)
-        moment(plan, .now)
+        moment(plan, Clock.now)
         problems
     }
     @ViewBuilder private var problems: some View {
@@ -230,7 +237,7 @@ struct OutingDetails: View {
                 if let pace { FactRow(name: kind == .ride ? "Speed now" : "Pace now", value: Say.rate(pace, kind)) }
                 if run.metres >= 50 { FactRow(name: kind == .ride ? "Average speed" : "Average pace", value: Say.rate(moving / run.metres, kind)) }
                 if let climb = run.climb { FactRow(name: "Climb", value: Say.height(climb)) }
-                if let height = last.height { FactRow(name: "Height", value: Say.height(height)) }
+                if let height = last.height { FactRow(name: "Elevation", value: "\(Say.height(height)) high") }
                 if let heart = last.heart { FactRow(name: "Heart rate", value: "\(Int(heart.rounded())) bpm") }
                 if !splits.isEmpty {
                     Text("Splits").kitType(.heading).foregroundStyle(Kit.ink).padding(.top, Spacing.section).padding(.bottom, Spacing.heading)

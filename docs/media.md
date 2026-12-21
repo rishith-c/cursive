@@ -13,3 +13,9 @@ screen credits each one under the window line while it shows.
 - `sky-mist.jpg`: mist at blue hour, by [Karthik Sreenivas](https://unsplash.com/photos/yClh_CmtLNg). Shown at night.
 
 The originals are the prototype's photos (`prototypes/gems/photos/` on the codex worktree, listed in its `docs/media.md`).
+
+## Tree grain (the land of an outing)
+
+`ios/Cursive/Resources/Land/trees.jpg`: conifers beside a road on Mount Tamalpais, by [Kshitij Lawate](https://unsplash.com/photos/AZU52yc86Vs), free under the
+[Unsplash License](https://unsplash.com/license), scaled to 750 px wide. Only its light and dark is read, tiled small over
+the hills as grain; the picture itself is never shown. The shape of the land is measured elevation.

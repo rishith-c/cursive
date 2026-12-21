@@ -156,6 +156,6 @@ extension OutingKind { var done: String { switch self { case .hike: "walked"; ca
     static func rate(_ p: Double, _ kind: OutingKind) -> String { kind == .ride ? "\(speed(p)) \(speedUnit)" : pace(p) }
     /// What a place on the way is: when, how high, how fast. Only what was measured.
     static func spot(_ s: Spot, _ kind: OutingKind, when: Bool = true) -> String {
-        ([when ? time(s.date) : nil, s.height.map(height), s.pace.map { rate($0, kind) }] as [String?]).compactMap { $0 }.joined(separator: " · ")
+        ([when ? time(s.date) : nil, s.height.map { "\(height($0)) high" }, s.pace.map { rate($0, kind) }] as [String?]).compactMap { $0 }.joined(separator: " · ")
     }
 }

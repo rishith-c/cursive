@@ -28,7 +28,7 @@ import SwiftUI
     let radius: Float
     private var seaHeight: Float = 0
 
-    init(grid: HeightGrid, summit: CLLocationCoordinate2D, route: [CLLocationCoordinate2D] = [], faces: [String] = [], skin: Skin = .sage, marker: Bool = true) async throws {
+    init(grid: HeightGrid, summit: CLLocationCoordinate2D, route: [CLLocationCoordinate2D] = [], faces: [String] = [], skin: Skin = .sage) async throws {
         self.grid = grid; self.skin = skin
         let s = Self.scale, sp = Float(grid.spacing) * s
         let w = Float(grid.width - 1) * sp, d = Float(grid.height - 1) * sp
@@ -85,7 +85,7 @@ import SwiftUI
         // The summit marker.
         let dot = ModelEntity(mesh: .generateSphere(radius: 0.18), materials: [UnlitMaterial(color: .white)])
         dot.position = top + [0, 0.2, 0]
-        if marker { root.addChild(dot) }
+        root.addChild(dot)
 
         // The cloud sea: soft translucent noise, a little larger than the ground.
         var cm = UnlitMaterial(applyPostProcessToneMap: false)
