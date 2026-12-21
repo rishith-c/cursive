@@ -13,6 +13,23 @@ struct Shot: Codable, Hashable, Sendable {
     var quality: Double       // 0 to 1, used in ranking
     /// The credit as a page shows it; the link goes to the file on Commons.
     var shortCredit: String? { credit.map { $0.replacingOccurrences(of: ", Wikimedia Commons", with: "") } }
+    /// The curated photo of the nearest place of the same kind, standing in where the place's own relief does not
+    /// read (GemFinder.nearby): not a picture of this place.
+    var standIn: Bool { credit?.hasPrefix("Nearby: ") == true }
+    /// The photo a map pin may show: a picture of this place, never one that only looks like it (nil: a plain pin).
+    /// Its own street view, its curated hero, or a Commons file whose name names it. A nearby place's photo, a scenic
+    /// file from the area, and the grey relief render (one looks like the next at 44 pt) are not.
+    static func pin(_ shot: Shot?, name: String, lat: Double, lon: Double) -> Shot? {
+        guard let shot, !shot.standIn else { return nil }
+        switch shot.source {
+        case .lookAround: return shot
+        case .terrain, .bundled: return nil
+        case .commons:
+            if Curated.hero(name: name, lat: lat, lon: lon) != nil { return shot }
+            let words = Photos.nameWords(name), title = Photos.nameWords(shot.page?.lastPathComponent ?? "")
+            return !words.isEmpty && words.isSubset(of: title) ? shot : nil
+        }
+    }
 }
 
 /// One image from Wikimedia Commons near a place.
