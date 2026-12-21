@@ -16,7 +16,7 @@ import XCTest
         XCTAssertGreaterThanOrEqual(send.frame.width, 44); XCTAssertGreaterThanOrEqual(send.frame.height, 44)
         // 15 left and 15 up of the centre: 21 pt away, inside the 44 square.
         send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -15, dy: -15)).tap()
-        XCTAssertTrue(app.staticTexts["“\(wish)”"].firstMatch.waitForExistence(timeout: 2), "a tap 21 pt from the arrow's centre did not send the wish")
+        XCTAssertTrue(app.staticTexts.matching(identifier: "frostCaption").matching(NSPredicate(format: "label == %@", wish)).firstMatch.waitForExistence(timeout: 2), "a tap 21 pt from the arrow's centre did not send the wish")
     }
 }
 

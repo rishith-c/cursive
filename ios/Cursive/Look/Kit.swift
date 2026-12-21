@@ -451,15 +451,12 @@ struct KitSlider: View {
 
 
 /// A tall photo card with the title on the photo.
-struct KitCard<Badge: View>: View {
+struct KitCard: View {
     var shot: Shot?
     var title: String
     var subtitle: String
-    /// A small line above the title ("Peak · 16 mi").
-    var kicker: String? = nil
     var height: CGFloat = 440
     var titleSize: CGFloat = 30
-    @ViewBuilder var badge: Badge
     /// The height of the text at the foot, measured, so the frost is whole at its first line.
     @State private var text: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduce
@@ -475,8 +472,6 @@ struct KitCard<Badge: View>: View {
             .frame(maxWidth: .infinity).frame(height: height)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
-                    badge
-                    if let kicker { Text(kicker).font(Kit.inter(13, 500)).foregroundStyle(Kit.ink) }
                     Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.5 : 0.8)
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
@@ -486,12 +481,6 @@ struct KitCard<Badge: View>: View {
             .clipShape(.rect(cornerRadius: radius))
             .overlay { if reduce { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
             .contentShape(.rect(cornerRadius: radius))
-    }
-}
-
-extension KitCard where Badge == EmptyView {
-    init(shot: Shot?, title: String, subtitle: String, kicker: String? = nil, height: CGFloat = 440, titleSize: CGFloat = 30) {
-        self.init(shot: shot, title: title, subtitle: subtitle, kicker: kicker, height: height, titleSize: titleSize) { EmptyView() }
     }
 }
 

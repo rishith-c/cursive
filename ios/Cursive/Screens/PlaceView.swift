@@ -6,7 +6,6 @@ struct PlaceView: View {
     @Environment(Store.self) private var store
     @Environment(\.modelContext) private var context
     var gem: Gem
-    var line: String?
     var sky: SkyCall?
     var wish = Wish()
     var finder: Finder
@@ -30,7 +29,7 @@ struct PlaceView: View {
                         .padding(.trailing, Spacing.margin)) : nil) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
-                if let facts = Line.facts(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
+                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }
                 VStack(alignment: .leading, spacing: 4) {
                     if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
                     KitFact(icon: "car", title: "\(gem.distance) away", detail: "Drive time and parking come with the plan")
@@ -147,7 +146,7 @@ struct Saved: View {
     private func grid(_ places: [Place]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             ForEach(places) { p in
-                NavigationLink { PlaceView(gem: p.gem, line: nil, sky: nil, finder: finder) } label: {
+                NavigationLink { PlaceView(gem: p.gem, sky: nil, finder: finder) } label: {
                     KitCard(shot: p.gem.shot, title: p.name, subtitle: p.gem.kind.noun.capitalized, height: 220)
                 }
                 .buttonStyle(.plain)

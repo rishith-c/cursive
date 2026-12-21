@@ -12,9 +12,11 @@ struct Gem: Identifiable, Hashable, Sendable {
     var kind: Kind { candidate.kind }
     var coordinate: CLLocationCoordinate2D { .init(latitude: candidate.latitude, longitude: candidate.longitude) }
     var distance: String { Gem.distance(candidate.metres) }
-    /// A road distance in the phone's own units (miles in the US).
+    /// A distance in miles or kilometres, never feet or metres: beside a height, "1,450 ft" read as one.
     static func distance(_ metres: Double) -> String {
-        Measurement(value: metres, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+        let miles = Locale.current.measurementSystem != .metric, far = metres / (miles ? 1_609.344 : 1_000)
+        return Measurement(value: max(0.1, far), unit: miles ? UnitLength.miles : UnitLength.kilometers)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(far < 9.95 ? 0...1 : 0...0))))
     }
     var height: String? {
         candidate.ele.map { m in

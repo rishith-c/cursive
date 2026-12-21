@@ -39,9 +39,12 @@ struct AskResults: View {
                     else if shown.isEmpty {
                         Text("Filters hide all \(three.count) places.").kitType(.text).foregroundStyle(Kit.muted)
                     } else {
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { i, gem in
-                            row(gem, sky: gem.id == a.pick?.id ? a.sky : nil)
-                                .opacity(dealt > i ? 1 : 0).offset(y: dealt > i || still ? 0 : 40)
+                        // 16 apart, so three are whole above the bar on the smallest phone.
+                        VStack(spacing: Spacing.x16) {
+                            ForEach(Array(shown.enumerated()), id: \.element.id) { i, gem in
+                                row(gem, sky: gem.id == a.pick?.id ? a.sky : nil)
+                                    .opacity(dealt > i ? 1 : 0).offset(y: dealt > i || still ? 0 : 40)
+                            }
                         }
                         ForEach(a.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted) }
                     }
@@ -61,7 +64,7 @@ struct AskResults: View {
             }
         }
         .navigationDestination(item: $open) { gem in
-            PlaceView(gem: gem, line: finder.lines[gem.id], sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : nil, wish: finder.answer?.wish ?? Wish(), finder: finder)
+            PlaceView(gem: gem, sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : nil, wish: finder.answer?.wish ?? Wish(), finder: finder)
                 .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
         }
         .sheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds).presentationDetents([.medium]) }
@@ -106,28 +109,28 @@ struct AskResults: View {
         return "\(date.formatted(.dateTime.weekday(.wide))) \(part)"
     }
 
-    /// A row: the photo, the name, why it fits, and its sky (the pick) or what and how far (the others).
+    /// A row: the photo, the name, what, how far and how high, and the pick's forecast.
     private func row(_ gem: Gem, sky: SkyCall?) -> some View {
         let stacked = type.isAccessibilitySize
         return Button { open = gem } label: {
             (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))) {
-                Photo(shot: gem.shot)
-                    .frame(width: stacked ? nil : 112, height: stacked ? 180 : 120).frame(maxWidth: stacked ? .infinity : nil)
-                    .clipShape(.rect(cornerRadius: Kit.radiusSmall, style: .continuous))
-                    .matchedTransitionSource(id: gem.id, in: zoom).accessibilityHidden(true)
+                // No picture of the place itself: none, never one of somewhere else.
+                if gem.shot != nil {
+                    Photo(shot: gem.shot)
+                        .frame(width: stacked ? nil : 112, height: stacked ? 180 : 120).frame(maxWidth: stacked ? .infinity : nil)
+                        .clipShape(.rect(cornerRadius: Kit.radiusSmall, style: .continuous))
+                        .matchedTransitionSource(id: gem.id, in: zoom).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: Spacing.x4) {
                     Text(gem.name).font(Kit.inter(17, 600)).foregroundStyle(Kit.ink)
-                    Text(finder.lines[gem.id] ?? Line.template(gem)).kitType(.secondary).foregroundStyle(Kit.ink)
-                        .lineLimit(stacked ? nil : 3).accessibilityIdentifier("resultLine")
-                    HStack(spacing: Spacing.x8) {
-                        if let sky {
+                    Text(Line.facts(gem)).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("resultLine")
+                    if let sky {
+                        HStack(spacing: Spacing.x8) {
                             Image(systemName: "cloud").accessibilityHidden(true)
                             Text("\(sky.chance.rawValue.capitalized) chance")
-                        } else {
-                            Text([gem.kind.noun.capitalized, gem.distance].joined(separator: " · "))
                         }
+                        .kitType(.fine).foregroundStyle(Kit.muted)
                     }
-                    .kitType(.fine).foregroundStyle(Kit.muted)
                 }
                 .multilineTextAlignment(.leading)
                 .padding(.top, stacked ? 0 : Spacing.x4)
@@ -181,7 +184,7 @@ struct GemMap: View {
                 }
             }
             .floatingBar { TabBar(tab: $tab) }
-            .navigationDestination(item: $open) { PlaceView(gem: $0, line: finder.lines[$0.id], finder: finder) }
+            .navigationDestination(item: $open) { PlaceView(gem: $0, finder: finder) }
             .toolbarVisibility(.hidden, for: .navigationBar)
         }
     }

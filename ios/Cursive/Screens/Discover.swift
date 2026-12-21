@@ -6,7 +6,6 @@ import SwiftUI
 @MainActor @Observable final class Finder {
     let engine = GemFinder()
     var feed: [Gem] = []
-    var lines: [String: String] = [:]
     var answer: Answer?
     var sentence = ""
     var followUp: FollowUp?
@@ -28,7 +27,6 @@ import SwiftUI
         feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8, pictured: true)
         status = feed.isEmpty ? "Nothing with a good photo was found within \(Gem.distance(10_000))." : nil
         if let first = feed.first, let hours = try? await Sky.live.hours(at: first.coordinate) { todaySky = Finder.best(hours) }
-        await write(feed)
     }
 
     func ask(_ sentence: String) async {
@@ -68,13 +66,7 @@ import SwiftUI
 
     private func run(_ wish: Wish) async {
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
-        let a = await Asker.answer(wish, byModel: false, here: here, finder: engine)
-        answer = a
-        await write([a.pick].compactMap { $0 } + a.others)
-    }
-
-    private func write(_ gems: [Gem]) async {
-        for gem in gems where lines[gem.id] == nil { lines[gem.id] = await Line.write(gem) }
+        answer = await Asker.answer(wish, byModel: false, here: here, finder: engine)
     }
 }
 
@@ -214,7 +206,7 @@ struct Discover: View {
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $asking) { AskResults(finder: finder) }
             .navigationDestination(item: $open) { gem in
-                PlaceView(gem: gem, line: finder.lines[gem.id], sky: nil, wish: Wish(), finder: finder)
+                PlaceView(gem: gem, sky: nil, wish: Wish(), finder: finder)
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall(shot: finder.feed.first?.shot) }
@@ -350,9 +342,9 @@ struct Discover: View {
                 }
                 if let top = shown.first {
                     // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
-                    // The written line already says the kind and distance: no kicker repeating it.
-                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, kicker: finder.lines[top.id] == nil ? [top.kind.noun.capitalized, top.distance].joined(separator: " · ") : nil,
-                         subtitle: finder.lines[top.id] ?? (top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil) ?? top.area ?? top.distance)
+                    // Under the facts, the one thing known about it now: its sky, when there is a forecast.
+                    let sky = top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil
+                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, subtitle: [Line.facts(top), sky].compactMap { $0 }.joined(separator: "\n"))
                 } else {
                     Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
                 }
@@ -389,10 +381,10 @@ struct Discover: View {
         .buttonStyle(Pressed())
     }
 
-    private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, kicker: String? = nil, subtitle: String? = nil) -> some View {
+    private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, subtitle: String? = nil) -> some View {
         Button { open = gem } label: {
-            KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : [gem.kind.noun.capitalized, gem.distance, gem.height].compactMap { $0 }.joined(separator: " · ")),
-                    kicker: kicker, height: height, titleSize: titleSize ?? (small ? 20 : 28))
+            KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : Line.facts(gem)),
+                    height: height, titleSize: titleSize ?? (small ? 20 : 28))
         }
         .buttonStyle(Pressed())
         .matchedTransitionSource(id: gem.id, in: zoom)

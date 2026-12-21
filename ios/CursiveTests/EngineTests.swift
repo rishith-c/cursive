@@ -53,17 +53,15 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(FreeTier.week(night, calendar: calendar), FreeTier.week(night + 60, calendar: calendar))
     }
 
-    func testLinesAddNoFacts() {
-        let gem = Gem(candidate: place("Andytown", .cafe, metres: 1_200), area: "San Francisco")
-        XCTAssertTrue(Line.honest("A café just 0.7 mi away in San Francisco, a little trip.", gem: gem) || gem.distance != "0.7 mi")
-        XCTAssertFalse(Line.honest("Come visit Andytown in San Francisco.", gem: gem), "an invitation is not a fact")
-        XCTAssertFalse(Line.honest("Andytown is a café in San Francisco.", gem: gem), "neither how far nor how high")
-        XCTAssertFalse(Line.honest("A quiet café near you in San Francisco.", gem: gem), "quiet is not a fact")
-        XCTAssertFalse(Line.honest("Come visit Andytown for a peaceful walk along the shore.", gem: gem))
-        XCTAssertFalse(Line.honest("Rated 4.8 stars by locals.", gem: gem))
-        XCTAssertFalse(Line.honest("Open until 9, with the best pastries in town.", gem: gem))
-        XCTAssertTrue(Line.template(gem).hasPrefix("A café "))
-        XCTAssertTrue(Line.honest(Line.template(gem), gem: gem), Line.template(gem))
+    /// Facts, not a sentence repeating the title, and a distance that cannot be read as a height.
+    func testLinesAreFactsAndDistancesAreNotFeet() {
+        var peak = place("East Peak", .peak, metres: 20_921); peak.ele = 784
+        XCTAssertEqual(Line.facts(Gem(candidate: peak, area: "Mill Valley")), "Peak · 13 mi · 2,572 ft high")
+        XCTAssertEqual(Line.facts(Gem(candidate: place("Immigrant Point Overlook", .view, metres: 2_414), area: "San Francisco")), "Viewpoint · 1.5 mi")
+        XCTAssertEqual(Gem.distance(442), "0.3 mi")
+        XCTAssertEqual(Gem.distance(20), "0.1 mi")
+        XCTAssertEqual(Gem.distance(16_000), "9.9 mi")
+        XCTAssertEqual(Gem.distance(80_000), "50 mi")
     }
 
     @MainActor func testSevenDayTrialPurchase() async throws {

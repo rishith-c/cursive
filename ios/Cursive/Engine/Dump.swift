@@ -74,17 +74,17 @@ import Foundation
         out["photoLog"] = finder.photoLog
         out["searchErrors"] = finder.searchErrors
         out["maxRadius"] = MKLocalPointsOfInterestRequest.maxRadius
-        func row(_ g: Gem) async -> [String: Any] {
+        func row(_ g: Gem) -> [String: Any] {
             ["name": g.name, "kind": g.kind.rawValue, "distance": g.distance, "height": g.height ?? NSNull(), "osm": g.candidate.osm,
              "famous": g.candidate.famous, "photo": g.shot?.source.rawValue ?? NSNull(), "credit": g.shot?.credit ?? NSNull(),
-             "colours": g.shot?.colours ?? [], "line": await Line.write(g)]
+             "colours": g.shot?.colours ?? [], "line": Line.facts(g)]
         }
         out["osmSource"] = args.contains("-osmfixture") ? "fixture (debug)" : "Overpass"
         out["skySource"] = args.contains("-skyfixed") ? "fixed (debug)" : "Open-Meteo (debug, prototype only)"
-        out["pick"] = a.pick != nil ? await row(a.pick!) : NSNull()
+        out["pick"] = a.pick != nil ? row(a.pick!) : NSNull()
         out["sky"] = a.sky.map { ["chance": $0.chance.rawValue, "reason": $0.reason] } ?? NSNull()
         var others: [[String: Any]] = []
-        for g in a.others.prefix(8) { others.append(await row(g)) }
+        for g in a.others.prefix(8) { others.append(row(g)) }
         out["others"] = others
         out["notes"] = a.notes
         if let pick = a.pick, case .plan(let plan) = await Planner.build(pick, wish: w, sky: a.sky, from: here, weather: sky) {
