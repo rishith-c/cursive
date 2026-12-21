@@ -22,7 +22,7 @@ Two things stand between today and "anyone can use it":
 2. **Find.** One answer first, ready to plan, then more like it.
 3. **Check the sky.** The best hour this week, with an honest chance.
 4. **Plan.** Leave time, drive, walk, parking, a coffee stop, what to bring.
-5. **Invite.** One link. Friends vote on the time, pick seats, claim what to bring, chat.
+5. **Invite.** One link. Friends vote on the time, claim what to bring, chat.
 6. **Go.** The app tracks the outing and shows who is on the way.
 7. **Keep it.** A ticket, a patch, a short film to post.
 
@@ -186,7 +186,7 @@ A plan is one outing: place, moment, steps. Its owner shares a link.
 | In the plan you are | You can |
 |---|---|
 | **Invited** (opened the link) | See the place, the time options and who is in. Nothing else |
-| **Active** (said in or maybe) | Chat, vote, see cars and take a seat, claim items on the bring list |
+| **Active** (said in or maybe) | Chat, vote, claim items on the bring list |
 | **Going** (said in) | Also share and see live locations on the day |
 | **Out** (said no, or removed) | See nothing. The link lets you come back as invited |
 
@@ -199,7 +199,7 @@ A plan is one outing: place, moment, steps. Its owner shares a link.
   than 30 minutes is hidden, removed by a job every 10 minutes, removed when you say no or leave, and removed
   18 hours after the outing's start. Live.
 - **Live updates:** Supabase Realtime, one channel per plan, same access rules as the tables. Planned in the app.
-- **Car seats:** the server does not yet stop a car being overfilled. Planned.
+- **Car seats: removed** (Rishith, 2026-12-20: "remove this feature"). No Ride together screen. The two unused tables `plan_cars` and `plan_seats` go in the next migration.
 
 ## 7. Going, and what you keep
 
@@ -251,7 +251,8 @@ signed-out callers have no rights at all.
 | `plan_members` | members; your own row | join through the link; change your own answer only |
 | `plan_options`, `plan_votes` | members | active members |
 | `messages` | active members | active members, as themselves |
-| `plan_cars`, `plan_seats`, `plan_items` | active members | active members; your own car, seat, claim |
+| `plan_items` | active members | active members; your own claim |
+| `plan_cars`, `plan_seats` | unused: the seats feature was removed; to drop | |
 | `plan_locations` | people going, fresh rows only | your own row, while going |
 | `trips` | you; friends if you allow; plan-mates | you; a plan can be attached only if you are in it |
 | `patches` | you and friends | you, with a trip of your own to that place |
