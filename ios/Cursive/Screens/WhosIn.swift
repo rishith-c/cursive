@@ -108,7 +108,7 @@ struct WhosIn: View {
 
     private func messages() {
         if MFMessageComposeViewController.canSendText() { composing = true }
-        else { note = "Messages is not available on this device. On an iPhone this opens Messages with your friends added; or use Share link." }
+        else { note = "Text messages are not set up here. Share link sends the plan another way." }
     }
 }
 
