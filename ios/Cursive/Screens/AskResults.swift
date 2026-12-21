@@ -155,21 +155,55 @@ struct GemMap: View {
 
 /// The Plans tab. Plans are kept on the phone for now; with accounts they will live in the shared ticket.
 struct PlansHome: View {
+    var finder: Finder
     @Binding var tab: Tab
+    /// Plans still ahead, soonest first (audit 2).
+    @State private var plans = PlanStore.upcoming()
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Plans").kitTitle(34).foregroundStyle(Kit.ink)
-                Spacer()
-                Image(systemName: "ticket").font(.system(size: 40, weight: .ultraLight)).foregroundStyle(Kit.icon)
-                Text("No plans yet").kitType(.heading).foregroundStyle(Kit.ink)
-                Text("Find a place, tap Plan it, and your plan shows here with a countdown.").kitType(.text).foregroundStyle(Kit.muted)
-                KitButton(text: "Find a place") { tab = .discover }.padding(.top, 8)
-                Spacer(); Spacer()
+            Group {
+                if plans.isEmpty { empty } else { list }
             }
-            .padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
             .background(Kit.paper)
             .floatingBar { TabBar(tab: $tab) }
+            .onAppear { plans = PlanStore.upcoming() }
+        }
+    }
+
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Plans").kitTitle(34).foregroundStyle(Kit.ink)
+            Spacer()
+            Image(systemName: "ticket").font(.system(size: 40, weight: .ultraLight)).foregroundStyle(Kit.icon)
+            Text("No plans yet").kitType(.heading).foregroundStyle(Kit.ink)
+            Text("Find a place, tap Plan it, and your plan shows here with a countdown.").kitType(.text).foregroundStyle(Kit.muted)
+            KitButton(text: "Find a place") { tab = .discover }.padding(.top, 8)
+            Spacer(); Spacer()
+        }
+        .padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Each plan: the place, when, and the time left; a tap opens its ticket.
+    private var list: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Plans").kitTitle(34).foregroundStyle(Kit.ink).padding(.bottom, Spacing.x24)
+                ForEach(plans) { plan in
+                    NavigationLink { PlanView(plan: plan, finder: finder) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(plan.placeName).kitType(.heading).foregroundStyle(Kit.ink)
+                            Text("\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().hour().minute()))")
+                                .kitType(.text).foregroundStyle(Kit.muted)
+                            Text("In \(plan.moment, style: .relative)").kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("countdown")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: Spacing.rowHeight, alignment: .leading)
+                        .padding(.vertical, Spacing.x12)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(Kit.margin)
         }
     }
 }

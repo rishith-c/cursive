@@ -154,6 +154,20 @@ enum PlanMath {
 }
 
 /// Free accounts: one plan a week.
+/// Plans made on this phone, kept as one JSON file in Application Support, so the Plans tab can show them.
+enum PlanStore {
+    static var url: URL { URL.applicationSupportDirectory.appending(path: "plans.json") }
+    static func all() -> [Plan] { (try? JSONDecoder().decode([Plan].self, from: Data(contentsOf: url))) ?? [] }
+    /// Plans still ahead, soonest first.
+    static func upcoming(_ now: Date = .now) -> [Plan] { all().filter { $0.moment > now }.sorted { $0.moment < $1.moment } }
+    static func save(_ plan: Plan) {
+        var plans = all().filter { $0.id != plan.id }
+        plans.append(plan)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(plans).write(to: url, options: .atomic)
+    }
+}
+
 enum Planned {
     static func thisWeek(_ now: Date = .now) -> Int { UserDefaults.standard.integer(forKey: "plans " + FreeTier.week(now)) }
     static func add(_ now: Date = .now) { UserDefaults.standard.set(thisWeek(now) + 1, forKey: "plans " + FreeTier.week(now)) }

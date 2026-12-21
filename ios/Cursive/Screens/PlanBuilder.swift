@@ -90,7 +90,7 @@ struct PlanBuilder: View {
         guard let here = await Here.now() else { problem = "Location is off. Turn it on in Settings to plan the drive."; return }
         guard var p = await Planner.build(gem, wish: wish, sky: sky, from: here, at: moment) else { problem = "That time has passed. Change it to a later one."; return }
         p.crew = crew; p.meet = meet; p.people = crew.count + 1; p.chance = chance
-        Planned.add(); plan = p
+        Planned.add(); PlanStore.save(p); plan = p
     }
 }
 

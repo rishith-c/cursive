@@ -120,7 +120,7 @@ struct Root: View {
         switch tab {
         case .discover: Discover(finder: finder, tab: $tab)
         case .map: GemMap(finder: finder, tab: $tab)
-        case .plans: PlansHome(tab: $tab)
+        case .plans: PlansHome(finder: finder, tab: $tab)
         case .you: YouHome(finder: finder, tab: $tab)
         }
     }
