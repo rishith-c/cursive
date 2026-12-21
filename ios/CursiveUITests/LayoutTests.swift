@@ -63,13 +63,16 @@ import XCTest
         // Scroll to the end, so the last content is checked against the bar.
         let scroll = app.scrollViews.firstMatch
         if scroll.exists {
-            var last = ""
-            // Swipe from the left margin of the scroll view, clear of any control that drags, until its first text stops moving.
-            for _ in 0..<8 {
+            var last = "", still = 0
+            // Swipe from the left margin of the scroll view, clear of any control that drags, until the page's last text
+            // has not moved for two swipes in a row: always the very end, however long the page is at the largest text
+            // (the first text, once far off the top, stopped reporting moves and ended the scroll early).
+            for _ in 0..<30 {
                 let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
                 start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -380)))
-                let now = "\(scroll.staticTexts.firstMatch.frame)"
-                if now == last { break }
+                let now = "\(scroll.staticTexts.allElementsBoundByIndex.last?.frame ?? .zero)"
+                still = now == last ? still + 1 : 0
+                if still == 2 { break }
                 last = now
             }
             sleep(1)

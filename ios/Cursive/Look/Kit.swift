@@ -588,6 +588,17 @@ struct HeroPage<Content: View>: View {
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }
             .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8)
+            // Once the title folds into the bar, paper behind it, so it never sits on page text scrolling under it.
+            .background {
+                VStack(spacing: 0) {
+                    Kit.paper
+                    LinearGradient(colors: [Kit.paper, Kit.paper.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x16)
+                }
+                .padding(.bottom, -Spacing.x16)
+                .ignoresSafeArea(edges: .top)
+                .opacity(folded)
+                .allowsHitTesting(false)
+            }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
