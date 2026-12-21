@@ -250,3 +250,23 @@ Ticket (A10): the line beside the QR reads "Scan to join"; the short code is gon
 
 "When we push to the App Store this thing should be 100% consumer ready ... tested over and over again by smaller
 models, then reviewed by you." The process and the gate are in `release-gate.md`.
+
+## The photo-frost cards are the app's theme (Rishith, 2026-12-21)
+
+With a crop of the built Discover screen (Corona Heights, Mount Davidson, two tiles), read as: these colours are our
+theme, make everything like this. It is the reference for every screen:
+- Paper-white page, near-black type, big quiet space. Colour comes only from the real photo or the real land.
+- A sharp, vivid photo that melts into its own blurred, lifted colours, with the text on that frost. Never a flat
+  colour panel, a tint that is not in the photo, or a hard edge. Recipe: "Card frost" in `prototypes/gems/TOKENS.md`.
+- Same corners and spacing as those cards. No new accent colours; the orange route line stays on the land only.
+- A page with no photo or land stays plain paper and type. Do not add decoration to fill it.
+He called out the look, not the places: the NEMA tile in that crop has a wrong photo and may be a private roof.
+
+## Five picks (Rishith, 2026-12-21: "Build your picks")
+
+- **Sun path (A17): 2.** Soften the upright navy-to-blue step at dawn and dusk.
+- **Navigation bar (A18): 3.** Icon over label, grey pill on the selected tab. Discover, Plans, You.
+- **Live workout (A19-live): 1.** The land fills the screen, turned with a finger; slide back along the route.
+- **Workout history (A19-memory): 1.** Route on the land with photos pinned; history opens on the same land.
+- **Lock Screen and Dynamic Island (A20): 1.** Distance beside the route on the land.
+The Plans tab look (A15) is still open.
