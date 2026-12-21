@@ -19,9 +19,19 @@ import StoreKit
         }
     }
 
-    func load() async {
-        do { products = try await Product.products(for: [Self.yearly, Self.monthly]).sorted { $0.price > $1.price } }
-        catch { problem = "The App Store could not be reached." }
+    /// Products, at most `limit` seconds of waiting: with none by then (no network, or none sold here) a plain problem
+    /// line, so the paywall never stays on "Loading…".
+    func load(limit: Double = 8) async {
+        busy = true; defer { busy = false }
+        let found = await withTaskGroup(of: [Product]?.self) { group in
+            group.addTask { try? await Product.products(for: [Self.yearly, Self.monthly]) }
+            group.addTask { try? await Task.sleep(for: .seconds(limit)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+        if let found, !found.isEmpty { products = found.sorted { $0.price > $1.price }; problem = nil }
+        else if products.isEmpty { problem = "Prices could not be loaded. Check your connection and try again." }
         trialAvailable = await products.first?.subscription?.isEligibleForIntroOffer ?? false
         await refresh()
     }
@@ -32,6 +42,10 @@ import StoreKit
             if case .verified(let t) = entitlement, [Self.monthly, Self.yearly].contains(t.productID), t.revocationDate == nil { active = t }
         }
         pro = active != nil
+        #if DEBUG
+        // -notpro: the paywall as a new customer sees it, whatever the simulator's StoreKit test account holds.
+        if Dump.args.contains("-notpro") { pro = false }
+        #endif
         await TrialReminder.refresh(active)
     }
 
