@@ -107,4 +107,20 @@ enum SkyColour {
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> SIMD3<Double> { [r, g, b] / 255 }
     private static func unit(_ x: Double) -> Double { min(1, max(0, x)) }
     private static func smooth(_ t: Double) -> Double { let t = unit(t); return t * t * (3 - 2 * t) }
+
+    /// The top's colours from zenith to horizon, mixed in OKLab. A blue zenith over a coral horizon passes through a
+    /// grey mauve on the way (318° on Rodeo Beach at sunset). Any step with a hue from 275° to 345° loses its colour
+    /// (same lightness, no chroma): turning it to slate blue still left a mauve between it and the next warm step,
+    /// since any blend of a blue and a rose crosses purple; a grey between them does not.
+    static func ramp(_ zenith: SIMD3<Double>, _ horizon: SIMD3<Double>, steps: Int = 16) -> [SIMD3<Double>] {
+        let a = OKLab.from(zenith), b = OKLab.from(horizon)
+        return (0...steps).map { i in
+            var c = a + (b - a) * (Double(i) / Double(steps))
+            let chroma = (c.y * c.y + c.z * c.z).squareRoot()
+            var hue = atan2(c.z, c.y) * 180 / .pi
+            if hue < 0 { hue += 360 }
+            if chroma > 0, (275...345).contains(hue) { c.y = 0; c.z = 0 }
+            return OKLab.to(c)
+        }
+    }
 }

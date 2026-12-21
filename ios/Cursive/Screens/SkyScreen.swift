@@ -185,7 +185,8 @@ struct SkyScreen: View {
         ZStack(alignment: .top) {
             Kit.paper
             if t.shot == nil || t.below {
-                LinearGradient(stops: [.init(color: Self.colour(t.zenith), location: 0), .init(color: Self.colour(t.horizon), location: max(0.01, sharp / h))], startPoint: .top, endPoint: .bottom)
+                let ramp = SkyColour.ramp(t.zenith, t.horizon), end = max(0.01, sharp / h)
+                LinearGradient(stops: ramp.indices.map { .init(color: Self.colour(ramp[$0]), location: end * Double($0) / Double(ramp.count - 1)) }, startPoint: .top, endPoint: .bottom)
                     .mask(GlassLayers.ease(from: sharp, length: Self.fade, h, rising: false))
                     .transition(.opacity)
             }
