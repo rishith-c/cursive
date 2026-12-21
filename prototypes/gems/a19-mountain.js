@@ -95,7 +95,11 @@ const trailLight=(()=>{
   const c=canvas.getContext('2d'),sky=c.createLinearGradient(0,0,0,h*1.9)
   sky.addColorStop(0,'#b1ccdf');sky.addColorStop(.34,'#ffded0');sky.addColorStop(.66,'#ffc88c');sky.addColorStop(1,'#ece2d8')
   c.fillStyle=sky;c.fillRect(0,0,w*3,h*3);c.drawImage(stage,0,0)
-  if(cache.size<5)cache.set(key,canvas)
+  if(cache.size<5){
+    const saved=canvas.cloneNode()
+    saved.getContext('2d').drawImage(canvas,0,0)
+    cache.set(key,saved)
+  }
  }
  return {ready,draw}
 })()

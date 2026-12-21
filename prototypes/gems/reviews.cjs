@@ -23,6 +23,7 @@ async function run(){
   })
   await p.goto('http://preview.test/a'+id+'.html'+(fixture?'?test='+fixture:''))
   await p.evaluate(()=>Promise.all([window.ready,document.fonts.ready,...Array.from(document.images,i=>i.decode())]))
+  assert.deepEqual(errors,[])
   const sheet=await p.locator('main').screenshot()
   const final=!fixture&&process.argv.includes('--final')
   if(!final)fs.writeFileSync(draft,sheet)
@@ -75,6 +76,26 @@ async function run(){
   assert(texts.length>=12)
   assert.deepEqual(errors,[])
   await p.evaluate(()=>window.checkReview?.())
+  if(id==='19-memory'){
+    for(const a of await p.locator('.finishedPage').all()){
+      const profile=a.locator('.elevation'),map=a.locator('.relief')
+      await profile.press('Home')
+      assert.equal(await map.getAttribute('aria-valuenow'),'0')
+      await map.press('ArrowRight')
+      assert.equal(await profile.getAttribute('aria-valuenow'),'1')
+      await a.locator('.filmstrip button').last().click()
+      assert.equal(await map.getAttribute('aria-valuenow'),'138')
+      assert.equal(await a.locator('.pinPhoto').count(),3)
+      assert.equal(await a.locator('.filmstrip [aria-pressed=true]').getAttribute('aria-label'),'Photo 3')
+    }
+    await p.locator('.noGPSPage footer button').first().click()
+    const history=p.locator('article').nth(9)
+    await history.locator('.period button').nth(1).click()
+    assert((await history.innerText()).includes('32.46'))
+    await history.locator('.entry').nth(3).click()
+    await history.getByText('No GPS signal').waitFor()
+    assert.equal(await history.locator('.relief').count(),0)
+  }
   if(id==='19-live'){
     const first=p.locator('article').first(),hold=first.locator('.finish')
     await first.locator('.details').click()
