@@ -110,6 +110,7 @@ function paintSky(p){
  el(p,'.hero img').style.filter='brightness('+(.995+.26*Math.min(1,offset))+') saturate('+(1-.46*Math.abs(offset))+') hue-rotate('+(-16*offset)+'deg)'
  el(p,'.hero').style.setProperty('--grade',offset<0?'rgba(13,33,75,'+(-offset*.63)+')':'rgba(82,159,207,'+(offset*.36)+')')
  el(p,'input').checked=state.alert
+ if(p.refreshGlass)p.refreshGlass()
 }
 function mountSky(p){
  paintSky(p)
@@ -148,6 +149,7 @@ function mount(id,variant=params.get("fix")){
  main.append(p)
  if(id==='sky')mountSky(p)
  if(id==='ticket'){
+   if(main.hasAttribute('data-a7'))p.dataset.skin='Navy'
    el(p,'canvas').dataset.hour=state.time/60
    drawTerrain(el(p,'canvas'))
    const day=planDay()
@@ -162,6 +164,7 @@ function mount(id,variant=params.get("fix")){
  if(id==='results')el(p,'h1').textContent=state.query
  if(id==='place')el(p,'.save').setAttribute('aria-pressed',state.saved)
  if(id==='invite')paintGuests(p)
+ if(typeof mountA7==='function')mountA7(p,id)
 }
 function paintGuests(p){
  el(p,'.count').textContent=state.guests.size+' selected'
@@ -180,7 +183,8 @@ function notifyUser(text){
  clearTimeout(notifyUser.timer);notifyUser.timer=setTimeout(()=>box.textContent='',2200)
 }
 if(!('switch' in document.createElement('input')))document.documentElement.classList.add('fallback')
-if(board&&params.has('frost'))frostComparison()
+if(main.hasAttribute('data-a7'))document.addEventListener('DOMContentLoaded',()=>startA7())
+else if(board&&params.has('frost'))frostComparison()
 else if(board&&params.has('fix'))comparison()
 else if(board){
  main.innerHTML='<div class="reference"><img src="../../docs/sky-directions.png" alt="Selected A3 Sky screen"></div>'
@@ -192,6 +196,7 @@ main.onclick=async e=>{
  const b=e.target.closest('button')
  if(!b)return
  const p=b.closest('article'),a=b.dataset.do
+ if(typeof handleA7==='function'&&handleA7(p,b,a))return
  if(p.matches('.sky')&&a==='ticket'&&e.detail){
    notifyUser('Hold “Use this time” to make a plan.')
    return

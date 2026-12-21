@@ -1,0 +1,62 @@
+/* The page is one continuous photo. Labels sit on glass made from the card beneath. */
+.a7{--muted:#1d334c;--line:#142b482a;--height:calc(var(--edge) + 96px);color:#0c2138}
+.a7 .hero{height:100%;pointer-events:none}
+.a7 .hero img,.a7 .hero:after{display:none}
+.a7 .hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.a7 .copy{bottom:calc(100% - var(--edge));color:white}
+.a7 aside{color:white}
+.a7 .symbol:not(form button){background:#fffefaad;backdrop-filter:blur(20px)}
+.a7 .summit,.a7 .city{color:white}
+.a7 .flight:before{display:none}
+.a7 .paper{background:#fffefa9e}
+.a7 .ticket{color:var(--navy)}
+.a7 .flight span{color:var(--navy);z-index:2}
+.a7 .flight{--label:44px}
+.a7 .destination span,.a7 .tile>span,.a7 .captioned>span{
+ position:absolute;inset:auto 0 0;height:auto;background:none;z-index:1;text-align:left;color:#0b213a}
+.a7 .destination small,.a7 .tile small{color:#142b48}
+.a7 .destination{--label:104px;min-height:264px}
+.a7 .destination:first-child{--label:120px;min-height:352px}
+.a7 .destination:last-child{min-height:320px}
+.a7 .destination:not(:first-child,:last-child){--label:128px}
+.diffuse{position:absolute;inset:auto 0 0;height:calc(var(--label,80px) + 56px);pointer-events:none}
+.diffuse i,.diffuse:after{position:absolute;inset:0;mask-image:linear-gradient(transparent var(--from),black var(--to))}
+.diffuse i{backdrop-filter:blur(var(--r)) saturate(1.18);-webkit-backdrop-filter:blur(var(--r)) saturate(1.18)}
+.diffuse i:first-child{--r:3px;--from:0px;--to:24px}
+.diffuse i:nth-child(2){--r:10px;--from:10px;--to:36px}
+.diffuse i:last-child{--r:24px;--from:20px;--to:60px}
+.diffuse:after{content:"";background:#fffdf39e;--from:4px;--to:60px}
+.a7 nav{height:60px;bottom:25px;left:32px;right:32px;gap:0;border:0;border-radius:30px;background:#ffffffa3;backdrop-filter:blur(20px);box-shadow:0 3px 18px #0a203815}
+.a7 nav button{font-size:17px;line-height:24px;font-weight:450;color:#24344a}
+.a7 nav button[aria-current]{font-weight:700;color:var(--navy)}
+.a7 .feed{top:248px;bottom:101px;padding-bottom:0;mask-image:linear-gradient(black calc(100% - 12px),transparent)}
+.a7 .feed header{gap:16px}
+.a7 .feed h2{margin-right:auto}
+.a7 .feed .quiet{font-size:15px;justify-content:end}
+.a7 .examples{justify-content:space-between;top:192px}
+.a7 .examples .chip{color:var(--navy);font-weight:500}
+.a7 .credits,.a7 .scale{color:#10263f}
+.a7.sky section{top:476px}
+.a7 footer:has(>button:only-child) button{width:100%}
+.a7 section>p{font-size:17px;line-height:24px;margin:12px 0 16px}
+.a7 .tile,.a7 .captioned{position:relative;width:100%;height:180px;border-radius:24px;overflow:hidden;--label:72px}
+.a7 .tile>img{width:100%;height:100%;object-fit:cover}
+.a7 .tile>span,.a7 .captioned>span{padding:16px}
+.a7 .tile small,.a7 .entry small{margin-top:4px}
+.entry{width:100%;gap:16px;justify-content:flex-start;text-align:left;min-height:68px}
+.entry img{width:64px;height:56px;object-fit:cover;border-radius:16px}
+.choices,.switch{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.switch{min-height:56px}
+.a7 .chip[aria-pressed=true]{color:var(--navy)}
+.a7 .chip{color:#253851}
+.a7 .stack img{outline-color:#fffefaaa}
+.a7 .result{height:124px}
+.a7.results section{top:316px}
+.a7.ticket section{top:196px}
+.a7 .news{font-weight:480}
+.a7 .result em{color:var(--navy)}
+.a7 .news,.a7 .examples{color:var(--navy)}
+.a7 .place{color:var(--navy)}
+@media(max-width:430px){body:not(.board) .a7{min-height:852px}}
+.a7.inkStatus aside,.a7.inkStatus .summit,.a7.inkStatus .city{color:#091e35}
+.a7.place section{top:472px}
