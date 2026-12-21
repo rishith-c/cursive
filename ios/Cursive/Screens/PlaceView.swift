@@ -47,10 +47,10 @@ struct PlaceView: View {
                 HRow {
                     HStack(spacing: Spacing.x8) {
                         if let credit = gem.shot?.shortCredit {
-                            if let page = gem.shot?.page { Link(credit, destination: page).frame(minHeight: 44) } else { Text(credit) }
+                            if let page = gem.shot?.page { Link(destination: page) { Text(credit).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
                             Text("·")
                         }
-                        Link("Report a problem", destination: report).frame(minHeight: 44)
+                        Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
                         if gem.candidate.osm { Text("·"); Text(OSM.credit) }
                     }
                     .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1)
@@ -126,7 +126,7 @@ struct Saved: View {
             Text("Terrain style").font(Kit.heading()).foregroundStyle(Kit.ink)
             HRow {
                 HStack(spacing: Spacing.x8) {
-                    ForEach(Skin.allCases) { s in
+                    ForEach(Skin.allCases.filter { $0 != .navy }) { s in
                         KitChip(text: s.name, on: Skin.current(pro: store.pro) == s, locked: s.pro && !store.pro) {
                             if s.pro && !store.pro { paywall = true } else { skin = s.rawValue; Haptics.play(.click) }
                         }

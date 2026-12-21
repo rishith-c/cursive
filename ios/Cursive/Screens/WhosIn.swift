@@ -31,10 +31,9 @@ struct WhosIn: View {
                     ForEach(friends) { f in face(f) }
                     Button { picking = true } label: { Face(text: "+", caption: "Add") }.buttonStyle(Pressed()).accessibilityLabel("Add friends from contacts")
                 }
-                HStack(spacing: Spacing.x32) {
-                    KitButton(text: "Messages", icon: "message", style: .quiet) { messages() }
-                    ShareLink(item: plan.message) { Label("Share link", systemImage: "square.and.arrow.up").modifier(PillLook(main: false)) }
-                        .buttonStyle(Pressed())
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Spacing.x32) { sendWays }
+                    VStack(alignment: .leading, spacing: 0) { sendWays }
                 }
                 if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").font(Kit.tiny).foregroundStyle(Kit.muted) }
                 if let note { Text(note).font(Kit.small).foregroundStyle(Kit.muted) }
@@ -64,6 +63,13 @@ struct WhosIn: View {
         }
     }
 
+    /// Messages and the link, side by side or stacked when the text is large.
+    @ViewBuilder private var sendWays: some View {
+        KitButton(text: "Messages", icon: "message", style: .quiet) { messages() }
+        ShareLink(item: plan.message) { Label("Share link", systemImage: "square.and.arrow.up").modifier(PillLook(main: false)) }
+            .buttonStyle(Pressed())
+    }
+
     private func face(_ f: Friend) -> some View {
         let on = chosen.contains(f.id)
         return Button { if on { chosen.remove(f.id) } else { chosen.insert(f.id) } } label: {
@@ -74,7 +80,7 @@ struct WhosIn: View {
                 .overlay(alignment: .topTrailing) {
                     // The stub that flew here on Send.
                     Stub().frame(width: 26, height: 18).offset(x: 4, y: sent.contains(f.id) ? -2 : 380)
-                        .opacity(sent.contains(f.id) ? 1 : 0)
+                        .opacity(sent.contains(f.id) ? 1 : 0).accessibilityHidden(true)
                 }
                 .opacity(on ? 1 : 0.45)
         }

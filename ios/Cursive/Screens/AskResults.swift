@@ -89,7 +89,7 @@ struct AskResults: View {
                 }
                 .matchedTransitionSource(id: gem.id, in: zoom)
                 HStack(alignment: .top, spacing: 12) {
-                    if let sky { SkyRing(chance: sky.chance).frame(width: 34, height: 34) }
+                    if sky != nil { Image(systemName: "cloud").font(Kit.body).foregroundStyle(Kit.icon).frame(width: 24) }
                     VStack(alignment: .leading, spacing: 4) {
                         if let sky { Text("\(sky.chance.rawValue.capitalized) chance of clouds below").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink) }
                         Text(finder.lines[gem.id] ?? Line.template(gem)).font(Kit.small).foregroundStyle(Kit.muted).multilineTextAlignment(.leading)
@@ -120,22 +120,6 @@ struct AskResults: View {
     }
 }
 
-/// The sky chance as a ring that fills to it.
-struct SkyRing: View {
-    var chance: SkyCall.Chance
-    @State private var shown = false
-    @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        let to = chance == .good ? 0.85 : chance == .fair ? 0.5 : 0.15
-        ZStack {
-            Circle().stroke(Kit.line, lineWidth: 4)
-            Circle().trim(from: 0, to: shown ? to : 0).stroke(Kit.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
-            Image(systemName: "cloud").font(.system(size: 12, weight: .light)).foregroundStyle(Kit.icon)
-        }
-        .onAppear { withAnimation(still ? nil : .spring(response: 0.8, dampingFraction: 0.9).delay(0.25)) { shown = true } }
-        .accessibilityLabel("\(chance.rawValue) chance")
-    }
-}
 
 /// The Map tab: the places found near you as small photo pins on 3D terrain.
 struct GemMap: View {

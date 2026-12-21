@@ -10,6 +10,7 @@ import XCTest
     override func setUp() async throws { continueAfterFailure = true }
 
     func test06Discover() { check("06-discover", args: [], ready: "Today's gem", bar: false) }
+    func test06DiscoverFriends() { check("06-discover-friends", args: ["-friends"], ready: "Join", bar: false) }
     func test07Results() { check("07-results", args: Self.peak + ["-screen", "results"], ready: "East Peak", bar: false) }
     func test08Place() { check("08-place", args: Self.peak + ["-screen", "place"], ready: "Plan it") }
     func test09Sky() { check("09-sky", args: Self.peak + ["-screen", "sky"], ready: "Use this time") }
@@ -57,11 +58,11 @@ import XCTest
         let scroll = app.scrollViews.firstMatch
         if scroll.exists {
             var last = ""
-            // Swipe from the left margin, clear of any control that drags, a fixed number of times.
-            for _ in 0..<6 {
-                let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
-                start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -420)))
-                let now = app.staticTexts.allElementsBoundByIndex.suffix(3).map { "\($0.frame)" }.joined()
+            // Swipe from the left margin of the scroll view, clear of any control that drags, until its first text stops moving.
+            for _ in 0..<8 {
+                let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
+                start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -380)))
+                let now = "\(scroll.staticTexts.firstMatch.frame)"
                 if now == last { break }
                 last = now
             }
@@ -71,7 +72,9 @@ import XCTest
         var problems: [String] = []
         func walk(_ e: XCUIElementSnapshot, inBar: Bool, inRow: Bool) {
             // The system's own pieces are not ours to measure: the hidden navigation bar, the sheet grabber, the map's legal link.
-            if e.elementType == .navigationBar || e.label == "Sheet Grabber" || e.label == "Legal" || e.identifier.hasPrefix("MKAttribution") { return }
+            // The real iOS switch reports only its own small frame; each use sits in a row at least 44 tall (frame(minHeight: 44)).
+            if e.elementType == .navigationBar || e.identifier == "BackButton" || e.label == "Sheet Grabber" || e.label == "Legal"
+                || e.identifier.hasPrefix("MKAttribution") || e.elementType == .switch { return }
             let id = e.identifier
             let nowBar = inBar || id == "actionBar"
             let nowRow = inRow || id == "row"

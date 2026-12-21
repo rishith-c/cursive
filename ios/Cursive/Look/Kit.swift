@@ -19,13 +19,11 @@ enum Kit {
     static let onAccent = Color.white
     /// Small line icons beside rows.
     static let icon = Color(hex: "#67726a")
-    static let selected = Color(hex: "#142b48")
     static let radius: CGFloat = 28
     /// Small tiles.
     static let radiusSmall: CGFloat = 20
     static let gap = Spacing.x16
     static let margin = Spacing.margin
-    static let control56: CGFloat = 56
     /// How tall the frost is where a hero photo meets the page: Rishith is choosing between about 120 and a taller one.
     static let frost: CGFloat = 120
 
@@ -174,7 +172,7 @@ struct KitChip: View {
                 if locked { Image(systemName: "lock").font(Kit.tiny) }
                 Text(text).font(Kit.inter(15, on ? 700 : 400)).lineLimit(1)
             }
-            .padding(.horizontal, Spacing.x16).frame(minHeight: 44)
+            .padding(.horizontal, Spacing.x16).frame(minWidth: 44, minHeight: 44)
             .foregroundStyle(on ? Kit.ink : Kit.muted)
             .overlay { Capsule().strokeBorder(on ? Kit.ink : Kit.line, lineWidth: on ? 1.5 : 1) }
             .contentShape(.capsule)
@@ -187,7 +185,9 @@ struct KitChip: View {
 /// Every tap gives a small, quick press.
 struct Pressed: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.scaleEffect(configuration.isPressed ? 0.97 : 1).animation(.spring(response: 0.35, dampingFraction: 0.8), value: configuration.isPressed)
+        // The whole laid-out label is the target, for touch and for VoiceOver, not only its text.
+        configuration.label.contentShape([.interaction, .accessibility], .rect)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1).animation(.spring(response: 0.35, dampingFraction: 0.8), value: configuration.isPressed)
     }
 }
 
@@ -201,7 +201,7 @@ struct PillLook: ViewModifier {
             .frame(height: Pill.height)
             .foregroundStyle(main ? Kit.onAccent : Kit.ink)
             .background { if main { Capsule().fill(Kit.accent) } }
-            .contentShape(.capsule)
+            .contentShape([.interaction, .accessibility], .capsule)
     }
 }
 
@@ -216,9 +216,9 @@ struct KitButton: View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
                 if let icon { Image(systemName: icon).font(.system(size: 16, weight: .regular)) }
-                Text(busy ? "One moment…" : text).lineLimit(1)
+                Text(busy ? "One moment…" : text).lineLimit(style == .main ? 1 : 2)
             }
-            .fixedSize()
+            .fixedSize(horizontal: style == .main, vertical: true)
             .modifier(PillLook(main: style == .main))
         }
         .buttonStyle(Pressed())
@@ -347,11 +347,6 @@ extension View {
 
 
 /// The page behind a place: its photo's colours fading into paper, drifting slowly so the page is never still.
-/// The ground under a page: flat warm white, no gradient (docs/feel.md, Controls).
-struct TintBackground: View {
-    var tint: Tint
-    var body: some View { Kit.paper.ignoresSafeArea() }
-}
 
 /// A number that ticks to its new value.
 struct Ticking: View {
@@ -407,7 +402,6 @@ struct HeroPage<Content: View>: View {
     @State private var scrolled = 0.0
 
     var body: some View {
-        let tint = Tint(shot)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // The photo runs a quarter of the frost under the top of the content, frosting into the page.
@@ -434,7 +428,7 @@ struct HeroPage<Content: View>: View {
                 content.padding(.horizontal, Kit.margin).padding(.top, 4).padding(.bottom, 48)
             }
         }
-        .background(TintBackground(tint: tint))
+        .background(Kit.paper.ignoresSafeArea())
         .ignoresSafeArea(edges: .top)
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
         .overlay(alignment: .top) {
@@ -459,6 +453,7 @@ struct Circled: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 17, weight: .regular)).foregroundStyle(Kit.ink)
             .frame(width: 44, height: 44)
+            .contentShape([.interaction, .accessibility], .circle)
             .background(Circle().fill(.white.opacity(0.55 * (1 - folded))).background(.ultraThinMaterial.opacity(1 - folded), in: .circle))
             .overlay(Circle().strokeBorder(.white.opacity(0.5 * (1 - folded)), lineWidth: 0.5))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
@@ -501,8 +496,9 @@ struct HoldButton: View {
             .background {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Kit.accent.opacity(0.72))
-                        Rectangle().fill(Kit.accent).frame(width: g.size.width * progress)
+                        Capsule().fill(Kit.accent)
+                        // The hold fills in a lighter tone of the same navy, left to right.
+                        Rectangle().fill(.white.opacity(0.18)).frame(width: g.size.width * progress)
                     }
                     .clipShape(.capsule)
                 }
