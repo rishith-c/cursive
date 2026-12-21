@@ -55,6 +55,16 @@ class Names(unittest.TestCase):
         self.yes("Eagle Peak August 2019.jpg", "Eagle Peak")
         self.yes("Birds of Ocean Beach, San Francisco", "Ocean Beach")             # named, then dropped as a picture of birds
 
+    def test_head_of_the_title(self):
+        h = lambda text, name: names_place(text, name, None, True)
+        self.assertIsNone(h("Bean Creek - Mount Hermon,CA - 2023.jpg", "Mount Hermon"))
+        self.assertIsNone(h("Kite Surfing, Montara (1773174175).jpg", "Montara"))
+        self.assertEqual(h("Sunrise at Surfside Beach - panoramio.jpg", "Surfside beach"), "plain")
+        self.assertEqual(h("2015 Eagle Peak.jpg", "Eagle Peak"), "plain")
+        self.assertEqual(h("Cataract Falls on Mt. Tamalpais. - panoramio.jpg", "Cataract Falls"), "plain")
+        self.assertEqual(h("Golden Gate Bridge from Fort Point viewpoint (1).jpg", "Fort Point Viewpoint"), "from")
+        self.assertEqual(h("USA Galveston beach TX.jpg", "Galveston Beach"), "plain")
+
     def test_whole_words_in_order(self):
         self.no("Eagles Peak.jpg", "Eagle Peak")
         self.no("Peak Eagle.jpg", "Eagle Peak")

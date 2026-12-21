@@ -11,7 +11,8 @@ APIs. A picture is kept only when all four hold:
 
 Where candidates come from, and the rule written on each kept picture:
   wikidata-image    the place's one Wikidata photo (P18), exactly as enrich_photos.py kept it (JPEG or PNG)
-  depicts           Commons search haswbstatement:P180=<the place's Qid>, confirmed on the file's own statements
+  depicts           Commons search haswbstatement:P180=<the place's Qid>, confirmed on the file's own statements:
+                    the place is the only thing depicted or is marked prominent, or the title names it too
   category          the file sits in the place's own Commons category: the map's wikimedia_commons tag, or
                     Category:<name> whose Wikidata item is the place's Qid, or a category that is exactly the
                     place's name on a picture already admitted by another rule. A file there whose title
@@ -21,7 +22,8 @@ Where candidates come from, and the rule written on each kept picture:
                     own parent categories must say it is this kind of place ("Beaches of Texas" for a beach)
                     and must not say it is a town: "Surfside Beach" the beach is not "Surfside Beach" the city
   title+near        Commons files with coordinates within R of the point (the nearest 500): the title names the
-                    place (and, for a one-word or all-kind-word name, also has a word for its kind). (A text search with nearcoord: would also reach names held only in a category, but
+                    place, at its start or after "at", "of", "from" and the like (and, for a one-word or
+                    all-kind-word name, also has a word for its kind). (A text search with nearcoord: would also reach names held only in a category, but
                     it answered "too busy" every second time, so it is not used.)
   article+title, article+category   a picture used in the Wikipedia article about the place (the map's wikipedia
                     tag, or the article titled with the place's name when its Wikidata item is the place's or, for
@@ -122,9 +124,11 @@ def all_names(name, kind, other=()):
         if core != name and len(tokens(core)) >= 2: out += [core + " Lighthouse", core + " Light"]
     return out
 
-def names_place(text, name, kind=None):
+def names_place(text, name, kind=None, head=False):
     """Does this title or category name the place? Returns "plain", "from" (it says "from <place>") or None.
-    The name must stand as whole words in order, and alone: not as part of the name of another thing."""
+    The name must stand as whole words in order, and alone: not as part of the name of another thing.
+    head=True also wants it at the start or after a word like "at" or "of", not after a dash or comma, where a
+    name is often only the town the picture was taken in ("Bean Creek - Mount Hermon,CA")."""
     w, n = words(text), tokens(name)
     t = [x for x, _ in w]
     if not n or len(n) > len(t): return None
@@ -133,7 +137,7 @@ def names_place(text, name, kind=None):
         if t[i:i + len(n)] != n: continue
         j = i + len(n)
         if j < len(t) and not (PUNCT.search(w[j][1]) or t[j].isdigit() or t[j] in AFTER_OK or t[j] in KIND_OK.get(kind, ())): continue
-        if i and not (PUNCT.search(w[i][1]) or t[i - 1].isdigit() or t[i - 1] in BEFORE_OK): continue
+        if i and not ((PUNCT.search(w[i][1]) and not head) or all(x.isdigit() for x in t[:i]) or t[i - 1] in BEFORE_OK): continue
         back = t[max(0, i - 5):i]
         if "from" in back and all(x in ("the", "top", "of", "summit", "a", "atop") for x in back[len(back) - back[::-1].index("from"):]):
             best = best or "from"
@@ -365,8 +369,8 @@ class Finder:
     def names(self, r):
         return all_names(r["name"], r["kind"], self.aliases.get(r["tags"].get("wikidata"), []))
 
-    def names_it(self, r, text):
-        got = [names_place(text, n, r["kind"]) for n in self.names(r)]
+    def names_it(self, r, text, head=False):
+        got = [names_place(text, n, r["kind"], head) for n in self.names(r)]
         return "plain" if "plain" in got else "from" if "from" in got else None
 
     def category_files(self, cat):
@@ -404,7 +408,9 @@ class Finder:
                 st = e.get("statements") or {}
                 for s in (st.get("P180", []) if isinstance(st, dict) else []):
                     q = ((s.get("mainsnak") or {}).get("datavalue") or {}).get("value", {}).get("id")
-                    for r in by_q.get(q, []): cand[r["id"]].setdefault(hits[int(mid[1:])], "depicts")
+                    # one of many things in the picture counts only if marked prominent, or if the title names the place
+                    main = len(st["P180"]) == 1 or s.get("rank") == "preferred"
+                    for r in by_q.get(q, []): cand[r["id"]].setdefault(hits[int(mid[1:])], "depicts" if main else "depicts?")
 
     def check_categories(self, ask):
         """{category title: [(place, trusted)]} -> sets place["cat"] where the category is the place's own: tied to
@@ -471,7 +477,7 @@ class Finder:
         same = [p for n in self.names(r) for p in self.same.get(key(n), [])]
         for g in ((j or {}).get("query") or {}).get("geosearch", []):
             f = g["title"][5:]
-            how = self.names_it(r, f) if re.search(r"\.jpe?g$", f, re.I) else None
+            how = self.names_it(r, f, True) if re.search(r"\.jpe?g$", f, re.I) else None
             if how and common_name(r["name"]) and not set(tokens(f)) & set(KIND_TITLE[r["kind"]].split()): continue
             if how and nearest_owner(r, (g["lat"], g["lon"]), same):
                 cand[r["id"]].setdefault(f, "title+near" + (FROM if how == "from" else ""))
@@ -509,10 +515,14 @@ class Finder:
             if m["w"] > 4 * max(m["h"], 1) or not is_photo(m["file"], m["cats"], m["mime"], names, m["desc"]): return None
             if rule in ("article", "voyage"):
                 hows = [self.names_it(r, c) for c in m["cats"]]
-                if title: rule = "article+title" + (FROM if title == "from" else "")
+                head = self.names_it(r, m["file"], True)
+                if head: rule = "article+title" + (FROM if head == "from" else "")
                 elif "plain" in hows or "from" in hows: rule = "article+category" + ("" if "plain" in hows else FROM)
                 else: return None
-            elif rule in ("depicts", "category") and title == "from": rule += FROM
+            elif rule == "depicts?":
+                if not title: return None
+                rule = "depicts"
+            if rule in ("depicts", "category") and title == "from": rule += FROM
             if not title and set(tokens(m["file"])) & set(KIND_TITLE[r["kind"]].split()):
                 return None                                  # titled after another thing of this kind ("Mile Rocks Lighthouse")
         pic = {"file": m["file"], "page": "https://commons.wikimedia.org/wiki/File:" + urllib.parse.quote(m["file"].replace(" ", "_")),
