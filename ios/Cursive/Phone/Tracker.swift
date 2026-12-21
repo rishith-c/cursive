@@ -165,7 +165,7 @@ extension Permission {
     /// What is wrong with location and what to do about it, in plain words. Nil when there is nothing to say.
     var locationProblem: String? {
         switch self {
-        case .denied: "Location is off for Cursive, so it cannot record an outing. Turn it on in Settings and recording starts."
+        case .denied: "Location is off for Cursive, so it cannot record an outing. Turn it on in Settings to start."
         case .restricted: "Location is blocked on this iPhone by Screen Time or a management profile, so Cursive cannot record an outing."
         case .approximate: "Precise Location is off, so the distance and the route will be missing. Turn it on in Settings."
         case .unavailable: "This device has no location, so Cursive cannot record an outing."

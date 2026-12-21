@@ -11,7 +11,7 @@ import XCTest
         return app
     }
     /// From the fixture's East Peak plan to its Start button. The simulator stands in San Francisco, 14 miles away.
-    static func open(_ app: XCUIApplication) {
+    static func open(_ app: XCUIApplication, starts: Bool = true) {
         allowLocation(4)
         XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 60), "no Plans tab")
         app.buttons["Plans"].firstMatch.tap()
@@ -19,7 +19,7 @@ import XCTest
         app.staticTexts["East Peak"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Go"].firstMatch.waitForExistence(timeout: 10), "no ticket")
         app.buttons["Go"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip")
+        if starts { XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip") }
     }
     /// Answers iOS's location question as a person would, if it is asked within so many seconds. Without this XCTest answers
     /// it by itself, and may refuse.
@@ -299,7 +299,7 @@ import XCTest
         shot("photos refused")
     }
 
-    /// Refused location, then allowed in Settings: the screen says what is wrong, and the recording starts by itself.
+    /// Refused location, then allowed in Settings: the screen says what is wrong, and Start comes back.
     /// It changes the simulator's permission, so it runs only when asked: TEST_RUNNER_PERMISSIONS=1.
     func testLocationRefusedThenAllowed() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PERMISSIONS"] == "1", "set TEST_RUNNER_PERMISSIONS=1")
@@ -309,12 +309,11 @@ import XCTest
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 20)); ask.buttons.element(boundBy: ask.buttons.count - 1).tap()
-        OutingTests.open(app)
+        OutingTests.open(app, starts: false)
         XCTAssertTrue(app.staticTexts["locationProblem"].waitForExistence(timeout: 5), "nothing says that location is off")
-        app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
         shot("refused")
-        XCTAssertFalse(app.buttons["finish"].waitForExistence(timeout: 3), "recording without location")
-        XCTAssertTrue(app.buttons["Open Settings"].firstMatch.isHittable)
+        XCTAssertFalse(app.staticTexts["Start trip"].exists, "a Start that cannot start")
+        XCTAssertEqual(app.buttons["actionMain"].firstMatch.label, "Open Settings"); XCTAssertTrue(app.buttons["actionMain"].firstMatch.isHittable)
         // By hand from the first page: in the simulator "Open Settings" does not land on Cursive's own page.
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
@@ -325,7 +324,8 @@ import XCTest
         }
         shot("settings")
         app.activate()
-        XCTAssertTrue(app.buttons["finish"].firstMatch.waitForExistence(timeout: 20), "allowed after Start, and nothing is recorded")
+        XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "allowed, and Start did not come back")
+        OutingTests.start(app)
         XCTAssertFalse(app.staticTexts["locationProblem"].exists)
         shot("allowed")
         OutingTests.finish(app)

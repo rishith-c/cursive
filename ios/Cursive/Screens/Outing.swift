@@ -108,10 +108,13 @@ struct TrackingView: View {
     @ViewBuilder private var problems: some View {
         if let problem = tracker.location.locationProblem {
             Text(problem).kitType(.text).foregroundStyle(Kit.ink).padding(.top, Spacing.x16).accessibilityIdentifier("locationProblem")
-            if tracker.location.fixedInSettings { KitButton(text: "Open Settings", style: .quiet) { openURL(URL(string: UIApplication.openSettingsURLString)!) } }
+            // Before the start it is the main button instead.
+            if tracker.location.fixedInSettings, live != nil || tracker.location != .denied { KitButton(text: "Open Settings", style: .quiet, action: settings) }
         }
         if let failure = tracker.failure { Text(failure).kitType(.text).foregroundStyle(Kit.ink).padding(.top, Spacing.x16) }
     }
+
+    private func settings() { openURL(URL(string: UIApplication.openSettingsURLString)!) }
 
     // MARK: Now
 
@@ -213,7 +216,10 @@ struct TrackingView: View {
                 .buttonStyle(Pressed())
                 HoldToFinish(kind: live.kind) { look(at: nil); over = tracker.live; finished = tracker.finish() }
             }
-        } else { HoldButton(text: "Start trip") { Task { await tracker.start(plan, kind: kind) } } }
+        }
+        // Without location nothing can start: the way to allow it takes the button's place.
+        else if tracker.location == .denied { KitButton(text: "Open Settings", action: settings) }
+        else if tracker.location != .restricted, tracker.location != .unavailable { HoldButton(text: "Start trip") { Task { await tracker.start(plan, kind: kind) } } }
     }
 }
 
