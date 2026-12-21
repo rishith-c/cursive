@@ -558,7 +558,9 @@ struct HeroPage<Content: View>: View {
         }
         .background {
             let sharp = caption.minY - Spacing.glass
-            PhotoFrostFade(shot: shot, sharp: sharp, ramp: caption.maxY + 100 - sharp).ignoresSafeArea()
+            // A short top fits the photo to itself (to past where the paper is whole), so the place is behind the title
+            // and not only its sky.
+            PhotoFrostFade(shot: shot, sharp: sharp, ramp: caption.maxY + 100 - sharp, photoHeight: height < 470 ? height + Spacing.x64 : nil).ignoresSafeArea()
         }
         .ignoresSafeArea(edges: .top)
         .scrollEdgeEffectStyle(.soft, for: .top)

@@ -25,18 +25,21 @@ struct PhotoFrostFade: View {
     var panel = false
     /// The Sky screen: the photo's top edge at the frame's top (its sky behind the status bar), not centred.
     var anchorTop = false
-    /// What shows until the photo is in (by default the shot's own colours, else navy).
+    /// What shows until the photo is in: paper unless given (a top is a photo or paper, never a colour on its own).
     var fallback: [Color]?
+    /// A short top: the photo fills only this much of the frame from the top, so its subject sits behind the title
+    /// instead of only its sky; paper below.
+    var photoHeight: CGFloat?
     @State private var loaded: Frost.Loaded?
 
-    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false, anchorTop: Bool = false, fallback: [Color]? = nil) {
+    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false, anchorTop: Bool = false, fallback: [Color]? = nil, photoHeight: CGFloat? = nil) {
         self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone; self.panel = panel; self.anchorTop = anchorTop
-        self.fallback = fallback
+        self.fallback = fallback; self.photoHeight = photoHeight
         _loaded = State(initialValue: Frost.cached(shot))
     }
 
     var body: some View {
-        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: fallback ?? (Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours), sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel, anchorTop: anchorTop)
+        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: fallback ?? [], sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel, anchorTop: anchorTop, photoHeight: photoHeight)
             .task(id: shot?.file) { if loaded == nil || loaded?.file != shot?.file { loaded = await Frost.load(shot) } }
             .accessibilityHidden(true)
     }
@@ -56,6 +59,7 @@ struct GlassLayers: View {
     var tone: Tone?
     var panel = false
     var anchorTop = false
+    var photoHeight: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduce
 
     struct Tone: Equatable { var colour: Color; var strength: Double; var dim: Double }
@@ -65,6 +69,7 @@ struct GlassLayers: View {
             let h = max(1, g.size.height)
             ZStack {
                 if let glass, !reduce {
+                    if photoHeight != nil { Kit.paper }
                     fill(glass.frosted, g.size)
                     fill(glass.soft, g.size).mask(Self.ease(from: sharp, length: ramp, h, rising: false))
                     if let photo { fill(photo, g.size).mask(Self.ease(from: sharp, length: fade, h, rising: false)) }
@@ -95,7 +100,8 @@ struct GlassLayers: View {
     }
 
     private func fill(_ image: UIImage, _ size: CGSize) -> some View {
-        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height, alignment: anchorTop ? .top : .center).clipped()
+        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: min(size.height, photoHeight ?? size.height), alignment: anchorTop ? .top : .center).clipped()
+            .frame(width: size.width, height: size.height, alignment: .top)
     }
 
     nonisolated static func smooth(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
