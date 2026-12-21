@@ -38,7 +38,6 @@ struct WhosIn: View {
                 if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
                 if let note { Text(note).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
-            .padding(.top, 8)
         }
         .actionBar {
             if finder != nil { KitButton(text: "Ticket", icon: "ticket", style: .quiet) { ticket = true } }

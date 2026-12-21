@@ -52,6 +52,8 @@ enum Kit {
     /// The Sky screen's chosen time (A11): Manrope 700 56/64, tracked like a title.
     static let display = font("Manrope", 56, 700, .largeTitle)
     static let displayTracking: CGFloat = 56 * TextStyle.title.tracking
+    /// Results (A21): your own words as the title, 27/34, and a place's name in its row, 20/26.
+    static let query = font("Manrope", 27, 700, .title), rowName = font("Manrope", 20, 700, .title3)
     /// Live numbers on a trip only: read at a glance in sunlight.
     static let number = manrope(48, 700)
 }
@@ -227,22 +229,18 @@ struct Tint: Equatable {
     var colours: [Color]
     init(_ shot: Shot?) { colours = (shot?.colours ?? []).map(Color.init(hex:)) }
     var deep: Color { colours.first ?? Kit.ink }
-    /// Photo colours fading into the page.
-    var fade: LinearGradient {
-        LinearGradient(colors: (colours.isEmpty ? [Kit.line] : Array(colours.prefix(3))).map { $0.opacity(0.55) } + [Kit.paper],
-                       startPoint: .top, endPoint: .bottom)
-    }
 }
 
 /// A place's photo from the cache, or a quiet tint while there is none.
 struct Photo: View {
     var shot: Shot?
     var body: some View {
-        if let shot, let image = UIImage(contentsOfFile: Photos.folder.appending(path: shot.file).path) {
+        if let shot, let image = UIImage(contentsOfFile: shot.path) {
             // Fill whatever frame it is given, without reporting the filled size back to the layout.
             Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else {
-            LinearGradient(colors: Tint(shot).colours.isEmpty ? [Kit.line, Kit.muted] : Tint(shot).colours, startPoint: .top, endPoint: .bottom)
+            // Until there is a photo: the quiet ground of a card still loading, never a made-up colour.
+            Kit.warm
         }
     }
 }
@@ -541,57 +539,53 @@ struct RouteLine: Shape {
     }
 }
 
-/// A full-bleed photo at the top that stretches when pulled, drifts slower than the page, and folds into a small bar.
+/// A page under a photo header (`PhotoHeader`, A21): the photo stretches when pulled and leaves with the page, and the
+/// title folds into a small bar before it reaches Back.
 struct HeroPage<Content: View>: View {
     var shot: Shot?
     var title: String
-    var subtitle: String
-    var height: CGFloat = 470
+    var subtitle = ""
+    /// The header's height as drawn on a 393 pt wide screen.
+    var height: CGFloat = 376
     var trailing: AnyView?
-    var overlay: AnyView?
     /// In a sheet the leading button closes instead of going back.
     var closes = false
+    /// The title is what the person asked for: in quotes, a size smaller.
+    var quoted = false
     /// No way back: the page after Finish, which must not reopen the finished recording.
     var back = true
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
-    /// The caption in the scroll view, live: the frost begins `Spacing.glass` above it and the page is paper
-    /// 100 pt below it (docs/white-base-approved.jpg: pale photo top, ink title on the frost, paper below).
-    @State private var caption = CGRect(x: 0, y: 300, width: 0, height: 80)
-    @State private var scrolled = 0.0
-    @Environment(\.dynamicTypeSize) private var type
+    /// 0 with the title in the page, 1 with it in the bar.
+    @State private var folded = 0.0
+    /// The bar's foot, in global points.
+    @State private var bar: CGFloat = 114
+    /// The status bar's height; 0 in a sheet.
+    @State private var top: CGFloat = 47
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(title).kitTitle(38).lineLimit(2).minimumScaleFactor(0.7).accessibilityIdentifier("frostCaption")
-                    Text(subtitle).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
+                PhotoHeader(shot: shot, height: height, bare: top + 60 + Spacing.x24) {
+                    VStack(alignment: .leading, spacing: Spacing.x4) {
+                        Group { if quoted { Text("“\(title)”").font(Kit.query).tracking(27 * TextStyle.title.tracking) } else { Text(title).kitTitle() } }
+                            .accessibilityIdentifier("frostCaption")
+                            .onGeometryChange(for: Double.self) { [bar] in min(1, max(0, (bar + Spacing.x24 - $0.frame(in: .global).minY) / Spacing.x24)) } action: { folded = $0 }
+                        if !subtitle.isEmpty { Text(subtitle).kitType(.text, 480) }
+                    }
+                    .foregroundStyle(Kit.ink).opacity(1 - folded)
                 }
-                .foregroundStyle(Kit.ink)
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { caption = $0 }
-                // At the accessibility sizes the title can be taller than the photo: it starts below Back, not under it.
-                .padding(.top, type.isAccessibilitySize ? 120 : 0)
-                .frame(maxWidth: .infinity, minHeight: height - Spacing.x48, alignment: .bottomLeading)
-                .padding(.horizontal, Kit.margin)
-                .overlay(alignment: .bottomTrailing) { overlay }
-                content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x48).padding(.bottom, 48)
+                content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x24).padding(.bottom, Spacing.x48)
             }
         }
         .ignoresSafeArea(edges: .top)
-        .fadesUnderClock(bar: 40)
-        .background {
-            let sharp = caption.minY - Spacing.glass
-            // A short top fits the photo to itself (to past where the paper is whole), so the place is behind the title
-            // and not only its sky.
-            PhotoFrostFade(shot: shot, sharp: sharp, ramp: caption.maxY + 100 - sharp, photoHeight: height < 470 ? height + Spacing.x64 : nil).ignoresSafeArea()
-        }
-        .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top = $0 }
+        .scrollEdgeEffectHidden(true, for: .top)
+        .background(Kit.paper)
         .overlay(alignment: .top) {
-            let folded = min(1, max(0, (scrolled - height + 150) / 60))
             HStack {
                 if back {
-                    Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: folded)).accessibilityLabel(closes ? "Close" : "Back")
+                    Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: shot == nil ? 1 : folded)).accessibilityLabel(closes ? "Close" : "Back")
                 } else { Color.clear.frame(width: 44, height: 44) }
                 Spacer()
                 Text(title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.4).opacity(folded > 0.5 ? 1 : 0)
@@ -599,7 +593,8 @@ struct HeroPage<Content: View>: View {
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }
             .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8)
-            // Once the title folds into the bar, paper behind it, so it never sits on page text scrolling under it.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bar = $0 }
+            // Once the title folds into the bar, paper behind it: nothing in the page is seen under it.
             .background {
                 VStack(spacing: 0) {
                     Kit.paper

@@ -19,14 +19,16 @@ struct PlaceView: View {
     var body: some View {
         let place = context.existing(gem)
         HeroPage(shot: gem.shot, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
-                 trailing: AnyView(Button {
-                     let p = context.place(for: gem)
-                     p.saved.toggle(); p.savedAt = p.saved ? .now : nil
-                 } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())),
-                 // The relief is the page itself here; this opens it in 3D to turn.
-                 overlay: gem.shot?.source == .terrain ? AnyView(
-                    Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
-                        .padding(.trailing, Spacing.margin)) : nil) {
+                 trailing: AnyView(HStack(spacing: Spacing.x8) {
+                     // The relief is the photo here; this opens it in 3D to turn.
+                     if gem.shot?.source == .terrain {
+                         Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
+                     }
+                     Button {
+                         let p = context.place(for: gem)
+                         p.saved.toggle(); p.savedAt = p.saved ? .now : nil
+                     } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
+                 })) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
                 if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8) }

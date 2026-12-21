@@ -15,7 +15,7 @@ struct Paywall: View {
     var body: some View {
         // With no photo the page starts at the top, the title just under the close button, so the title, the prices and
         // the first facts are in the first view on the smallest phone.
-        HeroPage(shot: shot, title: "Cursive Pro", subtitle: subtitle, height: shot == nil ? 190 : 380, closes: true) {
+        HeroPage(shot: shot, title: "Cursive Pro", subtitle: subtitle, height: 280, closes: true) {
             VStack(alignment: .leading, spacing: 24) {
                 // The prices first, so at rest they end above the bar (audit 3).
                 if !store.pro { prices }
@@ -32,7 +32,6 @@ struct Paywall: View {
                     KitButton(text: "Privacy", style: .quiet) { privacy = true }
                 }
             }
-            .padding(.top, 8)
         }
         .actionBar {
                 KitButton(text: store.pro ? "" : "Not now", style: .quiet) { dismiss() }.opacity(store.pro ? 0 : 1)

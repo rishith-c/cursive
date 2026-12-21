@@ -76,7 +76,6 @@ struct PlanBuilder: View {
                     .kitType(.text).foregroundStyle(Kit.ink).toggleStyle(KitSwitch()).frame(minHeight: Spacing.rowHeight)
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
             }
-            .padding(.top, Spacing.x12)
         }
         .actionBar {
             EmptyView()
