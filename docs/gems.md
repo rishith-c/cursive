@@ -78,7 +78,7 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
-Goal: $5K a month (Rishith, corrected). At $29.99 a year that is about 2,000 paying members, so the app must spread through friends and look worth paying for at first sight.
+Goal: $5K a month (Rishith, corrected). At $29.99 a year that is about 2,000 paying members (about 95,000 installs at the 2.1% benchmark; see `pricing.md`), so the app must spread through friends and look worth paying for at first sight.
 
 ### Look: his references (pictures in `.concepts/refs/` of duo-app-codex)
 - **Real, high-quality photos with soft blur.** Text and controls sit on blurred, tinted photo (ref-photo-blur-overlay, ref-blur-dial). Round frosted buttons.
@@ -116,6 +116,7 @@ Project `cursive` (ref hkcdejhruhvtzzsunhnr, us-west-1, free plan) in Rishith's 
 - Add friends from contacts, by friend code or by link.
 
 ## Free and Pro
+**Superseded 2026-12-20: `docs/pricing.md` is the one list of what is free, what is Pro and the price.**
 - **Free:** 3 gems a day, 1 plan a week, 2 people per plan.
 - **Pro:** unlimited gems, auto-plan with weather, groups of any size, all categories, offline packs, the full patch collection, and early access to new spots.
 - **Price:** 7-day free trial, then $4.99 a month or $29.99 a year. The yearly plan is the default and is shown as $2.50 a month. Rishith decides the final prices.
