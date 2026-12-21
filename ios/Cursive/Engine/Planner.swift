@@ -3,9 +3,40 @@ import MapKit
 
 /// Builds a plan with Apple Maps: the drive, the walk from the road, parking and a coffee stop that is not a chain.
 @MainActor enum Planner {
-    /// Nil when nothing fits, or when the chosen time has already passed (audit 6).
-    static func build(_ gem: Gem, wish: Wish, sky: SkyCall?, from here: CLLocation, weather: SkySource? = nil, at chosen: Date? = nil, now: Date = .now) async -> Plan? {
-        if let chosen, chosen <= now { return nil }
+    enum Outcome {
+        case plan(Plan)
+        /// The chosen time cannot be made, leaving now (audit 6); with the drive and walk it was judged by.
+        case late(Legs)
+        /// No time in the days asked for fits.
+        case none
+    }
+
+    static func build(_ gem: Gem, wish: Wish, sky: SkyCall?, from here: CLLocation, weather: SkySource? = nil, at chosen: Date? = nil, now: Date = Clock.now, legs known: Legs? = nil) async -> Outcome {
+        let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
+        var legs = if let known { known } else { await travel(to: gem, from: here) }
+        let first = PlanMath.earliest(now: now, lead: PlanMath.lead(legs, metres: gem.candidate.metres))
+        if let chosen, chosen < first { return .late(legs) }
+        let end = legs.drive.last.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } ?? destination.coordinate
+        legs.parkingName = await nearest(.parking, around: end, within: 800)?.name
+        // Coffee near the far end of the drive, so it is on the way back.
+        let coffeeAt = legs.drive.count > 4 ? legs.drive[legs.drive.count * 3 / 4] : [end.latitude, end.longitude]
+        if let cafe = await nearest(.cafe, around: .init(latitude: coffeeAt[0], longitude: coffeeAt[1]), within: 4_000, skipChains: true) {
+            legs.coffeeName = cafe.name; legs.coffeeTown = cafe.addressRepresentations?.cityName
+        }
+        let hours = (try? await (weather ?? Sky.live).hours(at: destination.coordinate)) ?? []
+        let lat = destination.coordinate.latitude, lon = destination.coordinate.longitude
+        let picked = chosen.map { ($0, PlanMath.name(for: $0, gem: gem, sky: sky, hours: hours, lat: lat, lon: lon)) }
+        guard let (moment, name) = picked ?? PlanMath.moment(for: wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, ready: first.timeIntervalSince(now))
+        else { return .none }
+        return .plan(PlanMath.make(place: gem, wish: wish, moment: moment, momentName: name, legs: legs, sky: sky, hours: hours))
+    }
+
+    /// The drive there, and the walk from where the road ends.
+    static func travel(to gem: Gem, from here: CLLocation) async -> Legs {
+        #if DEBUG
+        // -drive 68: a drive of that many minutes, instead of Apple Maps.
+        if let i = Dump.args.firstIndex(of: "-drive"), i + 1 < Dump.args.count, let m = Double(Dump.args[i + 1]) { return Legs(driveSeconds: m * 60) }
+        #endif
         let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
         var legs = Legs()
         let request = MKDirections.Request()
@@ -24,20 +55,7 @@ import MapKit
                 }
             }
         }
-        let end = legs.drive.last.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } ?? destination.coordinate
-        legs.parkingName = await nearest(.parking, around: end, within: 800)?.name
-        // Coffee near the far end of the drive, so it is on the way back.
-        let coffeeAt = legs.drive.count > 4 ? legs.drive[legs.drive.count * 3 / 4] : [end.latitude, end.longitude]
-        if let cafe = await nearest(.cafe, around: .init(latitude: coffeeAt[0], longitude: coffeeAt[1]), within: 4_000, skipChains: true) {
-            legs.coffeeName = cafe.name; legs.coffeeTown = cafe.addressRepresentations?.cityName
-        }
-        let hours = (try? await (weather ?? Sky.live).hours(at: destination.coordinate)) ?? []
-        let ready = (legs.driveSeconds ?? 0) + (legs.walkSeconds ?? 0) + 25 * 60
-        let lat = destination.coordinate.latitude, lon = destination.coordinate.longitude
-        let picked = chosen.map { ($0, PlanMath.name(for: $0, gem: gem, sky: sky, hours: hours, lat: lat, lon: lon)) }
-        guard let (moment, name) = picked ?? PlanMath.moment(for: wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, ready: ready)
-        else { return nil }
-        return PlanMath.make(place: gem, wish: wish, moment: moment, momentName: name, legs: legs, sky: sky, hours: hours)
+        return legs
     }
 
     private static func nearest(_ category: MKPointOfInterestCategory, around c: CLLocationCoordinate2D, within metres: Double, skipChains: Bool = false) async -> MKMapItem? {

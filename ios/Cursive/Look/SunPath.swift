@@ -9,7 +9,7 @@ struct SunPath: View {
     @Binding var minute: Int
     /// The minutes shown, first to last.
     var span: ClosedRange<Int>
-    /// The earliest minute that may be chosen (now, on today).
+    /// The earliest minute that may be chosen (the first you can get there by).
     var earliest: Int
     /// The sun's height in degrees at a minute.
     var elevation: (Int) -> Double
@@ -50,7 +50,7 @@ struct SunPath: View {
                     let t = span.lowerBound + Int((max(0, min(1, v.location.x / w)) * Double(span.count - 1)).rounded())
                     let snapped = snaps.first { abs($0 - t) < 4 } ?? t
                     let m = max(earliest, min(span.upperBound, snapped))
-                    if m != minute { minute = m }
+                    minute = m
                 })
             }
             .frame(height: Self.height)

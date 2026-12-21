@@ -19,6 +19,13 @@ struct SkyScreen: View {
     /// The minute to open a day on, when the answer's hour picks the day (else the day's best time).
     @State private var opening: Int?
     @State private var chosen = false
+    /// Three days from the first you can be there in time; kept up by `tick`.
+    @State private var days = (0..<3).map { Calendar.current.date(byAdding: .day, value: $0, to: Calendar.current.startOfDay(for: Clock.now))! }
+    @State private var now = Clock.now
+    /// The drive and walk, once Apple Maps has answered.
+    @State private var legs: Legs?
+    /// The person moved the time: it is theirs, no longer the page's best time.
+    @State private var own = false
     /// Live frames in global points: the place line on the photo or sky, and the time, above which the top fades out.
     @State private var place = CGRect(x: 0, y: 60, width: 300, height: 24)
     @State private var caption = CGRect(x: 0, y: 280, width: 300, height: 64)
@@ -46,12 +53,11 @@ struct SkyScreen: View {
     private var lon: Double { gem.candidate.longitude }
     /// The relief the answer judged with, so this screen's verdict is the answer's (audit 1).
     private var relief: Double? { sky.map { $0.relief ?? gem.candidate.ele ?? 0 } }
-    /// Three days from today; today only while some of its span is still ahead.
-    private var days: [Date] {
-        let cal = Calendar.current, today = cal.startOfDay(for: .now)
-        let all = (0..<4).map { cal.date(byAdding: .day, value: $0, to: today)! }
-        return Array((Self.minuteNow() < span(of: today).upperBound ? all : Array(all.dropFirst())).prefix(3))
-    }
+    private var lead: TimeInterval { PlanMath.lead(legs, metres: gem.candidate.metres) }
+    /// The first time you can be there and set up.
+    private var first: Date { PlanMath.earliest(now: now, lead: lead) }
+    private var next: Date { PlanMath.reachable(now: now, lead: lead, lat: lat, lon: lon) }
+    private var late: Bool { time < first }
     private func date(_ m: Int, _ i: Int) -> Date { Calendar.current.date(byAdding: .minute, value: m, to: days[i])! }
     private var time: Date { date(minute, day) }
     private var moment: SkyMoment { SkyMoment.at(time, lat: lat, lon: lon, hours: weather == .ready ? hours : [], relief: relief) }
@@ -77,10 +83,11 @@ struct SkyScreen: View {
                         .accessibilityIdentifier("frostCaption")
                     Text(verdict(m)).kitType(.text, 480).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
                     dayRow.padding(.top, Spacing.x24)
-                    SunPath(minute: $minute, span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: date($0, day), lat: lat, lon: lon) },
+                    SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: date($0, day), lat: lat, lon: lon) },
                             colour: panelColour, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
-                    Text(windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
+                    Text(late && own ? PlanMath.lateLine(time, next: next, legs: legs, now: now) : windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
+                        .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity).padding(.top, Spacing.x12)
                     // The photo's credit while one shows; its line is kept so the top does not jump.
                     Text(top.shot?.shortCredit ?? " ").kitType(.fine).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, Spacing.x8)
@@ -101,16 +108,41 @@ struct SkyScreen: View {
         .stackedActionBar(fade: Spacing.x32) {
             KitButton(text: "Back", style: .quiet) { dismiss() }
         } main: {
-            // No plan for a time too dark to see the view, nor for one already gone (audit 6).
-            let e = m.sunAltitude, gone = time <= .now
-            KitButton(text: gone ? "That time has passed" : e >= -6 ? "Use this time" : minute < 720 ? "Before first light" : "After last light",
-                      enabled: e >= -6 && !gone) { chosen = true }
+            // No plan for a time too dark to see the view, nor for one you cannot get there by (audit 6).
+            let e = m.sunAltitude
+            if late { KitButton(text: "Change to \(PlanMath.say(next, now: now))") { own = false; go(to: next) } }
+            else { KitButton(text: e >= -6 ? "Use this time" : minute < 720 ? "Before first light" : "After last light", enabled: e >= -6) { chosen = true } }
         }
         .onChange(of: day) { _, d in minute = opening ?? best(in: d); opening = nil }
         .navigationDestination(isPresented: $chosen) {
-            PlanBuilder(gem: gem, sky: sky, wish: wish, finder: finder, moment: time, chance: m.verdict)
+            PlanBuilder(gem: gem, sky: sky, wish: wish, finder: finder, moment: time, chance: m.verdict, chose: own, legs: legs, hours: hours)
         }
         .task { await load() }
+        // The page can stay open while the clock runs.
+        .task { while !Task.isCancelled { tick(); try? await Task.sleep(for: .seconds(2)) } }
+    }
+
+    /// Keeps the clock, the days and the time in step: a best time that can no longer be made moves forward by itself; a
+    /// time the person chose stays, and the page says it cannot be made.
+    private func tick() {
+        let cal = Calendar.current, old = time
+        let minuteNow = Date(timeIntervalSinceReferenceDate: (Clock.now.timeIntervalSinceReferenceDate / 60).rounded(.up) * 60)
+        if now != minuteNow { now = minuteNow }
+        // A day counts while you can be there before its last light.
+        var fresh = (0..<4).map { cal.date(byAdding: .day, value: $0, to: cal.startOfDay(for: now))! }
+            .filter { first < Sun.crossings(-6, on: $0, lat: lat, lon: lon).set ?? cal.date(byAdding: .day, value: 1, to: $0)! }
+        if own, !fresh.contains(cal.startOfDay(for: old)) { fresh.insert(cal.startOfDay(for: old), at: 0) }
+        if fresh.isEmpty { return }
+        if days != Array(fresh.prefix(3)) { days = Array(fresh.prefix(3)); day = min(day, days.count - 1); go(to: old) }
+        if late, !own { opening = nil; if day == 0 { minute = best(in: 0) } else { day = 0 } }
+    }
+
+    /// Shows a time, on the first day when its own day is no longer offered.
+    private func go(to t: Date) {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: t), m = c.hour! * 60 + c.minute!
+        guard let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: t) }) else { day = 0; minute = best(in: 0); return }
+        if day != i { opening = m; day = i }
+        minute = m
     }
 
     // MARK: The top: the place photo when it fits the hour, else a sky photo that fits, else the computed sky.
@@ -221,7 +253,7 @@ struct SkyScreen: View {
 
     @ViewBuilder private var dayButtons: some View {
         ForEach(days.indices, id: \.self) { i in
-            Button { day = i } label: {
+            Button { own = false; day = i } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(days[i].formatted(.dateTime.weekday(.abbreviated))).font(Kit.inter(17, i == day ? 700 : 400))
                     Text(dayWord(i)).font(Kit.inter(13, i == day ? 600 : 400))
@@ -242,13 +274,14 @@ struct SkyScreen: View {
         let dawn = civil.rise.map { cal.component(.hour, from: $0) } ?? 6, dusk = civil.set.map { cal.component(.hour, from: $0) + 1 } ?? 18
         return min(6, dawn) * 60...max(18, min(24, dusk)) * 60
     }
-    /// The first minute that may be chosen: on today, now rounded up to five minutes.
+    /// The first minute that may be chosen: the first you can be there and set up, on the day that falls on.
     private func earliest(_ i: Int) -> Int {
-        let s = span(of: days[i])
-        guard Calendar.current.isDateInToday(days[i]) else { return s.lowerBound }
-        return min(s.upperBound, max(s.lowerBound, (Self.minuteNow() + 4) / 5 * 5))
+        let s = span(of: days[i]), f = first
+        guard f > days[i] else { return s.lowerBound }
+        guard Calendar.current.isDate(f, inSameDayAs: days[i]) else { return s.upperBound }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: f)
+        return min(s.upperBound, max(s.lowerBound, c.hour! * 60 + c.minute!))
     }
-    private static func minuteNow() -> Int { let c = Calendar.current.dateComponents([.hour, .minute], from: .now); return c.hour! * 60 + c.minute! }
 
     private var snaps: [Int] {
         [Sun.rise(on: days[day], lat: lat, lon: lon), Sun.set(on: days[day], lat: lat, lon: lon)].compactMap { $0 }.map {
@@ -378,6 +411,10 @@ struct SkyScreen: View {
     }
 
     private func load() async {
+        // Coming back from the plan keeps the time.
+        guard weather != .ready else { return }
+        Task { if legs == nil, let here = await Here.now() { legs = await Planner.travel(to: gem, from: here); tick() } }
+        tick()
         do { hours = try await Sky.live.hours(at: gem.coordinate); weather = .ready } catch { weather = .unavailable }
         if let h = sky?.hour, let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: h) }) {
             // Open on the answer's own hour, so its verdict is the one shown here.
