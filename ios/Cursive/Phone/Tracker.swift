@@ -37,6 +37,8 @@ struct Unfinished: Codable, Sendable {
     private(set) var wanted: Wanted?
     struct Wanted { var plan: Plan, kind: OutingKind }
     @ObservationIgnored private var busy = false
+    @ObservationIgnored private var writing = false
+    @ObservationIgnored private var tried: Set<UUID> = []
     /// Why the last outing could not be kept, if it could not.
     private(set) var failure: String?
     /// The tracking screen is open, so nothing else has to say that an outing is being recorded.
@@ -129,9 +131,31 @@ struct Unfinished: Codable, Sendable {
     /// Keeps it as it was when the app was closed.
     func saveUnfinished() { if let u = unfinished { keep(u.run, u.plan) } }
 
+    /// Writes what Health does not have yet: after Finish, and at launch for one that did not get there. The mark on the
+    /// outing, one writer at a time and Health's own copy each keep an outing from being written twice.
+    func writeToHealth() async {
+        guard !writing else { return }
+        writing = true; defer { writing = false }
+        while let o = outings.dueInHealth.first(where: { !tried.contains($0.id) }) {
+            tried.insert(o.id)
+            guard let run = o.run, (try? await health.write(run)) != nil else { continue }
+            // It may have been deleted meanwhile.
+            if let o = outings.one(run.id) { o.inHealth = true; try? outings.context.save() }
+        }
+        tried = []
+    }
+
     /// The copy on disk goes only once the outing is safely in the store.
     private func keep(_ run: Run, _ plan: Plan) {
-        do { try outings.save(run, plan: plan); failure = nil; forget() }
+        do {
+            let outing = try outings.save(run, plan: plan)
+            failure = nil; forget()
+            // Under a minute is a slip of the finger: kept here, but not put among the person's workouts.
+            if health.writing == .allowed, run.elapsed >= 60 {
+                outing.wantsHealth = true; try? outings.context.save()
+                Task { await writeToHealth() }
+            }
+        }
         catch { failure = "This outing could not be saved yet. Cursive will offer it again when you next open the app." }
     }
 }

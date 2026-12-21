@@ -81,6 +81,20 @@ struct Run: Codable, Identifiable, Sendable {
     var heart: Double? { average(\.heart) }
     var cadence: Double? { average(\.cadence) }
 
+    /// The pauses, as seconds since Start: where the clock on the wall ran and the moving clock did not.
+    var pauses: [ClosedRange<Double>] {
+        var out: [ClosedRange<Double>] = []
+        for (a, b) in zip(samples, samples.dropFirst()) {
+            guard let from = a.at, let to = b.at, to - from - (b.t - a.t) > 1 else { continue }
+            let end = to - (b.t - a.t)
+            if let last = out.last, from - last.upperBound < 0.01 { out[out.count - 1] = last.lowerBound...end } else { out.append(from...end) }
+        }
+        return out
+    }
+
+    /// Distance covered by this many seconds after Start.
+    func metres(at elapsed: Double) -> Double { samples.last { ($0.at ?? $0.t) <= elapsed + 0.01 }?.d ?? 0 }
+
     /// The recording came to this place. Someone who pressed Start beside it also has to have gone somewhere: starting
     /// and stopping at the pin is not an outing. Measured from the start, not walked, because a GPS standing still wanders.
     func reached(_ place: Point) -> Bool {

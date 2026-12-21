@@ -23,6 +23,7 @@ import SwiftUI
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif
+                    await tracker.writeToHealth()
                     await store.load()
                 }
             }

@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// The recording through the real screens: the clock, Back, and an app killed in the middle.
@@ -22,18 +23,20 @@ import XCTest
     /// Holds Start and answers the Health page if iOS shows it (once per install), as a person would.
     static func start(_ app: XCUIApplication, health: Bool = true) {
         app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
-        let no = app.buttons["UIA.Health.DoNotAllow.Button"].firstMatch
-        if no.waitForExistence(timeout: 5) {
-            if health {
-                app.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch.tap()
-                let next = app.buttons["Continue"].firstMatch
-                if next.waitForExistence(timeout: 3) {
-                    next.tap()
+        let all = app.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch
+        if all.waitForExistence(timeout: 5) {
+            if health { all.tap() }
+            // The buttons are below the list.
+            func press(_ name: String) { for _ in 0..<4 where !(app.buttons[name].firstMatch.exists && app.buttons[name].firstMatch.isHittable) { app.swipeUp() }; app.buttons[name].firstMatch.tap() }
+            if !health { press("Don’t Allow") } else {
+                app.swipeUp()
+                if app.buttons["Continue"].firstMatch.waitForExistence(timeout: 2) {
+                    press("Continue")
                     let past = app.staticTexts["Past 30 Days and Future Data"].firstMatch
                     if past.waitForExistence(timeout: 5) { past.tap() }
                 }
-                app.buttons["Allow"].firstMatch.tap()
-            } else { no.tap() }
+                press("Allow")
+            }
         }
         XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 20), "the recording did not start")
     }
@@ -73,6 +76,26 @@ import XCTest
         XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 10))
         app.terminate(); app.launch()
         XCTAssertFalse(app.alerts["Unfinished outing"].waitForExistence(timeout: 5), "offered again after Finish")
+    }
+
+    /// A real walk through the whole app: the simulator is moved 400 m up to East Peak, a public summit.
+    func testAWalkToThePlace() {
+        func at(_ north: Double) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(
+            coordinate: .init(latitude: 37.9235 + north / 111_195, longitude: -122.5965), altitude: 700, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: .now)) }
+        at(-400)
+        let app = ticket()
+        OutingTests.start(app)
+        let from = Date.now
+        for k in 0...50 { at(-400 + Double(k) * 8); Thread.sleep(until: from + Double(k + 1)) }
+        shot("at the place")
+        Thread.sleep(until: from + 65)
+        app.buttons["Finish"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Collect your patch"].firstMatch.waitForExistence(timeout: 10), "reached the place, and no patch")
+        sleep(2)
+        shot("walked")
+        let metres = app.staticTexts.allElementsBoundByIndex.map(\.label).compactMap { l in ["0.24", "0.25", "0.26"].contains(l) ? l : nil }
+        XCTAssertFalse(metres.isEmpty, "400 m is 0.25 mi")
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193))
     }
 
     /// Refused location, then allowed in Settings: the screen says what is wrong, and the recording starts by itself.

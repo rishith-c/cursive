@@ -23,6 +23,9 @@ import SwiftData
     var heart: Double?
     /// The recording came to the place, so it counts as a visit.
     var reached: Bool
+    /// Writing to Health was allowed at Finish, and whether it is done. Wanted and not done is tried again at the next launch.
+    var wantsHealth = false
+    var inHealth = false
     var shotData: Data?
     @Relationship(deleteRule: .cascade) var track: OutingTrack?
 
@@ -83,6 +86,8 @@ enum Packed {
     /// Every outing, newest first.
     func all() -> [Outing] { (try? context.fetch(Self.newestFirst)) ?? [] }
     func one(_ id: UUID) -> Outing? { try? context.fetch(FetchDescriptor<Outing>(predicate: #Predicate { $0.id == id })).first }
+    /// Outings still to be written to Health.
+    var dueInHealth: [Outing] { (try? context.fetch(FetchDescriptor<Outing>(predicate: #Predicate { $0.wantsHealth && !$0.inHealth }))) ?? [] }
     /// The outings to one place, newest first.
     func at(place placeID: String) -> [Outing] {
         var d = Self.newestFirst

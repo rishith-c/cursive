@@ -1,4 +1,5 @@
 import CoreLocation
+import HealthKit
 import SwiftData
 import XCTest
 @testable import Cursive
@@ -19,8 +20,16 @@ extension CLLocation {
     func askMotion() async { asked.append("motion") }
 }
 @MainActor final class FakeHealth: HealthLog {
-    var asked = 0
+    var asked = 0, writing = Permission.denied
+    /// What Health holds, by outing, with how often each was written.
+    var written: [UUID: Int] = [:]
+    var fails = false, slow = false
     func ask() async { asked += 1 }
+    func write(_ run: Run) async throws {
+        if slow { try await Task.sleep(for: .milliseconds(50)) }
+        if fails { throw CancellationError() }
+        written[run.id, default: 0] += 1
+    }
     func heartRate(from start: Date) -> AsyncStream<(Double, Date)> { AsyncStream { $0.finish() } }
 }
 
@@ -254,5 +263,78 @@ extension CLLocation {
         XCTAssertEqual(Access.read(.authorizedWhenInUse, .fullAccuracy), .allowed)
         XCTAssertNotEqual(Permission.denied.locationProblem, Permission.restricted.locationProblem)
         XCTAssertFalse(Permission.restricted.fixedInSettings, "a restriction is not the person's to change")
+    }
+}
+
+/// A finished outing goes to Health once, when that is allowed.
+@MainActor final class HealthWriteTests: XCTestCase {
+    let health = FakeHealth(), folder = Fake.folder()
+    private func launch() throws -> Tracker {
+        Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: health)
+    }
+    /// An outing of `seconds`, left unfinished on disk by a killed app, then saved.
+    private func finish(_ seconds: Double = 100) async throws -> Tracker {
+        let a = try launch()
+        await a.start(Fake.plan())
+        a.live!.tick(at: a.live!.start + seconds)
+        let t = try launch()
+        t.saveUnfinished()
+        return t
+    }
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(200)) }
+
+    func testWrittenOnce() async throws {
+        health.writing = .allowed; health.slow = true
+        let t = try await finish()
+        // Everything that could write it again while the first write is still going on, and after.
+        await t.writeToHealth(); try await settle(); await t.writeToHealth()
+        await (try launch()).writeToHealth()
+        XCTAssertEqual(Array(health.written.values), [1])
+        XCTAssertTrue(t.outings.all()[0].inHealth)
+    }
+    func testNotAllowedWritesNothing() async throws {
+        let t = try await finish()
+        try await settle()
+        health.writing = .allowed   // allowed only later: the past is not poured in
+        await t.writeToHealth()
+        XCTAssertEqual(health.written, [:]); XCTAssertEqual(t.outings.all().count, 1)
+    }
+    func testAFailedWriteIsTriedAtTheNextLaunch() async throws {
+        health.writing = .allowed; health.fails = true
+        let t = try await finish()
+        try await settle()
+        XCTAssertFalse(t.outings.all()[0].inHealth)
+        health.fails = false
+        await (try launch()).writeToHealth()
+        XCTAssertEqual(Array(health.written.values), [1])
+    }
+    func testAFewSecondsAreNotAWorkout() async throws {
+        health.writing = .allowed
+        let t = try await finish(20)
+        try await settle()
+        XCTAssertEqual(health.written, [:]); XCTAssertEqual(t.outings.all().count, 1)
+    }
+    func testBothUsageTextsAreThere() {
+        // Asking to write without the text crashes the app.
+        for key in ["NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"] { XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: key), key) }
+    }
+
+    /// The real Health store. It needs the permission, which a UI test gives (OutingTests), so it is skipped without it.
+    func testTheRealHealthStoreKeepsOneWorkoutWithItsRoute() async throws {
+        let real = Health()
+        try XCTSkipUnless(real.writing == .allowed, "Health is not allowed on this simulator")
+        var run = Fake.run(start: .now - 3600, rest: 0)
+        run.aboveSea = true
+        for i in run.samples.indices where i > 75 { run.samples[i].at! += 300 }   // five minutes standing at the top
+        try await real.write(run); try await real.write(run)
+        let kept = try await real.workouts(of: run.id)
+        XCTAssertEqual(kept.count, 1, "written twice")
+        let w = try XCTUnwrap(kept.first)
+        XCTAssertEqual(w.workoutActivityType, .hiking)
+        XCTAssertEqual(w.duration, run.seconds, accuracy: 2, "the pause counts as exercise")
+        XCTAssertEqual(w.endDate.timeIntervalSince(w.startDate), run.elapsed, accuracy: 1)
+        XCTAssertEqual(w.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter()) ?? 0, 2000, accuracy: 1)
+        let way = try await real.route(of: w)
+        XCTAssertEqual(way.count, run.route.count); XCTAssertEqual(way.first?.altitude ?? 0, 100, accuracy: 1)
     }
 }

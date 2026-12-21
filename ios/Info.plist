@@ -6,6 +6,8 @@
 	<string>Your heart rate is shown during an outing and kept with it. It stays on this phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cursive uses your location to find places near you, and to record your outing, also with the screen off.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Cursive adds each outing you finish to Health as a workout with its route, so it counts with your other activity.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
 	<dict>
 		<key>Outing</key>

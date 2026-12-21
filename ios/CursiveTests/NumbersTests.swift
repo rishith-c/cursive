@@ -70,6 +70,16 @@ final class NumbersTests: XCTestCase {
         XCTAssertEqual(run.seconds, 100, accuracy: 0.01); XCTAssertEqual(run.elapsed, 700, accuracy: 0.01)
     }
 
+    func testPauses() {
+        var r = Recorder(start: start)
+        func walk(_ from: Int, _ to: Int) { for k in from...to { r.add(Fix(time: start + Double(k) * 5, point: top.moved(east: 0, north: Double(k) * 7), accuracy: 5)) } }
+        walk(0, 20); r.pause(at: start + 102)
+        r.resume(at: start + 402); walk(81, 100); r.finish(at: start + 500)
+        let p = Run(start: start, name: "", samples: r.samples).pauses
+        XCTAssertEqual(p.count, 1)
+        XCTAssertEqual(p[0].lowerBound, 102, accuracy: 0.01); XCTAssertEqual(p[0].upperBound, 402, accuracy: 0.01)
+    }
+
     // MARK: A visit
 
     private func run(_ north: [Double]) -> Run {
