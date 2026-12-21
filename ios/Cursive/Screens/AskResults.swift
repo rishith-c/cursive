@@ -54,7 +54,7 @@ struct AskResults: View {
         }
         .background(Kit.paper)
         .actionBar {
-            if !three.isEmpty { KitButton(text: hiddenKinds.isEmpty ? "Filters" : "Filters \(hiddenKinds.split(separator: ",").count)", style: .quiet) { filtering = true } }
+            if !three.isEmpty { KitButton(text: Filters.word(hiddenKinds), style: .quiet) { filtering = true } }
         } main: {
             if let top = shown.first { KitButton(text: "Open top pick") { open = top } }
             else if !three.isEmpty { KitButton(text: "Show every kind") { hiddenKinds = "" } }
@@ -67,7 +67,7 @@ struct AskResults: View {
             PlaceView(gem: gem, sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : nil, wish: finder.answer?.wish ?? Wish(), finder: finder)
                 .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
         }
-        .sheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds).presentationDetents([.medium]) }
+        .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
         .onChange(of: shown.map(\.id), initial: true) { _, ids in deal(ids.count) }
         .task {
             #if DEBUG
@@ -118,29 +118,34 @@ struct AskResults: View {
     }
 }
 
-/// The Map tab: the places found near you as small photo pins on 3D terrain.
+/// The map: the places found near you as photo pins on 3D terrain. Pins that would touch are one pin with a count, and a
+/// tap on it zooms in until they part (audit 28).
 struct GemMap: View {
     var finder: Finder
     @Binding var tab: Tab
     @State private var open: Gem?
+    /// The places under each pin, for the zoom shown.
+    @State private var pins: [[Gem]] = []
+    @State private var camera = MapCameraPosition.automatic
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         NavigationStack {
-            Map {
-                ForEach(finder.feed) { gem in
-                    Annotation(gem.name, coordinate: gem.coordinate) {
-                        Button { open = gem } label: {
-                            // A place with no photo of its own gets a plain pin, not a stand-in photo.
-                            if let shot = Shot.pin(gem.shot) {
-                                Photo(shot: shot).frame(width: 44, height: 44).clipShape(.circle).overlay(Circle().strokeBorder(.white, lineWidth: 2.5)).shadow(radius: 3, y: 1)
-                            } else {
-                                Circle().fill(Kit.ink).frame(width: 16, height: 16).overlay(Circle().strokeBorder(.white, lineWidth: 2.5)).shadow(radius: 3, y: 1)
-                                    .frame(width: 44, height: 44).contentShape(.circle)
+            MapReader { map in
+                Map(position: $camera) {
+                    ForEach(pins, id: \.first?.id) { places in
+                        if let gem = places.first {
+                            Annotation(places.count == 1 ? gem.name : "\(gem.name) and \(places.count - 1) more", coordinate: gem.coordinate) {
+                                Button { if places.count == 1 { open = gem } else { withAnimation(still ? nil : .default) { camera = .region(MapPins.region(places)) } } }
+                                    label: { pin(gem, count: places.count) }
+                                    .buttonStyle(Pressed()).accessibilityIdentifier("pin")
+                                    .accessibilityLabel(places.count == 1 ? gem.name : "\(gem.name), \(places.count) places")
                             }
                         }
-                        .buttonStyle(Pressed())
                     }
+                    UserAnnotation()
                 }
-                UserAnnotation()
+                .onMapCameraChange(frequency: .continuous) { group(map) }
+                .onChange(of: finder.feed.map(\.id), initial: true) { group(map) }
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             .overlay(alignment: .top) {
@@ -153,6 +158,51 @@ struct GemMap: View {
             .navigationDestination(item: $open) { PlaceView(gem: $0, finder: finder) }
             .toolbarVisibility(.hidden, for: .navigationBar)
         }
+    }
+
+    private func group(_ map: MapProxy) {
+        let new = MapPins.groups(finder.feed) { map.convert($0.coordinate, to: .local) }
+        if new.map({ $0.map(\.id) }) != pins.map({ $0.map(\.id) }) { pins = new }
+    }
+
+    /// A place with no photo of its own gets a plain pin, not a stand-in photo.
+    private func pin(_ gem: Gem, count: Int = 1) -> some View {
+        Group {
+            if let shot = Shot.pin(gem.shot) { Photo(shot: shot).frame(width: 44, height: 44) }
+            else { Circle().fill(Kit.ink).frame(width: count == 1 ? 16 : 44, height: count == 1 ? 16 : 44) }
+        }
+        .clipShape(.circle).overlay(Circle().strokeBorder(Kit.paper, lineWidth: 2.5)).shadow(color: Kit.ink.opacity(0.25), radius: 3, y: 1)
+        .frame(width: 44, height: 44)
+        .overlay(alignment: .topTrailing) {
+            if count > 1 {
+                Text("\(count)").font(Font(Kit.uiFont("Inter", 13, 700))).foregroundStyle(Kit.ink).frame(minWidth: 20, minHeight: 20)
+                    .background(Kit.paper, in: .circle).offset(x: Spacing.x4, y: -Spacing.x4)
+            }
+        }
+        .contentShape(.circle)
+    }
+}
+
+/// Which places share a pin.
+enum MapPins {
+    /// A pin and the least gap beside it, count badge included.
+    static let apart: CGFloat = 52
+    /// Each place joins the first pin it would touch, in the feed's order, so the best place leads its pin.
+    static func groups(_ gems: [Gem], at point: (Gem) -> CGPoint?) -> [[Gem]] {
+        var pins: [(at: CGPoint, places: [Gem])] = []
+        for g in gems {
+            guard let p = point(g) else { pins.append((CGPoint(x: CGFloat.infinity, y: 0), [g])); continue }
+            if let i = pins.firstIndex(where: { hypot($0.at.x - p.x, $0.at.y - p.y) < apart }) { pins[i].places.append(g) }
+            else { pins.append((p, [g])) }
+        }
+        return pins.map(\.places)
+    }
+    /// The places of one pin, spread over the middle of the map.
+    static func region(_ places: [Gem]) -> MKCoordinateRegion {
+        let lat = places.map(\.coordinate.latitude), lon = places.map(\.coordinate.longitude)
+        let a = lat.min() ?? 0, b = lat.max() ?? 0, c = lon.min() ?? 0, d = lon.max() ?? 0
+        return .init(center: .init(latitude: (a + b) / 2, longitude: (c + d) / 2),
+                     span: .init(latitudeDelta: max(0.0005, (b - a) * 2.5), longitudeDelta: max(0.0005, (d - c) * 2.5)))
     }
 }
 
