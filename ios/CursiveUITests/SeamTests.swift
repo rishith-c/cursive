@@ -2,14 +2,14 @@ import XCTest
 
 /// The frost under a photo top ends in a gradient to paper, with no line across the screen (Rishith: "smoothest
 /// cleanest most seamless no break"). Builder, ticket and invite ended their frost in a hard step; place did not.
-/// From just under the title, where the frost lies behind the text, to 160 pt below it (past where the frost ends),
+/// From just under the title's subtitle, where the frost lies behind the text, to 160 pt below the title (past where the frost ends),
 /// in twelve 6 pt columns across the screen, the mean luminance of each 1 pt row is compared with the next. A column is
 /// left out of a row where any text, button or image is within 4 pt. A row's step counts by how much it exceeds the
 /// usual step of the 8 rows around it (a smooth ramp, steep or gentle, steps like its neighbours; a seam jumps once),
 /// and a row counts only with three columns clear. The median excess across the clear columns is a seam when it is
-/// over 1.2/255. Measured on both phones: before, builder, invite and ticket 1.9 (at 363, 403 and 463 pt, the frost cut
-/// off where the short photo ends, paper 251 to 254 in one row); place 0.3. After: 0.2 to 0.3, invite on the 17e 1.0 at
-/// the end of its subtitle.
+/// over 1.2/255. Measured on both phones, starting under the subtitle: with the frost cut off where the short photo
+/// ends (before 38f7e71), builder 2.8 at 363 pt, invite and ticket 2.9 at 403 pt; with the fade, 0.1 to 0.3 on every
+/// screen, place included.
 @MainActor final class SeamTests: XCTestCase {
     static let peak = ["-open", "A peak above the clouds", "-osmfixture"]
 
@@ -50,7 +50,10 @@ import XCTest
         // Each column's row means over the band (nil where text or a control is), then each row's step against the
         // usual step of the 8 rows around it: a smooth ramp, steep or gentle, steps the same as its neighbours; a seam
         // jumps once.
-        let top = title.frame.maxY + 8, rows = Int(min(screen.height - 160, title.frame.maxY + 160) - top)
+        // Below the subtitle under the title (its glyph edges read as a step), where only the frost lies behind.
+        let subtitle = app.staticTexts.allElementsBoundByIndex.map(\.frame)
+            .filter { $0.minY >= title.frame.maxY - 2 && $0.minY <= title.frame.maxY + 24 && abs($0.minX - title.frame.minX) < 2 }
+        let top = (subtitle.map(\.maxY).max() ?? title.frame.maxY) + 8, rows = Int(min(screen.height - 160, title.frame.maxY + 160) - top)
         let means: [[Double?]] = columns.map { x in (0..<rows).map { r in
             let y = top + CGFloat(r)
             return things.contains { $0.intersects(CGRect(x: x, y: y, width: 6, height: 1)) } ? nil : patch(x, y)
