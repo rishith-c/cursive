@@ -67,6 +67,10 @@ struct GlassLayers: View {
     var body: some View {
         GeometryReader { g in
             let h = max(1, g.size.height)
+            // A short top: the frost and the paper over it end by the photo's own end, the paper whole there, so the
+            // cut-off photo never shows as a line across the page.
+            let ramp = photoHeight.map { max(1, min(ramp, $0 - sharp)) } ?? ramp
+            let paperTop = photoHeight == nil ? Frost.paperTop : 1
             ZStack {
                 if let glass, !reduce {
                     if photoHeight != nil { Kit.paper }
@@ -81,7 +85,7 @@ struct GlassLayers: View {
                     }
                     if paper {
                         // Paper rising to all but a trace of the photo, eased at both ends so it has no start line.
-                        Kit.paper.mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: Frost.paperTop))
+                        Kit.paper.mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: paperTop))
                     } else if panel {
                         Color(red: glass.panel.x, green: glass.panel.y, blue: glass.panel.z).mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: Frost.panelTop))
                     } else {
