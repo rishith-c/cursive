@@ -27,7 +27,7 @@ If you already have the repo: `git fetch`, then `git switch rishith-ios` and `gi
 3. Leave **Automatically manage signing** on. Choose your **Team**. A free account is shown as "Personal Team".
 4. Change **Bundle Identifier** to one of your own that nobody else uses, such as `com.yourname.cursive`. Keep the same one every time, so updates replace the app and keep its data.
 
-**Only if signing fails with an error about HealthKit:** open **Build Settings**, search for **Code Signing Entitlements** and clear the value for both Debug and Release. The app still works; it just has no heart rate, sleep or past workouts from Health.
+**Only if signing fails with an error about HealthKit:** open **Build Settings**, search for **Code Signing Entitlements** and clear the value for both Debug and Release. The app still works; it just has no heart rate from Health, and finished outings are not added to it.
 
 ## 4. Install
 

@@ -21,6 +21,9 @@ import UserNotifications
     @ObservationIgnored private lazy var pedometer = CMPedometer()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var heardAt = Date.distantPast
+    @ObservationIgnored private var steppedAt = Date.distantPast
+    /// The setting: pause by itself while standing still. On unless turned off.
+    static var autoPause: Bool { UserDefaults.standard.object(forKey: "autoPause") as? Bool ?? true }
     @ObservationIgnored private var warned: Double?
     @ObservationIgnored private var demoTime = 0.0
     @ObservationIgnored var say: (String) -> Void = { _ in }
@@ -37,6 +40,7 @@ import UserNotifications
         trip = route.map(RoundTrip.init(to:))
         recorder = Recorder(start: start, kind: kind)
         super.init()
+        recorder.autoPause = Self.autoPause
         demoRun = demo?.run
     }
 
@@ -69,7 +73,7 @@ import UserNotifications
             if motion, CMPedometer.isCadenceAvailable() {
                 pedometer.startUpdates(from: start) { @Sendable [weak self] data, _ in
                     let steps = data?.currentCadence.map { $0.doubleValue * 60 }
-                    Task { @MainActor in self?.recorder.cadence = steps }
+                    Task { @MainActor in self?.recorder.cadence = steps; self?.steppedAt = .now }
                 }
             }
             tasks.append(Task { [weak self] in
@@ -105,6 +109,8 @@ import UserNotifications
         } else {
             // An old reading is not your heart rate now.
             if now.timeIntervalSince(heardAt) > 60 { recorder.heart = nil }
+            // The pedometer goes quiet when the steps stop.
+            if now.timeIntervalSince(steppedAt) > 10 { recorder.cadence = nil }
             recorder.tick(at: now)
             if now.timeIntervalSince(checkpointed) >= Self.checkpointEvery { checkpointed = now; checkpoint() }
         }
@@ -122,16 +128,29 @@ import UserNotifications
             recorder.add(fix)
             if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { trip?.update(fix.point) }
         }
+        tune()
     }
+    /// Asks the GPS for less while paused. It never stops: iOS would then stop the app in the background.
+    private func tune() {
+        let need = !recorder.paused || recorder.leaving != nil ? kCLLocationAccuracyBest : recorder.resting ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
+        guard location.desiredAccuracy != need else { return }
+        location.desiredAccuracy = need
+        location.distanceFilter = need == kCLLocationAccuracyHundredMeters ? 50 : kCLDistanceFilterNone
+    }
+    /// What the GPS is asked for now, in metres.
+    var asked: Double { location.desiredAccuracy }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     // MARK: Pause, home, finish
 
     private var demoPaused = false
     var paused: Bool { demo == nil ? recorder.paused : demoPaused }
+    /// Paused because the person stands still; it goes on by itself.
+    var resting: Bool { demo == nil && recorder.resting }
     func toggle() {
         now = .now
         if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
+        if demo == nil { tune() }
         checkpoint()
     }
 

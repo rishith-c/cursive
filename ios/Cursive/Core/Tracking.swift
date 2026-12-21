@@ -182,6 +182,15 @@ struct Recorder: Codable, Sendable {
     private var barometer = false         // heard: from then on it alone makes the climb
     private var zeros: [Int] = []         // samples at which the barometer started from 0
 
+    /// Pauses by itself while the person stands still, and goes on when they walk.
+    var autoPause = false
+    /// Paused by itself, not by hand.
+    private(set) var resting = false
+    private var heard: Date?              // last good reading
+    private var still: Date?              // the readings have stayed around the anchor since then
+    private var inside: Date?             // resting: the last reading right at the place
+    private(set) var leaving: Fix?        // resting: one reading away from here; a second one means walking
+
     static let worstAccuracy = 25.0       // metres
 
     init(start: Date, kind: OutingKind = .hike) { self.start = start; self.kind = kind; since = start; samples = [Sample(t: 0, d: 0, at: 0)] }
@@ -194,13 +203,42 @@ struct Recorder: Codable, Sendable {
     func elapsed(at now: Date) -> Double { max(0, now.timeIntervalSince(start)) }
 
     mutating func pause(at now: Date) {
-        guard !paused else { return }
+        guard !paused || resting else { return }
         tick(at: now, force: true)
         before = moving(at: now)
-        since = nil
+        since = nil; resting = false; still = nil; leaving = nil
         anchor = nil; jump = nil; low = nil // moving while paused must not count
     }
-    mutating func resume(at now: Date) { if paused { since = now; lastMove = before } }
+    mutating func resume(at now: Date) {
+        guard paused else { return }
+        since = now; lastMove = before; resting = false; still = nil; leaving = nil
+    }
+
+    /// Standing still: the clock goes back to when the standing began. The place is kept, to see when the person leaves it.
+    private mutating func rest(from: Date) {
+        before = moving(at: from); since = nil; resting = true
+        let at = elapsed(at: from)
+        // The readings since then moved nothing. The first of them marks where the pause begins.
+        if let first = samples.firstIndex(where: { ($0.at ?? 0) > at }) {
+            samples[first].at = at
+            for i in first..<samples.count { samples[i].t = before }
+        }
+        lastMove = min(lastMove, before)
+        still = nil; jump = nil; inside = from
+    }
+    /// A reading while resting. Two in a row clearly away from here mean walking; the clock then runs from when they left.
+    private mutating func leave(_ fix: Fix) -> Bool {
+        // The phone is asked for less while it rests, so rough readings have to do here.
+        guard let a = anchor, let last = inside, fix.time > last, fix.accuracy >= 0, fix.accuracy <= 100 else { return false }
+        let step = a.point.distance(to: fix.point)
+        guard step >= max(10, fix.accuracy * 1.5) else { if step < 10 { inside = fix.time }; leaving = nil; return false }
+        guard let first = leaving else { leaving = fix; return false }
+        guard fix.time > first.time else { return false }
+        since = max(last, first.time - a.point.distance(to: first.point) / 1.2)
+        lastMove = before; resting = false; leaving = nil; heard = nil
+        add(first)
+        return add(fix)
+    }
     /// Goes on after the app was closed at `stopped`: the time and the way in between are not counted.
     mutating func reopen(at now: Date, stopped: Date) {
         pause(at: stopped)
@@ -215,6 +253,7 @@ struct Recorder: Codable, Sendable {
 
     /// False when the reading was left out.
     @discardableResult mutating func add(_ fix: Fix) -> Bool {
+        if resting { return leave(fix) }
         guard let since, fix.time >= since, fix.accuracy >= 0, fix.accuracy <= Self.worstAccuracy else { return false }
         guard let a = anchor else {
             anchor = fix
@@ -235,7 +274,17 @@ struct Recorder: Codable, Sendable {
         }
         jump = nil
         // Standing still makes the reading wander, so a step has to beat the noise.
-        guard step >= max(5, fix.accuracy) else { return false }
+        guard step >= max(5, fix.accuracy) else {
+            // Without readings nobody knows whether you stand, so a gap starts the wait again.
+            if heard.map({ fix.time.timeIntervalSince($0) > 15 }) ?? true { still = nil }
+            heard = fix.time
+            let from = still ?? fix.time
+            still = from
+            // Longer when the reading is poor: a slow climb takes a while to leave a wide circle.
+            if autoPause, (cadence ?? 0) < 20, fix.time.timeIntervalSince(from) >= max(30, max(5, fix.accuracy) / 0.2) { rest(from: from) }
+            return false
+        }
+        still = nil; heard = fix.time
         anchor = fix
         append(at: fix.time, distance: distance + step, point: fix.point)
         lastMove = samples[samples.count - 1].t

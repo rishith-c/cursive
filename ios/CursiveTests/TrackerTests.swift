@@ -64,6 +64,33 @@ extension CLLocation {
         XCTAssertTrue(t.live === live, "a second Start replaced the recording")
         t.finish()
     }
+
+    /// Standing still pauses by itself, and the GPS is asked for less until the person walks.
+    func testStandingStillPausesAndAsksTheGPSForLess() async throws {
+        UserDefaults.standard.removeObject(forKey: "autoPause")
+        let t = try tracker()
+        await t.start(Fake.plan())
+        let live = try XCTUnwrap(t.live), begin = live.start
+        func at(_ k: Int, _ north: Double) { live.take([CLLocation(Fake.top.moved(east: 0, north: north), at: begin + Double(k))]) }
+        for k in 1...60 { at(k, Double(k) * 1.4) }
+        XCTAssertEqual(live.asked, kCLLocationAccuracyBest)
+        for k in 61...120 { at(k, 84) }
+        XCTAssertTrue(live.resting); XCTAssertTrue(live.paused); XCTAssertEqual(live.asked, kCLLocationAccuracyNearestTenMeters)
+        for k in 121...150 { at(k, 84 + Double(k - 120) * 1.4) }
+        XCTAssertFalse(live.paused); XCTAssertEqual(live.asked, kCLLocationAccuracyBest)
+        live.toggle(); XCTAssertFalse(live.resting); XCTAssertEqual(live.asked, kCLLocationAccuracyHundredMeters)
+        live.toggle(); XCTAssertEqual(live.asked, kCLLocationAccuracyBest)
+        t.finish()
+    }
+    func testAutoPauseTurnedOff() async throws {
+        UserDefaults.standard.set(false, forKey: "autoPause"); defer { UserDefaults.standard.removeObject(forKey: "autoPause") }
+        let t = try tracker()
+        await t.start(Fake.plan())
+        let live = try XCTUnwrap(t.live), begin = live.start
+        for k in 1...300 { live.take([CLLocation(Fake.top, at: begin + Double(k))]) }
+        XCTAssertFalse(live.paused)
+        t.finish()
+    }
 }
 
 /// Never lose one: the app can be closed, killed or crash in the middle of an outing.
