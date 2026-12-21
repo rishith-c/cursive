@@ -22,6 +22,12 @@ import UserNotifications
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var steppedAt = Date.distantPast
+    /// The last good reading of the GPS, by its own time, and the moving seconds then.
+    @ObservationIgnored private var fixed: Date?
+    private(set) var lastHeard = 0.0
+    /// There were readings and now there are none. While paused the GPS is asked for less, so silence means nothing then.
+    private(set) var lost = false
+    static let lostAfter = 20.0
     /// The setting: pause by itself while standing still. On unless turned off.
     static var autoPause: Bool { UserDefaults.standard.object(forKey: "autoPause") as? Bool ?? true }
     @ObservationIgnored private var warned: Double?
@@ -29,6 +35,8 @@ import UserNotifications
     @ObservationIgnored var say: (String) -> Void = { _ in }
     /// Called at least every 30 seconds and at every pause, to put the outing on disk.
     @ObservationIgnored var checkpoint: () -> Void = {}
+    /// Called at every tick, reading and pause, for what is shown outside the app.
+    @ObservationIgnored var changed: () -> Void = {}
     @ObservationIgnored private var checkpointed: Date
     static let checkpointEvery = 20.0
     private(set) var demoRun: Run?
@@ -115,9 +123,11 @@ import UserNotifications
             // The pedometer goes quiet when the steps stop.
             if now.timeIntervalSince(steppedAt) > 10 { recorder.cadence = nil }
             recorder.tick(at: now)
+            lost = !paused && fixed.map { now.timeIntervalSince($0) > Self.lostAfter } == true
             if now.timeIntervalSince(checkpointed) >= Self.checkpointEvery { checkpointed = now; checkpoint() }
         }
         announce()
+        changed()
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -129,7 +139,9 @@ import UserNotifications
             let fix = Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy)
             if l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, by: .gps) }
             recorder.add(fix)
-            if l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy, !paused { trip?.update(fix.point) }
+            guard l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy else { continue }
+            fixed = max(fixed ?? l.timestamp, l.timestamp); lastHeard = recorder.moving(at: max(l.timestamp, start)); lost = false
+            if !paused { trip?.update(fix.point) }
         }
         tune()
     }
@@ -153,8 +165,11 @@ import UserNotifications
     func toggle() {
         now = Clock.now
         if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
+        // The wait for a reading starts again: there may have been none in a long pause.
+        if fixed != nil { fixed = now }
+        lost = false
         if demo == nil { tune() }
-        checkpoint()
+        checkpoint(); changed()
     }
 
     /// Swaps the route for the way back to where you started.

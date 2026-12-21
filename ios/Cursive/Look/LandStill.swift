@@ -11,23 +11,15 @@ import SwiftUI
     static func image(of place: Point, on day: Date, route: [Point] = [], side: CGFloat) async -> UIImage? {
         let key = "\(place) \(day.timeIntervalSince1970) \(route.count) \(side)" as NSString
         if let image = kept.object(forKey: key) { return image }
-        guard let gpu = LandGPU.shared, let land = try? await Land.load(around: place.coordinate, span: Land.span(of: route + [place]), route: route), let top = land.point(place) else { return nil }
+        guard let land = try? await Land.load(around: place.coordinate, span: Land.span(of: route + [place]), route: route), let top = land.point(place) else { return nil }
         let way = route.compactMap(land.point), all = way + [top], from = way.first ?? top
         let far = all.max { simd_distance($0, from) < simd_distance($1, from) } ?? top
         let room: LandCamera.Room = way.count > 1 ? .init(x: 0.14...0.86, y: 0.36...0.76) : .init(x: 0.5...0.5, y: 0.46...0.46)
         let camera = LandCamera.fit(all, yaw: LandCamera.yaw(from: from, to: far), aspect: 1, room: room, nearest: 110)
         let light = LandLight(at: dawn(day, place), lat: place.lat, lon: place.lon)
-        let scene = LandScene(land, camera, light, aspect: 1, edge: all.map { simd_dot($0, camera.away) }.max() ?? 0, quiet: false)
-        guard let ground = await gpu.still(land, scene, pixels: Int(side * 3)) else { return nil }
-        let f = UIGraphicsImageRendererFormat(); f.scale = 3; f.opaque = true
-        let box = CGRect(x: 0, y: 0, width: side, height: side)
-        let image = UIGraphicsImageRenderer(size: box.size, format: f).image { r in
-            let ctx = r.cgContext, sky = light.sky
-            let colours = sky.map { UIColor(Color($0.colour)).cgColor } as CFArray
-            if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours, locations: sky.map { CGFloat($0.at) }) {
-                ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: side), options: .drawsAfterEndLocation)
-            }
-            UIImage(cgImage: ground).draw(in: box)
+        guard let ground = await picture(land, camera, light, edge: all.map { simd_dot($0, camera.away) }.max() ?? 0, size: CGSize(width: side, height: side), scale: 3) else { return nil }
+        let image = UIGraphicsImageRenderer(size: ground.size, format: ground.imageRendererFormat).image { _ in
+            ground.draw(at: .zero)
             guard way.count > 1 else { return }
             let line = UIBezierPath(); line.lineCapStyle = .round; line.lineJoinStyle = .round
             for (i, p) in way.compactMap({ camera.project($0, aspect: 1) }).enumerated() {
@@ -41,15 +33,29 @@ import SwiftUI
         return image
     }
 
+    /// The land and its sky, without a route.
+    static func picture(_ land: Land, _ camera: LandCamera, _ light: LandLight, edge: Float, size: CGSize, scale: CGFloat) async -> UIImage? {
+        let scene = LandScene(land, camera, light, aspect: Float(size.width / size.height), edge: edge, quiet: false)
+        guard let ground = await LandGPU.shared?.still(land, scene, width: Int(size.width * scale), height: Int(size.height * scale)) else { return nil }
+        let f = UIGraphicsImageRendererFormat(); f.scale = scale; f.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: f).image { r in
+            let sky = light.sky, colours = sky.map { UIColor(Color($0.colour)).cgColor } as CFArray
+            if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours, locations: sky.map { CGFloat($0.at) }) {
+                r.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: size.height), options: .drawsAfterEndLocation)
+            }
+            UIImage(cgImage: ground).draw(in: CGRect(origin: .zero, size: size))
+        }
+    }
+
     /// Sunrise on that day, or the hour itself where the sun does not rise.
     private static func dawn(_ day: Date, _ p: Point) -> Date { Sun.rise(on: day, lat: p.lat, lon: p.lon) ?? day }
 }
 
 extension LandGPU {
-    /// One square picture of the land, clear where there is sky.
-    func still(_ land: Land, _ scene: LandScene, pixels n: Int) async -> CGImage? {
+    /// One picture of the land, clear where there is sky.
+    func still(_ land: Land, _ scene: LandScene, width: Int, height: Int) async -> CGImage? {
         func texture(_ format: MTLPixelFormat, samples: Int) -> MTLTexture? {
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: n, height: n, mipmapped: false)
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: false)
             d.usage = .renderTarget; d.sampleCount = samples
             if samples > 1 { d.textureType = .type2DMultisample; d.storageMode = .private } else { d.storageMode = .shared }
             return device.makeTexture(descriptor: d)
@@ -63,9 +69,9 @@ extension LandGPU {
         draw(land, scene, into: pass, buffer)
         await withCheckedContinuation { done in buffer.addCompletedHandler { _ in done.resume() }; buffer.commit() }
         guard buffer.status == .completed, let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: space,
+              let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), let bytes = ctx.data else { return nil }
-        out.getBytes(bytes, bytesPerRow: n * 4, from: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0)
+        out.getBytes(bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
         return ctx.makeImage()
     }
 }

@@ -61,6 +61,10 @@ struct TrackingView: View {
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan) }
         .onAppear { tracker.watched = true }
         .onDisappear { tracker.watched = false; tracker.cancel() }
+        .onChange(of: tracker.elsewhere?.run.id) {
+            guard let done = tracker.elsewhere else { return }
+            look(at: nil); over = done.over; finished = done.run; tracker.elsewhere = nil
+        }
     }
 
     private func look(at i: Int?) {
@@ -85,12 +89,13 @@ struct TrackingView: View {
             if spot != nil {
                 Button { look(at: nil) } label: { Text("Back to live").kitType(.secondary, 500).underline().frame(minHeight: 44).contentShape(.rect) }.buttonStyle(.plain)
             } else if let live, !type.isAccessibilitySize {
-                let words = live.resting ? ("pause", "Resting") : live.paused ? ("pause", "Paused") : ("location", Self.signal(live.accuracy))
+                let words = live.resting ? ("pause", "Resting") : live.paused ? ("pause", "Paused") : ("location", Self.signal(live))
                 Label { Text(words.1).lineLimit(1) } icon: { Image(systemName: words.0) }.labelStyle(Tight()).kitType(.secondary, 500).accessibilityIdentifier("signal")
             }
         }
         .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin).padding(.top, top)
     }
+    static func signal(_ live: LiveRun) -> String { live.lost ? "GPS lost" : signal(live.accuracy) }
     static func signal(_ accuracy: Double?) -> String {
         switch accuracy { case nil: "Finding GPS"; case .some(..<0): "Finding GPS"; case .some(...10): "GPS strong"; case .some(...Recorder.worstAccuracy): "GPS fair"; default: "GPS weak" }
     }
@@ -120,7 +125,7 @@ struct TrackingView: View {
 
     @ViewBuilder private func now(_ live: LiveRun, _ plan: Plan) -> some View {
         // At the largest text sizes only the first lines are seen without scrolling: the numbers come first.
-        if type.isAccessibilitySize { numbers(live); state(live, plan); Text(Self.signal(live.accuracy)).kitType(.text).foregroundStyle(Kit.ink).padding(.top, Spacing.x8) }
+        if type.isAccessibilitySize { numbers(live); state(live, plan); Text(Self.signal(live)).kitType(.text).foregroundStyle(Kit.ink).padding(.top, Spacing.x8) }
         else { state(live, plan); numbers(live) }
         problems
         if over == nil {

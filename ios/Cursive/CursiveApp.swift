@@ -14,7 +14,7 @@ import SwiftUI
         #endif
         let container = try! ModelContainer.cursive(at: store)
         self.container = container
-        let tracker = Tracker(container.mainContext, file: store?.appendingPathExtension("outing") ?? Tracker.file)
+        let tracker = Tracker(container.mainContext, file: store?.appendingPathExtension("outing") ?? Tracker.file, lockScreen: testing ? nil : LockScreen())
         #if DEBUG
         OutingFixture.apply(tracker)
         #endif

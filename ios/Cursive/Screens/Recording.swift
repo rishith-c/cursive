@@ -21,6 +21,8 @@ struct KeepsRecording: ViewModifier {
             .fullScreenCover(item: $open) { plan in
                 NavigationStack { TrackingView(plan: plan) }.environment(\.goHome) { open = nil; goHome($0) }
             }
+            // A tap on the Lock Screen card.
+            .onOpenURL { _ in if let live = tracker.live, !tracker.watched { open = live.plan } }
             .alert("Unfinished outing", isPresented: .constant(tracker.unfinished != nil), presenting: tracker.unfinished) { _ in
                 Button("Resume") { tracker.resumeUnfinished(); open = tracker.live?.plan }
                 Button("Save") { tracker.saveUnfinished() }

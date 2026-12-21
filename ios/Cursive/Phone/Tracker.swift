@@ -46,17 +46,26 @@ struct Unfinished: Codable, Sendable {
     @ObservationIgnored let outings: Outings
     @ObservationIgnored let health: any HealthLog
     @ObservationIgnored private let asking: any Asking
+    @ObservationIgnored private let lockScreen: LockScreen?
+    /// Finish was tapped once on the Lock Screen, and until when a second tap counts.
+    @ObservationIgnored private var armed: Date?
+    /// Finished from the Lock Screen while the tracking screen was open: that screen goes on to the summary.
+    var elsewhere: (over: LiveRun, run: Run)?
     @ObservationIgnored private let file: URL
     static var units: Units { Locale.current.measurementSystem == .metric ? .kilometres : .miles }
     static var file: URL { URL.applicationSupportDirectory.appending(path: "outing-in-progress") }
 
-    init(_ context: ModelContext, file: URL = Tracker.file, asking: any Asking = PhonePermissions(), health: any HealthLog = Health()) {
-        outings = Outings(context); self.file = file; self.asking = asking; self.health = health
+    init(_ context: ModelContext, file: URL = Tracker.file, asking: any Asking = PhonePermissions(), health: any HealthLog = Health(), lockScreen: LockScreen? = nil) {
+        outings = Outings(context); self.file = file; self.asking = asking; self.health = health; self.lockScreen = lockScreen
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         unfinished = Unfinished.read(file)
         // Killed between saving and tidying up: it is already kept.
         if let u = unfinished, outings.one(u.id) != nil { forget() }
         location = asking.location; motion = asking.motion
+        if lockScreen != nil {
+            OutingControl.pause = { [weak self] in self?.pauseFromLockScreen($0) }
+            OutingControl.finish = { [weak self] in self?.finishFromLockScreen(sure: $0) }
+        }
         asking.changed = { [weak self] in
             guard let self else { return }
             location = asking.location
@@ -105,6 +114,13 @@ struct Unfinished: Codable, Sendable {
     private func record(_ run: LiveRun) {
         live = run
         run.checkpoint = { [weak self] in self?.checkpoint() }
+        run.changed = { [weak self, weak run] in
+            guard let self, let run, live === run else { return }
+            if let until = armed, Clock.now > until { armed = nil }
+            lockScreen?.show(run, sure: armed != nil)
+        }
+        armed = nil
+        lockScreen?.begin(run)
         checkpoint()
         run.begin(health: health)
     }
@@ -118,8 +134,28 @@ struct Unfinished: Codable, Sendable {
         let run = live.finish(at: time)
         checkpoint()
         self.live = nil
+        lockScreen?.end()
         if let plan = live.plan { keep(run, plan) }
         return run
+    }
+
+    // MARK: From the Lock Screen
+
+    /// Without a recording the card is left over from one: it goes.
+    func pauseFromLockScreen(_ on: Bool) {
+        guard let live else { LockScreen.clear(); return }
+        armed = nil
+        if live.paused != on { live.toggle() } else { live.changed() }
+    }
+    /// A pocket can touch a Lock Screen. So Finish is there only once the outing is paused or at the place, the first tap
+    /// asks, and only a second one within five seconds finishes.
+    func finishFromLockScreen(sure: Bool, at now: Date = Clock.now) {
+        guard let live else { LockScreen.clear(); return }
+        guard live.paused || live.ahead == .here else { return }
+        if sure, let until = armed, now <= until {
+            let run = finish()
+            if watched, let run { elsewhere = (live, run) }
+        } else { armed = now + 5; live.changed() }
     }
 
     /// Goes on with the outing the app was closed in the middle of.

@@ -3,12 +3,13 @@ import CoreLocation
 import SwiftData
 import SwiftUI
 
-/// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `start`, and finished ones:
+/// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
 /// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     static var name: String? { let a = ProcessInfo.processInfo.arguments; return a.firstIndex(of: "-outing").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
-    static let top = Point(lat: 37.9235, lon: -122.5965)
+    /// `sea` is out on the open sea, where there is no land to draw.
+    static var top: Point { name == "sea" ? Point(lat: 36.2, lon: -125.4) : Point(lat: 37.9235, lon: -122.5965) }
 
     static func way(_ k: Double, side: Double = 1, to top: Point = top) -> Point {
         let r = 1 - k
@@ -65,15 +66,18 @@ import SwiftUI
         }
     }
     static func apply(_ t: Tracker) {
-        let kind: OutingKind = name == "run" ? .run : name == "ride" ? .ride : .hike
+        let kind: OutingKind = name == "run" || name == "runpaused" ? .run : name == "ride" ? .ride : .hike
         switch name {
-        case "live", "paused", "run", "ride", "noroute":
-            var (r, trip) = recorder(to: 0.9, seconds: kind == .hike ? 1540 : kind == .run ? 530 : 260, kind: kind)
-            if name == "paused" { r.pause(at: Clock.now) }
+        case "live", "paused", "run", "ride", "noroute", "runpaused", "lost", "arrived", "sea":
+            let at = name == "arrived" ? 1 : 0.9, stopped = name?.hasSuffix("paused") == true
+            var (r, trip) = recorder(to: at, seconds: kind == .hike ? 1540 : kind == .run ? 530 : 260, kind: kind)
+            if stopped { r.pause(at: Clock.now) }
             let u = Unfinished(id: UUID(), plan: plan(route: name != "noroute"), kind: kind, recorder: r, trip: name == "noroute" ? nil : trip, saved: Clock.now)
             t.resume(u)
-            t.live?.take([CLLocation(coordinate: way(0.9).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)])
-            if name == "paused" { t.live?.toggle() }
+            t.live?.take([CLLocation(coordinate: way(at, to: top).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)])
+            if stopped { t.live?.toggle() }
+            // A GPS that goes on hearing the person where they are, except in `lost`.
+            else if name != "lost" { Task { while let live = t.live { live.take([CLLocation(coordinate: way(at, to: top).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)]); try? await Task.sleep(for: .seconds(4)) } } }
         default: seed(t)
         }
     }
