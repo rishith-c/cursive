@@ -12,7 +12,8 @@ How the rows join the table (the same rules as build_sql.py where they apply):
            other. score_places() is given the same limit, so an OSM reload does not rescore these rows either.
   id       wd:Q123 (a Wikidata item) or wv:... (on Wikivoyage only), as in wiki_places.jsonl
   kind     hill -> peak; the others keep their name, and the kind list of the table is widened by them
-  twice    a place the OSM pull already holds is not added again: its row gets the Wikipedia language count. "Already
+  twice    a place the OSM pull already holds is not added again: its row gets the Wikipedia language count and, where the
+           name is shared, the label with the town. An OSM reload puts both back, so load 001_wiki again after one. "Already
            holds" = the mapped feature that let it in is a loaded OSM row, or a loaded OSM row of the same mapped kind
            has the same name within 1 km (the rule of drop_duplicates)
   region   US-CA and the like. From the nearest town with a Wikipedia article when its title ends in a state ("Milpitas,
@@ -102,7 +103,9 @@ def rows_for_load(out):
     new, merged, abroad, nowhere = [], [], [], []
     for r in sorted(rows, key=lambda r: r["id"]):
         o = twin(r)
-        if o: merged.append((o["id"], r["langs"])); continue        # already a place: only the language count goes over
+        if o:                                                       # already a place: the language count and the town label go over
+            merged.append((o["id"], r["langs"], o["name"], r["label"] if r["label"] != r["name"] and o["name"].lower() == r["name"].lower() else None))
+            continue
         reg = "US-" + STATES[r["state"]] if r["state"] in STATES else None if r["state"] else region(r["lat"], r["lon"])
         if reg is None: (abroad if r["state"] else nowhere).append(r["name"]); continue
         tags = {k: v for k, v in (("wikidata", r["qid"]), ("osm", r["osm"]["id"]), ("near", r["locality"]), ("fee", r["fee"]), ("was", r["was"]),
@@ -121,7 +124,9 @@ def main():
                              lit(json.dumps(r["tags"], ensure_ascii=False)) + "::jsonb", lit(r["sitelinks"]), "true" if r["known"] else "false",
                              lit(r["quality"]), lit(r["alt_names"])]) + ")" for r in new]
     merges = [f"update public.places set sitelinks = {n}, known = {'true' if n >= 5 else 'false'}, updated_at = now() "
-              f"where id = {lit(i)} and source = 'osm' and coalesce(sitelinks, 0) < {n};\n" for i, n in merged if n]
+              f"where id = {lit(i)} and source = 'osm' and coalesce(sitelinks, 0) < {n};\n" for i, n, _, _ in merged if n]
+    merges += [f"update public.places set name = {lit(label)}, updated_at = now() where id = {lit(i)} and source = 'osm' and name = {lit(old)};\n"
+               for i, _, old, label in merged if label]
     kinds = {}
     for r in new: kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
     assert set(kinds) <= set(OLD_KINDS + NEW_KINDS), sorted(set(kinds) - set(OLD_KINDS + NEW_KINDS))
@@ -137,7 +142,7 @@ def main():
         name = f"{n:03d}_{stem}_{hashlib.sha256(text.encode()).hexdigest()[:8]}.sql"
         with open(os.path.join(out, "sql_wiki", name), "w") as f: f.write(text)
         files.append(name)
-    manifest = {"read": n_read, "inserted": len(vals), "already_an_osm_row": len(merged), "language_count_updates": len(merges),
+    manifest = {"read": n_read, "inserted": len(vals), "already_an_osm_row": len(merged), "updates_of_osm_rows": len(merges),
                 "kinds": dict(sorted(kinds.items())), "left_out_outside_the_us": abroad, "left_out_no_state_found": nowhere, "files": files}
     with open(os.path.join(out, "manifest_wiki.json"), "w") as f: json.dump(manifest, f, indent=1)
     print(json.dumps(manifest))
