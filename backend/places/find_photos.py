@@ -3,7 +3,8 @@
 APIs. A picture is kept only when all four hold:
   1. licence is public domain, CC0, CC BY or CC BY-SA (the OK_LICENSE gate of enrich_photos.py);
   2. it is at least 1000 px wide;
-  3. it is a photograph: JPEG, and neither its title nor a category says map, sign, plaque, scan, postcard ...;
+  3. it is a photograph: JPEG, no more than four times as wide as high (that drops banner crops), and neither
+     its title nor a category says map, sign, plaque, scan, postcard, banner, town hall ...;
   4. its title, a category or a "depicts" statement NAMES the place. Being near the point never admits a picture.
 
 Where candidates come from, and the rule written on each kept picture:
@@ -140,11 +141,11 @@ def radius_km(kind, name):
 NOT_PHOTO = set("""map maps logo diagram chart sign signs signage plaque plaques marker markers poster drawing painting
  engraving illustration sketch lithograph postcard postcards scan scanned newspaper brochure topo topographic
  quadrangle locator icon screenshot stamp flag label document blueprint satellite landsat sentinel modis kiosk
- placard photochrom stereograph stereoview
+ placard photochrom stereograph stereoview banner
  office townhall hall ems police firehouse school church store shop restaurant cafe hotel motel apartments condos
  condominium cemetery bank mall library citizens mayor council parade festival concert wedding portrait selfie""".split())
 NOT_PHOTO_CAT = re.compile(r"\b(maps?|signs?|plaques?|markers|postcards?|paintings?|drawings?|engravings?|logos?|diagrams?|"
-                           r"satellite pictures|documents|illustrations|lithographs|photochroms?|stereo cards|coats of arms|"
+                           r"satellite pictures|banners|documents|illustrations|lithographs|photochroms?|stereo cards|coats of arms|"
                            r"historic american (buildings|engineering) survey|detroit publishing|black and white photographs)\b", re.I)
 
 def is_photo(title, cats, mime, names=()):
@@ -459,7 +460,7 @@ class Finder:
         if rule == "wikidata-image":
             if m["mime"] not in ("image/jpeg", "image/png"): return None
         else:
-            if not is_photo(m["file"], m["cats"], m["mime"], names): return None
+            if m["w"] > 4 * max(m["h"], 1) or not is_photo(m["file"], m["cats"], m["mime"], names): return None
             if rule in ("article", "voyage"):
                 hows = [self.names_it(r, c) for c in m["cats"]]
                 if title: rule = "article+title" + (FROM if title == "from" else "")

@@ -115,6 +115,8 @@ class Photos(unittest.TestCase):
         self.assertFalse(is_photo("Eagle Peak.jpg", ["Historical markers in California"], J))
         self.assertFalse(is_photo("Light.jpg", ["Historic American Buildings Survey of California"], J))
         self.assertFalse(is_photo("Eagle Peak.jpg", ["Satellite pictures of California"], J))
+        self.assertFalse(is_photo("Jamaica Beach TX banner.jpg", ["Jamaica Beach, Texas"], J))
+        self.assertFalse(is_photo("Eagle Peak.jpg", ["Wikivoyage banners of Texas"], J))
 
     def test_own_name_is_not_held_against_it(self):
         J = "image/jpeg"
