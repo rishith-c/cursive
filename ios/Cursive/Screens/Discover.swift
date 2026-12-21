@@ -394,11 +394,28 @@ struct Filters: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Show").kitType(.heading).foregroundStyle(Kit.ink).padding(.bottom, Spacing.heading)
             ForEach(kinds, id: \.self) { k in
-                Toggle(k.noun.capitalized, isOn: Binding(get: { !set.contains(k.rawValue) }, set: { on in
+                let on = Binding(get: { !set.contains(k.rawValue) }, set: { on in
                     var s = set; if on { s.remove(k.rawValue) } else { s.insert(k.rawValue) }
                     hidden = s.sorted().joined(separator: ",")
-                }))
-                .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
+                })
+                // The whole 56 pt row is the target and the one element VoiceOver and tests see (audit 32): a button
+                // drawing the switch, since a system Toggle reports its 27 pt switch as a second, smaller target.
+                Button { on.wrappedValue.toggle() } label: {
+                    HStack {
+                        Text(k.noun.capitalized).kitType(.text).foregroundStyle(Kit.ink)
+                        Spacer()
+                        Capsule().fill(on.wrappedValue ? Kit.accent : Color(uiColor: .systemGray5)).frame(width: 51, height: 31)
+                            .overlay(alignment: on.wrappedValue ? .trailing : .leading) {
+                                Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).padding(2)
+                            }
+                    }
+                    .frame(minHeight: Spacing.rowHeight).contentShape([.interaction, .accessibility], .rect)
+                }
+                .buttonStyle(.plain)
+                .animation(.snappy(duration: 0.2), value: on.wrappedValue)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(k.noun.capitalized).accessibilityValue(on.wrappedValue ? "1" : "0")
+                .accessibilityAddTraits(.isToggle)
             }
         }
         .padding(Spacing.margin)

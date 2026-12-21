@@ -393,9 +393,12 @@ struct KitField: View {
                 }
             if !text.isEmpty {
                 Button { focused = false; submit() } label: {
+                    // The whole 44 pt square is the target, and what VoiceOver and tests report (audit 32).
                     Image(systemName: "arrow.right").font(Kit.headline).foregroundStyle(Kit.ink).frame(width: 44, height: 44)
+                        .contentShape([.interaction, .accessibility], .rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Search").accessibilityIdentifier("send")
             }
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8).frame(minHeight: 56)
