@@ -76,7 +76,7 @@ const screens={
     <div class="paper">
      ${btn('fly',terrain(156)+'<span>'+icon('play',16)+'Fly the route</span>','flight')}
      <div class="itinerary">${[['6:15','Leave San Francisco','50 min drive to East Peak parking'],['7:05','Walk up Plank Walk','0.3 mi · 200 ft climb · Rocky'],['7:20','Set up by the lookout','Face east for sunrise at 7:26 AM'],['8:00','Back at the car','Coffee in Mill Valley']].map(([t,title,note])=>`<div><time>${t}</time><span><b>${title}</b><small>${note}</small></span></div>`).join('')}</div>
-     <div class="stub"><div>${avatarStack()}<span><b>${attending.length} going</b><small>Join with TAM-72</small></span></div><img src="invite.svg" alt="Join code TAM-72"></div>
+     <div class="stub"><div>${avatarStack()}<span><b>${attending.length} going</b><small>Scan to join</small></span></div><img src="demo-invite.svg" alt="QR code for the sample invitation"></div>
     </div>
     <div class="weather">${icon('cloud',18)}<span>Cool and breezy · Bring layers and water</span></div>
    </section>
@@ -222,8 +222,8 @@ main.onclick=async e=>{
  }
  if(a==='send')return notifyUser('Preview · No invites sent.')
  if(a==='link'){
-  try{await navigator.clipboard.writeText('cursive://invite/TAM-72');notifyUser('Preview link copied')}
-  catch{notifyUser('Preview code TAM-72')}
+  try{await navigator.clipboard.writeText(sampleInviteURI);notifyUser('Preview link copied')}
+  catch{notifyUser('Preview link unavailable')}
   return
  }
  if(a==='fly'){

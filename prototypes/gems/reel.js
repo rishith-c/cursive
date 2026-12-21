@@ -20,11 +20,12 @@ function reviewSheets(set){
    caption.textContent=n+'\u2002'+label
    mount(id,null)
    const phone=main.lastElementChild
-   if(set==='qr'&&n===1){
+   // Only the historical A10 baseline retains the superseded caption.
+   if(set==='qr'&&n===0){
      const code=el(phone,'.stub>img')
-     code.src='demo-invite.svg'
-     code.alt='QR code for the sample invitation'
-     el(phone,'.stub small').textContent='Scan to join'
+     code.src='invite.svg'
+     code.alt='Previous ticket illustration'
+     el(phone,'.stub small').textContent='Join with TAM-72'
    }
    frame.append(caption,phone)
    main.append(frame)

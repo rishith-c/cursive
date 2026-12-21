@@ -134,6 +134,7 @@ time{font-size:15px;line-height:20px;font-weight:610;width:44px;flex:none;font-v
 .itinerary b{font-size:15px;line-height:20px}
 .stub{margin:0 16px;border-top:1px dashed #142b4866;padding:12px 0}
 .stub>img{width:60px;filter:grayscale(1)}
+.stub>img[src="demo-invite.svg"]{width:66px;height:66px;margin:-3px;filter:none}
 .stub>div{gap:12px}
 .stub small{font-size:13px;line-height:18px}
 .weather{margin-top:8px;height:44px;font-size:15px;line-height:20px}

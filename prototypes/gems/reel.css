@@ -1,7 +1,6 @@
 .board .review{display:grid;grid-template-columns:repeat(4,393px);gap:24px;padding:24px}
 .board .review.qr{grid-template-columns:repeat(2,393px)}
 .review figcaption{color:var(--navy);font:700 24px/32px Manrope;letter-spacing:-.04em;margin:0 0 16px 12px}
-.qr figure:last-child .stub>img{width:66px;height:66px;margin:-3px;filter:none}
 
 /* The grey field represents a paused, dimmed Reel. No Instagram assets. */
 .extension{--ink:#0c2138;--muted:#34465a;--paper:#fffdf5;color:var(--ink);background:#595959}

@@ -1,4 +1,6 @@
 // Cursive, light review build. See README for data boundaries.
+// Inert local fixture, also encoded in demo-invite.svg.
+const sampleInviteURI = 'cursive://invite/DEMO7CY92X4M'
 const params = new URLSearchParams(location.search)
 const board = params.has('sheet')
 document.body.className = 'A' + (board ? ' board' : '')

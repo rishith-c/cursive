@@ -254,7 +254,7 @@ function respond(e){
   return
  }
  if(a==='ballot'){b.querySelector('i').style.width='92%';b.querySelector('b').textContent='Vote added';return}
- if(a==='copy'){navigator.clipboard?.writeText('cursive://invite/TAM-72').then(()=>note('Invite copied')).catch(()=>note('Invite code TAM-72'));return}
+ if(a==='copy'){navigator.clipboard?.writeText(sampleInviteURI).then(()=>note('Invite copied')).catch(()=>note('Preview link unavailable'));return}
  if(a==='reset')return show('kit')
  if(a==='edit')return arrive('setup')
  if(a==='trial'){note('Preview only. No purchase made.');return arrive('builder')}
