@@ -445,19 +445,18 @@ struct KitCard<Badge: View>: View {
     var height: CGFloat = 440
     var titleSize: CGFloat = 30
     @ViewBuilder var badge: Badge
-    /// The height of the text at the foot, measured, so the glass starts above it.
-    @State private var text: CGFloat = 72
+    /// The height of the text at the foot, measured, so the frost is whole at its first line.
+    @State private var text: CGFloat?
+    @Environment(\.accessibilityReduceTransparency) private var reduce
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let pad = titleSize < 26 ? Spacing.x16 : Kit.margin
-        // At the accessibility sizes the card grows to its text, with 96 pt of photo kept above it, instead of cutting
+        // At the accessibility sizes the card grows to its text, with 160 pt of photo kept above it, instead of cutting
         // the text to "...".
-        let height = type.isAccessibilitySize ? max(self.height, text + pad * 2 + 96) : self.height
-        let top = max(height * 0.4, height - text - pad - Spacing.x16)
-        // The photo stays vivid to just above the text; below, a panel in the photo's own colour takes over through
-        // the blurred photo, with no grey.
-        let sharp = max(height * 0.3, top - 72)
-        PhotoFrostFade(shot: shot, sharp: sharp, fade: top - sharp + Spacing.x16, ramp: top - sharp + Spacing.x16, textGap: top - sharp, paper: false, panel: true)
+        let height = type.isAccessibilitySize ? max(self.height, (text ?? 72) + pad * 2 + 160) : self.height
+        // Tiles, two across, have the smaller corner.
+        let radius = self.height <= 250 ? Kit.radiusSmall : Kit.radius
+        CardPhoto(shot: shot, textTop: text.map { max(1, height - pad - $0) })
             .frame(maxWidth: .infinity).frame(height: height)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -469,8 +468,9 @@ struct KitCard<Badge: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
                 .padding(pad)
             }
-            .clipShape(.rect(cornerRadius: Kit.radius))
-            .contentShape(.rect(cornerRadius: Kit.radius))
+            .clipShape(.rect(cornerRadius: radius))
+            .overlay { if reduce { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
+            .contentShape(.rect(cornerRadius: radius))
     }
 }
 
