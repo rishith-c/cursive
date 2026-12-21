@@ -1,9 +1,9 @@
 // Bake the frost once per crop. Only a single cached layer is needed at scroll time.
-async function frostCard(img,fixture){
+async function frostCard(img,fixture,profile){
  await img.decode()
  const button=img.parentNode
  const w=button.offsetWidth,h=button.offsetHeight
- const [start,length,radius]=button.closest('.tiles')?[76,80,10]:h===184?[40,72,12]:[145,110,15]
+ const [start,length,radius]=profile??(button.closest('.tiles')?[76,80,10]:h===184?[40,72,12]:[145,110,15])
  const pad=4*radius
  const canvas=(width,height)=>{
    const c=document.createElement('canvas')

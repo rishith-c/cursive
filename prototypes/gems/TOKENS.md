@@ -63,6 +63,14 @@ Use [the second column in A16](../../.concepts/gems/A16-fade.png) for the Discov
 3. Let `t = (y − start) / length`. For `S(u)`, clamp u to 0…1 and return `u²(3 − 2u)`. Mix sharp into soft by `S(t/0.65)`, then mix that result into the lifted final blur by `S((t − 0.16)/0.84)` in display sRGB. Keep the varying photo all the way down. A single opaque composite replaces the original. Clip once after compositing to prevent a dark outline. Cache per crop.
 4. Test #0B0C0E across every text rectangle at 4.5:1 or better, including the bottom corners of the composite in the luminance check. Run `node prototypes/gems/reviews.cjs 16` and repeat with `16 dark` and `16 white`. The fixtures use grove.jpg and the bright sky of hills.jpg. The implementation is in [a16.js](a16.js) and [review-colour.js](review-colour.js).
 
+## Photo headers and You · A21
+
+Use [A21](a21.html) for the 13 screens in the [theme sheet](../../.concepts/gems/A21-theme.png). This supersedes the old fixed colour examples for these headers. Keep the page paper white. Reuse the plan photo for chat, packing, the ticket and the invite. Keep compact results on paper with 112 × 120 thumbnails, category, distance and height together, and the forecast on its own line. Filters and Saved already fit.
+
+1. Measure the title and subtitle as one block. Anchor its bottom 12 pt above the photo edge. Reserve at least 84 pt for sharp imagery, then 110 pt for A16’s 3 to 15 pt blur and lift, then 6 pt of full frost **before** the first line. The minimum header height is 84 + 110 + 6 + measured block + 12. Grow for multi-line text and Dynamic Type. Round raster row indices to whole pixels. The last 68 pt dissolve into paper. Keep ink text and derive the colour solely from the crop.
+2. At 393 pt width, chat, packing and Pro use 280 pt, ticket 288, builder 300, invite 340, sky 352, place 376 and onboarding 566. Keep at least 24 pt between content and the action stack. The ticket uses the local demo QR and the plan’s route. The view and weather values in this sheet are examples.
+3. Start **You** with this week’s distance, outings and climb on a single History target with the A19 land. Clip only the 345 × 202 land to radius 28. Leave 12 pt below the land before the title. The caption and History link stay outside the clip. Follow with compact Saved, Been there, Settings and Go Pro rows, then the A18 option 3 floating bar. Saved opens its own tile grid.
+
 ## Sun path · A17 option 2
 
 Use the right panel of [A17 final](../../.concepts/gems/A17-final.png). [sunpath.js](sunpath.js) is the reference renderer. These are sRGB inputs indexed by solar elevation in degrees.
