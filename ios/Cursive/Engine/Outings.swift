@@ -49,6 +49,14 @@ import SwiftData
 
     /// The whole recording: `run.route`, `run.trace()` for heights, `run.splits(_:)`, heart rate. Reads the series from disk.
     var run: Run? { track.flatMap { try? Packed.decode(Run.self, from: $0.run) } }
+    /// A GPX file of this outing to hand to a share sheet, named by place and day. Nil without a recorded way.
+    func gpxFile() throws -> URL? {
+        guard let run, !run.route.isEmpty else { return nil }
+        let day = start.formatted(.iso8601.year().month().day()), name = "\(placeName) \(day)".replacing(/[\/:\\]/, with: "-")
+        let url = URL.temporaryDirectory.appending(path: name + ".gpx")
+        try Data(run.gpx.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
     /// The plan it was recorded for.
     var plan: Plan? { track.flatMap { try? Packed.decode(Plan.self, from: $0.plan) } }
 }
