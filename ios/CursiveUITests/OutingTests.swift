@@ -16,7 +16,7 @@ import XCTest
         XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 60), "no Plans tab")
         app.buttons["Plans"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 10), "no plan")
-        app.staticTexts["East Peak"].firstMatch.tap()
+        OutingTests.tap(app.staticTexts["East Peak"].firstMatch, in: app)
         XCTAssertTrue(app.buttons["Go"].firstMatch.waitForExistence(timeout: 10), "no ticket")
         app.buttons["Go"].firstMatch.tap()
         if starts { XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip") }
@@ -26,6 +26,16 @@ import XCTest
     static func allowLocation(_ wait: Double) {
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: wait), ask.buttons["Allow While Using App"].exists { ask.buttons["Allow While Using App"].tap() }
+    }
+    /// Taps a row of a page with the floating bar: scrolls it clear of the bar first, as a person would. `isHittable` says
+    /// yes also under the bar.
+    static func tap(_ row: XCUIElement, in app: XCUIApplication) {
+        let bar = app.otherElements["tabBar"].firstMatch
+        for _ in 0..<6 where bar.exists && row.frame.maxY > bar.frame.minY {
+            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.65)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertFalse(bar.exists && row.frame.maxY > bar.frame.minY, "the row stays under the bar")
+        row.tap()
     }
     /// Holds Start and answers the Health page if iOS shows it (once per install), as a person would.
     static func start(_ app: XCUIApplication, health: Bool = true) {
@@ -145,7 +155,7 @@ import XCTest
         app.buttons["Done"].firstMatch.tap()
         let card = app.descendants(matching: .any)["weekCard"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), "no week card on the You tab"); sleep(3); shot("You")
-        card.tap()
+        OutingTests.tap(card, in: app)
         XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5)); sleep(2); shot("History under You")
         XCTAssertTrue(app.buttons["You"].firstMatch.isSelected)
         app.buttons["Plans"].firstMatch.tap()
@@ -192,14 +202,14 @@ import XCTest
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         XCTAssertTrue(card.label.contains("this week"), card.label)
         sleep(4); shot("the You card")
-        card.tap()
+        OutingTests.tap(card, in: app)
         XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["been"].label, "You’ve been here 3 times")
         XCTAssertTrue(app.staticTexts["Fastest East Peak hike · 28:31"].waitForExistence(timeout: 10))
         app.buttons["Year"].tap()
         XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("4 outings"), app.staticTexts["sums"].label)
         sleep(2); shot("history")
-        app.buttons.matching(identifier: "outing").element(boundBy: 0).tap()
+        OutingTests.tap(app.buttons.matching(identifier: "outing").element(boundBy: 0), in: app)
         XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 10))
         let line = app.descendants(matching: .any)["heightLine"].firstMatch, end = app.staticTexts["spot"].label
         line.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).press(forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.45, dy: 0.5)))
@@ -220,7 +230,7 @@ import XCTest
     /// Two visits on one route: the difference is of the one chosen, and its splits add up to its total.
     func testCompareAndSplits() {
         var app = fixture("history")
-        app.buttons["Compare"].firstMatch.tap()
+        OutingTests.tap(app.buttons["Compare"].firstMatch, in: app)
         XCTAssertTrue(app.staticTexts["comparing"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["comparing"].label, "3 hikes on the same 1.12 mi route")
         func visit(_ i: Int) -> XCUIElement { app.buttons.matching(identifier: "visit").element(boundBy: i) }
