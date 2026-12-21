@@ -21,7 +21,8 @@ Where candidates come from, and the rule written on each kept picture:
                     goes for depicts). In every case the category's
                     own parent categories must say it is this kind of place ("Beaches of Texas" for a beach)
                     and must not say it is a town: "Surfside Beach" the beach is not "Surfside Beach" the city
-  title+near        Commons files with coordinates within R of the point (the nearest 500): the title names the
+  title+near        Commons files with coordinates within R of the point (one 10 km search is shared by the places
+                    inside it, so a place is covered out to at least min(R, 5 km); the nearest 500 only): the title names the
                     place, at its start or after "at", "of", "from" and the like (and, for a one-word or
                     all-kind-word name, also has a word for its kind). (A text search with nearcoord: would also reach names held only in a category, but
                     it answered "too busy" every second time, so it is not used.)
@@ -281,6 +282,11 @@ class Api:
             for l in open(cache):
                 k, v = json.loads(l); self.cache[k] = v
 
+    def has(self, host, **p):
+        """Is the answer to this question already in the cache?"""
+        p.update(format="json", maxlag=5)
+        return hashlib.sha1(f"{host}?{urllib.parse.urlencode(sorted(p.items()))}".encode()).hexdigest() in self.cache
+
     def get(self, host, what, **p):
         """One API call, paced. Returns the answer, or None for an error that concerns only this one question."""
         p.update(format="json", maxlag=5)
@@ -370,6 +376,7 @@ class Finder:
         self.api, self.wd, self.info, self.cat_files = api, wd, {}, {}
         self.hosts = [WIKI] + ([VOYAGE] if voyage else [])
         self.aliases = aliases
+        self.discs, self.dense = [], []                    # coordinate searches done: (lat, lon, km reached, files)
         self.same = collections.defaultdict(list)          # name -> every point of that name, all states
         for r in rows: self.same[key(r["name"])].append((r["lat"], r["lon"]))
         for j in api.cache.values():                         # what the cache already knows of each file
@@ -486,17 +493,38 @@ class Finder:
                             if tied and not settlement(pg.get("description") or ("" if trusted or q else None)):
                                 for f in files: soft[r["id"]].setdefault(f, "article" if host == WIKI else "voyage")
 
+    def around(self, r, rad):
+        """Commons pictures with coordinates around the point, out to at least min(rad, 5) km. One search of 10 km
+        serves every place inside it: a place d km from its centre is covered out to 10 - d km. The answer holds the
+        500 nearest only, so where pictures are dense the search reaches less far and the place gets its own."""
+        need = min(rad, 5.0)
+        for lat, lon, reach, found in reversed(self.discs):
+            if km(lat, lon, r["lat"], r["lon"]) + need <= reach: return found
+        def search(m):
+            p = dict(action="query", list="geosearch", gsnamespace=6, gslimit=500, gsradius=m, gscoord=f'{r["lat"]:.5f}|{r["lon"]:.5f}')
+            j = self.api.get(COMMONS, "near search", **p)
+            found = ((j or {}).get("query") or {}).get("geosearch", [])
+            reach = 0.0 if j is None else m / 1000 if len(found) < 500 else found[-1].get("dist", 0) / 1000
+            self.discs.append((r["lat"], r["lon"], reach, found))
+            if m == 10000 and reach < 2: self.dense.append((r["lat"], r["lon"]))
+            return found, p, reach
+        own = dict(action="query", list="geosearch", gsnamespace=6, gslimit=500, gsradius=int(rad * 1000), gscoord=f'{r["lat"]:.5f}|{r["lon"]:.5f}')
+        crowded = any(km(a, b, r["lat"], r["lon"]) < 10 for a, b in self.dense)
+        if rad < 10 and not crowded and not self.api.has(COMMONS, **own):
+            found, _, reach = search(10000)
+            if reach >= need: return found
+        return search(int(rad * 1000))[0]
+
     def near(self, r, cand):
         """Commons pictures taken near the point. Kept only if the title names the place."""
         rad = radius_km(r["kind"], r["name"])
-        j = self.api.get(COMMONS, "near search", action="query", list="geosearch", gsnamespace=6, gslimit=500,
-                         gsradius=int(rad * 1000), gscoord=f'{r["lat"]:.5f}|{r["lon"]:.5f}')
         same = [p for n in self.names(r) for p in self.same.get(key(n), [])]
-        for g in ((j or {}).get("query") or {}).get("geosearch", []):
+        for g in self.around(r, rad):
             f = g["title"][5:]
             how = self.names_it(r, f, True) if re.search(r"\.jpe?g$", f, re.I) else None
-            if how and common_name(r["name"]) and not set(tokens(f)) & set(KIND_TITLE.get(r["kind"], "").split()): continue
-            if how and nearest_owner(r, (g["lat"], g["lon"]), same):
+            if not how or km(r["lat"], r["lon"], g["lat"], g["lon"]) > rad: continue
+            if common_name(r["name"]) and not set(tokens(f)) & set(KIND_TITLE.get(r["kind"], "").split()): continue
+            if nearest_owner(r, (g["lat"], g["lon"]), same):
                 cand[r["id"]].setdefault(f, "title+near" + (FROM if how == "from" else ""))
 
     def fetch(self, files):
