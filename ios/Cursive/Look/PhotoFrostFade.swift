@@ -23,15 +23,17 @@ struct PhotoFrostFade: View {
     var tone: GlassLayers.Tone?
     /// Cards: the glass under the text is a panel in the photo's own colour (Frost.panel), not white.
     var panel = false
+    /// The Sky screen: the photo's top edge at the frame's top (its sky behind the status bar), not centred.
+    var anchorTop = false
     @State private var loaded: Frost.Loaded?
 
-    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false) {
-        self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone; self.panel = panel
+    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false, anchorTop: Bool = false) {
+        self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone; self.panel = panel; self.anchorTop = anchorTop
         _loaded = State(initialValue: Frost.cached(shot))
     }
 
     var body: some View {
-        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel)
+        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel, anchorTop: anchorTop)
             .task(id: shot?.file) { if loaded == nil || loaded?.file != shot?.file { loaded = await Frost.load(shot) } }
             .accessibilityHidden(true)
     }
@@ -50,6 +52,7 @@ struct GlassLayers: View {
     var paper = true
     var tone: Tone?
     var panel = false
+    var anchorTop = false
     @Environment(\.accessibilityReduceTransparency) private var reduce
 
     struct Tone: Equatable { var colour: Color; var strength: Double; var dim: Double }
@@ -89,7 +92,7 @@ struct GlassLayers: View {
     }
 
     private func fill(_ image: UIImage, _ size: CGSize) -> some View {
-        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+        Image(uiImage: image).resizable().scaledToFill().frame(width: size.width, height: size.height, alignment: anchorTop ? .top : .center).clipped()
     }
 
     nonisolated static func smooth(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
@@ -120,6 +123,8 @@ struct Frost: @unchecked Sendable {
     /// A card's text panel: the mean colour of the photo's lower third, lightened only as far as ink needs (4.5:1
     /// with margin), so the panel is the photo's own colour and never grey.
     let panel: SIMD3<Double>
+    /// How busy each row of the soft copy is: the mean luminance step between neighbouring pixels (sky is near 0).
+    var detail: [Double] = []
     /// How much the panel covers the blurred photo behind the text.
     static let panelTop = 0.9
 
@@ -147,12 +152,17 @@ struct Frost: @unchecked Sendable {
     /// WCAG relative luminance of an sRGB colour.
     /// The photo's mean luminance in each row behind a band of the screen, for a photo filling `size` as `scaledToFill`
     /// does (centred, cropped): what text in that band sits on.
-    func ground(_ band: ClosedRange<CGFloat>, in size: CGSize) -> [Double] {
-        guard let cg = soft.cgImage, !rows.isEmpty, size.width > 0, size.height > 0 else { return [] }
+    func ground(_ band: ClosedRange<CGFloat>, in size: CGSize, anchorTop: Bool = false) -> [Double] { slice(rows, band, size, anchorTop) }
+    /// The mean detail of the rows behind a band (see `detail`).
+    func busy(_ band: ClosedRange<CGFloat>, in size: CGSize, anchorTop: Bool = false) -> Double {
+        let d = slice(detail, band, size, anchorTop); return d.isEmpty ? 0 : d.reduce(0, +) / Double(d.count)
+    }
+    private func slice(_ values: [Double], _ band: ClosedRange<CGFloat>, _ size: CGSize, _ anchorTop: Bool) -> [Double] {
+        guard let cg = soft.cgImage, !values.isEmpty, size.width > 0, size.height > 0 else { return [] }
         let k = max(size.width / CGFloat(cg.width), size.height / CGFloat(cg.height))
-        let top = (CGFloat(cg.height) * k - size.height) / 2
+        let top = anchorTop ? 0 : (CGFloat(cg.height) * k - size.height) / 2
         let a = Int((band.lowerBound + top) / k), b = Int((band.upperBound + top) / k)
-        return Array(rows[max(0, min(rows.count - 1, a))...max(0, min(rows.count - 1, b))])
+        return Array(values[max(0, min(values.count - 1, a))...max(0, min(values.count - 1, b))])
     }
 
     static func luminance(_ c: SIMD3<Double>) -> Double {
@@ -171,7 +181,8 @@ struct Frost: @unchecked Sendable {
     static func load(_ shot: Shot?) async -> Loaded? {
         guard let shot else { return nil }
         if let hit = cached(shot) { return hit }
-        let path = Photos.folder.appending(path: shot.file).path
+        // The Sky screen's own sky photos are in the app; every other photo is in the photo cache.
+        let path = shot.source == .bundled ? Bundle.main.path(forResource: shot.file, ofType: nil) ?? "" : Photos.folder.appending(path: shot.file).path
         let made: Loaded? = await Task.detached(priority: .userInitiated) {
             // Decoded once here, so scrolling never decodes the JPEG again.
             guard let ui = UIImage(contentsOfFile: path), let photo = ui.preparingForDisplay() ?? Optional(ui), let cg = photo.cgImage else { return nil }
@@ -195,9 +206,13 @@ struct Frost: @unchecked Sendable {
         guard let soft = copy(softSigma), let frosted = copy(frostSigma) else { return nil }
         let px = pixels(soft), w = soft.width
         let rows = stride(from: 0, to: px.count, by: w).map { i in px[i..<min(px.count, i + w)].map(luminance).reduce(0, +) / Double(w) }
+        let detail = stride(from: 0, to: px.count, by: w).map { i -> Double in
+            let l = px[i..<min(px.count, i + w)].map(luminance)
+            return zip(l.dropFirst(), l).map { abs($0 - $1) }.reduce(0, +) / Double(max(1, l.count - 1))
+        }
         let lower = Array(px[(px.count * 2 / 3 / w * w)...])
         let mean = lower.isEmpty ? SIMD3<Double>(repeating: 0.8) : lower.reduce(.zero, +) / Double(lower.count)
-        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows, panel: panelColour(mean))
+        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows, panel: panelColour(mean), detail: detail)
     }
 
     /// The lower third's mean colour, lightened in OKLab (hue kept, chroma kept or raised, so never grey) to luminance

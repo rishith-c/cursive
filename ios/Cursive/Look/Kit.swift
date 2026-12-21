@@ -121,8 +121,9 @@ extension View {
         floatingBar { ActionBar(quiet: quiet(), main: main()) }
     }
     /// The black-and-white bar (A8 option 2, A14): the quiet text button centred above one full-width black button.
-    func stackedActionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
-        floatingBar {
+    /// With `fade`, content marked `fadesUnderBar()` is clear by the bar's top (the quiet button has no surface).
+    func stackedActionBar<Quiet: View, Main: View>(fade: CGFloat? = nil, @ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
+        floatingBar(fade: fade) {
             VStack(spacing: Spacing.x8) { quiet(); main() }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16).padding(.bottom, Spacing.x12)
@@ -328,7 +329,7 @@ struct BlackLook: ViewModifier {
     var enabled: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if on {
-            content.font(Kit.inter(17, 600))
+            content.font(Kit.inter(17, 600)).padding(.vertical, Spacing.x12)
                 .frame(maxWidth: .infinity, minHeight: Pill.height)
                 .foregroundStyle(enabled ? Color.white : Kit.muted)
                 .background(RoundedRectangle(cornerRadius: Spacing.x12).fill(enabled ? Color.black : Kit.ink.opacity(0.08)))

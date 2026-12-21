@@ -4,7 +4,7 @@ import ImageIO
 
 /// A photo chosen for a place, with its credit and its own colours.
 struct Shot: Codable, Hashable, Sendable {
-    enum Source: String, Codable, Sendable { case commons, lookAround, terrain }
+    enum Source: String, Codable, Sendable { case commons, lookAround, terrain, bundled }
     var file: String          // in the photo cache folder
     var source: Source
     var credit: String?       // "Photo: Jane Doe, CC BY-SA 4.0, Wikimedia Commons"

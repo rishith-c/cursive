@@ -10,18 +10,27 @@ import Foundation
 enum SkyColour {
     struct Sky: Equatable { var zenith: SIMD3<Double>; var horizon: SIMD3<Double> }
 
-    /// Clear-sky keys: sun elevation in degrees, zenith and horizon in sRGB 0…1.
+    /// Clear-sky keys: sun elevation in degrees, zenith and horizon in sRGB 0…1. The upper sky stays a muted slate blue
+    /// through twilight (never violet: hue 250–320° keeps chroma under 0.08); the horizon carries the warmth.
     static let keys: [(elevation: Double, zenith: SIMD3<Double>, horizon: SIMD3<Double>)] = [
-        (-18, [0.035, 0.055, 0.13], [0.06, 0.09, 0.18]),   // night navy
-        (-12, [0.06, 0.10, 0.24], [0.14, 0.17, 0.38]),     // deep blue twilight
-        (-6, [0.12, 0.15, 0.36], [0.66, 0.42, 0.56]),      // blue hour above, dusky pink at the horizon
-        (-3, [0.22, 0.22, 0.48], [0.90, 0.50, 0.50]),      // indigo above, rose at the horizon
-        (0, [0.34, 0.40, 0.66], [0.98, 0.56, 0.30]),       // sunrise or sunset: orange horizon
-        (3, [0.50, 0.63, 0.86], [1.00, 0.68, 0.38]),       // gold horizon, pale blue above
-        (6, [0.45, 0.64, 0.90], [0.99, 0.78, 0.52]),       // peach horizon
-        (10, [0.36, 0.59, 0.90], [0.76, 0.85, 0.94]),      // day
-        (30, [0.26, 0.51, 0.88], [0.66, 0.80, 0.94]),
-        (60, [0.22, 0.47, 0.86], [0.62, 0.78, 0.94]),
+        (-18, rgb(10, 20, 38), rgb(16, 28, 48)),        // night navy
+        (-12, rgb(20, 38, 66), rgb(46, 56, 78)),        // deep slate twilight
+        (-6, rgb(46, 68, 98), rgb(168, 118, 112)),      // blue hour above, dusky rose at the horizon
+        (-3, rgb(72, 96, 128), rgb(230, 144, 124)),     // slate above, rose at the horizon
+        (0, rgb(98, 124, 156), rgb(250, 150, 72)),      // sunrise or sunset: orange horizon
+        (3, rgb(118, 148, 180), rgb(255, 184, 90)),     // gold horizon, pale slate above
+        (6, rgb(112, 158, 200), rgb(252, 212, 148)),    // peach horizon
+        (10, rgb(88, 158, 212), rgb(240, 222, 196)),    // cream horizon, day blue above
+        (30, rgb(58, 146, 210), rgb(176, 210, 232)),
+        (60, rgb(50, 140, 208), rgb(158, 202, 232)),
+    ]
+
+    /// The sun-path panel's keys, from the approved A14 sheet (prototype daylight.js): navy night, slate dawn, rose,
+    /// orange at the crossing, a pale cream step, then light blue deepening toward noon.
+    static let panelKeys: [(elevation: Double, colour: SIMD3<Double>)] = [
+        (-18, rgb(9, 23, 46)), (-10, rgb(19, 48, 91)), (-7, rgb(48, 91, 151)), (-5, rgb(124, 150, 183)),
+        (-3.5, rgb(234, 144, 135)), (-0.8, rgb(255, 150, 67)), (2, rgb(255, 184, 78)), (5, rgb(255, 216, 141)),
+        (9, rgb(247, 224, 193)), (13, rgb(172, 210, 234)), (19, rgb(105, 181, 227)), (31, rgb(52, 145, 210)),
     ]
 
     /// The sky at a place and moment. Cloud and rain are 0…1.
@@ -38,24 +47,28 @@ enum SkyColour {
         // Around the sun's crossing, broken (half-covering) middle and high cloud over little low cloud lights up.
         let near = max(0, 1 - abs(e) / 6)
         let broken = (4 * mid * (1 - mid) * 0.6 + 4 * high * (1 - high) * 0.4) * (1 - low) * near
-        let greyL = 0.5 + 0.35 * smooth((e + 6) / 16)
-        func overcast(_ c: SIMD3<Double>, chromaKeep: Double) -> SIMD3<Double> {
-            [c.x + (greyL - c.x) * 0.7 * cover, c.y * chromaKeep, c.z * chromaKeep]
-        }
-        z = overcast(z, chromaKeep: 1 - 0.75 * cover)
-        h = overcast(h, chromaKeep: (1 - 0.75 * cover) * (1 + 0.6 * broken))
-        // Rain: darker and greyer.
-        for i in [0, 1] {
-            var c = i == 0 ? z : h
-            c.x *= 1 - 0.3 * rain; c.y *= 1 - 0.6 * rain; c.z *= 1 - 0.6 * rain
-            if i == 0 { z = c } else { h = c }
-        }
+        z = weather(z, elevation: e, cover: cover, rain: rain)
+        h = weather(h, elevation: e, cover: cover, rain: rain, boost: 1 + 0.6 * broken)
         return Sky(zenith: OKLab.to(z), horizon: OKLab.to(h))
     }
 
-    /// The sun-path panel's colour: the horizon toward the sun while it is within 6° of the horizon (warm, orange to
-    /// pink, as clear as the horizon is), the zenith above 10° and below -10°, eased between.
-    static func band(_ s: Sky, elevation e: Double) -> SIMD3<Double> { OKLab.mix(s.horizon, s.zenith, smooth((abs(e) - 6) / 4)) }
+    /// The sun-path panel's colour for a sun elevation: the A14 keys blended in sRGB (as the sheet's gradient is), then
+    /// the same cloud and rain as the sky, so a cloudy hour is a paler, weaker version of its own colour.
+    static func panel(elevation e: Double, low: Double = 0, mid: Double = 0, high: Double = 0, rain: Double = 0) -> SIMD3<Double> {
+        var clear = panelKeys[panelKeys.count - 1].colour
+        if e <= panelKeys[0].elevation { clear = panelKeys[0].colour }
+        else if let i = panelKeys.firstIndex(where: { $0.elevation >= e }) {
+            let a = panelKeys[i - 1], b = panelKeys[i]
+            clear = a.colour + (b.colour - a.colour) * ((e - a.elevation) / (b.elevation - a.elevation))
+        }
+        return OKLab.to(weather(OKLab.from(clear), elevation: e, cover: cover(low: low, mid: mid, high: high), rain: unit(rain)))
+    }
+
+    /// Overcast keeps the hue: chroma falls to a quarter and lightness settles toward a pale cloud. Rain darkens and greys.
+    private static func weather(_ c: SIMD3<Double>, elevation e: Double, cover: Double, rain: Double, boost: Double = 1) -> SIMD3<Double> {
+        let greyL = 0.5 + 0.35 * smooth((e + 6) / 16), keep = (1 - 0.75 * cover) * boost
+        return [(c.x + (greyL - c.x) * 0.7 * cover) * (1 - 0.3 * rain), c.y * keep * (1 - 0.6 * rain), c.z * keep * (1 - 0.6 * rain)]
+    }
 
     /// How much of the sky a summit sees covered, 0…1.
     static func cover(low: Double, mid: Double, high: Double) -> Double { min(1, 0.16 * unit(low) + 0.74 * unit(mid) + 0.42 * unit(high)) }
@@ -91,6 +104,7 @@ enum SkyColour {
         return keys[keys.count - 1][keyPath: part]
     }
 
+    private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> SIMD3<Double> { [r, g, b] / 255 }
     private static func unit(_ x: Double) -> Double { min(1, max(0, x)) }
     private static func smooth(_ t: Double) -> Double { let t = unit(t); return t * t * (3 - 2 * t) }
 }

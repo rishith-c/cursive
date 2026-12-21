@@ -1,12 +1,13 @@
 import XCTest
 
-/// The Sky screen's place line and time read at 4.5:1 on the photo at night (6 am, deep twilight), noon and sunset:
-/// in each element's frame the type (the brightest or darkest few per cent) against the photo (the median).
+/// The Sky screen's place line and time read at 7:1 at sunrise, noon, sunset, overcast and night, on whatever the top
+/// shows (the place photo, a sky photo or the computed sky): in each element's frame the type (the brightest or darkest
+/// few per cent) against the ground (the median).
 @MainActor final class SkyContrastTests: XCTestCase {
     func testPlaceAndTimeReadAtEveryHour() throws {
-        for (name, minute) in [("night", 360), ("noon", 720), ("sunset", 1015)] {
+        for (name, fixture, minute) in [("sunrise", "good", 446), ("noon", "good", 720), ("sunset", "good", 1025), ("overcast", "overcast", 600), ("night", "good", 1080)] {
             let app = XCUIApplication()
-            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-skyfixture", "good", "-minute", "\(minute)"]
+            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-skyfixture", fixture, "-minute", "\(minute)"]
             app.launch()
             let place = app.descendants(matching: .any)["skyPlace"].firstMatch
             XCTAssertTrue(place.waitForExistence(timeout: 120), "no Sky screen")
@@ -34,7 +35,7 @@ import XCTest
                 let ground = l[l.count / 2], light = l[l.count * 97 / 100], dark = l[l.count * 3 / 100]
                 let ratio = max((light + 0.05) / (ground + 0.05), (ground + 0.05) / (dark + 0.05))
                 print("sky \(name) \(label): \(String(format: "%.1f", ratio)):1")
-                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name): the \(label) reads at \(ratio)")
+                XCTAssertGreaterThanOrEqual(ratio, 7, "\(name): the \(label) reads at \(ratio)")
             }
             app.terminate()
         }

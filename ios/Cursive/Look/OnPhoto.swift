@@ -16,13 +16,18 @@ enum OnPhoto {
     static func dimmed(_ ground: Double, _ dim: Double) -> Double { linear(encode(ground) * (1 - dim)) }
 
     /// `maxDim` caps the dimming: 0.15 over a real photo (no wash over a photo), more over a drawn sky.
-    static func pick(_ grounds: [Double], maxDim: Double = 0.6) -> Choice {
+    static func pick(_ grounds: [Double], maxDim: Double = 0.6, target: Double = OnPhoto.target) -> Choice {
         guard let darkest = grounds.min(), let brightest = grounds.max() else { return Choice(white: false, dim: 0) }
         if ratio(darkest, ink) >= target { return Choice(white: false, dim: 0) }
         if ratio(brightest, 1) >= target { return Choice(white: true, dim: 0) }
         // White over the brightest row dimmed to the luminance white needs.
         let need = 1.05 / target - 0.05
         return Choice(white: true, dim: min(maxDim, max(0, 1 - encode(need) / encode(brightest))))
+    }
+
+    /// Whether the chosen colour (ink or white, no dimming) reaches `target` on every ground row.
+    static func reaches(_ grounds: [Double], white: Bool, target: Double) -> Bool {
+        !grounds.isEmpty && grounds.allSatisfy { ratio($0, white ? 1 : ink) >= target }
     }
 
     private static func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
