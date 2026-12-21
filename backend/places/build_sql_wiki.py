@@ -85,9 +85,10 @@ def scoped_score(migrations):
     if not files: raise SystemExit(f"no migration in {migrations} defines private.score_places; nothing written")
     text = open(files[-1]).read()
     m = re.search(r"create (?:or replace )?function private\.score_places\(r text\).*?\nend \$\$;\n", text, re.S)
-    old = "\n  where p.region = r;\n"
+    old, new = "\n  where p.region = r;\n", "\n  where p.region = r and p.source = 'osm';\n"
+    if m and m.group(0).count(new) == 1: return m.group(0), os.path.basename(files[-1])     # already limited, since 2026-12-21
     if not m or m.group(0).count(old) != 1: raise SystemExit(f"score_places in {files[-1]} is not the shape expected; nothing written")
-    body = m.group(0).replace(old, "\n  where p.region = r and p.source = 'osm';\n")
+    body = m.group(0).replace(old, new)
     return re.sub(r"^create function", "create or replace function", body), os.path.basename(files[-1])
 
 def prepare(migrations):
