@@ -1,6 +1,19 @@
 # Cursive screen register
 
-**Sky review update.** The circular control in A2 is retired. Use [the three Sky studies](sky.html) for review before implementing a replacement. Keep day choices as plain text, use weight for selection, use the native iOS switch, and pair a single filled action with a quiet text action. The clock-specific notes below describe the earlier prototype only.
+**A4 review** · [Open the comparison](../../.concepts/gems/A4-path.png). The left phone is A3 direction 3. Six new views follow in [path.html](path.html). The other groups await A4 review.
+
+| Screen | Navy action | Quiet action | Text choices | Switch |
+|---|---|---|---|---|
+| [6 Discover](path.html#discover) | Ask field takes priority | Filters | 3 examples | — |
+| [7 Ask results](path.html#results) | Open top pick | Filters | — | — |
+| [8 Place](path.html#place) | Plan it | Directions | — | — |
+| [13 Sky](path.html#sky) | Use this time | Back | 3 days | 1 |
+| [14 Ticket](path.html#ticket) | Invite friends | Add to Calendar | — | — |
+| [15 Invite](path.html#invite) | Send in Messages | Copy link | — | — |
+
+Counts cover the four controls in the brief. The sky strip is an adjustable timeline. Navigation icons, tappable content and the search field are separate.
+
+## Archived A2 screens
 
 Every numbered row below has an HTML view at `index.html#key`. The sheet names match `.concepts/gems/A2-<group>.png`. Status **rendered** means layout and sample content are in the prototype. Service-backed actions are previews. The current briefs are [screens](../../docs/screens.md), [feel](../../docs/feel.md) and [group motion](../../docs/motion-group-share.md).
 

@@ -1,10 +1,16 @@
 # Cursive · hidden gems
 
-**Current Sky decision** · [A3 side by side](sky.html) · [Review sheet](../../.concepts/gems/A3-sky.png). Run `node prototypes/gems/sky.cjs` to check the three controls and render only that sheet. The left image is the actual third screen cropped from the approved type comparison. The other three panels use sample weather windows. The scene uses AWS elevation samples, the section is schematic and the photograph's tint is illustrative. Available park hours are separate from forecast windows. Switches use native Safari support where available and a Chromium preview fallback.
+**A4 review** · [Try the six screens](path.html) · [Comparison sheet](../../.concepts/gems/A4-path.png) · [Jump to Sky](path.html#sky). Rishith chose A3 direction 3. Its original crop sits at the far left beside the six new phones. With Playwright and Chrome installed, run `node prototypes/gems/path.cjs` to check the controls, layout and interactions and render this sheet only.
+
+Press Return in Discover or tap the mic for the sample request. Open the first result and tap Plan it. Compare days, drag the sunrise strip or use the arrow keys, then hold Use this time for 0.6 seconds to make the ticket. Keyboard activation works without holding. Tap Invite friends and select individuals or a crew. Weather, timing and people are illustrative. The preview sends no messages or notifications. On browsers without native switch support it shows a visual fallback.
+
+## Earlier Sky studies
+
+ [A3 side by side](sky.html) · [Review sheet](../../.concepts/gems/A3-sky.png). Run `node prototypes/gems/sky.cjs` to check the three controls and render only that sheet. The left image is the actual third screen cropped from the approved type comparison. The other three panels use sample weather windows. The scene uses AWS elevation samples, the section is schematic and the photograph's tint is illustrative. Available park hours are separate from forecast windows. Switches use native Safari support where available and a Chromium preview fallback.
 
 ## Earlier A2 studies
 
-The earlier circular clock treatment and recording are superseded. No new Sky direction has been selected.
+The earlier circular clock treatment and recording are superseded. The A4 path above supersedes the earlier control styling.
 
 Open [Discover](index.html) on a 393 × 852 viewport. [Screen register](SCREENS.md) · [photo credits](../../docs/media.md#cursive-hidden-gems). See [Swift tokens](TOKENS.md). Run `node prototypes/gems/render.cjs` with Playwright and Chrome installed for the sheets. Run `node prototypes/gems/record.cjs` with FFmpeg for the silent walkthrough. Output goes to `.concepts/gems/`. Append a group to the render command for an individual sheet. `?sheet&board=plan` displays the ticket group. The interactive version uses URL fragments, for example [dial](index.html#builder), [ticket](index.html#ticket), [RSVP](index.html#guest) and [summit](index.html#summit).
 
