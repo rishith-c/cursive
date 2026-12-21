@@ -19,6 +19,24 @@ import XCTest
         app.buttons["Go"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip")
     }
+    /// Holds Start and answers the Health page if iOS shows it (once per install), as a person would.
+    static func start(_ app: XCUIApplication, health: Bool = true) {
+        app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
+        let no = app.buttons["UIA.Health.DoNotAllow.Button"].firstMatch
+        if no.waitForExistence(timeout: 5) {
+            if health {
+                app.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch.tap()
+                let next = app.buttons["Continue"].firstMatch
+                if next.waitForExistence(timeout: 3) {
+                    next.tap()
+                    let past = app.staticTexts["Past 30 Days and Future Data"].firstMatch
+                    if past.waitForExistence(timeout: 5) { past.tap() }
+                }
+                app.buttons["Allow"].firstMatch.tap()
+            } else { no.tap() }
+        }
+        XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 20), "the recording did not start")
+    }
     private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
     private func elapsed(_ app: XCUIApplication) -> Int {
         let s = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'elapsed'")).firstMatch.label.split(separator: " ")[0].split(separator: ":").compactMap { Int($0) }
@@ -28,9 +46,7 @@ import XCTest
     func testClockBackAndAKilledApp() {
         var app = ticket()
         sleep(12)   // reading the screen before starting
-        app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 20), "no Finish")
-        sleep(2)
+        OutingTests.start(app)
         XCTAssertLessThan(elapsed(app), 10, "the clock ran before Start")
         shot("recording")
         app.buttons["Back"].firstMatch.tap()

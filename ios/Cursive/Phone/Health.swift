@@ -1,16 +1,23 @@
 import Foundation
 import HealthKit
 
+/// What an outing needs of Health. A protocol, so tests have one of their own.
+@MainActor protocol HealthLog: AnyObject {
+    func ask() async
+    func heartRate(from start: Date) -> AsyncStream<(Double, Date)>
+}
+
 /// Reads Health. Nothing is written and nothing leaves the phone.
 /// Health never says that reading was refused, so "no data" and "not allowed" look the same.
-@MainActor final class Health {
+@MainActor final class Health: HealthLog {
     private let store = HKHealthStore()
     private let heart = HKQuantityType(.heartRate), resting = HKQuantityType(.restingHeartRate), sleep = HKCategoryType(.sleepAnalysis)
     private let beats = HKUnit.count().unitDivided(by: .minute())
 
+    /// Asked before an outing starts, and only for what an outing uses. iOS shows its page once; later calls return at once.
     func ask() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        try? await store.requestAuthorization(toShare: [], read: [heart, resting, sleep, .workoutType(), HKCharacteristicType(.dateOfBirth)])
+        try? await store.requestAuthorization(toShare: [], read: [heart])
     }
 
     /// Everything known before a run. `runs` are the ones Cursive recorded.

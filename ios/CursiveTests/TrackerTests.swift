@@ -9,16 +9,31 @@ extension CLLocation {
     }
 }
 
+/// Answers the permission questions, and says what was asked in which order.
+@MainActor final class FakeAsking: Asking {
+    var location = Permission.allowed, motion = Permission.allowed
+    var changed: () -> Void = {}
+    var asked: [String] = []
+    func askLocation() { asked.append("location") }
+    func askPrecise() async { asked.append("precise") }
+    func askMotion() async { asked.append("motion") }
+}
+@MainActor final class FakeHealth: HealthLog {
+    var asked = 0
+    func ask() async { asked += 1 }
+    func heartRate(from start: Date) -> AsyncStream<(Double, Date)> { AsyncStream { $0.finish() } }
+}
+
 /// The recording belongs to the app, not to a screen.
 @MainActor final class TrackerTests: XCTestCase {
     private func tracker() throws -> Tracker {
         let folder = Fake.folder()
-        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"))
+        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: FakeHealth())
     }
 
-    func testFinishKeepsTheOuting() throws {
+    func testFinishKeepsTheOuting() async throws {
         let t = try tracker()
-        t.start(Fake.plan(), kind: .ride)
+        await t.start(Fake.plan(), kind: .ride)
         let live = try XCTUnwrap(t.live), begin = live.start
         for k in 1...20 { live.take([CLLocation(Fake.top.moved(east: 0, north: Double(k) * 10 - 1000), at: begin + Double(k) * 4)]) }
         let run = try XCTUnwrap(t.finish())
@@ -29,14 +44,14 @@ extension CLLocation {
     }
 
     /// Making the tracking screen used to make a recording and a location manager, on every redraw, and start its clock.
-    func testTheScreenMakesNoRecording() throws {
+    func testTheScreenMakesNoRecording() async throws {
         let t = try tracker()
         for _ in 0..<5 { _ = TrackingView(plan: Fake.plan()) }
         XCTAssertNil(t.live)
-        t.start(Fake.plan())
+        await t.start(Fake.plan())
         let live = t.live
         XCTAssertEqual(live!.start.timeIntervalSinceNow, 0, accuracy: 1, "the clock did not start at Start")
-        t.start(Fake.plan("other"))
+        await t.start(Fake.plan("other"))
         XCTAssertTrue(t.live === live, "a second Start replaced the recording")
         t.finish()
     }
@@ -46,16 +61,16 @@ extension CLLocation {
 @MainActor final class UnfinishedTests: XCTestCase {
     let folder = Fake.folder()
     private func launch() throws -> Tracker {
-        Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"))
+        Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: FakeHealth())
     }
     private func walk(_ live: LiveRun, from: Int, to: Int) {
         for k in from...to { live.take([CLLocation(Fake.top.moved(east: 0, north: Double(k) * 7 - 1000), at: live.start + Double(k) * 5)]) }
     }
 
-    func testAKilledOutingIsOfferedAndSaved() throws {
+    func testAKilledOutingIsOfferedAndSaved() async throws {
         var t = try launch()
         XCTAssertNil(t.unfinished)
-        t.start(Fake.plan())
+        await t.start(Fake.plan())
         let live = t.live!
         walk(live, from: 0, to: 20)
         live.tick(at: live.start + 100)
@@ -71,9 +86,9 @@ extension CLLocation {
         XCTAssertEqual(try launch().outings.all().count, 1)
     }
 
-    func testAKilledOutingGoesOn() throws {
+    func testAKilledOutingGoesOn() async throws {
         var t = try launch()
-        t.start(Fake.plan(), kind: .run)
+        await t.start(Fake.plan(), kind: .run)
         let first = t.live!
         walk(first, from: 0, to: 20)
         first.tick(at: first.start + 100)
@@ -89,9 +104,9 @@ extension CLLocation {
     }
 
     /// A checkpoint at Start, then never more than 30 s without one.
-    func testCheckpointsAreAtMost30SecondsApart() throws {
+    func testCheckpointsAreAtMost30SecondsApart() async throws {
         let t = try launch()
-        t.start(Fake.plan())
+        await t.start(Fake.plan())
         let live = t.live!
         XCTAssertNotNil(try launch().unfinished, "nothing on disk right after Start")
         var worst = 0.0
@@ -103,9 +118,9 @@ extension CLLocation {
         t.finish()
     }
 
-    func testGoingToTheBackgroundWritesACheckpoint() throws {
+    func testGoingToTheBackgroundWritesACheckpoint() async throws {
         let t = try launch()
-        t.start(Fake.plan())
+        await t.start(Fake.plan())
         walk(t.live!, from: 0, to: 10)
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
         XCTAssertEqual(try XCTUnwrap(try launch().unfinished).run.metres, 70, accuracy: 1)
@@ -129,12 +144,12 @@ extension CLLocation {
 @MainActor final class RoundTripTests: XCTestCase {
     private func tracker() throws -> Tracker {
         let folder = Fake.folder()
-        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"))
+        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: FakeHealth())
     }
 
-    func testTheTopIsHalfway() throws {
+    func testTheTopIsHalfway() async throws {
         let t = try tracker()
-        t.start(Fake.plan(walk: 1000))
+        await t.start(Fake.plan(walk: 1000))
         let live = t.live!
         var said: [String] = [], n = 0.0
         live.say = { said.append($0) }
@@ -154,14 +169,90 @@ extension CLLocation {
     }
 
     /// Without a route there is nothing to be done with, so nothing is announced and nothing is left.
-    func testNoRouteIsNeverComplete() throws {
+    func testNoRouteIsNeverComplete() async throws {
         let t = try tracker()
         var p = Fake.plan(); p.walk = []; p.walkMetres = nil
-        t.start(p)
+        await t.start(p)
         let live = t.live!
         live.tick(at: live.start + 5)
         XCTAssertFalse(live.complete, "\"That is your run\" five seconds in")
         XCTAssertNil(live.left)
         t.finish()
+    }
+}
+
+/// Permissions are asked before the recording starts; only location is needed.
+@MainActor final class PermissionTests: XCTestCase {
+    let asking = FakeAsking(), health = FakeHealth()
+    private func tracker() throws -> Tracker {
+        let folder = Fake.folder()
+        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: asking, health: health)
+    }
+    private func settle() async { for _ in 0..<20 { await Task.yield() } }
+
+    func testStartAsksThenRecords() async throws {
+        asking.location = .notAsked; asking.motion = .notAsked
+        let t = try tracker()
+        XCTAssertEqual(asking.asked, [], "asked before Start")
+        await t.start(Fake.plan())
+        XCTAssertEqual(asking.asked, ["location"]); XCTAssertNil(t.live, "recording before location was allowed")
+        try await Task.sleep(for: .milliseconds(1200))
+        asking.location = .allowed; asking.changed()
+        await settle()
+        let live = try XCTUnwrap(t.live, "location was allowed after Start and nothing was recorded")
+        XCTAssertEqual(live.start.timeIntervalSinceNow, 0, accuracy: 0.5, "the clock ran while the question was open")
+        XCTAssertEqual(asking.asked, ["location", "motion"]); XCTAssertEqual(health.asked, 1)
+        XCTAssertNil(t.wanted)
+        t.finish()
+    }
+
+    func testDeniedWaitsForSettings() async throws {
+        asking.location = .denied
+        let t = try tracker()
+        await t.start(Fake.plan())
+        XCTAssertNil(t.live); XCTAssertEqual(t.location, .denied)
+        XCTAssertTrue(t.location.locationProblem!.contains("Settings")); XCTAssertTrue(t.location.fixedInSettings)
+        XCTAssertEqual(asking.asked, [], "Motion and Health asked for an outing that cannot be recorded")
+        asking.location = .allowed; asking.changed()
+        await settle()
+        XCTAssertNotNil(t.live); XCTAssertNil(t.location.locationProblem)
+        t.finish()
+    }
+
+    func testLeavingTheScreenForgetsTheStart() async throws {
+        asking.location = .denied
+        let t = try tracker()
+        await t.start(Fake.plan()); t.cancel()
+        asking.location = .allowed; asking.changed()
+        await settle()
+        XCTAssertNil(t.live, "a recording began after its screen was left")
+    }
+
+    func testMotionAndHealthAreOptional() async throws {
+        asking.motion = .denied
+        let t = try tracker()
+        await t.start(Fake.plan())
+        XCTAssertNotNil(t.live); XCTAssertEqual(t.motion, .denied)
+        t.finish()
+    }
+
+    func testApproximateAsksForPreciseAndSaysWhatIsMissing() async throws {
+        asking.location = .approximate
+        let t = try tracker()
+        await t.start(Fake.plan())
+        XCTAssertEqual(asking.asked.first, "precise")
+        XCTAssertNotNil(t.live, "time and steps can still be recorded")
+        XCTAssertTrue(t.location.locationProblem!.contains("Precise"))
+        t.finish()
+    }
+
+    func testEveryStateIsToldApart() {
+        XCTAssertEqual(Access.read(.notDetermined, .fullAccuracy), .notAsked)
+        XCTAssertEqual(Access.read(.denied, .fullAccuracy), .denied)
+        XCTAssertEqual(Access.read(.restricted, .fullAccuracy), .restricted)
+        XCTAssertEqual(Access.read(.authorizedWhenInUse, .reducedAccuracy), .approximate)
+        XCTAssertEqual(Access.read(.authorizedWhenInUse, .fullAccuracy), .allowed)
+        XCTAssertNotEqual(Permission.denied.locationProblem, Permission.restricted.locationProblem)
+        XCTAssertFalse(Permission.restricted.fixedInSettings, "a restriction is not the person's to change")
     }
 }

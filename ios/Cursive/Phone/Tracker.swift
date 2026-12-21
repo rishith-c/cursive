@@ -30,32 +30,71 @@ struct Unfinished: Codable, Sendable {
     private(set) var live: LiveRun?
     /// An outing the app was closed in the middle of. Offer to resume it or save it.
     private(set) var unfinished: Unfinished?
+    /// What is allowed now, kept up to date also when it changes in Settings.
+    private(set) var location = Permission.notAsked
+    private(set) var motion = Permission.notAsked
+    /// Start was pressed and the outing begins as soon as location is allowed.
+    private(set) var wanted: Wanted?
+    struct Wanted { var plan: Plan, kind: OutingKind }
+    @ObservationIgnored private var busy = false
     /// Why the last outing could not be kept, if it could not.
     private(set) var failure: String?
     /// The tracking screen is open, so nothing else has to say that an outing is being recorded.
     var watched = false
     @ObservationIgnored let outings: Outings
-    @ObservationIgnored let health = Health()
+    @ObservationIgnored let health: any HealthLog
+    @ObservationIgnored private let asking: any Asking
     @ObservationIgnored private let file: URL
     static var units: Units { Locale.current.measurementSystem == .metric ? .kilometres : .miles }
     static var file: URL { URL.applicationSupportDirectory.appending(path: "outing-in-progress") }
 
-    init(_ context: ModelContext, file: URL = Tracker.file) {
-        outings = Outings(context); self.file = file
+    init(_ context: ModelContext, file: URL = Tracker.file, asking: any Asking = Access(), health: any HealthLog = Health()) {
+        outings = Outings(context); self.file = file; self.asking = asking; self.health = health
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         unfinished = Unfinished.read(file)
         // Killed between saving and tidying up: it is already kept.
         if let u = unfinished, outings.one(u.id) != nil { forget() }
+        location = asking.location; motion = asking.motion
+        asking.changed = { [weak self] in
+            guard let self else { return }
+            location = asking.location
+            Task { await self.proceed() }
+        }
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.live?.tick(); self?.checkpoint() } }
         }
     }
 
-    /// Starts recording an outing. One at a time: while one runs, this does nothing.
-    func start(_ plan: Plan, kind: OutingKind = .hike) {
+    /// Start: asks what has not been asked yet, then records. Without location it waits, and records from the moment
+    /// location is allowed. One at a time: while one runs, this does nothing.
+    func start(_ plan: Plan, kind: OutingKind = .hike) async {
         guard live == nil else { return }
+        wanted = Wanted(plan: plan, kind: kind)
+        await proceed()
+    }
+    /// The screen was left before the outing could begin.
+    func cancel() { wanted = nil }
+
+    private func proceed() async {
+        guard wanted != nil, !busy else { return }
+        busy = true; defer { busy = false }
+        location = asking.location
+        switch location {
+        case .notAsked: asking.askLocation(); return          // `changed` comes back here with the answer
+        case .denied, .restricted, .unavailable: return       // the screen says so; allowing it in Settings comes back here
+        case .approximate: await asking.askPrecise(); location = asking.location
+        case .allowed: break
+        }
+        await asking.askMotion(); motion = asking.motion
+        await health.ask()
+        guard let wanted, live == nil else { return }
+        self.wanted = nil
         saveUnfinished()   // a new outing takes its place on disk
         guard unfinished == nil else { return }
+        begin(wanted.plan, wanted.kind)
+    }
+
+    private func begin(_ plan: Plan, _ kind: OutingKind) {
         let route = plan.walk.count > 1
             ? Route(name: plan.placeName, metres: plan.walkMetres ?? 0, points: plan.walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []) : nil
         record(LiveRun(plan: plan, kind: kind, name: plan.placeName, target: (plan.walkMetres ?? 0) * 2, route: route, units: Self.units))
@@ -95,4 +134,19 @@ struct Unfinished: Codable, Sendable {
         do { try outings.save(run, plan: plan); failure = nil; forget() }
         catch { failure = "This outing could not be saved yet. Cursive will offer it again when you next open the app." }
     }
+}
+
+extension Permission {
+    /// What is wrong with location and what to do about it, in plain words. Nil when there is nothing to say.
+    var locationProblem: String? {
+        switch self {
+        case .denied: "Location is off for Cursive, so it cannot record an outing. Turn it on in Settings and recording starts."
+        case .restricted: "Location is blocked on this iPhone by Screen Time or a management profile, so Cursive cannot record an outing."
+        case .approximate: "Precise Location is off, so the distance and the route will be missing. Turn it on in Settings."
+        case .unavailable: "This device has no location, so Cursive cannot record an outing."
+        case .notAsked, .allowed: nil
+        }
+    }
+    /// Settings can fix it.
+    var fixedInSettings: Bool { self == .denied || self == .approximate }
 }

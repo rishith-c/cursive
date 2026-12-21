@@ -51,18 +51,14 @@ import UserNotifications
     /// What goes on disk while recording.
     var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, trip: trip, saved: now) } }
 
-    func begin(health: Health) {
+    func begin(health: any HealthLog) {
         if demo == nil {
             location.delegate = self
             location.desiredAccuracy = kCLLocationAccuracyBest
             location.activityType = .fitness
             location.pausesLocationUpdatesAutomatically = false
-            if [.authorizedWhenInUse, .authorizedAlways].contains(location.authorizationStatus) {
-                location.allowsBackgroundLocationUpdates = true   // keeps recording with the screen off
-                location.showsBackgroundLocationIndicator = true
-                location.startUpdatingLocation()
-            }
-            // Someone who skipped Motion is not asked over a run that has begun.
+            listen()
+            // Motion was asked before the start; without it there are no steps and the GPS measures the climb.
             let motion = CMPedometer.authorizationStatus() == .authorized
             if motion, CMAltimeter.isRelativeAltitudeAvailable() {
                 altimeter.startRelativeAltitudeUpdates(to: .main) { @Sendable [weak self] data, _ in
@@ -91,6 +87,15 @@ import UserNotifications
             }
         })
     }
+
+    /// Starts the GPS when it is allowed, and again when it is allowed later.
+    private func listen() {
+        guard [.authorizedWhenInUse, .authorizedAlways].contains(location.authorizationStatus) else { return }
+        location.allowsBackgroundLocationUpdates = true   // keeps recording with the screen off
+        location.showsBackgroundLocationIndicator = true
+        location.startUpdatingLocation()
+    }
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { MainActor.assumeIsolated { listen() } }
 
     func tick(at time: Date = .now) {
         let before = now

@@ -3,9 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Heart rate, sleep and past workouts help Cursive plan how hard an outing should be. It stays on this phone.</string>
+	<string>Your heart rate is shown during an outing and kept with it. It stays on this phone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cursive uses your location to find places near you, and to record your outing, also with the screen off.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>Outing</key>
+		<string>Your exact position is needed to measure how far you go and to draw your route.</string>
+	</dict>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion counts your steps and measures how far you climb.</string>
 	<key>UIAppFonts</key>

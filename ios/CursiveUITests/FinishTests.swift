@@ -8,10 +8,8 @@ import XCTest
         app.launchArguments = ["-planfixture", "-notpro"]
         app.launch()
         OutingTests.open(app)
-        let start = app.staticTexts["Start trip"].firstMatch
-        start.press(forDuration: 1.2)
+        OutingTests.start(app)
         let finish = app.buttons["Finish"].firstMatch
-        XCTAssertTrue(finish.waitForExistence(timeout: 10), "no Finish")
         sleep(3)
         finish.tap()
         XCTAssertTrue(app.staticTexts["notReached"].firstMatch.waitForExistence(timeout: 10), "the summary does not say the place was not reached")

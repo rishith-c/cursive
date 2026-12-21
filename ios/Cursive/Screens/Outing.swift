@@ -8,6 +8,7 @@ struct TrackingView: View {
     /// The recording Finish ended, still shown under the summary. It cannot be resumed (audit 13).
     @State private var over: LiveRun?
     @Environment(\.goHome) private var goHome
+    @Environment(\.openURL) private var openURL
     private let units = Tracker.units
 
     /// The recording in progress, which outlives this screen.
@@ -41,6 +42,12 @@ struct TrackingView: View {
                 }
                 .foregroundStyle(Kit.ink).frame(maxWidth: .infinity)
                 if let a = live?.accuracy, a > 30 { Text("GPS is weak here, so distance may be off.").kitType(.secondary).foregroundStyle(Kit.muted) }
+                if let problem = tracker.location.locationProblem {
+                    Text(problem).kitType(.secondary).foregroundStyle(Kit.muted).accessibilityIdentifier("locationProblem")
+                    if tracker.location.fixedInSettings {
+                        KitButton(text: "Open Settings", style: .quiet) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                    }
+                }
                 if let failure = tracker.failure { Text(failure).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
         }
@@ -49,11 +56,11 @@ struct TrackingView: View {
         } main: {
             if over != nil { KitButton(text: "Done") { goHome(.you) } }
             else if live != nil { KitButton(text: "Finish", icon: "flag") { Haptics.play(.thud); over = tracker.live; finished = tracker.finish() } }
-            else { HoldButton(text: "Start trip") { tracker.start(plan) } }
+            else { HoldButton(text: "Start trip") { Task { await tracker.start(plan) } } }
         }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: units) }
         .onAppear { tracker.watched = true }
-        .onDisappear { tracker.watched = false }
+        .onDisappear { tracker.watched = false; tracker.cancel() }
     }
 
     /// The way up, dotted, with what you have walked drawn over it in the one bright colour.
