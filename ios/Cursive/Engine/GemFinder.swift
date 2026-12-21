@@ -3,7 +3,7 @@ import MapKit
 import UIKit
 
 /// A place worth going to, ready to show.
-struct Gem: Identifiable, Hashable, Sendable {
+struct Gem: Identifiable, Hashable, Codable, Sendable {
     var candidate: Candidate
     var area: String?
     var shot: Shot?

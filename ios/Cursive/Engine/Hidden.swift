@@ -3,9 +3,11 @@ import Foundation
 /// The kinds of place Cursive looks for: outdoors first, then the independent stops on the way.
 enum Kind: String, CaseIterable, Codable, Sendable {
     case peak, view, waterfall, hotSpring, swim, beach, trail, park, nationalPark, cafe, bakery, thrift, records, gear
+    /// In our places database too (docs/brief-v1.md 5A4); `place` is any kind this build does not know.
+    case volcano, geyser, arch, cave, lighthouse, natureReserve, garden, pier, bridge, historicSite, island, lake, wetland, cape, canyon, river, spring, place
 
     /// Kinds that are outside, where the real place in 3D beats a street picture.
-    static let outdoors: Set<Kind> = [.peak, .view, .waterfall, .hotSpring, .swim, .beach, .trail, .park, .nationalPark]
+    static let outdoors: Set<Kind> = Set(allCases).subtracting([.cafe, .bakery, .thrift, .records, .gear, .pier, .bridge, .historicSite, .place])
 
     var title: String {
         switch self {
@@ -13,6 +15,7 @@ enum Kind: String, CaseIterable, Codable, Sendable {
         case .swim: "Swimming spots"; case .beach: "Beaches"; case .trail: "Trails"; case .park: "Parks"
         case .nationalPark: "National parks"; case .cafe: "Cafés"; case .bakery: "Bakeries"; case .thrift: "Thrift"
         case .records: "Records"; case .gear: "Gear"
+        default: noun.capitalized + "s"
         }
     }
     /// One of these, in a sentence: "a bakery".
@@ -22,12 +25,19 @@ enum Kind: String, CaseIterable, Codable, Sendable {
         case .swim: "swimming spot"; case .beach: "beach"; case .trail: "trail"; case .park: "park"
         case .nationalPark: "national park"; case .cafe: "café"; case .bakery: "bakery"; case .thrift: "thrift shop"
         case .records: "record shop"; case .gear: "outdoor gear shop"
+        case .volcano: "volcano"; case .geyser: "geyser"; case .arch: "rock arch"; case .cave: "cave"; case .lighthouse: "lighthouse"
+        case .natureReserve: "nature reserve"; case .garden: "garden"; case .pier: "pier"; case .bridge: "bridge"
+        case .historicSite: "historic site"; case .island: "island"; case .lake: "lake"; case .wetland: "wetland"; case .cape: "cape"
+        case .canyon: "canyon"; case .river: "river"; case .spring: "spring"; case .place: "place"
         }
     }
     /// How likely this kind of place is to be a find rather than an errand. Outdoors comes first.
     var weight: Double {
         switch self {
-        case .peak, .view, .waterfall, .hotSpring: 1.0
+        case .peak, .view, .waterfall, .hotSpring, .volcano, .geyser, .arch, .canyon: 1.0
+        case .lighthouse, .cave, .cape, .lake, .island: 0.9
+        case .natureReserve, .garden, .wetland, .river, .spring: 0.8
+        case .pier, .bridge, .historicSite, .place: 0.7
         case .swim, .beach, .trail, .nationalPark: 0.9
         case .park: 0.8
         case .records, .thrift, .bakery: 0.75
@@ -37,7 +47,7 @@ enum Kind: String, CaseIterable, Codable, Sendable {
 }
 
 /// A place found nearby, before it is chosen.
-struct Candidate: Hashable, Sendable {
+struct Candidate: Hashable, Codable, Sendable {
     var id: String
     var name: String
     var kind: Kind
@@ -52,6 +62,10 @@ struct Candidate: Hashable, Sendable {
     var osm = false
     /// How good its photo is, 0 to 1. The photo is the product.
     var photo = 0.0
+    /// Its photo in our database: the Commons file name, its author and licence.
+    var photoFile: String? = nil
+    var photoAuthor: String? = nil
+    var photoLicense: String? = nil
 }
 
 enum Hidden {

@@ -2,10 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CursivePlacesKey</key>
+	<string>$(SUPABASE_KEY)</string>
+	<key>CursivePlacesURL</key>
+	<string>$(SUPABASE_URL)</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Your heart rate is shown during an outing and kept with it. It stays on this phone.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Cursive uses your location to find places near you, and to record your outing, also with the screen off.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Cursive adds each outing you finish to Health as a workout with its route, so it counts with your other activity.</string>
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
@@ -13,6 +15,8 @@
 		<key>Outing</key>
 		<string>Your exact position is needed to measure how far you go and to draw your route.</string>
 	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Cursive uses your location to find places near you, and to record your outing, also with the screen off.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion counts your steps and measures how far you climb.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
