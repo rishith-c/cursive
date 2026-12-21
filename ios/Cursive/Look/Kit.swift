@@ -369,7 +369,13 @@ struct KitField: View {
                 .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.ink)
                 .lineLimit(1...4).submitLabel(.go).focused($focused)
                 .accessibilityLabel(prompt)
-                .onSubmit(submit)
+                // A vertical field types the Go key as a line break instead of submitting: take it as Go.
+                .onChange(of: text) { _, new in
+                    guard new.contains("\n") else { return }
+                    text = new.replacingOccurrences(of: "\n", with: "")
+                    focused = false
+                    submit()
+                }
             if !text.isEmpty {
                 Button { focused = false; submit() } label: {
                     Image(systemName: "arrow.right").font(Kit.headline).foregroundStyle(Kit.ink).frame(width: 44, height: 44)
