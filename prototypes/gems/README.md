@@ -1,5 +1,11 @@
 # Cursive · hidden gems
 
+**A8 colour review** · [Eight-phone sheet](../../.concepts/gems/A8-buttons.png) · [Scrub the four skies](a7.html?sheet&set=buttons) · [Restored white path](a7.html?sheet&set=path)
+
+Column 0 preserves the approved white preview. Columns 1–3 share black and white controls. Compare plain paper, a sunrise gradient behind the title, and colour confined to small details. The sky strip covers 5–11 AM. Its colours use the existing fog, sun, forest and bridge photos.
+
+Run `node prototypes/gems/buttons.cjs --preview` with Chrome, Playwright and pngjs. Inspect `/private/tmp/a8-buttons-check.png` at full size, then rerun without `--preview` to export A8. The renderer checks the baseline, 393 × 852 layouts, control counts, tap targets, sunrise text contrast, time scrubbing and drift from the preview.
+
 **A6 fade review** · [Four-phone comparison](../../.concepts/gems/A6-frost.png) · [Live comparison](path.html?sheet&frost)
 
 1. A4 place page, original gradient.

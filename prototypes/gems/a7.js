@@ -27,12 +27,40 @@ function mountA7(p,id){
  })
  p.querySelectorAll('.land canvas').forEach(c=>drawTerrain(c))
  if(gestures[id])gestures[id](p)
- installGlass(p,edges[id],id==='sky'?.39:id==='invite'?.76:.5)
-
+ installGlass(p,edges[id])
 }
 function startA7(){
  Object.assign(screens,views)
  if(!board)return show(location.hash.slice(1))
+ if(params.get('set')==='buttons'){
+   main.className='buttons'
+   for(const [i,label] of ['Now','Black and white','Sky gradient','Sky accents'].entries()){
+     const column=document.createElement('figure')
+     column.className='option-'+i
+     const caption=document.createElement('figcaption')
+     caption.textContent=i+'\u2002'+label
+     column.append(caption)
+     for(const id of ['place','sky']){
+       mount(id,null)
+       const phone=main.lastElementChild
+       column.append(phone)
+       if(i>=2&&id==='sky'){
+         // The comparison uses the same 5–11 am scrub range as the path.
+         const band=el(phone,'.skyband')
+         const grade=()=>{
+           const t=Number(band.getAttribute('aria-valuenow'))
+           const mix=Math.max(0,Math.min(100,(t-446)*100/140))
+           phone.style.setProperty('--daylight',mix+'%')
+           phone.style.setProperty('--dawn',Math.max(0,(446-t)*100/146)+'%')
+         }
+         new MutationObserver(grade).observe(band,{attributeFilter:['aria-valuenow']})
+         grade()
+       }
+     }
+     main.append(column)
+   }
+   return
+ }
  const ids=sets[params.get('set')||'path']
  ids.forEach(id=>mount(id,null))
 }

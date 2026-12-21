@@ -32,9 +32,10 @@ async function audit(p){
    }
    if(counts[0]>1)errors.push('primary count')
    const rect=p.getBoundingClientRect()
+   if(rect.top!==16||rect.width!==393||rect.height!==852)errors.push('phone bounds')
    const content=p.querySelector('section,.feed'),bar=p.querySelector('footer,nav')
    if(bar&&content&&bar.getBoundingClientRect().top-content.getBoundingClientRect().bottom<16)errors.push('inset')
-   if(bar?.matches('nav')&&Math.abs(rect.bottom-13-bar.getBoundingClientRect().bottom-12)>.1)errors.push('home indicator')
+   if(bar?.matches('nav')&&getComputedStyle(p,'::after').content!=='none')errors.push('duplicate home indicator')
    if(content&&!content.matches('.feed,.scroll')&&content.scrollHeight>content.clientHeight+1)errors.push('overflow '+(content.scrollHeight-content.clientHeight))
    const boxes=[],walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT)
    for(let t=walk.nextNode();t;t=walk.nextNode()){
@@ -47,7 +48,7 @@ async function audit(p){
       if(width&&height)boxes.push({x,y,width,height,c,text:t.textContent.trim()})
      }
    }
-   return {id:p.classList[0],counts,errors,boxes,x:rect.left,y:rect.top,start:+p.querySelector('.hero canvas').dataset.start}
+   return {id:p.classList[0],counts,errors,boxes,x:rect.left,y:rect.top,start:+p.querySelector('.hero').dataset.start}
  }))
  const hide=await p.addStyleTag({content:'article *{-webkit-text-fill-color:transparent!important}'})
  const bg=PNG.sync.read(await p.screenshot())
@@ -62,6 +63,22 @@ async function audit(p){
    for(let i=ph.start;i<848;i++){
      const delta=Math.abs(column[i+4]-column[i])
      if(delta>max){max=delta;where=i}
+   }
+   // All background pixels, except the antialiased outside corners. Check
+   // relative luminance against #fffdf5 and HSV saturation independently.
+   if(ph.id!=='sky'){
+     const paper=Y([255,253,245])
+     let deviation=0,saturation=0
+     for(let y=Math.floor(852*.6);y<852;y++)for(let x=0;x<393;x++){
+       const dx=Math.max(43.5-x,x-348.5,0),dy=Math.max(0,y-807.5)
+       if(dy&&dx*dx+dy*dy>43*43)continue
+       const k=((ph.y+y)*base.width+ph.x+x)*4
+       const [r,g,b]=base.data.subarray(k,k+3)
+       deviation=Math.max(deviation,Math.abs(Y(base.data,k)-paper)/paper)
+       saturation=Math.max(saturation,1-Math.min(r,g,b)/Math.max(1,r,g,b))
+     }
+     console.log(ph.id,'paper ΔY',deviation.toFixed(4),'saturation',saturation.toFixed(4))
+     if(!preview){assert(deviation<=.04);assert(saturation<.06)}
    }
    for(const {x,y,width,height,c,text} of ph.boxes){
      let worst=21

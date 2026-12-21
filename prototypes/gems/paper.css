@@ -1,0 +1,24 @@
+/* The first white A7 preview. Preserve the A6 plate, ink and Sky. */
+.a7.a6{--paper:rgb(255 253 245);--ink:#0c2138;color:var(--ink)}
+.a7.a6 .hero img,.a7.a6 .hero:after{display:block}
+.a7.a6:not(.sky) .hero{
+ mask-image:linear-gradient(black var(--paper-start),#000e calc(var(--paper-start) + 28px),#0003 478px,transparent 510px)
+}
+.a7.a6:not(.sky,.place) .copy{top:auto;bottom:calc(100% - var(--edge))}
+.a7.a6 .hero img{height:100%;width:100%;object-fit:cover}
+.a7.a6 .hero:after{content:""}
+.a7.a6 .copy,.a7.a6 aside,.a7.a6 .city,.a7.a6 .summit{color:var(--ink)}
+.a7.a6:not(.sky,.place) .hero img{height:620px;object-position:center 38%}
+.a7.a6.discover .hero img{height:508px;top:-48px}
+.a7.a6.invite .hero img{object-position:70% center}
+.a7.a6:not(.sky,.place) .hero .pane:after{mask-image:linear-gradient(transparent 4px,black 53px)}
+.a7.a6 .destination span,.a7.a6 .tile>span,.a7.a6 .flight span{color:var(--ink)}
+.a7.a6 .diffuse i{backdrop-filter:blur(var(--r));-webkit-backdrop-filter:blur(var(--r))}
+.a7.a6 .diffuse:after{background:rgb(255 253 245 / .66)}
+.a7.a6 .paper{background:var(--paper)}
+.a7.a6 nav{background:#ffffffc9;box-shadow:0 2px 16px #142b4814;border:0}
+.a7.a6 nav button{color:#253851}
+.a7.a6 nav button[aria-current]{color:var(--navy)}
+.a7.a6 .stack img{outline-color:var(--paper)}
+.a7.a6:has(nav)::after{content:none}
+.a7.a6:has(nav) nav::before,.a7.a6:has(nav) nav::after{content:none}
