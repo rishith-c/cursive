@@ -66,6 +66,16 @@ Pick the photo by sharpness, size, sky and colour, never a random first result. 
 ## Chosen look: A, light (Rishith, 2026-12-20)
 The photo fades into a soft white page. Reference: `.concepts/gems/A.png` and `prototypes/gems/` on branch rishith-codex. B and C are dropped. Dark mode can come later as a setting.
 
+## The standard (Rishith, 2026-12-20: "T.png is beautiful, keep that through the app and we are golden")
+
+`docs/look-standard.png` (Astra's T.png place page) is the look of every screen. Wins over anything above that differs.
+- Real photo at the top that fades softly into a warm white page; the title sits on the photo in white.
+- Calm type, normal case, few sizes; grey secondary text; small line icons.
+- Round frosted buttons on the photo; one dark green pill for the main action, a quiet text button beside it.
+- Lots of air. No orange pills, no cards in rows, no mono text, no dark screens.
+- Font: one of the three pairs on that sheet (Rishith picks; until then 01, Bricolage Grotesque + Instrument Sans). No serif, no display experiments.
+New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in this same language.
+
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
 Goal: $5K a month (Rishith, corrected). At $29.99 a year that is about 2,000 paying members, so the app must spread through friends and look worth paying for at first sight.
