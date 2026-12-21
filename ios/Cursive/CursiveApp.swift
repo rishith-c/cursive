@@ -19,7 +19,7 @@ import SwiftUI
         WindowGroup {
             if testing { Color.clear } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
-                Root().environment(store).environment(tracker).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
+                Root().modifier(KeepsRecording()).environment(store).environment(tracker).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif

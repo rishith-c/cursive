@@ -52,6 +52,8 @@ struct TrackingView: View {
             else { HoldButton(text: "Start trip") { tracker.start(plan) } }
         }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: units) }
+        .onAppear { tracker.watched = true }
+        .onDisappear { tracker.watched = false }
     }
 
     /// The way up, dotted, with what you have walked drawn over it in the one bright colour.

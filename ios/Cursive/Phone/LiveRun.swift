@@ -5,7 +5,7 @@ import UserNotifications
 
 /// A run in progress: the real one from the phone's sensors, or the Demo replayed from run.json.
 @MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate {
-    let id = UUID(), plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start = Date.now
+    let id: UUID, plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start: Date
     private(set) var guide: Guide?
     private(set) var recorder: Recorder
     private(set) var now = Date.now
@@ -24,16 +24,32 @@ import UserNotifications
     @ObservationIgnored private var warned: Double?
     @ObservationIgnored private var demoTime = 0.0
     @ObservationIgnored var say: (String) -> Void = { _ in }
+    /// Called at least every 30 seconds and at every pause, to put the outing on disk.
+    @ObservationIgnored var checkpoint: () -> Void = {}
+    @ObservationIgnored private var checkpointed: Date
+    static let checkpointEvery = 20.0
     private(set) var demoRun: Run?
 
     /// Made at Start, never before: its clock runs from the moment it exists.
     init(plan: Plan? = nil, kind: OutingKind = .hike, name: String, target: Double, route: Route?, units: Units, demo: DemoFile? = nil) {
+        id = UUID(); start = .now; checkpointed = start
         self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo
         guide = route.map(Guide.init)
         recorder = Recorder(start: start)
         super.init()
         demoRun = demo?.run
     }
+
+    /// The same outing, picked up again.
+    init(_ u: Unfinished, units: Units) {
+        id = u.id; plan = u.plan; kind = u.kind; name = u.plan.placeName; target = u.plan.walkMetres ?? 0
+        self.units = units; start = u.recorder.start; demo = nil; checkpointed = start
+        guide = u.guide; recorder = u.recorder
+        super.init()
+        recorder.reopen(at: .now, stopped: u.saved)
+    }
+    /// What goes on disk while recording.
+    var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, guide: guide, saved: now) } }
 
     func begin(health: Health) {
         if demo == nil {
@@ -76,15 +92,16 @@ import UserNotifications
         })
     }
 
-    private func tick() {
+    func tick(at time: Date = .now) {
         let before = now
-        now = .now
+        now = time
         if demo != nil {
             if !demoPaused { demoTime = min(demoRun!.seconds, demoTime + now.timeIntervalSince(before) * Self.demoSpeed) }
         } else {
             // An old reading is not your heart rate now.
             if now.timeIntervalSince(heardAt) > 60 { recorder.heart = nil }
             recorder.tick(at: now)
+            if now.timeIntervalSince(checkpointed) >= Self.checkpointEvery { checkpointed = now; checkpoint() }
         }
         announce()
     }
@@ -108,7 +125,9 @@ import UserNotifications
     private var demoPaused = false
     var paused: Bool { demo == nil ? recorder.paused : demoPaused }
     func toggle() {
-        if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: .now) } else { recorder.pause(at: .now) }
+        now = .now
+        if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
+        checkpoint()
     }
 
     /// Swaps the route for the way back to where you started.
@@ -121,7 +140,8 @@ import UserNotifications
 
     /// Stops every sensor and returns what was recorded.
     func finish() -> Run {
-        if demo == nil { recorder.finish(at: .now) }
+        now = .now
+        if demo == nil { recorder.finish(at: now) }
         tasks.forEach { $0.cancel() }
         location.stopUpdatingLocation()
         if demo == nil, CMPedometer.authorizationStatus() == .authorized { altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates() }

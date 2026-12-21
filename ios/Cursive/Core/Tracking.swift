@@ -132,10 +132,10 @@ struct Run: Codable, Identifiable, Sendable {
 struct TracePoint: Equatable, Sendable { var d, t, pace: Double, heart, climb, height: Double? }
 
 /// One reading from the GPS.
-struct Fix: Sendable { var time: Date, point: Point, accuracy: Double }
+struct Fix: Codable, Sendable { var time: Date, point: Point, accuracy: Double }
 
 /// Turns raw readings into a run.
-struct Recorder: Sendable {
+struct Recorder: Codable, Sendable {
     let start: Date
     private(set) var samples: [Sample]
     private(set) var climb: Double?
@@ -165,6 +165,12 @@ struct Recorder: Sendable {
         anchor = nil; jump = nil; low = nil // moving while paused must not count
     }
     mutating func resume(at now: Date) { if paused { since = now; lastMove = before } }
+    /// Goes on after the app was closed at `stopped`: the time and the way in between are not counted.
+    mutating func reopen(at now: Date, stopped: Date) {
+        pause(at: stopped)
+        height = nil; heart = nil; cadence = nil
+        resume(at: now)
+    }
     /// Stops for good. The last sample is at Finish, also when the outing was paused before it.
     mutating func finish(at now: Date) {
         pause(at: now)
@@ -261,7 +267,7 @@ struct Route: Codable, Sendable, Equatable {
 }
 
 /// Follows a route: how far along you are, what comes next, and whether you left it.
-struct Guide: Sendable {
+struct Guide: Codable, Sendable {
     let route: Route
     private(set) var along = 0.0
     private(set) var off = false
