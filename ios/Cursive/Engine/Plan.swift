@@ -48,7 +48,64 @@ struct Legs: Sendable {
     var drive: [[Double]] = [], walk: [[Double]] = []
 }
 
+/// The time now. Debug: `-clock 8:53` starts it there today, `-clockspeed 60` runs it a minute a second.
+enum Clock {
+    #if DEBUG
+    private static let started = Date.now
+    private static func value(_ name: String) -> String? {
+        let a = ProcessInfo.processInfo.arguments
+        return a.firstIndex(of: name).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+    }
+    private static let from: Date = {
+        guard let p = value("-clock")?.split(separator: ":").compactMap({ Int($0) }), p.count == 2 else { return started }
+        return Calendar.current.date(bySettingHour: p[0], minute: p[1], second: 0, of: started)!
+    }()
+    private static let speed = value("-clockspeed").flatMap(Double.init) ?? 1
+    static var now: Date { from + Date.now.timeIntervalSince(started) * speed }
+    #else
+    static var now: Date { .now }
+    #endif
+}
+
 enum PlanMath {
+    /// Parking, and setting up once there.
+    static let park: TimeInterval = 10 * 60, setUp: TimeInterval = 10 * 60
+
+    /// How long before the moment you must leave: the drive, parking, the walk and setting up. Until the drive is known,
+    /// or when it cannot be found, it is taken from the distance as `Wish.reach` does, 0.75 km a minute.
+    static func lead(_ legs: Legs?, metres: Double) -> TimeInterval {
+        let minutes = { (s: Double) in (s / 60).rounded(.up) * 60 }
+        return minutes(legs?.driveSeconds ?? metres / 750 * 60) + park + minutes(legs?.walkSeconds ?? 0) + setUp
+    }
+
+    /// The first time you can be there and set up, leaving now: rounded up to five minutes.
+    static func earliest(now: Date, lead: TimeInterval) -> Date {
+        Date(timeIntervalSinceReferenceDate: ((now + lead).timeIntervalSinceReferenceDate / 300).rounded(.up) * 300)
+    }
+
+    /// The first time you can be there with light to see by: after last light it is the next first light.
+    static func reachable(now: Date, lead: TimeInterval, lat: Double, lon: Double, calendar: Calendar = .current) -> Date {
+        let first = earliest(now: now, lead: lead)
+        guard Sun.altitude(at: first, lat: lat, lon: lon) < -6 else { return first }
+        for d in 0..<2 {
+            let day = calendar.date(byAdding: .day, value: d, to: first)!
+            if let dawn = Sun.crossings(-6, on: day, lat: lat, lon: lon, calendar: calendar).rise, dawn >= first { return earliest(now: dawn, lead: 0) }
+        }
+        return first
+    }
+
+    /// "10:25 AM", with the weekday when it is not today.
+    static func say(_ t: Date, now: Date, calendar: Calendar = .current) -> String {
+        let clock = t.formatted(date: .omitted, time: .shortened)
+        return calendar.isDate(t, inSameDayAs: now) ? clock : "\(t.formatted(.dateTime.weekday(.wide))) \(clock)"
+    }
+
+    /// Said when the time someone chose can no longer be made.
+    static func lateLine(_ t: Date, next: Date, legs: Legs?, now: Date) -> String {
+        let drive = legs?.driveSeconds.map { " The drive is \(Int(($0 / 60).rounded(.up))) min." } ?? ""
+        return "You can’t get there by \(say(t, now: now)).\(drive) The next time you can make is \(say(next, now: now))."
+    }
+
     /// The days a wish allows, from `now`.
     static func days(_ when: Wish.When, now: Date, calendar: Calendar = .current) -> [Date] {
         let today = calendar.startOfDay(for: now)
@@ -126,7 +183,6 @@ enum PlanMath {
         plan.drive = legs.drive; plan.walk = legs.walk
         plan.parking = legs.parkingName.map { "Parking: \($0). Check signs for fees and hours." }
         let miles = { (m: Double) in Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)) }
-        let setUp: TimeInterval = 10 * 60, park: TimeInterval = 10 * 60
         let walkStart = moment - setUp - (walk ?? 0) * 60
         let arrive = walkStart - park
         if let drive {

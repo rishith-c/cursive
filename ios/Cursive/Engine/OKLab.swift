@@ -16,13 +16,22 @@ enum OKLab {
     }
 
     static func to(_ c: SIMD3<Double>) -> SIMD3<Double> {
+        func enc(_ v: Double) -> Double { let v = min(1, max(0, v)); return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1 / 2.4) - 0.055 }
+        let v = linear(c)
+        return [enc(v.x), enc(v.y), enc(v.z)]
+    }
+
+    /// Whether sRGB can show the colour.
+    static func fits(_ c: SIMD3<Double>) -> Bool { let v = linear(c); return v.min() >= 0 && v.max() <= 1 }
+
+    /// To linear sRGB, not clipped.
+    private static func linear(_ c: SIMD3<Double>) -> SIMD3<Double> {
         let l = pow(c.x + 0.3963377774 * c.y + 0.2158037573 * c.z, 3)
         let m = pow(c.x - 0.1055613458 * c.y - 0.0638541728 * c.z, 3)
         let s = pow(c.x - 0.0894841775 * c.y - 1.2914855480 * c.z, 3)
-        func enc(_ v: Double) -> Double { let v = min(1, max(0, v)); return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1 / 2.4) - 0.055 }
-        return [enc(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-                enc(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-                enc(-0.0041960863 * l - 0.7034186147 * m + 1.7076768910 * s)]
+        return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+                -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+                -0.0041960863 * l - 0.7034186147 * m + 1.7076768910 * s]
     }
 
     /// a to b by t, in OKLab.

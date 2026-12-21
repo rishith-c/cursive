@@ -27,7 +27,10 @@ import XCTest
         make.launch()
         XCTAssertTrue(make.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 240), "no plan was made")
         // The wish picks its place by the hour's sky (East Peak or Mount Davidson today), so read it off the ticket.
-        let place = make.staticTexts["frostCaption"].firstMatch.label
+        // "Who's in?", which the ticket opens from, has the same kind of title.
+        let title = make.staticTexts.matching(NSPredicate(format: "identifier == 'frostCaption' AND label != %@", "Who's in?")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "no ticket")
+        let place = title.label
         make.terminate()
 
         let app = XCUIApplication()

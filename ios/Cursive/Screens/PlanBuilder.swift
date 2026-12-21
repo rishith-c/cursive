@@ -10,8 +10,13 @@ struct PlanBuilder: View {
     var sky: SkyCall?
     var wish: Wish
     var finder: Finder
+    /// The time from the sky screen, whether the person chose it (else it is the best time, a default), and the drive
+    /// and forecast that screen had.
     var moment: Date
     var chance: SkyCall.Chance?
+    var chose = false
+    var legs: Legs?
+    var hours: [SkyHour] = []
     @State private var crew: [Person] = []
     @State private var meet: String?
     @State private var picking = false
@@ -19,6 +24,24 @@ struct PlanBuilder: View {
     @State private var making = false
     @State private var plan: Plan?
     @State private var problem: String?
+    @State private var now = Clock.now
+    /// The drive as last measured here.
+    @State private var measured: Legs?
+    /// The time this page moved to, once the one it opened with could not be made.
+    @State private var moved: Date?
+    /// The person took the next time offered: from then on it is a default.
+    @State private var accepted = false
+
+    private var lat: Double { gem.candidate.latitude }
+    private var lon: Double { gem.candidate.longitude }
+    private var when: Date { moved ?? moment }
+    private var lead: TimeInterval { PlanMath.lead(measured ?? legs, metres: gem.candidate.metres) }
+    private var next: Date { PlanMath.reachable(now: now, lead: lead, lat: lat, lon: lon) }
+    private var late: Bool { when < PlanMath.earliest(now: now, lead: lead) }
+    /// The verdict for the hour shown: the sky screen's, or the same judgement at the time moved to.
+    private var verdict: SkyCall.Chance? {
+        moved == nil ? chance : SkyMoment.at(when, lat: lat, lon: lon, hours: hours, relief: sky.map { $0.relief ?? gem.candidate.ele ?? 0 }).verdict
+    }
 
     var body: some View {
         HeroPage(shot: gem.shot, title: gem.name, subtitle: sky != nil ? "Above the clouds" : "Make a plan", height: 300) {
@@ -27,11 +50,16 @@ struct PlanBuilder: View {
                     // Change goes under the time at the accessibility sizes, so neither breaks by the letter.
                     (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                         VStack(alignment: .leading, spacing: Spacing.x4) {
-                            Text(moment.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text).foregroundStyle(Kit.ink)
+                            Text(when.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text).foregroundStyle(Kit.ink)
                             Text(chanceLine).kitType(.secondary).foregroundStyle(Kit.muted)
                         }
                         Spacer()
                         KitButton(text: "Change", style: .quiet) { dismiss() }
+                    }
+                    if late {
+                        Text(PlanMath.lateLine(when, next: next, legs: measured ?? legs, now: now)).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("late")
+                    } else if moved != nil, !accepted {
+                        Text("Moved to the first time you can get there.").kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("moved")
                     }
                 }
                 section("Who's coming") {
@@ -53,7 +81,8 @@ struct PlanBuilder: View {
         .actionBar {
             EmptyView()
         } main: {
-            if making { KitButton(text: "Make the plan", busy: true) {} }
+            if late, !making { KitButton(text: "Change to \(PlanMath.say(next, now: now))") { moved = next; accepted = true } }
+            else if making { KitButton(text: "Make the plan", busy: true) {} }
             else { HoldButton(text: "Make the plan") { Task { await make() } } }
         }
         // Made: the invite is the next screen, with the ticket one tap away (the Luma way).
@@ -67,10 +96,16 @@ struct PlanBuilder: View {
             if ["ticket", "invite"].contains(Dump.screen) { await make() }
             #endif
         }
+        // The page can stay open while the clock runs, or open before the drive is known.
+        .task {
+            tick()
+            if legs == nil, measured == nil, let here = await Here.now() { measured = await Planner.travel(to: gem, from: here) }
+            while !Task.isCancelled { tick(); try? await Task.sleep(for: .seconds(2)) }
+        }
     }
 
     private var chanceLine: String {
-        switch chance {
+        switch verdict {
         case .good?: sky != nil ? "Good chance above the clouds" : "Good sky"
         case .fair?: sky != nil ? "Fair chance above the clouds" : "Fair sky"
         case .poor?: sky != nil ? "Poor chance above the clouds" : "Poor sky"
@@ -87,12 +122,30 @@ struct PlanBuilder: View {
         if let limit = FreeTier.people(pro: store.pro), crew.count + 1 > limit { crew = Array(crew.prefix(limit - 1)); paywall = true }
     }
 
+    /// A default that can no longer be made moves forward by itself; a time the person chose stays, and the page says so.
+    private func tick() {
+        let minute = Date(timeIntervalSinceReferenceDate: (Clock.now.timeIntervalSinceReferenceDate / 60).rounded(.up) * 60)
+        if now != minute { now = minute }
+        if late, !chose || accepted { moved = next; accepted = false }
+    }
+
     private func make() async {
         making = true; defer { making = false }
         guard let here = await Here.now() else { problem = "Location is off. Turn it on in Settings to plan the drive."; return }
-        guard var p = await Planner.build(gem, wish: wish, sky: sky, from: here, at: moment) else { problem = "That time has passed. Change it to a later one."; return }
-        p.crew = crew; p.meet = meet; p.people = crew.count + 1; p.chance = chance
-        Planned.add(); PlanStore.save(p); plan = p
+        // Twice: the drive measured now can be longer than the one the time was picked with.
+        for _ in 0..<2 {
+            guard case .plan(var p) = await build(from: here) else { if late { return } else { continue } }
+            p.crew = crew; p.meet = meet; p.people = crew.count + 1; p.chance = verdict
+            Planned.add(); PlanStore.save(p); plan = p
+            return
+        }
+        problem = "The drive time changed while the plan was made. Try again."
+    }
+
+    private func build(from here: CLLocation) async -> Planner.Outcome {
+        let out = await Planner.build(gem, wish: wish, sky: sky, from: here, at: when)
+        if case .late(let l) = out { measured = l; tick() }
+        return out
     }
 }
 

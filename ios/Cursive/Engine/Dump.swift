@@ -25,8 +25,8 @@ import Foundation
     /// good: the Sky screen's second day has fog below the summit from 7 to 9 am, clear after, thin high cloud at
     /// sunset; the other days are poor. overcast: thick middle and high cloud all day. clear: no fog, so no window.
     static func skyFixture(_ kind: String) -> [SkyHour] {
-        let cal = Calendar.current, today = cal.startOfDay(for: .now)
-        let now = cal.dateComponents([.hour], from: .now).hour ?? 0
+        let cal = Calendar.current, today = cal.startOfDay(for: Clock.now)
+        let now = cal.dateComponents([.hour], from: Clock.now).hour ?? 0
         let goodDay = now < 18 ? 1 : 2
         return (0..<4).flatMap { d in (0..<24).map { h -> SkyHour in
             let date = cal.date(byAdding: .hour, value: d * 24 + h, to: today)!
@@ -85,7 +85,7 @@ import Foundation
         for g in a.others.prefix(8) { others.append(await row(g)) }
         out["others"] = others
         out["notes"] = a.notes
-        if let pick = a.pick, let plan = await Planner.build(pick, wish: w, sky: a.sky, from: here, weather: sky) {
+        if let pick = a.pick, case .plan(let plan) = await Planner.build(pick, wish: w, sky: a.sky, from: here, weather: sky) {
             let f = Date.FormatStyle(date: .abbreviated, time: .shortened)
             var p: [String: Any] = [:]
             p["moment"] = "\(plan.momentName) \(plan.moment.formatted(f))"
