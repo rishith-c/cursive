@@ -17,6 +17,10 @@ import SwiftUI
                 }
             }
         }
+        #if DEBUG
+        .modelContainer(for: Place.self, inMemory: Dump.places != nil) { Dump.seed($0) }
+        #else
         .modelContainer(for: Place.self)
+        #endif
     }
 }

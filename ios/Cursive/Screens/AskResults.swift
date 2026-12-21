@@ -216,17 +216,6 @@ struct PlansHome: View {
     }
 }
 
-/// The You tab: saved places and places you have been.
-struct YouHome: View {
-    var finder: Finder
-    @Binding var tab: Tab
-    var body: some View {
-        NavigationStack {
-            Saved(finder: finder, root: true).floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
-        }
-    }
-}
-
 /// Ticks on the minutes still left before a time, then each second of the last minute.
 struct Countdown: TimelineSchedule {
     var moment: Date
