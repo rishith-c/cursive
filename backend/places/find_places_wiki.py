@@ -126,6 +126,7 @@ SOFT = ("Q1076486 sports venue|Q483110 stadium|Q245016 military base|Q33506 muse
         "Q38516 dog park|Q15243209 historic district|Q2087181 historic house museum")
 ROOT_KIND = [(x.split()[0], k) for k, ids in ALLOW for x in ids.split("|")]                # in order: (root id, kind)
 KIND_OF = dict(ROOT_KIND)
+ORDER = {r: n for n, (r, _) in enumerate(ROOT_KIND)}
 DENIED = {x.split()[0]: x.split(" ", 1)[1] for x in (DENY + "|" + SOFT).split("|")}       # root id -> label
 HARD = {x.split()[0] for x in DENY.split("|")}
 ROOTS = sorted(set(KIND_OF) | set(DENIED))
@@ -274,8 +275,8 @@ def kind_of(classes, roots):
         hard = [DENIED[d] for d in bad if d in HARD]
         if hard: return None, hard[0]
         if bad: soft.append(DENIED[bad[0]])
-        elif c in KIND_OF: kinds.append((-1, KIND_OF[c]))
-        else: kinds += [(n, k) for n, (r, k) in enumerate(ROOT_KIND) if r in hit][:1]
+        elif c in KIND_OF: kinds.append((ORDER[c] - len(ORDER), KIND_OF[c]))     # itself listed: before any subclass hit
+        else: kinds += [(ORDER[r], KIND_OF[r]) for r in sorted(hit & set(ORDER), key=ORDER.get)][:1]
     return (min(kinds)[1], None) if kinds else (None, soft[0] if soft else None)
 
 def facts(ids, cache, log):
@@ -317,6 +318,7 @@ BLOCKED = frozenset("private no customers permit members residents military rest
 REACH = {"park": 2, "garden": 2, "pier": 2, "view": 2, "beach": 2, "bridge": 2, "lighthouse": 2, "waterfall": 2, "cave": 2,
          "arch": 2, "spring": 2, "river": 10, "trail": 10, "canyon": 10}                  # km; other kinds 5
 STREET = re.compile(r"\b(street|avenue|road|boulevard|drive|lane|way|highway|st|ave|blvd|rd)\b\.?$", re.I)
+PLAIN = frozenset("beach lake river creek pier garden gardens bridge island hill fountain memorial".split())
 RAW_CLASS = {"peak": "hill", "volcano": "hill", "view": "view", "waterfall": "waterfall", "hot_spring": "spring", "geyser": "spring",
              "arch": "arch", "cave": "cave", "beach": "beach", "lighthouse": "lighthouse"}
 
@@ -380,7 +382,7 @@ def osm_features(city, lat, lon, radius, raw, cache, log):
                    for r in raw if km(lat, lon, r["lat"], r["lon"]) <= radius + 20]
     by_q, by_word = {}, {}
     for r in rows:
-        f = {"id": r[0], "t": tokens(r[1]), "lat": r[2], "lon": r[3], "class": r[4], "access": r[5], "fee": r[6]}
+        f = {"id": r[0], "name": r[1], "t": tokens(r[1]), "lat": r[2], "lon": r[3], "class": r[4], "access": r[5], "fee": r[6]}
         if r[7]: by_q.setdefault(r[7], []).append(f)
         for w in f["t"] - WORDS: by_word.setdefault(w, []).append(f)
     return by_q, by_word
@@ -401,17 +403,18 @@ def judge(c, by_q, by_word):
     """(the mapped feature that lets it in, None) or (None, why it is held)."""
     ms = matches(c, by_q, by_word)
     if not ms: return None, "no mapped public feature of this name nearby"
-    ok = [m for m in ms if m[2]["access"] not in BLOCKED]
-    if not ok: return None, f"OpenStreetMap says access={ms[0][2]['access']}"
+    tier = [m for m in ms if m[0] == ms[0][0]]                      # the best kind of match decides: a path named after a closed
+    ok = [m for m in tier if m[2]["access"] not in BLOCKED]         # place does not open it
+    if not ok: return None, f"OpenStreetMap says access={tier[0][2]['access']}"
     if c["kind"] == "bridge":
         ok = [m for m in ok if m[2]["class"] in ("bridge", "trail", "pier")]
         if not ok: return None, "bridge with no mapped foot access"
-    if c["kind"] is None:                                           # on Wikivoyage only: a street that has a named footway is not a place
+    if c["kind"] is None:                                           # on Wikivoyage only: "The beach" or a street with a named footway is not a place
         ok = [m for m in ok if m[2]["class"] not in ("trail", "bridge") or not STREET.search(c["name"])]
-        if not ok: return None, "a street name; no mapped park, reserve, viewpoint or the like"
+        if not ok or not c["t"] - WORDS - PLAIN: return None, "a street or a plain word; no mapped park, reserve, viewpoint or the like"
     how, d, f = ok[0]
     if c["kind"] == "view" and f["fee"] == "yes": return None, "viewpoint with an entry fee"
-    return {"id": f["id"], "class": f["class"], "access": f["access"], "fee": f["fee"], "lat": f["lat"], "lon": f["lon"],
+    return {"id": f["id"], "name": f["name"], "class": f["class"], "access": f["access"], "fee": f["fee"], "lat": f["lat"], "lon": f["lon"],
             "by": ("wikidata", "name", "name+unit")[how], "km": round(d, 2)}, None
 
 # ---- 5. One city ----------------------------------------------------------------------------------------------------
@@ -459,11 +462,15 @@ def city_places(city, radius, raw, cache, log):
         osm, why = judge(c, by_q, by_word) if by_q is not None else (None, "access not checked: the map server gave no answer")
         if c["gone"]: osm, why = None, "Wikidata says it no longer exists"
         if osm and c["kind"] is None: c["kind"] = osm["class"]
+        if osm and c["kind"] == "nature_reserve" and osm["class"] in ("park", "garden"):
+            c["kind"] = osm["class"]                                # Wikidata's "protected area" is broad; the map knows a city park
         l = c["listing"]
         mentions = (["wikipedia_en"] if c["en"] else []) + (["wikipedia_other"] if c["langs"] > (1 if c["en"] else 0) else []) \
             + (["wikivoyage"] if l or c["voyage"] else []) + (["wikidata"] if c["qid"] else []) + (["osm"] if osm else [])
-        row = {"id": c["id"], "qid": c["qid"], "name": c["name"], "kind": c["kind"], "lat": c["lat"], "lon": c["lon"], "city": city,
-               "dist_km": round(km(lat, lon, c["lat"], c["lon"]), 1), "langs": c["langs"], "area_km2": c["area_km2"],
+        # "Bachman Lake" let in through "Bachman Lake Trail": the public place is the trail, so the pin goes there
+        pin = (osm["lat"], osm["lon"]) if osm and osm["by"] == "name+unit" else (c["lat"], c["lon"])
+        row = {"id": c["id"], "qid": c["qid"], "name": c["name"], "kind": c["kind"], "lat": pin[0], "lon": pin[1], "city": city,
+               "dist_km": round(km(lat, lon, *pin), 1), "langs": c["langs"], "area_km2": c["area_km2"],
                "has_p18": c["has_p18"], "has_commons": c["has_commons"], "mentions": mentions, "n_mentions": len(mentions),
                "wikivoyage": {"type": l["type"], "page": l["page"]} if l else None, "enwiki": c["enwiki"], "osm": osm}
         if osm: admitted.append(row); taken.setdefault(osm["id"], []).append(row)
