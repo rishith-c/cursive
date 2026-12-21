@@ -1,0 +1,15 @@
+# Cursive · hidden gems
+
+**Current Sky decision** · [A3 side by side](sky.html) · [Review sheet](../../.concepts/gems/A3-sky.png). Run `node prototypes/gems/sky.cjs` to check the three controls and render only that sheet. The left image is the actual third screen cropped from the approved type comparison. The other three panels use sample weather windows. The scene uses AWS elevation samples, the section is schematic and the photograph's tint is illustrative. Available park hours are separate from forecast windows. Switches use native Safari support where available and a Chromium preview fallback.
+
+## Earlier A2 studies
+
+The earlier circular clock treatment and recording are superseded. No new Sky direction has been selected.
+
+Open [Discover](index.html) on a 393 × 852 viewport. [Screen register](SCREENS.md) · [photo credits](../../docs/media.md#cursive-hidden-gems). See [Swift tokens](TOKENS.md). Run `node prototypes/gems/render.cjs` with Playwright and Chrome installed for the sheets. Run `node prototypes/gems/record.cjs` with FFmpeg for the silent walkthrough. Output goes to `.concepts/gems/`. Append a group to the render command for an individual sheet. `?sheet&board=plan` displays the ticket group. The interactive version uses URL fragments, for example [dial](index.html#builder), [ticket](index.html#ticket), [RSVP](index.html#guest) and [summit](index.html#summit).
+
+Hold to make a plan, join or start. Early release cancels. Drag the hour ring, orbit the mountain, swipe a Story design or turn the patch. The illustrated route never uses live location. The walkthrough seeks the DOM and WebGL frames at 30 fps and compresses the sequence for design review. It does not measure device frame rate.
+
+The fixture answers “a peak above the clouds for my Insta” with one outing. The [state park](https://parks.ca.gov/?page_id=471) lists the 7 AM opening and paid parking. [Friends of Mt Tam](https://www.friendsofmttam.org/wp-content/uploads/Plank-Walk-Brochure2015-05-01.pdf) describes the rocky 0.3-mile Plank Walk. [Mill Valley sunrise](https://sunrisealmanac.com/us/california/mill-valley/2027/january/) is the reference for January 2. The Mount Tam photos represent the area at different times of day.
+
+The other times, climb, distance from town, forecast, social data, illustrative trail and tracking stats are sample content for visual review. Do not use this mock for navigation. The 7-day trial and prices are draft product copy. All functions are local previews.

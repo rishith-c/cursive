@@ -1,0 +1,30 @@
+@font-face{font-family:bricolage-grotesque;src:url(fonts/bricolage-grotesque.woff2);font-weight:100 900}
+@font-face{font-family:instrument-sans;src:url(fonts/instrument-sans.woff2);font-weight:100 900}
+@font-face{font-family:hanken-grotesk;src:url(fonts/hanken-grotesk.woff2);font-weight:100 900}
+@font-face{font-family:dm-sans;src:url(fonts/dm-sans.woff2);font-weight:100 900}
+@font-face{font-family:manrope;src:url(fonts/manrope.woff2);font-weight:100 900}
+@font-face{font-family:inter;src:url(fonts/inter.woff2);font-weight:100 900}
+body{--head:manrope;--text:inter;--paper:#fffefa;--ink:#202620;--accent:#37473d;--muted:#575e54}
+.p1{--head:dm-sans;--text:hanken-grotesk}
+.p2{--head:manrope;--text:inter}
+.pair>header{font:550 17px var(--text);justify-content:center;margin-bottom:16px}
+.phone{font:430 16px/1.4 var(--text);letter-spacing:-.012em}
+h1,h2,strong,.place strong{font-family:var(--head);font-weight:630;letter-spacing:-.038em}
+b,button,.city,.friend{font-weight:550}
+.circle{background:#fff8;color:var(--ink);border:1px solid #fff7;backdrop-filter:blur(20px) saturate(140%)}
+.detail .hero{mask-image:linear-gradient(black 80%,transparent)}
+.detail .title{top:320px;text-align:left;left:28px}
+.detail h1{font-size:40px;line-height:44px}
+.detail .hero:after,.patch .hero:after{backdrop-filter:blur(14px);mask-image:linear-gradient(transparent 47%,black 72%);background:#2e241c52}
+.detail section{top:472px;bottom:100px}
+.detail section p{line-height:23px;margin:8px 0 12px}
+.detail section .row{min-height:52px}
+.detail .link{text-decoration:none}
+.detail footer{justify-content:space-between}
+.detail footer button{flex:none;padding:0 24px}
+.detail .secondary{border:0;background:none;padding-left:0}
+.detail .primary{background:#24382d;color:white;min-width:140px}
+.board main{min-height:0}
+.detail aside{color:var(--ink);text-shadow:none}
+.detail .hero{mask-image:linear-gradient(black 78%,transparent 95%)}
+.p0{--head:bricolage-grotesque;--text:instrument-sans}

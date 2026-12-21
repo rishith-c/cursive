@@ -1,0 +1,88 @@
+@font-face{font-family:Inter;src:url(fonts/inter.woff2);font-weight:100 900}
+@font-face{font-family:Manrope;src:url(fonts/manrope.woff2);font-weight:200 800}
+*{box-sizing:border-box}
+body{margin:0;background:#dfdfda;color:#121515;font:400 17px/24px Inter,sans-serif;letter-spacing:-.025em}
+main{display:flex;gap:16px;padding:16px;width:max-content;align-items:start}
+.standard,article{position:relative;isolation:isolate;width:393px;height:852px;overflow:hidden;border-radius:44px;background:white}
+.standard img{position:absolute;left:-866px;top:-96px;max-width:none}
+article{--ink:#121515;--muted:#575b5a;--air:#c1d2db;--x:40.55%;color:var(--ink)}
+aside,header,footer,.days,.scale,.rail,.watch,.label,.hours,.caption{position:absolute;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center}
+aside{top:16px;font:650 16px/20px Inter;left:48px;right:32px;letter-spacing:-.03em;z-index:3}
+header{top:64px;font-weight:570;justify-content:start;gap:8px}
+header svg{flex:none}
+button{cursor:pointer;appearance:none;border:none;background:none;border-radius:0;min-height:44px;min-width:44px;padding:0;color:inherit;font:inherit;letter-spacing:inherit;touch-action:manipulation}
+button:active{transform:scale(.97)}
+h1,h2,p{margin:0}
+h1,h2,strong{font:700 34px/40px Manrope;letter-spacing:-.045em}
+h1{position:absolute;left:24px;right:24px;top:112px;pointer-events:none}
+.days{top:204px;justify-content:start;gap:8px;color:var(--muted)}
+.days button{font-weight:400;text-align:center}
+.days button:first-child{text-align:left;min-width:32px}
+.days button[aria-pressed=true]{font-weight:720;color:var(--ink)}
+.days span{opacity:.7}
+footer{bottom:36px}
+footer button{font-weight:550}
+footer button:last-child{border-radius:32px;min-width:148px;padding:0 28px;height:56px;background:var(--ink);color:white;white-space:nowrap}
+article:after{position:absolute;content:"";width:136px;height:5px;background:var(--ink);left:50%;transform:translateX(-50%);bottom:8px;border-radius:4px}
+.rail{height:52px;bottom:196px;touch-action:none;cursor:ew-resize}
+.rail:before{content:"";width:100%;height:1px;background:currentColor;opacity:.5}
+.rail:after,.strip:after{content:"";position:absolute;background:var(--ink);left:clamp(0px,var(--x),calc(100% - 3px));width:3px;height:28px;border-radius:2px;box-shadow:0 0 0 2px white}
+.rail:after{background:#d45423}
+.scale,.hours{bottom:180px;font-size:13px;line-height:18px;font-weight:500;color:var(--muted)}
+.label{bottom:248px;align-items:baseline}
+.label span,.caption{font-size:15px;line-height:20px}
+.watch{bottom:112px;min-height:48px;font-size:17px}
+input[switch]{appearance:auto;width:50px;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+@supports not selector(:state(foo)){input[switch]{appearance:auto}}
+/* Safari draws the system switch. Show the same binary control in Chromium reviews. */
+html.fallback input[switch]{appearance:none;position:relative;width:51px;height:44px}
+html.fallback input[switch]:before{content:"";position:absolute;inset:7px 0 6px;border-radius:16px;background:#e3e5e6}
+html.fallback input[switch]:checked:before{background:var(--ink)}
+html.fallback input[switch]:after{content:"";position:absolute;top:9px;left:2px;background:white;width:27px;height:27px;border-radius:50%;box-shadow:0 1px 4px #0003;transition:transform .15s}
+html.fallback input[switch]:checked:after{transform:translateX(20px)}
+.mountain{position:absolute;inset:0;z-index:-1;background:linear-gradient(white 0%,var(--air) 27%,#fff 80%);touch-action:none;cursor:ew-resize}
+.mountain canvas{position:absolute;width:100%;height:544px;top:122px;mask-image:linear-gradient(transparent,black 31%,black 64%,transparent 92%)}
+.mountain:after{position:absolute;content:"";inset:0;background:linear-gradient(#fffe,transparent 36%,transparent 55%,#fff 72%);pointer-events:none}
+.scene h1{top:112px}
+.scene header{font-size:15px}
+.scene .days{top:204px}
+.scene .label strong{font-size:24px;line-height:30px}
+.section{--ink:#223b2d;--muted:#59665d}
+.section h1{top:104px}
+.section header{font-size:15px}
+.section .caption{top:156px;justify-content:start;gap:8px;color:var(--muted)}
+.charts{position:absolute;top:204px;left:24px;right:24px}
+.day{position:relative;width:100%;height:136px;display:block;text-align:left;touch-action:none;cursor:ew-resize}
+.day:active{transform:none}
+.day>span{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.day b{font-weight:440}
+.day[aria-pressed=true] b{font-weight:740}
+.day small{font-size:15px;letter-spacing:-.02em}
+.day svg{display:block;width:100%;height:88px}
+.day:after{position:absolute;content:"";width:1px;background:#223b2d99;height:88px;bottom:8px;left:var(--x);box-shadow:0 0 0 1px #ffffff66}
+.day[aria-pressed=true]:after{background:#15261a;width:2px}
+.section .scale{top:624px;bottom:auto}
+.section .watch{bottom:112px}
+.key{width:16px;height:8px;background:#b8cdd0;display:inline-block}
+.photo{--ink:#142b48;--muted:#505862}
+.image{position:absolute;inset:0 0 auto;height:512px;mask-image:linear-gradient(black 80%,transparent);z-index:-1;overflow:hidden}
+.image img{height:100%;width:100%;object-fit:cover;object-position:48% 45%}
+.image:after{position:absolute;content:"";inset:0;background:linear-gradient(#17181699,#1718166b 17%,transparent 30%,transparent 36%,#081929a6 64%,#0d1b2cd6 76%,transparent)}
+.photo aside,.photo header,.photo h1,.photo .caption{color:white}
+.photo h1{font-size:56px;line-height:64px;top:288px;letter-spacing:-.055em}
+.photo .caption{top:364px;font-size:17px;line-height:24px}
+.photo .days{top:484px}
+.strip{position:absolute;top:548px;left:24px;right:24px;display:flex;gap:4px;height:68px;align-items:stretch;touch-action:none;cursor:ew-resize}
+.strip i{flex:1;border-radius:4px}
+.strip:after{height:84px;top:-8px;width:3px;border:0;background:#142b48}
+.photo .scale{top:632px;bottom:auto}
+.photo .watch{bottom:112px}
+.photo header{font-size:17px}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:600px){main{padding:0;gap:0;scroll-snap-type:x mandatory;width:100vw;overflow-x:auto}.standard{display:none}article{width:100vw;flex-shrink:0;scroll-snap-align:start;border-radius:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.scale span:nth-child(2),.scale span:nth-child(3){position:absolute;transform:translateX(-50%)}
+.scale span:nth-child(2){left:33.33%}
+.scale span:nth-child(3){left:66.67%}
+.days button:first-child{min-width:44px;text-align:left}
+.days{gap:4px}
