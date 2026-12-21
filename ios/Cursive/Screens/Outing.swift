@@ -281,11 +281,7 @@ struct PatchView: View {
         HeroPage(shot: plan.shot, title: "Patch earned", subtitle: "\(plan.placeName) · \(run.start.formatted(date: .abbreviated, time: .omitted))", height: 300) {
             VStack(spacing: 24) {
                 Patch(shot: plan.shot, land: land, name: hideName ? "A hidden gem" : plan.placeName, date: run.start).frame(width: 220, height: 220)
-                HStack {
-                    Text("Hide place name").kitType(.text).foregroundStyle(Kit.ink)
-                    Spacer()
-                    Toggle("Hide the name", isOn: $hideName).labelsHidden().toggleStyle(KitSwitch())
-                }
+                Toggle("Hide place name", isOn: $hideName).kitType(.text).foregroundStyle(Kit.ink).toggleStyle(KitSwitch())
                 if let story {
                     ShareLink(item: story, preview: SharePreview("My patch", image: story)) {
                         Label("Share to Stories", systemImage: "square.and.arrow.up").modifier(PillLook(main: false))
@@ -296,7 +292,7 @@ struct PatchView: View {
         .actionBar {} main: { KitButton(text: "Done") { goHome(.you) } }
         .task(id: hideName) {
             // Also where there is a photo that may not be shared: the card then shows the land.
-            if land == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 220) }
+            if land == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }   // also fills the Story card
             story = render()
         }
     }
@@ -347,7 +343,9 @@ struct StoryCard: View {
         // Look Around pictures may be shown only inside the app, so a shared card uses the place's colours instead.
         let shareable = plan.shot?.source == .commons ? plan.shot : nil
         ZStack {
-            if shareable != nil { Photo(shot: shareable) } else { LinearGradient(colors: Tint(plan.shot).colours.isEmpty ? [Kit.muted, Kit.ink] : Tint(plan.shot).colours, startPoint: .top, endPoint: .bottom) }
+            if shareable != nil { Photo(shot: shareable) }
+            else if let land { Color.clear.overlay { Image(uiImage: land).resizable().scaledToFill() } }
+            else { LinearGradient(colors: Tint(plan.shot).colours.isEmpty ? [Kit.muted, Kit.ink] : Tint(plan.shot).colours, startPoint: .top, endPoint: .bottom) }
             LinearGradient(colors: [.clear, Tint(plan.shot).deep.opacity(0.9)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 16) {
                 Spacer()

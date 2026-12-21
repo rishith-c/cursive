@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`. The ways are drawn by a
+/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     static var name: String? { let a = ProcessInfo.processInfo.arguments; return a.firstIndex(of: "-outing").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
@@ -50,7 +50,7 @@ import SwiftUI
         // Open sea: no land there to draw.
         var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
         switch name {
-        case "finished": keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "finished", "patch", "story": keep(plan(), .hike, ago: 0, seconds: 1711)
         case "nogps", "yougps": keep(plan(), .hike, ago: 0, seconds: 1938, gps: false)
         case "noland": keep(sea, .ride, ago: 0, seconds: 420)
         case "history", "you", "compare", "splits":
@@ -87,6 +87,8 @@ import SwiftUI
             case "finished", "nogps", "noland": Finished()
             case "compare", "different": Finished(page: .compare)
             case "splits": Finished(page: .splits)
+            case "patch": Finished(page: .patch)
+            case "story": Finished(page: .story)
             case "history", "empty": HistoryView()
             case "you", "younone", "yougps":
                 ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)
@@ -96,12 +98,15 @@ import SwiftUI
     }
     private struct Finished: View {
         @Query(Outings.newestFirst) private var all: [Outing]
-        enum Page { case summary, compare, splits }
+        enum Page { case summary, compare, splits, patch, story }
         var page = Page.summary
+        @State private var land: UIImage?
         var body: some View {
             if let o = all.first, let run = o.run, let plan = o.plan {
                 switch page {
                 case .summary: SummaryView(run: run, plan: plan)
+                case .patch: PatchView(plan: plan, run: run, units: Tracker.units)
+                case .story: StoryCard(plan: plan, run: run, units: Tracker.units, name: plan.placeName, land: land).task { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }
                 case .compare: CompareView(place: o)
                 case .splits: SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName)
                 }
