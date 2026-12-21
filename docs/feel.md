@@ -34,9 +34,16 @@ size): no label in the action bar wraps or truncates · no view's frame intersec
 target at least 44 · every leading edge is 24 · every gap is on the list above · no text clipped.
 Mockups: Astra runs the same checks in the prototype before rendering a sheet.
 
+## Controls: counted, not styled (2026-12-20)
+One filled button style. One quiet text button. One chip style (selected by weight, not a second fill colour).
+The real iOS switch. One radius scale. Flat grounds, no cream gradient. No filler rows of icon, label and chevron.
+No row of three pills. If a screen needs a fourth button look, the screen is wrong.
+
 ## Touch: one hero control per moment, everything else calm
-- **Sky Dial** is the hero: a 3D dial with weight. Dragging it scrubs the day like a time-lapse: the sun moves, the
-  model's shadows swing, the cloud sea rises and falls, the sky colour changes. A click and a tick at each hour.
+- **The sky screen** is the hero, and it is being redrawn. 2026-12-20: Rishith saw the clock-face "Sky Dial" and
+  said it "screams vibecoded". He is right, and the clock was my invention: the (Not Boring) lesson is that the
+  *scene* is the control. No dial, gauge or tick ring. The mountain and sky change as you scrub the day. Three
+  directions are being drawn (`A3-sky.png`); he picks one.
 - **"I'm in" is press and hold** (0.6 s): the stub strains, tears, and flies to the ticket, with a rising haptic.
   Letting go early cancels. Making a plan and starting a trip are also holds.
 - **The terrain is a toy:** drag to orbit, pinch to zoom, tap a face to fly to that friend.
