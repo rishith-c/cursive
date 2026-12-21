@@ -308,6 +308,16 @@ extension CLLocation {
         t.saveUnfinished()
         return t
     }
+    func testFinishWritesIt() async throws {
+        health.writing = .allowed
+        let t = try launch()
+        await t.start(Fake.plan(), kind: .run)
+        let live = t.live!, begin = live.start
+        for k in 1...20 { live.take([CLLocation(Fake.top.moved(east: 0, north: Double(k) * 10), at: begin + Double(k) * 4)]) }
+        let run = try XCTUnwrap(t.finish(at: begin + 100))
+        try await settle()
+        XCTAssertEqual(health.written, [run.id: 1]); XCTAssertEqual(t.outings.one(run.id)?.inHealth, true)
+    }
     private func settle() async throws { try await Task.sleep(for: .milliseconds(200)) }
 
     func testWrittenOnce() async throws {

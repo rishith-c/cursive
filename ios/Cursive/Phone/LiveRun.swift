@@ -163,8 +163,8 @@ import UserNotifications
     }
 
     /// Stops every sensor and returns what was recorded.
-    func finish() -> Run {
-        now = .now
+    func finish(at time: Date = .now) -> Run {
+        now = time
         if demo == nil { recorder.finish(at: now) }
         tasks.forEach { $0.cancel() }
         location.stopUpdatingLocation()

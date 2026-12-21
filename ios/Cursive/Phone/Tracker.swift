@@ -113,9 +113,9 @@ struct Unfinished: Codable, Sendable {
     private func forget() { unfinished = nil; try? FileManager.default.removeItem(at: file) }
 
     /// Stops and keeps the outing on the phone, before any screen shows it.
-    @discardableResult func finish() -> Run? {
+    @discardableResult func finish(at time: Date = .now) -> Run? {
         guard let live else { return nil }
-        let run = live.finish()
+        let run = live.finish(at: time)
         checkpoint()
         self.live = nil
         if let plan = live.plan { keep(run, plan) }
