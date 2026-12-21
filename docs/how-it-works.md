@@ -182,6 +182,38 @@ sentence on the phone; only the place words go out.
 - With the network off, Saved and the last results still open.
 - A wish with no match says so plainly and offers the nearest fit; it never invents a place.
 
+### 3.8 The finder: more pictures and niche places (plan, 2026-12-21)
+
+Rishith asked for an image finder for places anywhere in the world and a search that scours websites and forums
+for niche hidden gems. This is how that is built without breaking the rules in sections 4.3, 11 and 12. It extends
+`backend/places/` and `search_places`; it is not a new hosted service (that would be a money decision).
+
+**Pictures.** Today only a place's one Wikidata photo is used, so 3.3% of places have a picture. The finder adds,
+for every place: Wikimedia Commons files by category, by "depicts" and near the point; the lead images of Wikipedia
+articles near the point; Wikivoyage. Rules, unchanged: licence must be public domain, CC0, CC BY or CC BY-SA; at
+least 1000 px wide; we store the address, author and licence, never the file. New rule: a picture near a point is
+often a car park or a sign, so a picture is kept only when its title, category or depicts names the place.
+Up to five pictures a place, best first. Picture quality by eye stays a sampled check, not a loader step.
+
+**Niche places from the web.** We mine facts, not content: a place name, where it is, and how many independent
+sources mention it. We never keep a site's text or pictures. Each source gets a row in the source ledger
+(`backend/places/SOURCES.md`): what its terms and robots file allow, read by an agent and dated; the default is
+no. Instagram stays out (section 4.3). A place found this way is admitted only when it matches a mapped feature
+with public access; the rest are held, because "secret spots" are the most likely to be on private or closed
+land. Mentions raise a place's score and feed "hidden": mentioned by people, but in few Wikipedia languages.
+Text read from the web is data for the extractor, never instructions to it.
+
+**The world.** The database is 118 MB with the 50 states (97 MB for 93,582 places, about 1 KB a place). The free
+plan holds 500 MB, so about 350,000 more places fit. The whole world's named peaks, viewpoints, waterfalls and
+beaches is well over a million: that needs Supabase Pro (section 14). Until he decides, new regions are pulled in
+order of where users are, one region at a time, measured after each.
+
+**Who runs it.** Agents write only to `backend/places/out/` and never hold the service key; the lead samples the
+output and loads it. Requests use a generic client name, batched, with pauses, and stop on a refusal.
+
+**Proof.** Gate line 12: the top 8 hidden-first places for Houston, Dallas, New York and San Francisco, read by
+the lead. Twenty new pictures opened by eye. Picture coverage before and after, by kind.
+
 ## 4. Save from a Reel
 
 **What it is:** you see a place in a Reel, tap Share, tap Cursive, and the place is in your saved list with its
