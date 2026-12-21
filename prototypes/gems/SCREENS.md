@@ -55,7 +55,6 @@ Every numbered row below has an HTML view at `index.html#key`. The sheet names m
 | 34 | money | [settings](index.html#settings) | Preferences, subscription, credits and legal | Rendered |
 | 35 | money | [alerts](index.html#alerts) | Saved place alerts | Rendered |
 | 36 | plan | [vote](index.html#vote) | Day vote with sky chances | Rendered |
-| 37 | plan | [cars](index.html#cars) | Cars and seats | Rendered |
 | 38 | plan | [packing](index.html#packing) | Shared packing list | Rendered |
 | 39 | go | [album](index.html#album) | Shared album | Rendered |
 | 40 | go | [crew](index.html#crew) | Saved crew | Rendered |

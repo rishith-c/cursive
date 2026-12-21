@@ -136,13 +136,6 @@ function tear(join=false){
   animate(el,[{scale:'.8'},{scale:'1.12'},{scale:'1'}],240,280)
  })
 }
-function occupy(seat){
- const target=seat?.closest('.seats')?seat:all('.seats button')[2]
- if(!target||target.querySelector('img'))return
- target.innerHTML=face(5)+'You'
- animate(target.firstChild,[{transform:'translate(-86px,-124px) scale(1.65)'},{transform:'none'}])
- $('.cars section p').textContent='You’re riding with Maya. One seat left.'
-}
 const holdActions=['start','finish','join','create']
 function commit(b){
  const a=b.dataset.do
@@ -236,7 +229,6 @@ function respond(e){
  if(!b||performance.now()-slideTime<180)return
  const a=b.dataset.do
  if(holdActions.includes(a)){if(e.detail===0)commit(b);else note('Press and hold to confirm.');return}
- if(a==='seat')return occupy(b)
  if(a==='turn')return turn()
  if(a==='flight')return flight(b.querySelector('canvas'))
  if(a==='send'){tear();b.classList.add('holding');setTimeout(()=>arrive('ticket'),600);return}

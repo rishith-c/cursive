@@ -41,7 +41,7 @@ nav button:first-child{background:none}
 .feed .scout,.rings{grid-column:span 2}
 .scout{padding:16px;border-radius:20px;background:var(--green);color:white}
 .face{width:44px;height:44px;object-fit:cover;border-radius:50%}
-.rings,.faces,.attend,.msg,.kinds,.options,.person,.line,.result,.seats,.claim,.miniTicket,.ballot{display:flex;align-items:center}
+.rings,.faces,.attend,.msg,.kinds,.options,.person,.line,.result,.claim,.miniTicket,.ballot{display:flex;align-items:center}
 .rings{justify-content:space-between;gap:8px;overflow:auto;padding:4px 2px}
 .rings button{flex-direction:column;gap:5px;font-size:12px;font-weight:460}
 .rings img{border:2px solid var(--paper);outline:1.5px solid #446655}
@@ -128,8 +128,6 @@ nav button:first-child{background:none}
 .bubble{padding:16px 20px;background:#e1e9df;border-radius:20px 20px 20px 4px;color:var(--ink);margin:16px 24px 16px 0}
 .ballot{height:88px;position:relative}
 .ballot i{position:absolute;height:5px;bottom:6px;width:var(--votes);background:#49654f;border-radius:4px}
-.seats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
-.seats button{border:1px dashed #6b826b88;height:80px;border-radius:24px 24px 12px 12px;font-size:14px}
 .pay .price{height:64px}
 .price.active{background:#e9eee5;border:1.5px solid var(--green)}
 .pay .terms{font-size:13px}
@@ -172,11 +170,6 @@ nav button:first-child{background:none}
 .ticket .timeline small{line-height:18px}
 .ticket .timeline>div+div{margin-top:12px}
 .ticket .paper{padding-bottom:2px}
-.cars .seats{position:relative;width:210px;height:260px;padding:68px 40px 40px;margin:8px auto}
-.cars .seats>svg{position:absolute;inset:0}
-.cars .seats button{position:relative;height:68px;font-size:11px;flex-direction:column;gap:3px;background:#fffefa;border-radius:14px}
-.cars .seats img{width:36px;height:36px}
-.cars section>p{margin:6px 0}
 .chat .bubble{display:flex;align-items:end;background:none;padding:0;margin:12px 0;gap:8px}
 .bubble span,.reply{font-size:15px;line-height:21px;background:#e0e9df;padding:12px 16px;border-radius:20px 20px 20px 4px}
 .reply{width:max-content;margin-left:auto;background:#2c4938;color:white;border-radius:20px 20px 4px 20px}
@@ -210,7 +203,7 @@ nav button:first-child{background:none}
 .detail section{top:464px}
 .detail section p{margin:12px 0}
 .phone .link{margin:0}
-.phone .line,.phone .result,.phone .attend,.phone .options,.phone .seats,.phone .friend,.phone .price,.phone .split,.phone .ring,.phone .person{gap:12px}
+.phone .line,.phone .result,.phone .attend,.phone .options,.phone .friend,.phone .price,.phone .split,.phone .ring,.phone .person{gap:12px}
 .phone .line small,.phone .row small{margin-top:4px}
 .phone .line+.line{border:0}
 .phone .link+.link{float:right}
@@ -304,15 +297,13 @@ nav button:first-child{background:none}
 .phone .bar{z-index:5}
 
 .phone .timeline small{margin-top:4px}
-.phone .links button,.phone .seats button{font-size:13px}
+.phone .links button{font-size:13px}
 .phone .line span{flex:1}
 .phone .title{pointer-events:none}
 .phone .feed{grid-template-columns:repeat(2,minmax(0,1fr))}
 .phone .kinds button{min-width:0}
 .phone .kinds img{width:88px}
 .phone .face{flex:none}
-.phone .seats{margin:0 auto}
-.phone .seats button{gap:4px}
 .phone .readout,.phone .scout{font-size:15px}
 .phone .ticket .hero{height:264px}
 .phone .title h1{letter-spacing:-.048em}
@@ -338,7 +329,6 @@ nav button:first-child{background:none}
 .phone .kit .options button{padding:0}
 .phone .line{gap:12px}
 .phone .cardcopy h2{color:inherit}
-.phone .seat{padding:0}
 .phone .options{gap:8px}
 .phone .ballot{gap:8px}
 .phone .rings{gap:12px}
@@ -346,7 +336,6 @@ nav button:first-child{background:none}
 .phone .alert{height:56px}
 .phone .result{gap:16px}
 .phone .feed .place{width:100%}
-.phone .seats{gap:8px}
 .phone .feed article{min-height:196px}
 .phone .feed article:first-of-type{min-height:384px}
 .phone .links{gap:8px}
@@ -375,7 +364,6 @@ nav button:first-child{background:none}
 .phone .clock{padding:8px}
 .phone .feed header{margin-inline:0}
 .phone .detail .title{left:24px}
-.phone .seats button{border-radius:20px}
 .phone .scout{line-height:20px}
 .phone .mapcard{margin-top:-24px}
 .phone .bubble span{font-size:15px}
@@ -403,9 +391,7 @@ section:empty{display:none}
 .phone .hero:after{z-index:1}
 .phone .sunspot{z-index:2}
 .phone .kit label{margin-top:8px}
-.phone .seats button{white-space:nowrap}
 .phone .price.active{background:#ecf1e8}
-.phone .seats button img{max-height:34px;width:34px}
 .phone .primary{position:relative;overflow:hidden}
 .phone .primary:before,.phone .holding:before{content:"";position:absolute;inset:0;transform:scaleX(0);transform-origin:left;background:#b3d7ae59;pointer-events:none}
 .phone .holding:before{transition:transform .6s linear;transform:scaleX(1)}
@@ -498,7 +484,6 @@ body:not(.board) .welcome .hero,body:not(.board) .photos .hero,body:not(.board) 
 .phone .dial span{font-size:13px}
 .phone .pay footer{bottom:76px}
 .phone .settings .line{gap:12px}
-.phone .seat{gap:4px}
 .phone .feed .place span{background:linear-gradient(transparent 36%,#0a100ddd)}
 .phone .miniTicket{border-radius:20px}
 .phone .miniTicket svg{margin-right:4px}

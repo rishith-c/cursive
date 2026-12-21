@@ -28,7 +28,6 @@ async function record(){
        case 'tear':show('invite');tear();break
        case 'join':show('guest');$('.primary').animate([{backgroundSize:'0% 100%'},{backgroundSize:'100% 100%'}],{duration:600,fill:'both',delay:400});$('.primary').style.backgroundImage='linear-gradient(#54815c,#54815c)';$('.primary').style.backgroundRepeat='no-repeat';break
        case 'yes':$('.primary').getAnimations().forEach(a=>a.cancel());$('.primary').style.backgroundImage='none';commit($('.primary'));break
-       case 'seat':show('cars');occupy();break
        case 'spin':show('passport');break
        default:arrive(id)
       }
@@ -56,7 +55,7 @@ async function record(){
  const enc=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','-','-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-movflags','+faststart',path.join(out,'A-motion.mp4')],{stdio:['pipe','ignore','inherit']})
  const exit=once(enc,'close')
  try{
- for(const [id,count] of Object.entries({home:54,ask:42,place:75,sky:162,ticket:78,tear:39,join:30,yes:48,seat:42,vote:39,live:60,summit:60,spin:45,summary:45,film:66})){
+ for(const [id,count] of Object.entries({home:54,ask:42,place:75,sky:162,ticket:78,tear:39,join:30,yes:48,vote:39,live:60,summit:60,spin:45,summary:45,film:66})){
    console.log(id)
    for(let frame=0;frame<count;frame++){
      await p.evaluate(([id,ms])=>window.shot(id,ms),[id,frame*1000/30])

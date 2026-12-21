@@ -41,7 +41,7 @@ async function review() {
         for(const b of p.querySelectorAll('button,input'))if(b.offsetWidth<44||b.offsetHeight<44)errors.push('target '+b.textContent)
         for(const b of p.querySelectorAll('.title,.bar,footer,.feed,nav'))if(Math.abs(rect(b).left-rect(p).left-24)>1)errors.push('margin '+b.className)
         for(const b of p.querySelectorAll('section,.line,.plate,.cardcopy,footer,.title,.result'))if(b.scrollWidth>b.clientWidth+1)errors.push('overflow '+b.className)
-        for(const b of p.querySelectorAll('section,.line,.options,footer,.person,.result,.rings,.seats,.links,.toggle,.chips,.feed'))if(!['normal','0px','4px','8px','12px','16px','24px','32px','48px','64px'].includes(getComputedStyle(b).columnGap))errors.push('gap '+b.className)
+        for(const b of p.querySelectorAll('section,.line,.options,footer,.person,.result,.rings,.links,.toggle,.chips,.feed'))if(!['normal','0px','4px','8px','12px','16px','24px','32px','48px','64px'].includes(getComputedStyle(b).columnGap))errors.push('gap '+b.className)
         return errors.length?[p.classList[1],...errors]:null
       }).filter(Boolean))
       console.log(t,JSON.stringify(report))
