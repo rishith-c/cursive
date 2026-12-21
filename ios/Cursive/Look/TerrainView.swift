@@ -27,6 +27,8 @@ import SwiftUI
     let summitMetres: Double
     let radius: Float
     private var seaHeight: Float = 0
+    /// When the flight now playing began.
+    var began = Date.now
 
     init(grid: HeightGrid, summit: CLLocationCoordinate2D, route: [CLLocationCoordinate2D] = [], faces: [String] = [], skin: Skin = .sage) async throws {
         self.grid = grid; self.skin = skin
@@ -373,6 +375,8 @@ struct TerrainView: View {
     /// A card on the page: no sky, the page's paper behind, so only the land and the route show.
     var paperSky = false
     var metres: Double = 6_000
+    /// A change flies the route again on the model already there, so the card never blanks.
+    var replay = 0
     @State private var model: TerrainModel?
     @State private var failed = false
     @Environment(Store.self) private var store
@@ -390,12 +394,12 @@ struct TerrainView: View {
                         model.root.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0.4))
                         model.root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: model.root))
                     }
-                    let start = model.camera.transform, began = Date.now
+                    let start = model.camera.transform; model.began = .now
                     _ = content.subscribe(to: SceneEvents.Update.self) { e in
                         guard !still, !touch else { return }
                         switch mode {
                         case .orbit: model.orbit(e.deltaTime)
-                        case .flight: model.fly(at: Date.now.timeIntervalSince(began), from: start)
+                        case .flight: model.fly(at: Date.now.timeIntervalSince(model.began), from: start)
                         case .still: break
                         }
                     }
@@ -407,6 +411,7 @@ struct TerrainView: View {
                 Text("The 3D model needs a connection the first time.").kitType(.secondary).foregroundStyle(Kit.muted).padding(Spacing.x24)
             }
         }
+        .onChange(of: replay) { model?.began = .now }
         .task(id: "\(summit.latitude),\(skin ?? Skin.current(pro: store.pro))") {
             do {
                 let g = try await Relief.grid(around: summit, metres: metres)
