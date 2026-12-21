@@ -28,7 +28,7 @@ Rule: the fewest parts that fully do the job. No server we run ourselves, no pai
 | Accounts | Supabase Auth, six-digit email code. Sign in with Apple after the paid account | tables built, app not connected yet |
 | Data | Postgres with row-level security on every table (profiles, friendships, plans, members, messages, votes, cars, seats, items, locations, crews, trips, patches) | built, 2 intended advisor warnings |
 | Live ticket | Supabase Realtime, one channel per plan | tables published, app not connected |
-| Places | `places` table with PostGIS filled from OpenStreetMap (credit shown), `places_near(lat, lon, km, kind)` | planned, loader script exists |
+| Places | `places` table with PostGIS filled from OpenStreetMap and Wikimedia Commons photos (credits shown); search through `search_places(...)` and `get_places(ids)`; details in `how-it-works.md` section 3 | live |
 | Photos | curated table of Wikimedia Commons and Unsplash photos with credit; users' photos in Supabase Storage | curated heroes built in app |
 | Sky alerts, Scout | hourly job (pg_cron) calling an Edge Function: WeatherKit REST, cached per 5 km cell, then push | planned |
 | Push | APNs from an Edge Function, also for the shared Live Activity | planned, needs the paid account |

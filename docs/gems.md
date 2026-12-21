@@ -210,3 +210,26 @@ meets page, 3 sky colour in small things. He picks by number; nothing is rolled 
 With a crop of the built place page where the photo credit sat under Directions and Plan it: "fix it, why does it need
 to overlap like this". Rule: the last row of a page rests at least 24 pt above the floating bar, and scrolling content
 fades out before it reaches the buttons. Still no strip, hairline or blur band behind the bar.
+
+## Places live in a server database (Rishith, 2026-12-20, night)
+
+His words: "have a big database for places that are really good". Places moved from a file inside the app to the
+Supabase database, searched through `search_places`. Details and the trade (account and connection needed for
+search) are in `how-it-works.md` section 3.
+
+## Sky strip is one real-sky gradient (Rishith, 2026-12-20, night)
+
+With the built sky screen: "make this a gradient" and "sky needs to reflect colour for real, develop a program that
+will find the sky and do that". Read as: the hour strip is one continuous gradient whose colours are computed from the
+sun's height and the forecast cloud for that place and hour; the top of the screen takes the chosen hour's sky.
+Sheet A11 shows three treatments (1 slim strip, 2 sun path, 3 sky wash); he picks by number.
+
+## Save from a Reel screens (2026-12-20, night)
+
+Sheet A9: share sheet in three directions (1 compact list, 2 photo carousel, 3 floating card), waiting for his number.
+Ticket (A10): the line beside the QR reads "Scan to join"; the short code is gone, because a short code can be guessed.
+
+## Release gate (Rishith, 2026-12-20, night)
+
+"When we push to the App Store this thing should be 100% consumer ready ... tested over and over again by smaller
+models, then reviewed by you." The process and the gate are in `release-gate.md`.
