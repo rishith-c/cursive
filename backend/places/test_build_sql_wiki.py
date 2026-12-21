@@ -8,6 +8,9 @@ prepare file (column, constraints, score_places) is checked as text, since SQLit
 import glob, json, os, re, sqlite3, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import build_sql, build_sql_wiki
+from find_places_wiki import bar, park_signals
+
+AT = {"view_at": None, "ground_at": None, "foot_at": None, "trail_km": None, "on_trail": None, "access_at": None, "access_own": None, "island": None}
 
 def osm(i, kind, name, lat, lon):
     return {"id": f"osm:node/{i}", "kind": kind, "name": name, "lat": lat, "lon": lon, "ele_m": None, "region": "US-TX", "tags": {}}
@@ -15,7 +18,7 @@ def osm(i, kind, name, lat, lon):
 def wiki(q, name, kind, lat, lon, osm_id, cls, langs=2):
     return {"id": "wd:" + q, "qid": q, "name": name, "kind": kind, "was": None, "wikidata_name": None, "lat": lat, "lon": lon, "city": "houston",
             "dist_km": 1.0, "langs": langs, "area_km2": None, "has_p18": True, "has_commons": True, "mentions": ["wikipedia_en", "wikidata", "osm"],
-            "n_mentions": 3, "wikivoyage": None, "enwiki": name, "fee": None, "signals": [], "signal_from": {}, "locality": "Houston", "state": "Texas", "label": name,
+            "n_mentions": 3, "wikivoyage": None, "enwiki": name, "fee": None, "signals": [], "signal_from": {}, "locality": "Houston", "state": "Texas", "label": name, "at": dict(AT), "bar": None, "country": "US", "region": "US-TX",
             "osm": {"id": osm_id, "name": name, "class": cls, "access": None, "fee": None, "lat": lat, "lon": lon, "by": "wikidata", "km": 0.0}}
 
 OSM_ROWS = [osm(1, "view", "Bayou Bend Overlook", 29.76, -95.42), osm(2, "beach", "Sylvan Beach", 29.65, -95.01)]
@@ -29,6 +32,7 @@ class Reloads(unittest.TestCase):
         os.makedirs(os.path.join(self.out, "raw"))
         with open(os.path.join(self.out, "raw", "US-TX.jsonl"), "w") as f: f.write("".join(json.dumps(r) + "\n" for r in OSM_ROWS))
         for name in ("wikidata.json", "photos.json", "aliases.json"): json.dump({}, open(os.path.join(self.out, name), "w"))
+        with open(os.path.join(self.out, "wiki_held.jsonl"), "w") as f: f.write("")
         self.write_wiki(WIKI_ROWS); self.build()
         self.db = sqlite3.connect(":memory:"); self.db.execute("attach ':memory:' as public")
         self.db.execute("create table public.places (id text primary key, source text not null default 'osm', kind text, name text, lat real, "
@@ -98,10 +102,30 @@ class Reloads(unittest.TestCase):
         self.db.execute("delete from public.places where region = 'US-TX'")
         self.assertEqual(self.ids("wiki"), [])
 
-    def test_a_place_abroad_is_left_out(self):
-        row = wiki("Q4", "Jackson Park", "park", 42.29, -83.02, "way/12", "park"); row["state"] = "Ontario"
-        self.write_wiki(WIKI_ROWS + [row]); self.build(); self.load("sql"); self.load("sql_wiki")
+    def test_a_place_below_the_bar_is_not_loaded(self):
+        row = dict(wiki("Q4", "Jackson Park", "park", 42.29, -83.02, "way/12", "park"), bar="country: not in the United States on Wikidata")
+        twin = dict(WIKI_ROWS[1], bar="lighthouse: a lighthouse with no mapped public ground within 150 m of the light")
+        self.write_wiki([WIKI_ROWS[0], twin, WIKI_ROWS[2], row]); self.build(); self.load("sql"); self.load("sql_wiki")
         self.assertEqual(self.ids("wiki"), ["wd:Q1", "wd:Q3"])
+        m = json.load(open(os.path.join(self.out, "manifest_wiki.json")))
+        self.assertEqual(m["below_the_bar_not_inserted"], {"country": 1})
+        self.assertEqual(m["below_the_bar_but_an_osm_row"], {"lighthouse": [["osm:node/2", "Sylvan Beach"]]})       # this load cannot take it out
+
+    def test_a_held_place_that_is_an_osm_row_is_listed(self):
+        held = dict(wiki("Q7", "Inlet Light", "lighthouse", 29.76, -95.42, "node/1", "lighthouse"),
+                    reason="a lighthouse with no mapped public ground within 150 m of the light")
+        with open(os.path.join(self.out, "wiki_held.jsonl"), "w") as f: f.write(json.dumps(held) + "\n")
+        self.build()
+        m = json.load(open(os.path.join(self.out, "manifest_wiki.json")))
+        self.assertEqual(m["below_the_bar_but_an_osm_row"], {"lighthouse": [["osm:node/1", "Bayou Bend Overlook"]]})
+
+    def test_quality_runs_from_the_bar_to_the_best(self):
+        low = dict(wiki("Q5", "Old Bridge", "bridge", 29.7, -95.3, "way/13", "bridge"), n_mentions=2)
+        high = dict(wiki("Q6", "High Falls", "waterfall", 29.7, -95.3, "node/14", "waterfall"), n_mentions=4)
+        self.assertEqual(build_sql_wiki.quality(dict(low, n_mentions=1)), 0.45)                                        # at the bar
+        self.assertEqual(build_sql_wiki.quality(low), 0.468)
+        self.assertEqual(build_sql_wiki.quality(high), 0.80)
+        self.assertEqual(build_sql_wiki.quality(dict(high, fee="yes")), 0.75)
 
     def test_prepare_file(self):
         text = self.sql("sql_wiki", skip_prepare=False).split("delete from public.places")[0]
@@ -109,6 +133,65 @@ class Reloads(unittest.TestCase):
         self.assertEqual(text.count("where p.region = r and p.source = 'osm';"), 1)     # score_places leaves the wiki rows alone
         self.assertNotIn("where p.region = r;", text)
         for kind in ("peak", "view", "park", "nature_reserve", "trail", "garden"): self.assertIn(f"'{kind}'", text)
+
+class Bar(unittest.TestCase):
+    """One made-up row per rule of the bar: what fails it and what passes it."""
+    def row(self, name, kind, cls=None, **more):
+        at = dict(AT, **{k: more.pop(k) for k in list(more) if k in AT})
+        return dict(wiki("Q9", name, kind, 29.7, -95.3, "way/9", cls or kind), at=at, **more)
+
+    def rule(self, r): return (bar(r) or (None,))[0]
+
+    def test_park(self):
+        self.assertEqual(self.rule(self.row("Oak Park", "park")), "park")
+        self.assertEqual(self.rule(self.row("Lake Park", "park", signals=["water (name)"])), "park")                 # a word in the name
+        self.assertEqual(self.rule(self.row("Big State Park", "park", signals=["state or regional park"])), "park")   # the class alone
+        self.assertIsNone(bar(self.row("Oak Park", "park", signals=["view (mapped)"])))
+        self.assertIsNone(bar(self.row("Wide Park", "park", signals=["2 km2 or more"])))
+        self.assertEqual(self.rule(self.row("Market Square", "park", signals=["view (mapped)"])), "park")             # a square: never
+        self.assertEqual(self.rule(self.row("Pine Lake Access", "park", signals=["water (wikidata)"])), "park")       # a boat ramp: never
+
+    def test_a_large_state_park_has_its_size_as_a_reason(self):
+        r = dict(self.row("Big State Park", "park"), area_km2=60.0, was=None)
+        self.assertEqual(sorted(park_signals(r, "way/9", True, {"grid": {}}, [])), ["2 km2 or more", "state or regional park"])
+        self.assertIsNone(bar(dict(r, signals=sorted(park_signals(r, "way/9", True, {"grid": {}}, [])))))
+        self.assertEqual(self.rule(dict(r, signals=sorted(park_signals(dict(r, area_km2=1.0), "way/9", True, {"grid": {}}, [])))), "park")
+
+    def test_trail(self):
+        self.assertEqual(self.rule(self.row("Mill Trail", "trail", trail_km=0.0)), "trail")
+        self.assertIsNone(bar(self.row("Mill Trail", "trail", trail_km=1.5)))
+        self.assertIsNone(bar(self.row("Mill Trail", "trail", trail_km=0.0, on_trail="Mill Overlook")))
+        self.assertEqual(self.rule(self.row("Fountain Alley", "trail", trail_km=2.0)), "trail")                       # an alley: never
+
+    def test_bridge_and_historic_site(self):
+        self.assertEqual(self.rule(self.row("Old Bridge", "bridge")), "bridge")                                        # a road bridge with a sidewalk
+        self.assertIsNone(bar(self.row("Old Bridge", "bridge", cls="trail")))                                          # a picture, and mapped as a path
+        self.assertIsNone(bar(self.row("Mill Covered Bridge", "bridge")))
+        self.assertEqual(self.rule(self.row("Mill Covered Bridge", "bridge", has_p18=False)), "bridge")
+        self.assertIsNone(bar(self.row("Old Bridge", "bridge", has_p18=False, view_at="River View")))
+        self.assertEqual(self.rule(self.row("Old Fort", "historic_site")), "historic_site")                           # a picture, but no ground to walk on
+        self.assertIsNone(bar(self.row("Old Fort", "historic_site", foot_at="Fort Trail")))
+
+    def test_refuge_needs_mapped_access(self):
+        self.assertEqual(self.rule(self.row("Cedar Point National Wildlife Refuge", "nature_reserve")), "reserve")
+        self.assertIsNone(bar(self.row("Cedar Point National Wildlife Refuge", "nature_reserve", access_at="Marsh Trail")))
+        self.assertEqual(self.rule(self.row("Bodega Marine Reserve", "nature_reserve", access_at="Beach Trail next door")), "reserve")
+        self.assertIsNone(bar(self.row("Bodega Marine Reserve", "nature_reserve", access_at="x", access_own="Bodega Marine Reserve Trail")))
+        self.assertEqual(self.rule(self.row("Bayou Wildlife Management Area", "park", signals=["2 km2 or more"])), "reserve")   # mapped as a park
+        self.assertIsNone(bar(self.row("Hocking State Forest", "nature_reserve")))                                    # not a refuge: passes
+
+    def test_lighthouse_needs_public_ground(self):
+        self.assertEqual(self.rule(self.row("Inlet Light", "lighthouse")), "lighthouse")
+        self.assertIsNone(bar(self.row("Inlet Light", "lighthouse", ground_at="Lighthouse Park")))
+
+    def test_a_held_island_takes_its_children(self):
+        self.assertEqual(self.rule(self.row("Island Light", "lighthouse", ground_at="Parade Ground", island="Alcatraz Island")), "island")
+
+    def test_country(self):
+        self.assertEqual(self.rule(self.row("Bay View", "view", country="CA", region=None)), "country")
+        self.assertEqual(self.rule(self.row("Bay View", "view", country=None, region=None)), "country")
+        self.assertEqual(self.rule(self.row("Bay View", "view", country="US", region=None)), "country")               # no state
+        self.assertIsNone(bar(self.row("Bay View", "view")))
 
 if __name__ == "__main__":
     unittest.main()
