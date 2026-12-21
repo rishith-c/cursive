@@ -7,6 +7,7 @@ struct PlanView: View {
     var plan: Plan
     var finder: Finder
     @State private var invite = false
+    @Environment(\.dynamicTypeSize) private var type
     @State private var go = false
     @State private var everyone = false
     @State private var calendar = false
@@ -85,16 +86,21 @@ struct PlanView: View {
         return [plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), chance.map { "\($0.rawValue.capitalized) sky chance" }].compactMap { $0 }.joined(separator: " · ")
     }
 
+    /// Time, dot and step side by side; at the accessibility sizes the time sits over its step, since a 72 pt column
+    /// broke it by the letter ("1:1 / 7 P / M").
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(plan.steps.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .top, spacing: 16) {
-                    Text(step.time.formatted(time)).font(Kit.inter(15, 600).monospacedDigit()).foregroundStyle(Kit.ink).frame(width: 72, alignment: .leading)
+                    if !type.isAccessibilitySize {
+                        Text(step.time.formatted(time)).font(Kit.inter(15, 600).monospacedDigit()).foregroundStyle(Kit.ink).frame(width: 72, alignment: .leading)
+                    }
                     VStack(spacing: 0) {
                         Circle().fill(i == plan.steps.count - 1 ? Kit.ink : Kit.icon).frame(width: 7, height: 7).padding(.top, 8)
                         if i < plan.steps.count - 1 { Rectangle().fill(Kit.line).frame(width: 1).frame(maxHeight: .infinity) }
                     }
                     VStack(alignment: .leading, spacing: 4) {
+                        if type.isAccessibilitySize { Text(step.time.formatted(time)).font(Kit.inter(15, 600).monospacedDigit()).foregroundStyle(Kit.ink) }
                         Text(step.title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
                         Text(step.detail).kitType(.secondary).foregroundStyle(Kit.muted)
                     }

@@ -5,6 +5,7 @@ import SwiftUI
 struct PlanBuilder: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     var gem: Gem
     var sky: SkyCall?
     var wish: Wish
@@ -23,7 +24,8 @@ struct PlanBuilder: View {
         HeroPage(shot: gem.shot, title: gem.name, subtitle: sky != nil ? "Above the clouds" : "Make a plan", height: 300) {
             VStack(alignment: .leading, spacing: Spacing.section) {
                 section("When") {
-                    HStack(alignment: .firstTextBaseline) {
+                    // Change goes under the time at the accessibility sizes, so neither breaks by the letter.
+                    (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                         VStack(alignment: .leading, spacing: Spacing.x4) {
                             Text(moment.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text).foregroundStyle(Kit.ink)
                             Text(chanceLine).kitType(.secondary).foregroundStyle(Kit.muted)
@@ -106,13 +108,14 @@ struct Face: View {
         VStack(spacing: 8) {
             Group {
                 if add { Image(systemName: "plus").font(.system(size: 20, weight: .medium)) }
-                else { Text(text).font(Kit.inter(15, 600)) }
+                // Two letters in a 52 pt circle: they shrink at the largest sizes instead of turning into "...".
+                else { Text(text).font(Kit.inter(15, 600)).lineLimit(1).minimumScaleFactor(0.4) }
             }
             .foregroundStyle(filled ? Kit.paper : Kit.ink)
                 .frame(width: 52, height: 52)
                 .background(filled ? Kit.accent : add ? Color.white : Kit.control, in: .circle)
                 .overlay(Circle().strokeBorder(filled ? .clear : add ? Kit.ink.opacity(0.15) : Kit.line, lineWidth: 1))
-            if let caption { Text(caption).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1) }
+            if let caption { Text(caption).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.5) }
             else if filled { Text("Host").kitType(.fine).foregroundStyle(Kit.muted) }
         }
         .frame(minWidth: 56)

@@ -25,6 +25,7 @@ struct SunPath: View {
     var held = false
     @State private var dragging = false
     @ScaledMetric(relativeTo: .footnote) private var labelHeight: CGFloat = 18
+    @Environment(\.dynamicTypeSize) private var type
     static let height: CGFloat = 112
 
     var body: some View {
@@ -110,9 +111,9 @@ struct SunPath: View {
         }
     }
 
-    /// Every third hour on the panel.
+    /// Every third hour on the panel; every sixth at the accessibility sizes, where five labels ran into each other.
     private var labels: [Int] {
-        Array(stride(from: (span.lowerBound + 59) / 60, through: span.upperBound / 60, by: 1)).filter { $0 % 3 == 0 }.map { $0 * 60 }
+        Array(stride(from: (span.lowerBound + 59) / 60, through: span.upperBound / 60, by: 1)).filter { $0 % (type.isAccessibilitySize ? 6 : 3) == 0 }.map { $0 * 60 }
     }
 
     /// "6 am", "Noon", "3 pm".

@@ -92,10 +92,15 @@ struct TabBar: View {
             ForEach(Tab.bar, id: \.self) { t in
                 let on = t == tab || (t == .discover && tab == .map)
                 Button { tab = t } label: {
-                    Text(t.rawValue).font(Kit.inter(15, on ? 700 : 400)).foregroundStyle(Kit.accent)
-                        .lineLimit(1).frame(maxWidth: .infinity, minHeight: 48)
+                    // The words grow with the text size up to 22 pt, all three alike (Kit's fonts ignore the
+                    // dynamicTypeSize cap below, so the cap is in the font itself).
+                    Text(t.rawValue).font(Font(UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: Kit.uiFont("Inter", 15, on ? 700 : 400), maximumPointSize: 22)))
+                        .foregroundStyle(Kit.accent)
+                        .lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(Pressed())
+                // As the system tab bar: a long press shows the word large.
+                .accessibilityShowsLargeContentViewer()
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -140,6 +145,7 @@ extension EnvironmentValues {
 /// Screen 6, Discover: the ask, friends' rings, today's gem full width, then a feed with rhythm.
 struct Discover: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var type
     var finder: Finder
     @Binding var tab: Tab
     @State private var text = ""
@@ -274,16 +280,18 @@ struct Discover: View {
 
     /// One line of friends' news with their faces stacked, and a quiet Join. Nothing when no friend has a plan.
     private func friendsLine(_ n: Friends.Plan) -> some View {
-        HStack(spacing: Spacing.x12) {
+        // Faces, sentence and Join stacked at the accessibility sizes, where the sentence broke by the letter beside them.
+        (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x12))) {
             HStack(spacing: -Spacing.x8) {
                 ForEach(n.names.prefix(3), id: \.self) { name in
                     Text(Person(id: name, name: name).initials).font(Kit.inter(13, 600)).foregroundStyle(Kit.ink)
+                        .lineLimit(1).minimumScaleFactor(0.4).padding(Spacing.x4)
                         .frame(width: 36, height: 36).background(Kit.paper, in: .circle)
                         .overlay(Circle().strokeBorder(Kit.line))
                 }
             }
             .accessibilityHidden(true)
-            Text(n.sentence).font(Kit.inter(15, 500)).foregroundStyle(Kit.ink).lineLimit(2)
+            Text(n.sentence).font(Kit.inter(15, 500)).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 2)
             Spacer(minLength: 0)
             KitButton(text: "Join", style: .quiet) { join(n) }
         }
@@ -335,7 +343,8 @@ struct Discover: View {
             let shown = self.shown
             let rest = Array(shown.dropFirst())
             VStack(alignment: .leading, spacing: Spacing.heading) {
-                HStack(alignment: .firstTextBaseline) {
+                // Map and Filters go under the heading at the accessibility sizes, so it never breaks by the letter.
+                (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                     Text("Today's gem").kitType(.heading).foregroundStyle(Kit.ink)
                     Spacer(minLength: Spacing.x16)
                     tools

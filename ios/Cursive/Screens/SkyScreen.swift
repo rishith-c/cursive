@@ -30,6 +30,7 @@ struct SkyScreen: View {
     @State private var frosts: [String: Frost] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var type
 
     enum Weather { case loading, ready, unavailable }
 
@@ -60,7 +61,7 @@ struct SkyScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text([gem.name, gem.area].compactMap { $0 }.joined(separator: " · "))
-                    .font(Kit.inter(17, 570)).foregroundStyle(top.white ? Color.white : Kit.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .font(Kit.inter(17, 570)).foregroundStyle(top.white ? Color.white : Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 2).fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place = $0 }
                     .accessibilityIdentifier("skyPlace")
                     .padding(.top, Spacing.x16)

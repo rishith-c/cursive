@@ -291,7 +291,7 @@ struct PillLook: ViewModifier {
     @Environment(\.quietHeight) private var quietHeight
     @ViewBuilder func body(content: Content) -> some View {
         if main {
-            content.font(Kit.inter(17, 550)).lineLimit(1)
+            content.font(Kit.inter(17, 550)).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.horizontal, Pill.padding)
                 .frame(maxWidth: .infinity).frame(height: Pill.height)
                 .foregroundStyle(enabled ? Color.white : Color(hex: "#404348"))
@@ -299,7 +299,7 @@ struct PillLook: ViewModifier {
                 .contentShape([.interaction, .accessibility], Pill.shape)
         } else {
             content.font(Kit.inter(17, 550))
-                .frame(minWidth: 44).frame(height: quietHeight)
+                .frame(minWidth: 44).frame(minHeight: quietHeight)
                 .foregroundStyle(Kit.ink)
                 .contentShape([.interaction, .accessibility], .rect)
         }
@@ -367,17 +367,21 @@ struct KitField: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .regular)).foregroundStyle(Kit.ink).accessibilityHidden(true)
-            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Kit.ink.opacity(0.75)), axis: .vertical)
-                .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.ink)
-                .lineLimit(1...4).submitLabel(.go).focused($focused)
-                .accessibilityLabel(prompt)
-                // A vertical field types the Go key as a line break instead of submitting: take it as Go.
-                .onChange(of: text) { _, new in
-                    guard new.contains("\n") else { return }
-                    text = new.replacingOccurrences(of: "\n", with: "")
-                    focused = false
-                    submit()
-                }
+            // The prompt is drawn under the field, not as its placeholder, so it wraps at large sizes ("What do y...").
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty { Text(prompt).kitType(.text).foregroundStyle(Kit.ink.opacity(0.75)).accessibilityHidden(true).allowsHitTesting(false) }
+                TextField("", text: $text, axis: .vertical)
+                    .kitType(.text).foregroundStyle(Kit.ink).tint(Kit.ink)
+                    .lineLimit(1...4).submitLabel(.go).focused($focused)
+                    .accessibilityLabel(prompt)
+                    // A vertical field types the Go key as a line break instead of submitting: take it as Go.
+                    .onChange(of: text) { _, new in
+                        guard new.contains("\n") else { return }
+                        text = new.replacingOccurrences(of: "\n", with: "")
+                        focused = false
+                        submit()
+                    }
+            }
             if !text.isEmpty {
                 Button { focused = false; submit() } label: {
                     // The whole 44 pt square is the target, and what VoiceOver and tests report (audit 32).
@@ -443,8 +447,12 @@ struct KitCard<Badge: View>: View {
     @ViewBuilder var badge: Badge
     /// The height of the text at the foot, measured, so the glass starts above it.
     @State private var text: CGFloat = 72
+    @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let pad = titleSize < 26 ? Spacing.x16 : Kit.margin
+        // At the accessibility sizes the card grows to its text, with 96 pt of photo kept above it, instead of cutting
+        // the text to "...".
+        let height = type.isAccessibilitySize ? max(self.height, text + pad * 2 + 96) : self.height
         let top = max(height * 0.4, height - text - pad - Spacing.x16)
         // The photo stays vivid to just above the text; below, a panel in the photo's own colour takes over through
         // the blurred photo, with no grey.
@@ -455,7 +463,7 @@ struct KitCard<Badge: View>: View {
                 VStack(alignment: .leading, spacing: 8) {
                     badge
                     if let kicker { Text(kicker).font(Kit.inter(13, 500)).foregroundStyle(Kit.ink) }
-                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.5 : 0.8)
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
@@ -539,6 +547,7 @@ struct HeroPage<Content: View>: View {
     /// 100 pt below it (docs/white-base-approved.jpg: pale photo top, ink title on the frost, paper below).
     @State private var caption = CGRect(x: 0, y: 300, width: 0, height: 80)
     @State private var scrolled = 0.0
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         ScrollView {
@@ -549,6 +558,8 @@ struct HeroPage<Content: View>: View {
                 }
                 .foregroundStyle(Kit.ink)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { caption = $0 }
+                // At the accessibility sizes the title can be taller than the photo: it starts below Back, not under it.
+                .padding(.top, type.isAccessibilitySize ? 120 : 0)
                 .frame(maxWidth: .infinity, minHeight: height - Spacing.x48, alignment: .bottomLeading)
                 .padding(.horizontal, Kit.margin)
                 .overlay(alignment: .bottomTrailing) { overlay }
@@ -571,7 +582,7 @@ struct HeroPage<Content: View>: View {
                     Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: folded)).accessibilityLabel(closes ? "Close" : "Back")
                 } else { Color.clear.frame(width: 44, height: 44) }
                 Spacer()
-                Text(title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).opacity(folded > 0.5 ? 1 : 0)
+                Text(title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.4).opacity(folded > 0.5 ? 1 : 0)
                 Spacer()
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }
@@ -635,7 +646,7 @@ struct HoldButton: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        Text(hint ? "Hold to confirm" : text).lineLimit(1)
+        Text(hint ? "Hold to confirm" : text).lineLimit(1).minimumScaleFactor(0.5)
             .font(Kit.inter(17, 550)).foregroundStyle(.white)
             .padding(.horizontal, Pill.padding).frame(maxWidth: .infinity).frame(height: Pill.height)
             .background {

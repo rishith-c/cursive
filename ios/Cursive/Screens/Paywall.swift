@@ -6,6 +6,7 @@ import SwiftUI
 struct Paywall: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     var shot: Shot?
     @State private var choice = Store.yearly
     @State private var manage = false
@@ -24,7 +25,8 @@ struct Paywall: View {
                     KitFact(icon: "person.3", title: "Plans for the whole group", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week; joining is always free.")
                     KitFact(icon: "binoculars", title: "Farther and rarer", detail: "Search up to \(Gem.distance(FreeTier.reach(pro: true))) away, with waterfalls, hot springs and more.")
                 }
-                HStack(spacing: Spacing.x24) {
+                // Stacked at the accessibility sizes, where "Terms" was cut to "T...".
+                (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.x24))) {
                     if store.pro { KitButton(text: "Manage", style: .quiet) { manage = true } } else { KitButton(text: "Restore", style: .quiet) { Task { await store.restore() } } }
                     Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) { Text("Terms").modifier(PillLook(main: false)) }
                     KitButton(text: "Privacy", style: .quiet) { privacy = true }
