@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>Cursive · Sun path</title>
+<link rel="stylesheet" href="path.css">
+<link rel="stylesheet" href="review.css">
+<style>
+.specimen{overflow:hidden;padding-bottom:32px}
+.horizon{display:block;width:393px;height:200px;margin:-24px -24px -28px;object-fit:cover;object-position:50% 27%;mask-image:linear-gradient(black 56%,#000e 66%,#0003 88%,transparent)}
+h1{font-size:56px;line-height:64px;letter-spacing:-.055em;font-variant-numeric:tabular-nums;position:relative}
+p{margin-top:8px;font-weight:480}
+.days{margin:24px 0 16px;justify-content:flex-start;gap:32px}
+.days button{display:block;font-weight:400}
+.days small{margin-top:4px;font-size:13px;line-height:18px;font-weight:inherit}
+.days [aria-pressed=true]{font-weight:700}
+.track{position:relative;width:345px;height:112px;border-radius:20px;overflow:hidden;touch-action:none;cursor:ew-resize}
+.track canvas,.track svg,.ridge{position:absolute;inset:0;width:100%;height:100%}
+.ridge{mix-blend-mode:multiply;object-fit:cover;object-position:center 25%;filter:grayscale(1) contrast(2.2) brightness(1.45);opacity:.68;mask-image:linear-gradient(transparent 62%,black 83%)}
+.hours{position:relative;margin-top:8px;height:18px;font-size:13px;line-height:18px}
+.hours span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.hours span:first-child{transform:none;left:0!important}
+.hours span:last-child{transform:none;left:auto!important;right:0}
+.interval{height:2px;background:var(--ink);margin-top:8px}
+.note{margin-top:12px;text-align:center;font:550 15px/20px Inter}
+.credit{text-align:center;margin-top:8px;font-size:13px;line-height:18px}
+</style>
+</head><body class="board">
+<main></main>
+<script src="review-colour.js"></script>
+<script src="daylight.js"></script>
+<script src="a17.js"></script>
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>Cursive · Photo fades</title>
+<link rel="stylesheet" href="path.css">
+<link rel="stylesheet" href="review.css">
+<link rel="stylesheet" href="a16.css">
+</head><body class="board">
+<main></main>
+<script src="review-colour.js"></script>
+<script src="a16.js"></script>
+<script>
+const fixture=new URLSearchParams(location.search).get('test')
+const examples=[
+ ['hills','Corona Heights Summit','Viewpoint · 1.2 mi'],
+ ['trail','Marin Headlands','4.8 mi'],
+ ['gold','East Peak','16 mi'],
+ ['fog','Mount Tamalpais','Tuesday at 7:22 AM · Sunrise']
+]
+function card(i){
+ const [photo,title,note]=examples[i]
+ return '<button class="sample"><img src="photos/'+(fixture==='dark'?'grove':fixture==='white'?'hills':photo)+'.jpg" alt=""><i></i><i></i><i></i><span><b>'+title+'</b><small>'+note+'</small></span></button>'
+}
+document.querySelector('main').innerHTML=['Current','1','2','3'].map((label,index)=>
+ '<figure><div class="specimen v'+index+'">'+card(0)+'<div class="tiles">'+card(1)+card(2)+'</div>'+card(3)+'</div><figcaption>'+label+'</figcaption></figure>').join('')
+// Match Frost.panelColour in the iOS baseline, with a 160 px copy of the photo.
+async function averagePanel(img){
+ await img.decode()
+ const c=document.createElement('canvas')
+ c.width=160;c.height=Math.round(c.width*img.naturalHeight/img.naturalWidth)
+ const ctx=c.getContext('2d'),h=Math.floor(c.height/3)
+ ctx.drawImage(img,0,0,c.width,c.height)
+ const data=ctx.getImageData(0,c.height-h,c.width,h).data
+ const sum=[0,0,0]
+ for(let k=0;k<data.length;k+=4)for(let j=0;j<3;j++)sum[j]+=data[k+j]
+ const lab=colour.lab(sum.map(x=>x/(255*c.width*h)))
+ const chroma=Math.hypot(lab[1],lab[2])
+ if(chroma>.001){
+   const scale=Math.max(1.3,.03/chroma)
+   lab[1]*=scale;lab[2]*=scale
+ }
+ while(lab[0]<1&&colour.luminance(colour.rgb(lab))<.6)lab[0]+=.01
+ img.parentNode.style.setProperty('--panel','rgb('+colour.rgb(lab).map(v=>Math.round(v*255)).join(' ')+')')
+}
+// file: URLs have isolated canvas origins in some browsers. Serve this page locally for sampling.
+window.ready=Promise.all([
+ ...Array.from(document.querySelectorAll('.v0 img'),averagePanel),
+ ...Array.from(document.querySelectorAll('.v1 img'),img=>frostCard(img,fixture))
+])
+</script></body></html>

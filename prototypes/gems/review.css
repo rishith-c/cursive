@@ -1,0 +1,9 @@
+:root{--ink:#0b0c0e;--navy:var(--ink);--paper:#fcfcfa;--muted:var(--ink)}
+body{color:var(--ink);background:#dfdfda}
+.board main{padding:24px;gap:24px;align-items:flex-start}
+figure{margin:0;width:393px}
+.board figcaption{font:700 24px/32px Manrope;letter-spacing:-.04em;text-align:center;margin:16px 0 0}
+.specimen{padding:24px;background:var(--paper);border-radius:36px}
+.specimen button{text-align:left}
+.specimen h2{margin:0}
+.specimen small{color:var(--ink)}

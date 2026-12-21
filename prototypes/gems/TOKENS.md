@@ -39,6 +39,21 @@ Choose a licensed image that matches the selected hour and conditions. Sample fi
 
 The sunrise example uses amber #F69B50, coral #DF653C and rose #994A43. The matching hero crops and sampled colours are in [path12.css](path12.css). Blur progressively at 3, 8, 18 and 42 pt. Blend paper over the colour at 12% by 48 pt, 35% by 100, 78% by 164, 96% by 216 and 100% by 260. The plan uses 27% at 48 for its title. Recompute the samples for a different crop. Keep the page below white.
 
+## Card frost · A16 option 1
+
+Use [the second column in A16](../../.concepts/gems/A16-fade.png) for the Discover card, tiles and photo rows. Keep the crop aligned through the caption. The page treatment above applies to full-screen heroes. All lengths below are points from the top of the card.
+
+| Crop | Sharp through | Ramp length | Full frost at | Soft / final Gaussian σ | Clip radius |
+|---|---:|---:|---:|---:|---:|
+| Discover 345 × 337 | 145 | 110 | 255 | 3 / 15 | 28 |
+| Tile 166.5 × 220 | 76 | 80 | 156 | 3 / 10 | 20 |
+| Plans 345 × 184 | 40 | 72 | 112 | 3 / 12 | 28 |
+
+1. Size to fill and clamp the crop at all four edges, extending by four final σ on each side. Render soft and final copies from the same opaque sRGB crop. Multiply σ by the raster scale. Measure the top of the first text line again after wrapping or a type-size change. End the ramp there and move its start up by the tabulated length.
+2. For each pixel of the final blur, convert sRGB to OKLab. With lightness L and chroma C in unit coordinates, use `L′ = max(L, 0.75 + 0.245 × L^1.4)`. Preserve hue. Keep C up to 0.05, then use `C′ = 0.05 + 0.045 × (1 − exp(−(C − 0.05)/0.045))`. This rolls strong yellows off gently. Never increase source chroma. Reduce C′ only as needed to fit sRGB at that hue and lightness. Leave neutral pixels neutral.
+3. Let `t = (y − start) / length`. For `S(u)`, clamp u to 0…1 and return `u²(3 − 2u)`. Mix sharp into soft by `S(t/0.65)`, then mix that result into the lifted final blur by `S((t − 0.16)/0.84)` in display sRGB. Keep the varying photo all the way down. A single opaque composite replaces the original. Clip once after compositing to prevent a dark outline. Cache per crop.
+4. Test #0B0C0E across every text rectangle at 4.5:1 or better, including the bottom corners of the composite in the luminance check. Run `node prototypes/gems/reviews.cjs 16` and repeat with `16 dark` and `16 white`. The fixtures use grove.jpg and the bright sky of hills.jpg. The implementation is in [a16.js](a16.js) and [review-colour.js](review-colour.js).
+
 ## Sun path
 
 - A single continuous 345 × 112 panel has a 20 pt radius. Calculate the sky colour by solar elevation and cloud cover. Draw the sun’s curve in white at 1.5 pt. A white 16 pt marker grows to 24 while dragging, with a thin guide below. It rides the curve at the chosen minute. The example in [daylight.js](daylight.js) uses sample cloud layers and January light, with 7:26 AM sunrise and 5:05 PM sunset.

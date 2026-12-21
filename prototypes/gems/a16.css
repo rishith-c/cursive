@@ -1,0 +1,28 @@
+.sample{position:relative;display:block;width:100%;height:337px;clip-path:inset(0 round var(--round,28px));overflow:hidden;isolation:isolate;--text:82px;--run:110px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.tiles .sample{height:220px;--round:20px;--text:64px;--run:80px}
+.specimen>.sample:last-child{height:184px;--text:72px;--run:72px}
+.sample img,.sample i,.sample:after{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;pointer-events:none}
+.tiles .sample:first-child img{object-position:40% 68%}
+.specimen>.sample:last-child img{object-position:50% 44%}
+.sample span{position:absolute;left:24px;right:16px;bottom:24px;z-index:1}
+.sample b{display:block;font:700 24px/30px Manrope;letter-spacing:-.04em}
+.sample small{margin-top:8px}
+.tiles .sample span,.specimen>.sample:last-child span{bottom:16px;left:16px;right:12px}
+.tiles .sample b{font-size:17px;line-height:24px;letter-spacing:-.035em}
+.tiles .sample small{margin-top:4px;font-size:13px;line-height:18px}
+.specimen>.sample:last-child b{font-size:20px;line-height:24px}
+.sample{--start:calc(100% - var(--text) - var(--run));--finish:calc(100% - var(--text))}
+.sample i,.sample:after{mask-image:linear-gradient(transparent var(--start),#0002 calc(var(--start) + var(--run)*.25),#000e calc(var(--start) + var(--run)*.75),black var(--finish))}
+.sample i{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.sample i+i{backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);--start:calc(var(--finish) - var(--run)*.72)}
+.sample i+i+i{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);--start:calc(var(--finish) - var(--run)*.55)}
+.sample:after{content:"";background:var(--paper)}
+.v0 .sample{--run:88px}
+.v0 .sample:after{background:var(--panel);opacity:.90}
+.v1 .sample canvas{position:absolute;inset:0;width:100%;height:100%}
+.v1 .sample i,.v1 .sample:after{display:none}
+.v2 .sample:after{mask-image:linear-gradient(transparent var(--start),#0001 calc(var(--start) + var(--run)*.3),#000c var(--finish),black calc(var(--finish) + 36px))}
+.v3 .sample i,.v3 .sample:after{mask-image:radial-gradient(ellipse 120% calc(var(--text) + var(--run)*1.25) at 0 100%,black 38%,#000e 59%,#0007 79%,#0002 91%,transparent)}
+.v3 .sample:after{background:var(--paper);opacity:.97}
+.v3 .tiles .sample i,.v3 .tiles .sample:after{mask-image:radial-gradient(ellipse 125% 73% at 0 100%,black 42%,#000e 67%,#0005 85%,transparent)}
