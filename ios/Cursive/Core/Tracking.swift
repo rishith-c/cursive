@@ -1,0 +1,330 @@
+import Foundation
+
+// Tracking maths. No UI and no Apple sensor types, so Checks/ can run it on a Mac.
+
+enum Units: String, Codable, CaseIterable, Sendable {
+    case miles, kilometres
+    var metres: Double { self == .miles ? 1609.344 : 1000 }
+    var short: String { self == .miles ? "mi" : "km" }
+    var long: String { self == .miles ? "miles" : "kilometres" }
+    var climb: String { self == .miles ? "ft" : "m" }
+    func height(_ m: Double) -> Int { Int((self == .miles ? m / 0.3048 : m).rounded()) }
+    func distance(_ m: Double, _ places: Int = 2) -> String { String(format: "%.\(places)f", m / metres) }
+    /// Seconds per mile or kilometre, from seconds per metre.
+    func pace(_ secondsPerMetre: Double) -> String { clock(secondsPerMetre * metres) }
+}
+
+func clock(_ seconds: Double) -> String {
+    let s = Int(seconds.rounded()), h = s / 3600
+    return h > 0 ? String(format: "%d:%02d:%02d", h, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+}
+
+struct Point: Codable, Sendable, Equatable {
+    var lat: Double, lon: Double
+    /// Great-circle distance in metres.
+    func distance(to p: Point) -> Double {
+        let r = Double.pi / 180
+        let a = pow(sin((p.lat - lat) * r / 2), 2) + cos(lat * r) * cos(p.lat * r) * pow(sin((p.lon - lon) * r / 2), 2)
+        return 12_742_000 * asin(min(1, sqrt(a)))
+    }
+    /// The point this many metres east and north.
+    func moved(east: Double, north: Double) -> Point {
+        Point(lat: lat + north / 111_195, lon: lon + east / (111_195 * cos(lat * .pi / 180)))
+    }
+    /// Metres east and north of another point. Good for a few kilometres.
+    func offset(from p: Point) -> (x: Double, y: Double) {
+        ((lon - p.lon) * 111_195 * cos(p.lat * .pi / 180), (lat - p.lat) * 111_195)
+    }
+}
+
+/// The state of a run at one moment. Anything the phone did not measure is nil.
+struct Sample: Codable, Sendable, Equatable {
+    var t: Double            // moving seconds, pauses left out
+    var d: Double            // metres
+    var climb: Double?       // metres gained so far
+    var height: Double?      // metres, relative for the barometer
+    var heart: Double?
+    var cadence: Double?     // steps per minute
+    var point: Point?
+}
+
+struct Split: Equatable, Sendable { var metres: Double, seconds: Int }
+
+struct Run: Codable, Identifiable, Sendable {
+    var id = UUID()
+    var start: Date
+    var mode = "run"
+    var name: String
+    var target: Double?
+    var samples: [Sample]
+
+    var seconds: Double { samples.last?.t ?? 0 }
+    var metres: Double { samples.last?.d ?? 0 }
+    var climb: Double? { samples.last { $0.climb != nil }?.climb }
+    /// Seconds per metre over the whole run.
+    var pace: Double? { metres >= 10 ? seconds.rounded() / metres : nil }
+    var heart: Double? { average(\.heart) }
+    var cadence: Double? { average(\.cadence) }
+
+    private func average(_ key: KeyPath<Sample, Double?>) -> Double? {
+        var sum = 0.0, time = 0.0
+        for (a, b) in zip(samples, samples.dropFirst()) {
+            if let v = b[keyPath: key] { sum += v * (b.t - a.t); time += b.t - a.t }
+        }
+        return time > 0 ? sum / time : nil
+    }
+
+    /// Moving seconds at which this distance was reached.
+    func time(at metres: Double) -> Double {
+        guard let i = samples.firstIndex(where: { $0.d >= metres - 0.01 }) else { return seconds }
+        guard i > 0 else { return samples[0].t }
+        let a = samples[i - 1], b = samples[i]
+        return b.d > a.d ? a.t + (b.t - a.t) * min(1, (metres - a.d) / (b.d - a.d)) : b.t
+    }
+
+    /// Whole splits, then what is left over if it is more than 10 metres.
+    func splits(_ unit: Double) -> [Split] {
+        var result: [Split] = [], from = 0.0
+        while metres - from > 10 {
+            let to = min(from + unit, metres)
+            result.append(Split(metres: to - from, seconds: Int(time(at: to).rounded()) - Int(time(at: from).rounded())))
+            from = to
+        }
+        return result
+    }
+
+    /// Seconds in each zone, for zones that start at these heart rates.
+    func zones(_ starts: [Double]) -> [Double] {
+        var result = starts.map { _ in 0.0 }
+        for (a, b) in zip(samples, samples.dropFirst()) {
+            if let h = b.heart, let i = starts.lastIndex(where: { $0 <= h }) { result[i] += b.t - a.t }
+        }
+        return result
+    }
+
+    /// The same run as evenly spaced points, for drawing. Pace is for the stretch that ends there.
+    func trace(_ count: Int = 150) -> [TracePoint] {
+        guard metres >= 50, count > 1 else { return [] }
+        var i = 0, before = 0.0
+        return (0...count).map { k in
+            let d = metres * Double(k) / Double(count)
+            while i < samples.count - 1, samples[i].d < d - 0.01 { i += 1 }
+            let t = time(at: d), s = samples[i]
+            let pace = k == 0 ? (time(at: metres / Double(count)) / (metres / Double(count))) : (t - before) / (metres / Double(count))
+            before = t
+            return TracePoint(d: d, t: t, pace: pace, heart: s.heart, climb: s.climb, height: s.height)
+        }
+    }
+}
+
+struct TracePoint: Equatable, Sendable { var d, t, pace: Double, heart, climb, height: Double? }
+
+/// One reading from the GPS.
+struct Fix: Sendable { var time: Date, point: Point, accuracy: Double }
+
+/// Turns raw readings into a run.
+struct Recorder: Sendable {
+    private(set) var samples: [Sample]
+    private(set) var climb: Double?
+    var heart: Double?, cadence: Double?
+
+    private var before = 0.0              // moving seconds before this stretch
+    private var since: Date?              // nil while paused
+    private var anchor: Fix?              // last reading that counted
+    private var lastMove = 0.0
+    private var height: Double?, low: Double?
+
+    static let worstAccuracy = 25.0       // metres
+    static let topSpeed = 12.0            // metres per second, faster than any runner
+
+    init(start: Date) { since = start; samples = [Sample(t: 0, d: 0)] }
+
+    var distance: Double { samples[samples.count - 1].d }
+    var paused: Bool { since == nil }
+    func elapsed(at now: Date) -> Double { before + max(0, since.map { now.timeIntervalSince($0) } ?? 0) }
+
+    mutating func pause(at now: Date) {
+        guard !paused else { return }
+        tick(at: now, force: true)
+        before = elapsed(at: now)
+        since = nil
+        anchor = nil; low = nil           // moving while paused must not count
+    }
+    mutating func resume(at now: Date) { if paused { since = now; lastMove = before } }
+
+    /// False when the reading was left out.
+    @discardableResult mutating func add(_ fix: Fix) -> Bool {
+        guard let since, fix.time >= since, fix.accuracy >= 0, fix.accuracy <= Self.worstAccuracy else { return false }
+        guard let a = anchor else {
+            anchor = fix
+            append(at: fix.time, distance: distance, point: fix.point)
+            return true
+        }
+        let step = a.point.distance(to: fix.point), time = fix.time.timeIntervalSince(a.time)
+        // Standing still makes the reading wander, so a step has to beat the noise.
+        guard time > 0, step >= max(5, fix.accuracy), step / time <= Self.topSpeed else { return false }
+        anchor = fix
+        append(at: fix.time, distance: distance + step, point: fix.point)
+        lastMove = samples[samples.count - 1].t
+        return true
+    }
+
+    /// A height reading. `noise` is the rise that counts: 1 m for the barometer, 4 m for GPS.
+    mutating func rise(to h: Double, noise: Double) {
+        guard !paused else { return }
+        height = h
+        if climb == nil { climb = 0 }
+        guard let l = low else { low = h; return }
+        if h < l { low = h } else if h - l >= noise { climb! += h - l; low = h }
+    }
+
+    /// Keeps the record going while standing still or without GPS.
+    mutating func tick(at now: Date, force: Bool = false) {
+        guard !paused, force || elapsed(at: now) - samples[samples.count - 1].t >= 5 else { return }
+        append(at: now, distance: distance, point: nil)
+    }
+
+    private mutating func append(at time: Date, distance: Double, point: Point?) {
+        samples.append(Sample(t: max(samples[samples.count - 1].t, elapsed(at: time)), d: distance, climb: climb,
+                              height: height, heart: heart, cadence: cadence, point: point))
+    }
+
+    /// Seconds per metre over the last 25 seconds. Nil when standing, or too early to say.
+    func pace(at now: Date) -> Double? {
+        let t = elapsed(at: now), end = t - lastMove > 10 ? t : lastMove, from = max(0, end - 25)
+        guard end - from >= 8, let i = samples.lastIndex(where: { $0.t <= from }) else { return nil }
+        let a = samples[i], b = samples[min(i + 1, samples.count - 1)]
+        let d = b.t > a.t ? a.d + (b.d - a.d) * (from - a.t) / (b.t - a.t) : a.d
+        let pace = (end - from) / max(0.1, distance - d)
+        return pace < 1.8 ? pace : nil    // slower than 30 min/km is standing
+    }
+}
+
+enum Way: String, Codable, Sendable { case left, right, straight }
+struct Turn: Codable, Sendable, Equatable { var along: Double, way: Way, road: String }
+
+struct Route: Codable, Sendable, Equatable {
+    var name: String
+    var metres: Double
+    var points: [Point]
+    var turns: [Turn]
+
+    /// Left or right at a point on the line, from its shape 20 m before and after. Nil for a gentle bend.
+    static func way(_ points: [Point], at along: Double) -> Way? {
+        func place(_ d: Double) -> Point? {
+            var left = d
+            for (a, b) in zip(points, points.dropFirst()) {
+                let step = a.distance(to: b)
+                if step > 0, left <= step {
+                    return Point(lat: a.lat + (b.lat - a.lat) * left / step, lon: a.lon + (b.lon - a.lon) * left / step)
+                }
+                left -= step
+            }
+            return points.last
+        }
+        guard along > 1, let a = place(max(0, along - 20)), let b = place(along), let c = place(along + 20) else { return nil }
+        let u = b.offset(from: a), v = c.offset(from: b)
+        let angle = atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y) * 180 / .pi
+        return abs(angle) < 30 ? nil : angle > 0 ? .left : .right
+    }
+}
+
+/// Follows a route: how far along you are, what comes next, and whether you left it.
+struct Guide: Sendable {
+    let route: Route
+    private(set) var along = 0.0
+    private(set) var off = false
+    private let marks: [Double]           // metres along the route at every point
+
+    init(_ route: Route) {
+        self.route = route
+        var sum = 0.0
+        marks = [0] + zip(route.points, route.points.dropFirst()).map { sum += $0.distance(to: $1); return sum }
+    }
+
+    var length: Double { marks.last ?? 0 }
+    var next: (turn: Turn, metres: Double)? {
+        route.turns.first { $0.along > along + 5 }.map { ($0, $0.along - along) }
+    }
+
+    mutating func update(_ p: Point) {
+        var best = (gap: Double.infinity, along: 0.0)
+        for i in route.points.indices.dropLast() where marks[i + 1] >= along - 30 && marks[i] <= along + (off ? 500 : 200) {
+            let b = route.points[i + 1].offset(from: route.points[i]), q = p.offset(from: route.points[i])
+            let len = b.x * b.x + b.y * b.y
+            let k = len > 0 ? min(1, max(0, (q.x * b.x + q.y * b.y) / len)) : 0
+            let gap = hypot(q.x - b.x * k, q.y - b.y * k), at = marks[i] + (marks[i + 1] - marks[i]) * k
+            if at >= along - 30, gap < best.gap - 1 { best = (gap, at) }
+        }
+        off = best.gap > 50
+        if !off { along = max(along, best.along) }
+    }
+}
+
+// MARK: Today
+
+/// What the phone knows about you today. Nil means not known, never guessed.
+struct Today: Sendable, Equatable {
+    var sleep: Double?                    // hours last night
+    var resting: Double?, usualResting: Double?
+    var week = 0.0                        // metres since Monday or Sunday, by calendar
+    var usualPace: Double?                // seconds per metre, from past runs
+    var age: Int?
+
+    var tired: Bool {
+        if let sleep, sleep < 6 { return true }
+        if let resting, let usualResting, resting >= usualResting + 5 { return true }
+        return false
+    }
+}
+
+enum Purpose: String, Codable, CaseIterable, Sendable {
+    case better = "Feel better", further = "Go further", faster = "Get faster", places = "See new places"
+}
+
+/// The first suggestion: your easy distance, changed by your purpose and by how you slept.
+func suggest(easy: Double, for purpose: Purpose?, today: Today) -> Double {
+    let grown = purpose == .further ? easy * 1.1 : easy
+    return today.tired ? grown * 0.7 : grown
+}
+
+/// Total length of sleep when a watch and a phone both recorded the same night.
+func union(_ spans: [(Date, Date)]) -> TimeInterval {
+    var total = 0.0, end = Date.distantPast
+    for (a, b) in spans.sorted(by: { $0.0 < $1.0 }) where b > end {
+        total += b.timeIntervalSince(max(a, end))
+        end = b
+    }
+    return total
+}
+
+// MARK: Demo
+
+/// prototypes/reel/run.json: simulated data, only ever shown as Demo.
+struct DemoFile: Decodable, Sendable {
+    struct Turn: Decodable, Sendable { var feet: Double, road: String, direction: String }
+    struct Forecast: Decodable, Sendable { var now: Int, end: Int, description: String }
+    struct Recovery: Decodable, Sendable { var score: Int }
+    struct Week: Decodable, Sendable { var miles: Double }
+    struct Other: Decodable, Sendable { var name: String, miles: Double, minutes: Int, climb: Int }
+    var route, park, city: String
+    var startMinutes: Int, plannedPace, milesPerSample, usualPace, usualHeart: Double
+    var liveSample: Int
+    var turn: Turn, forecast: Forecast, recovery: Recovery, week: Week
+    var surface, water, restrooms: String, shadePercent: Int
+    var zones: [Double], alternates: [Other], samples: [[Double]]
+
+    /// Each row is height in feet, seconds per mile, beats and steps per minute.
+    var run: Run {
+        let step = milesPerSample * 1609.344
+        var out: [Sample] = []
+        for (i, row) in samples.enumerated() {
+            let last = out.last, height = row[0] * 0.3048
+            out.append(Sample(t: i == 0 ? 0 : last!.t + row[1] * milesPerSample, d: Double(i) * step,
+                              climb: i == 0 ? 0 : last!.climb! + max(0, height - last!.height!),
+                              height: height, heart: row[2], cadence: row[3]))
+        }
+        return Run(start: Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(startMinutes) * 60),
+                   name: route, target: Double(samples.count - 1) * step, samples: out)
+    }
+}

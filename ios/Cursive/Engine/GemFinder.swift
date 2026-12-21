@@ -1,17 +1,21 @@
 import CoreLocation
 import MapKit
-import SwiftUI
+import UIKit
 
 /// A place worth going to, ready to show.
 struct Gem: Identifiable, Hashable, Sendable {
     var candidate: Candidate
     var area: String?
+    var shot: Shot?
     var id: String { candidate.id }
     var name: String { candidate.name }
     var kind: Kind { candidate.kind }
     var coordinate: CLLocationCoordinate2D { .init(latitude: candidate.latitude, longitude: candidate.longitude) }
     var distance: String {
         Measurement(value: candidate.metres, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
+    }
+    var height: String? {
+        candidate.ele.map { Measurement(value: $0, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))) }
     }
     /// A link anyone can open, in Apple Maps on a Mac or iPhone or in a browser.
     var mapsLink: URL {
@@ -22,7 +26,7 @@ struct Gem: Identifiable, Hashable, Sendable {
 }
 
 extension Kind {
-    /// Apple Maps categories for this kind, or nil when Maps has none and it is found by words instead.
+    /// Apple Maps categories for this kind, if Maps has them.
     var categories: [MKPointOfInterestCategory]? {
         switch self {
         case .view: [.scenicView, .landmark]
@@ -32,23 +36,29 @@ extension Kind {
         case .trail: [.hiking]
         case .nationalPark: [.nationalPark, .nationalMonument]
         case .bakery: [.bakery]
-        case .thrift, .records, .gear: nil
+        default: nil
         }
     }
-    var words: String {
-        switch self { case .thrift: "thrift store"; case .records: "record store"; case .gear: "outdoor gear store"; default: title }
+    /// Words to search Apple Maps with when it has no category.
+    var words: String? {
+        switch self { case .thrift: "thrift store"; case .records: "record store"; case .gear: "outdoor gear store"; default: nil }
     }
+    /// OpenStreetMap is asked for these.
+    var fromOSM: Bool { [.peak, .view, .waterfall, .hotSpring, .swim, .beach].contains(self) }
+    /// How far from a place its photos may have been taken.
+    var photoRadius: Int { [.peak, .view, .nationalPark, .beach].contains(self) ? 1_500 : 400 }
 }
 
-/// Finds gems around a place with Apple Maps, on this phone. No server.
+/// Finds gems with Apple Maps and OpenStreetMap, on this phone. No server of ours.
 @MainActor final class GemFinder {
     private var items: [String: MKMapItem] = [:]
-    private var scenes: [String: MKLookAroundScene] = [:]
+    private var shots: [String: Shot?] = [:]
+    /// Set when OpenStreetMap could not be reached on the last search.
+    private(set) var osmProblem: String?
 
-    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 30) async -> [Gem] {
-        // Each search runs at once and writes here; the results never leave the main actor.
+    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20) async -> [Gem] {
         var found: [Candidate] = []
-        let searches = kinds.map { kind in
+        let searches = kinds.filter { $0.categories != nil || $0.words != nil }.map { kind in
             Task { @MainActor in
                 for item in await Self.search(kind, around: here, radius: radius) {
                     guard let name = item.name else { continue }
@@ -59,23 +69,31 @@ extension Kind {
                 }
             }
         }
-        for s in searches { await s.value }
-        // Look Around counts in the ranking, so ask for it for the likely ones only.
-        let likely = Hidden.rank(found, radius: radius, count: count * 2)
-        let looks = likely.filter { scenes[$0.id] == nil }.map { c in
-            Task { @MainActor in
-                let request = items[c.id].map { MKLookAroundSceneRequest(mapItem: $0) } ?? MKLookAroundSceneRequest(coordinate: .init(latitude: c.latitude, longitude: c.longitude))
-                if let scene = try? await request.scene { scenes[c.id] = scene }
-            }
+        osmProblem = nil
+        if kinds.contains(where: \.fromOSM) {
+            do { found += try await OSM.places(around: here, radius: radius).filter { kinds.contains($0.kind) } }
+            catch { osmProblem = "OpenStreetMap could not be reached, so peaks, waterfalls and springs may be missing." }
         }
-        for l in looks { await l.value }
-        let ranked = Hidden.rank(likely.map { c in var c = c; c.lookAround = scenes[c.id] != nil; return c }, radius: radius, count: count)
-        return ranked.map { Gem(candidate: $0, area: items[$0.id]?.addressRepresentations?.cityName) }
+        for s in searches { await s.value }
+
+        // The photo is the product: look for photos for the likely ones, then drop places without one.
+        var likely = Hidden.rank(found, radius: radius, count: count * 2)
+        for batch in stride(from: 0, to: likely.count, by: 6).map({ Array(likely[$0..<min($0 + 6, likely.count)]) }) {
+            let jobs = batch.map { c in Task { @MainActor in _ = await self.shot(for: c) } }
+            for j in jobs { await j.value }
+        }
+        likely = likely.compactMap { c in
+            guard let s = shots[c.id] ?? nil else { return nil }
+            var c = c; c.photo = s.quality; return c
+        }
+        return Hidden.rank(likely, radius: radius, count: count).map {
+            Gem(candidate: $0, area: items[$0.id]?.addressRepresentations?.cityName, shot: shots[$0.id] ?? nil)
+        }
     }
 
     private static func search(_ kind: Kind, around here: CLLocation, radius: Double) async -> [MKMapItem] {
         if let categories = kind.categories {
-            let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: radius)
+            let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: min(radius, 50_000))
             request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories)
             return (try? await MKLocalSearch(request: request).start().mapItems) ?? []
         }
@@ -86,18 +104,60 @@ extension Kind {
         return (try? await MKLocalSearch(request: request).start().mapItems) ?? []
     }
 
-    /// A real street-level picture of the place, kept on this phone after the first time.
-    func photo(for gem: Gem) async -> UIImage? {
-        let file = URL.cachesDirectory.appending(path: "gems", directoryHint: .isDirectory)
-            .appending(path: gem.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics)! + ".jpg")
-        if let data = try? Data(contentsOf: file), let image = UIImage(data: data) { return image }
-        guard let scene = scenes[gem.id] else { return nil }
+    /// The best photo of a place, kept on this phone: Wikimedia Commons first, Apple Look Around as the fallback, else none.
+    func shot(for c: Candidate) async -> Shot? {
+        if let known = shots[c.id] { return known }
+        let key = c.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+        let meta = Photos.folder.appending(path: key + ".json")
+        if let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+           Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta) {
+            let s = try? JSONDecoder().decode(Shot?.self, from: data)
+            shots[c.id] = s ?? nil
+            return s ?? nil
+        }
+        var shot = await commons(c, key: key)
+        if shot == nil { shot = await lookAround(c, key: key) }
+        try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(shot).write(to: meta, options: .atomic)
+        shots[c.id] = shot
+        return shot
+    }
+
+    private func commons(_ c: Candidate, key: String) async -> Shot? {
+        var request = URLRequest(url: Photos.commonsURL(lat: c.latitude, lon: c.longitude, radius: c.kind.photoRadius), timeoutInterval: 20)
+        request.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: request), let images = try? Photos.parseCommons(data) else { return nil }
+        // Of the three best by what Commons says, keep the sharpest.
+        var best: (CommonsImage, Data, CGImage, Double)?
+        for image in Photos.rank(images).prefix(3) {
+            var r = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
+            r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+            guard let (bytes, _) = try? await URLSession.shared.data(for: r), let cg = Photos.image(bytes) else { continue }
+            let p = Photos.pixels(cg, side: 256)
+            let sharp = Photos.sharpness(grey: p.grey, width: p.width, height: p.height)
+            let total = image.score! + min(1, sharp * 200)
+            if best == nil || total > best!.3 { best = (image, bytes, cg, total) }
+        }
+        guard let (image, bytes, cg, _) = best else { return nil }
+        return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page,
+                    quality: image.featured ? 1 : image.quality ? 0.85 : 0.65)
+    }
+
+    private func lookAround(_ c: Candidate, key: String) async -> Shot? {
+        let request = items[c.id].map { MKLookAroundSceneRequest(mapItem: $0) } ?? MKLookAroundSceneRequest(coordinate: .init(latitude: c.latitude, longitude: c.longitude))
+        guard let scene = try? await request.scene else { return nil }
         let options = MKLookAroundSnapshotter.Options()
-        options.size = CGSize(width: 900, height: 600)
-        guard let image = try? await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image else { return nil }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? image.jpegData(compressionQuality: 0.85)?.write(to: file, options: .atomic)
-        return image
+        options.size = CGSize(width: 1200, height: 1500)
+        guard let image = try? await MKLookAroundSnapshotter(scene: scene, options: options).snapshot.image,
+              let bytes = image.jpegData(compressionQuality: 0.85), let cg = image.cgImage else { return nil }
+        return save(bytes, cg, key: key, source: .lookAround, credit: "Apple Look Around", page: nil, quality: 0.3)
+    }
+
+    private func save(_ bytes: Data, _ cg: CGImage, key: String, source: Shot.Source, credit: String?, page: URL?, quality: Double) -> Shot? {
+        try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
+        guard (try? bytes.write(to: Photos.folder.appending(path: key + ".jpg"), options: .atomic)) != nil else { return nil }
+        let colours = Photos.palette(Photos.pixels(cg, side: 48).rgb).map(Photos.hex)
+        return Shot(file: key + ".jpg", source: source, credit: credit, page: page, colours: colours, quality: quality)
     }
 
     /// Opens Apple Maps with directions to the gem.

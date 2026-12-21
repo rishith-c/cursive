@@ -3,9 +3,13 @@ import SwiftUI
 
 @main struct CursiveApp: App {
     @State private var store = Store()
-    var body: some Scene {
+    /// Under unit tests the app stays idle, so the tests own StoreKit and the network.
+    private let testing = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    var body: some SwiftUI.Scene {
         WindowGroup {
-            Nearby().environment(store).task { await store.load() }
+            if testing { Color.clear } else {
+                Discover().environment(store).tint(Kit.ink).task { await store.load() }
+            }
         }
         .modelContainer(for: Place.self)
     }

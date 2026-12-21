@@ -12,14 +12,17 @@ import SwiftData
     var saved: Bool
     var savedAt: Date?
     var visits: [Date]
+    var shotData: Data?
+    var ele: Double?
 
     init(_ gem: Gem) {
         id = gem.id; name = gem.name; kind = gem.kind.rawValue
         latitude = gem.candidate.latitude; longitude = gem.candidate.longitude; area = gem.area
-        saved = false; visits = []
+        saved = false; visits = []; shotData = try? JSONEncoder().encode(gem.shot); ele = gem.candidate.ele
     }
     var gem: Gem {
-        Gem(candidate: Candidate(id: id, name: name, kind: Kind(rawValue: kind) ?? .park, metres: 0, latitude: latitude, longitude: longitude), area: area)
+        Gem(candidate: Candidate(id: id, name: name, kind: Kind(rawValue: kind) ?? .park, metres: 0, latitude: latitude, longitude: longitude, ele: ele), area: area,
+            shot: shotData.flatMap { try? JSONDecoder().decode(Shot.self, from: $0) })
     }
 }
 

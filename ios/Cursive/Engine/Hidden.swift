@@ -1,28 +1,33 @@
 import Foundation
 
-/// The kinds of place Cursive looks for: outdoors first, then the independent stops on the way. Free users get the first four.
+/// The kinds of place Cursive looks for: outdoors first, then the independent stops on the way.
 enum Kind: String, CaseIterable, Codable, Sendable {
-    case view, beach, park, cafe, trail, nationalPark, bakery, thrift, records, gear
+    case peak, view, waterfall, hotSpring, swim, beach, trail, park, nationalPark, cafe, bakery, thrift, records, gear
 
     var title: String {
         switch self {
-        case .view: "Viewpoints"; case .beach: "Beaches"; case .park: "Parks"; case .cafe: "Cafés"; case .trail: "Trails"
-        case .nationalPark: "National parks"; case .bakery: "Bakeries"; case .thrift: "Thrift"; case .records: "Records"; case .gear: "Gear"
+        case .peak: "Peaks"; case .view: "Viewpoints"; case .waterfall: "Waterfalls"; case .hotSpring: "Hot springs"
+        case .swim: "Swimming spots"; case .beach: "Beaches"; case .trail: "Trails"; case .park: "Parks"
+        case .nationalPark: "National parks"; case .cafe: "Cafés"; case .bakery: "Bakeries"; case .thrift: "Thrift"
+        case .records: "Records"; case .gear: "Gear"
         }
     }
     /// One of these, in a sentence: "a bakery".
     var noun: String {
         switch self {
-        case .view: "viewpoint"; case .beach: "beach"; case .park: "park"; case .cafe: "café"; case .trail: "trail"
-        case .nationalPark: "national park"; case .bakery: "bakery"; case .thrift: "thrift shop"; case .records: "record shop"; case .gear: "outdoor gear shop"
+        case .peak: "peak"; case .view: "viewpoint"; case .waterfall: "waterfall"; case .hotSpring: "hot spring"
+        case .swim: "swimming spot"; case .beach: "beach"; case .trail: "trail"; case .park: "park"
+        case .nationalPark: "national park"; case .cafe: "café"; case .bakery: "bakery"; case .thrift: "thrift shop"
+        case .records: "record shop"; case .gear: "outdoor gear shop"
         }
     }
-    var free: Bool { [.view, .beach, .park, .cafe].contains(self) }
+    /// Free accounts get the outdoor basics; Pro gets every kind.
+    var free: Bool { [.peak, .view, .beach, .trail, .park, .cafe].contains(self) }
     /// How likely this kind of place is to be a find rather than an errand. Outdoors comes first.
     var weight: Double {
         switch self {
-        case .view: 1.0
-        case .beach, .trail, .nationalPark: 0.9
+        case .peak, .view, .waterfall, .hotSpring: 1.0
+        case .swim, .beach, .trail, .nationalPark: 0.9
         case .park: 0.8
         case .records, .thrift, .bakery: 0.75
         case .cafe, .gear: 0.7
@@ -38,6 +43,14 @@ struct Candidate: Hashable, Sendable {
     var metres: Double
     var latitude: Double, longitude: Double
     var lookAround = false
+    /// Summit or spot height in metres, from OpenStreetMap.
+    var ele: Double? = nil
+    /// Has a Wikipedia page: well known, so likely crowded.
+    var famous = false
+    /// Came from OpenStreetMap, which must then be credited.
+    var osm = false
+    /// How good its photo is, 0 to 1. The photo is the product.
+    var photo = 0.0
 }
 
 enum Hidden {
@@ -82,13 +95,18 @@ enum Hidden {
 
     /// Higher is more of a find. Kind, a real street view to show, and nearer is better.
     static func score(_ c: Candidate, radius: Double) -> Double {
-        c.kind.weight + (c.lookAround ? 0.35 : 0) + 0.4 * max(0, 1 - c.metres / radius)
+        c.kind.weight + 0.5 * max(c.photo, c.lookAround ? 0.3 : 0) + 0.4 * max(0, 1 - c.metres / radius)
+            - (c.famous ? 0.25 : 0) + 0.2 * min(1, (c.ele ?? 0) / 800)
     }
 
-    /// One place per name nearby, and never the same place twice.
+    /// One place per name nearby, keeping the first of each (nearest), but its height and fame from any copy., and never the same place twice.
     static func unique(_ all: [Candidate]) -> [Candidate] {
         var kept: [Candidate] = []
-        for c in all.sorted(by: { $0.metres < $1.metres }) where !kept.contains(where: { same($0, c) }) { kept.append(c) }
+        for c in all.sorted(by: { $0.metres < $1.metres }) {
+            if let i = kept.firstIndex(where: { same($0, c) }) {
+                kept[i].ele = kept[i].ele ?? c.ele; kept[i].famous = kept[i].famous || c.famous; kept[i].osm = kept[i].osm || c.osm
+            } else { kept.append(c) }
+        }
         return kept
     }
     static func same(_ a: Candidate, _ b: Candidate) -> Bool {
@@ -114,9 +132,8 @@ enum Hidden {
 /// What a free account can do.
 enum FreeTier {
     static let gemsPerDay = 3
-    static let radii: [Double] = [2_000, 5_000]
-    static let proRadii: [Double] = [2_000, 5_000, 10_000, 25_000]
-
+    /// How far an ask may reach, in metres.
+    static func reach(pro: Bool) -> Double { pro ? 80_000 : 25_000 }
     static let plansPerWeek = 1
     static let peoplePerPlan = 2
 
