@@ -1,0 +1,55 @@
+:root{--paper:#fcfcfa;--ink:#0b0c0e;--navy:var(--ink);--muted:var(--ink);--line:rgb(11 12 14 / 12%)}
+.board main{gap:24px;padding:24px}
+figure{margin:0}
+.board figcaption{margin:16px 0 0;text-align:center;font:700 24px/32px Manrope}
+.homeA aside,.homeA nav button{color:var(--ink)}
+.homeA nav{bottom:25px;background:#ffffffc9;box-shadow:0 2px 16px #0b0c0e14}
+article.homeA:after{content:none}
+h1{margin:60px 24px 0}
+section{top:124px;bottom:109px}
+.trip{width:100%;justify-content:flex-start;text-align:left;gap:16px}
+.trip b,.trip time{display:block}
+.trip b{font:700 20px/26px Manrope;letter-spacing:-.035em}
+.trip small{margin-top:4px}
+.company{display:flex;align-items:center;gap:12px;font:400 15px/20px Inter;letter-spacing:-.018em}
+.company .stack img{width:32px;height:32px}
+.company .stack img+img{margin-left:-8px}
+.thumb,.cover img{object-fit:cover}
+.thumb{width:64px;height:64px;border-radius:20px}
+time{width:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.compact .line{align-items:baseline;justify-content:space-between;padding:24px 0}
+.compact .line:first-child{padding-top:8px}
+.compact .line+.line{border-top:1px solid var(--line)}
+.compact b{font-size:24px;line-height:30px;letter-spacing:-.04em}
+.compact .company{margin-top:16px}
+.compact .when{text-align:right;white-space:nowrap;font-weight:550}
+.compact time{margin-top:4px;font:400 15px/20px Inter}
+.compact h2{margin-top:24px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.compact h2+.line{padding-top:16px}
+.compact h2+.line b{font:550 17px/24px Inter;letter-spacing:-.025em}
+.compact h2+.line .when{font-weight:400}
+.compact small{font-size:17px;line-height:24px}
+.feature{display:block;margin-bottom:24px}
+.cover{display:block;height:196px;position:relative}
+.cover img{height:100%;width:100%;border-radius:28px;object-position:center 62%}
+.cover strong{position:absolute;bottom:16px;left:24px;color:white;font-size:46px;line-height:56px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.details{display:block;margin:12px 0}
+.details b{font-size:24px;line-height:30px}
+.featured .later+.later{margin-top:16px}
+.featured h2{margin:24px 0 12px}
+.tickets header{margin:0 0 8px}
+.tickets header:not(:first-child){margin-top:24px}
+.tickets header span{font-weight:550;font-size:15px}
+.pass{background:#fff;border-radius:20px;position:relative;gap:12px;padding:12px 0 12px 12px;min-height:88px;box-shadow:inset 0 0 0 1px var(--line)}
+.pass .thumb{width:60px;height:64px;border-radius:12px}
+.pass b{font:600 17px/22px Inter;letter-spacing:-.035em}
+.pass .info{flex:1}
+.pass .company{margin-top:8px;gap:8px;font-size:13px;line-height:18px}
+.pass .company .stack img{width:24px;height:24px}
+.pass .company .stack img+img{margin-left:-6px}
+.departure{align-self:stretch;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:88px;font-size:13px;line-height:18px;gap:4px;border-left:1px dashed #0b0c0e42}
+.departure time{font-size:15px;line-height:20px;font-weight:600}
+.departure:before,.departure:after{content:"";position:absolute;left:-8px;width:14px;height:7px;border:1px solid var(--line);background:var(--paper)}
+.departure:before{top:-12px;border-top:0;border-radius:0 0 8px 8px}
+.departure:after{bottom:-12px;border-bottom:0;border-radius:8px 8px 0 0}
+@media(prefers-reduced-transparency:reduce){.homeA nav{background:white;backdrop-filter:none}}

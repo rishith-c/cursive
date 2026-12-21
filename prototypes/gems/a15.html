@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cursive · Plans</title>
+<link rel="stylesheet" href="path.css">
+<link rel="stylesheet" href="fix.css">
+<link rel="stylesheet" href="a15.css">
+</head>
+<body>
+<main></main>
+<script src="app.js"></script>
+<script>
+// A Tuesday at 5:09 AM. Leave-by times are examples, not live routing.
+const trips=[
+ {place:'East Peak',day:'Tuesday',at:'7:22 AM',moment:'Sunrise',image:'sun',leave:'6:15 AM'},
+ {place:'South Rodeo Beach',day:'Saturday',at:'5:05 PM',moment:'Sunset',image:'coast',leave:'4:20 PM'},
+ {place:'Mount Davidson',day:'Sunday',at:'1:00 PM',moment:'Solo',image:'hills',leave:'12:30 PM'},
+ {place:'Corona Heights',day:'Last Sunday',image:'look'}
+]
+const countdown='In 2 hr 13 min'
+const company='<span class="company"><span class="stack">'+photo('person0','face')+photo('person3','face')+'</span>With Maya and Theo</span>'
+const date=t=>t.day+(t.at?' at '+t.at:'')
+const nameOf=t=>'<b>'+t.place+'</b>'
+const tripRow=(cls,content)=>'<button type="button" class="trip '+cls+'">'+content+'</button>'
+function compact(){
+ return trips.map((t,i)=>{
+   const note=i===0?t.moment+' · '+countdown.toLowerCase():t.moment
+   return (i===3?'<h2>Finished</h2>':'')+tripRow('line',
+    '<span>'+nameOf(t)+(note?'<small>'+note+'</small>':'')+(i===0?company:'')+'</span>'+
+    '<span class="when">'+t.day+(t.at?'<time>'+t.at+'</time>':'')+'</span>')
+ }).join('')
+}
+function featured(){
+ return trips.map((t,i)=>{
+   if(i===0)return tripRow('feature',
+    '<span class="cover">'+photo(t.image)+'<strong>'+countdown+'</strong></span>'+
+    '<span class="details">'+nameOf(t)+'<small>'+t.moment+' · '+date(t)+'</small></span>'+company)
+   return (i===3?'<h2>Finished</h2>':'')+tripRow('later',
+      photo(t.image,'thumb')+'<span>'+nameOf(t)+'<small>'+date(t)+(t.moment?' · '+t.moment:'')+'</small></span>')
+ }).join('')
+}
+function tickets(){
+ return trips.map((t,i)=>{
+   const heading='<header><h2>'+t.day+'</h2>'+(i===0?'<span>'+countdown+'</span>':'')+'</header>'
+   const subtitle=t.at?(i===2?t.at+' · Solo':t.moment+' · '+t.at):'Finished'
+   const stub=t.leave?'Leave by<time>'+t.leave+'</time>':icon('check',24)
+   return heading+tripRow('pass',photo(t.image,'thumb')+
+    '<span class="info">'+nameOf(t)+'<small>'+subtitle+'</small>'+(i===0?company.replace('With ',''):'')+'</span>'+
+    '<span class="departure">'+stub+'</span>')
+ }).join('')
+}
+const tabs='<nav aria-label="Main"><button>Discover</button><button aria-current="page">Plans</button><button>You</button></nav>'
+document.body.classList.add('board')
+main.innerHTML=[compact,featured,tickets].map((render,i)=>
+ '<figure><article class="homeA '+render.name+'">'+status('5:09')+'<h1>Plans</h1><section>'+render()+'</section>'+tabs+
+ '</article><figcaption>'+(i+1)+'</figcaption></figure>').join('')
+</script>
+</body>
+</html>
