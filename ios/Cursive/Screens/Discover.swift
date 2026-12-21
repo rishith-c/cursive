@@ -76,34 +76,35 @@ import SwiftUI
     }
 }
 
-/// The four places in the app, as a floating frosted bar over the page.
+/// The places in the app. The bar shows three words; Map opens from Discover and belongs to it.
 enum Tab: String, CaseIterable {
     case discover = "Discover", map = "Map", plans = "Plans", you = "You"
-    var icon: String { switch self { case .discover: "sparkle.magnifyingglass"; case .map: "map"; case .plans: "ticket"; case .you: "person.crop.circle" } }
+    static let bar: [Tab] = [.discover, .plans, .you]
 }
 
+/// A floating frosted bar of three words, no icons (Rishith's Discover A), 12 pt above the home indicator.
 struct TabBar: View {
     @Binding var tab: Tab
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { t in
+            ForEach(Tab.bar, id: \.self) { t in
+                let on = t == tab || (t == .discover && tab == .map)
                 Button { tab = t } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: t.icon).font(.system(size: 18, weight: t == tab ? .regular : .light))
-                        Text(t.rawValue).font(Kit.inter(11, t == tab ? 600 : 500))
-                    }
-                    .foregroundStyle(t == tab ? Kit.ink : Kit.muted).frame(maxWidth: .infinity).frame(height: 56).contentShape(.rect)
+                    Text(t.rawValue).font(Kit.inter(15, on ? 700 : 400)).foregroundStyle(on ? Kit.accent : Kit.muted)
+                        .lineLimit(1).frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(Pressed())
-                .accessibilityAddTraits(t == tab ? .isSelected : [])
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 8)
-        .background(Capsule().fill(.white.opacity(0.55)).background(.ultraThinMaterial, in: .capsule))
+        .padding(.horizontal, Spacing.x8)
+        .background(.regularMaterial, in: .capsule)
+        .background(Kit.paper.opacity(0.5), in: .capsule)
         .overlay(Capsule().strokeBorder(Kit.line, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
-        .padding(.horizontal, Kit.margin).padding(.bottom, 4)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .padding(.horizontal, Spacing.x48).padding(.bottom, Spacing.x12)
         .sensoryFeedback(.selection, trigger: tab)
+        .accessibilityIdentifier("tabBar")
     }
 }
 
@@ -131,6 +132,8 @@ struct Discover: View {
     @State private var opened = Opened.today()
     @State private var open: Gem?
     @State private var asking = false
+    @State private var filtering = false
+    @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
     private let examples = ["Above the clouds", "A peak for sunset", "Swimming hole", "Hidden beach", "Snowy trail", "Easy and pretty", "Somewhere nobody goes"]
@@ -148,7 +151,8 @@ struct Discover: View {
                     header
                     VStack(alignment: .leading, spacing: 24) {
                         asks
-                        rings
+                        if let news = Friends.news.first { friendsLine(news) }
+                        if !finder.feed.isEmpty { tools }
                         feed
                         footer
                     }
@@ -167,6 +171,7 @@ struct Discover: View {
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall(shot: finder.feed.first?.shot) }
+            .sheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds).presentationDetents([.medium]) }
             .task {
                 #if DEBUG
                 Dump.useFixtures()
@@ -177,11 +182,10 @@ struct Discover: View {
                     asking = true
                     return
                 }
-                #endif
-                await finder.loadFeed(pro: store.pro)
-                #if DEBUG
+                // The paywall shot opens at once, without waiting for the feed.
                 if Dump.screen == "pro" { paywall = true }
                 #endif
+                await finder.loadFeed(pro: store.pro)
             }
         }
     }
@@ -231,18 +235,32 @@ struct Discover: View {
         }
     }
 
-    /// Friends' trips as story rings. Until accounts exist, one ring sends an invite.
-    private var rings: some View {
-        HStack(spacing: 16) {
-            ShareLink(item: "Come find views with me on Cursive.") {
-                VStack(spacing: 8) {
-                    Circle().strokeBorder(Kit.line, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])).frame(width: 52, height: 52)
-                        .overlay(Image(systemName: "plus").font(.system(size: 17, weight: .light)).foregroundStyle(Kit.icon))
-                    Text("Invite").font(Kit.tiny).foregroundStyle(Kit.muted)
+    /// One line of friends' news with their faces stacked, and a quiet Join. Nothing when no friend has a plan.
+    private func friendsLine(_ n: Friends.Plan) -> some View {
+        HStack(spacing: Spacing.x12) {
+            HStack(spacing: -Spacing.x8) {
+                ForEach(n.names.prefix(3), id: \.self) { name in
+                    Text(Person(id: name, name: name).initials).font(Kit.inter(13, 600)).foregroundStyle(Kit.ink)
+                        .frame(width: 36, height: 36).background(Kit.paper, in: .circle)
+                        .overlay(Circle().strokeBorder(Kit.line))
                 }
             }
-            .buttonStyle(Pressed())
-            Text("Invite friends to see their trips here.").font(Kit.small).foregroundStyle(Kit.muted)
+            .accessibilityHidden(true)
+            Text(n.sentence).font(Kit.small).foregroundStyle(Kit.ink).lineLimit(2)
+            Spacer(minLength: 0)
+            KitButton(text: "Join", style: .quiet) { join(n) }
+        }
+    }
+
+    private func join(_ n: Friends.Plan) {
+        if let gem = finder.feed.first(where: { $0.name == n.place }) { open = gem }
+    }
+
+    /// Filters and Map, quiet words above the feed.
+    private var tools: some View {
+        HStack(spacing: Spacing.x24) {
+            KitButton(text: "Filters", style: .quiet) { filtering = true }
+            KitButton(text: "Map", style: .quiet) { tab = .map }
             Spacer()
         }
     }
@@ -261,10 +279,15 @@ struct Discover: View {
                 HStack(spacing: 12) { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: 240) } }
             }
         } else {
-            let rest = Array(finder.feed.dropFirst())
+            let shown = finder.feed.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) }
+            let rest = Array(shown.dropFirst())
             VStack(alignment: .leading, spacing: Spacing.heading) {
                 Text("Today's gem").font(Kit.heading()).foregroundStyle(Kit.ink)
-                card(finder.feed[0], height: 290, subtitle: [finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" }, finder.feed[0].distance].compactMap { $0 }.joined(separator: " · "))
+                if let top = shown.first {
+                    card(top, height: 290, subtitle: [top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil, top.distance].compactMap { $0 }.joined(separator: " · "))
+                } else {
+                    Text("Every kind is filtered out.").font(Kit.body).foregroundStyle(Kit.muted)
+                }
             }
             if thursday { scout }
             ForEach(Array(stride(from: 0, to: rest.count, by: 6)), id: \.self) { i in
@@ -321,4 +344,24 @@ struct Discover: View {
         }
         .font(Kit.tiny).foregroundStyle(Kit.muted)
     }
+}
+
+/// Which kinds of place the feed shows: one real switch each.
+struct Filters: View {
+    @Binding var hidden: String
+    private let kinds: [Kind] = [.view, .peak, .beach, .trail, .park]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Show").font(Kit.heading()).foregroundStyle(Kit.ink).padding(.bottom, Spacing.heading)
+            ForEach(kinds, id: \.self) { k in
+                Toggle(k.noun.capitalized, isOn: Binding(get: { !set.contains(k.rawValue) }, set: { on in
+                    var s = set; if on { s.remove(k.rawValue) } else { s.insert(k.rawValue) }
+                    hidden = s.sorted().joined(separator: ",")
+                }))
+                .font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.accent).frame(minHeight: Spacing.rowHeight)
+            }
+        }
+        .padding(Spacing.margin)
+    }
+    private var set: Set<String> { Set(hidden.split(separator: ",").map(String.init)) }
 }
