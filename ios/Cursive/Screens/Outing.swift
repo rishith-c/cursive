@@ -264,11 +264,12 @@ struct PatchView: View {
     var units: Units
     @State private var hideName = false
     @State private var story: Image?
+    @State private var land: UIImage?
 
     var body: some View {
         HeroPage(shot: plan.shot, title: "Patch earned", subtitle: "\(plan.placeName) · \(run.start.formatted(date: .abbreviated, time: .omitted))", height: 300) {
             VStack(spacing: 24) {
-                Patch(shot: plan.shot, name: hideName ? "A hidden gem" : plan.placeName, date: run.start).frame(width: 220, height: 220)
+                Patch(shot: plan.shot, land: land, name: hideName ? "A hidden gem" : plan.placeName, date: run.start).frame(width: 220, height: 220)
                 HStack {
                     Text("Hide place name").kitType(.text).foregroundStyle(Kit.ink)
                     Spacer()
@@ -282,12 +283,16 @@ struct PatchView: View {
             }
         }
         .actionBar {} main: { KitButton(text: "Done") { goHome(.you) } }
-        .task(id: hideName) { story = render() }
+        .task(id: hideName) {
+            // Also where there is a photo that may not be shared: the card then shows the land.
+            if land == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 220) }
+            story = render()
+        }
     }
 
     /// A 1080 x 1920 card for Stories, made on the phone.
     @MainActor private func render() -> Image? {
-        let card = StoryCard(plan: plan, run: run, units: units, name: hideName ? nil : plan.placeName)
+        let card = StoryCard(plan: plan, run: run, units: units, name: hideName ? nil : plan.placeName, land: land)
         let r = ImageRenderer(content: card.frame(width: 360, height: 640))
         r.scale = 3
         return r.uiImage.map { Image(uiImage: $0) }
@@ -296,19 +301,28 @@ struct PatchView: View {
 
 struct Patch: View {
     var shot: Shot?
-    var name: String
+    /// Shown where there is no photo: the place's own land (`LandStill`).
+    var land: UIImage?
+    /// Nil where the words would be too small to read: then there are none.
+    var name: String?
     var date: Date
     var body: some View {
         ZStack {
             Circle().fill(Tint(shot).deep)
-            Photo(shot: shot).clipShape(Circle()).padding(12)
+            if shot != nil { Photo(shot: shot).clipShape(Circle()).padding(12) }
+            else if let land { Image(uiImage: land).resizable().scaledToFill().clipShape(Circle()).padding(12) }
+            else {
+                // Neither is known: the flag that marks the place on every route.
+                Circle().fill(Kit.warm).padding(12)
+                Image(systemName: "flag").resizable().scaledToFit().foregroundStyle(Kit.ink).padding(Spacing.x64)
+            }
             Circle().strokeBorder(Kit.paper, lineWidth: 4).padding(12)
-            VStack {
+            if let name { VStack {
                 Spacer()
                 Text(name.uppercased()).font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(Kit.onPhoto)
                     .padding(.horizontal, 12).padding(.vertical, 4).background(Tint(shot).deep, in: .capsule).lineLimit(1).minimumScaleFactor(0.6)
                 Text(date.formatted(.dateTime.year())).font(Kit.inter(13, 700)).foregroundStyle(Kit.onPhoto).padding(.bottom, 16)
-            }
+            } }
         }
         .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
     }
@@ -317,6 +331,7 @@ struct Patch: View {
 struct StoryCard: View {
     var plan: Plan, run: Run, units: Units
     var name: String?
+    var land: UIImage?
     var body: some View {
         // Look Around pictures may be shown only inside the app, so a shared card uses the place's colours instead.
         let shareable = plan.shot?.source == .commons ? plan.shot : nil
@@ -325,12 +340,12 @@ struct StoryCard: View {
             LinearGradient(colors: [.clear, Tint(plan.shot).deep.opacity(0.9)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 16) {
                 Spacer()
-                Patch(shot: shareable, name: name ?? "A hidden gem", date: run.start).frame(width: 150, height: 150)
+                Patch(shot: shareable, land: land, name: name ?? "A hidden gem", date: run.start).frame(width: 150, height: 150)
                 if let name { Text(name).kitTitle(30).foregroundStyle(.white) }
                 Text("\(units.distance(run.metres)) \(units.short)" + (run.climb.map { " · \(units.height($0)) \(units.climb) climbed" } ?? ""))
                     .font(Kit.headline).foregroundStyle(.white.opacity(0.9))
                 Text("Found with Cursive").font(Kit.inter(14, 600)).foregroundStyle(.white.opacity(0.8))
-                if let credit = shareable?.credit { Text(credit).font(.system(size: 8)).foregroundStyle(.white.opacity(0.75)) }
+                if let credit = shareable == nil ? land.map({ _ in Relief.credit }) : shareable?.credit { Text(credit).font(.system(size: 8)).foregroundStyle(.white.opacity(0.75)) }
                 Spacer().frame(height: 28)
             }
         }

@@ -8,21 +8,23 @@ struct Words<T: Hashable>: View {
     @Binding var chosen: T
     var text: (T) -> String
     var body: some View {
-        HStack(spacing: Spacing.x24) {
-            ForEach(all, id: \.self) { one in
-                let on = one == chosen
-                Button { if !on { chosen = one; Haptics.play(.tick) } } label: {
-                    Text(text(one)).kitType(.text, on ? 650 : 400).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(minHeight: 44)
-                        .overlay(alignment: .bottom) { Rectangle().fill(on ? Kit.ink : .clear).frame(height: 2).padding(.bottom, Spacing.x4) }
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
-            }
-            Spacer(minLength: 0)
+        // One under the other where they no longer fit on a line: never at three sizes.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.x24) { words; Spacer(minLength: 0) }
+            VStack(alignment: .leading, spacing: 0) { words }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        // As the action bar: past this size three words no longer fit on a line at one size.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+    private var words: some View {
+        ForEach(all, id: \.self) { one in
+            let on = one == chosen
+            Button { if !on { chosen = one; Haptics.play(.tick) } } label: {
+                Text(text(one)).kitType(.text, on ? 650 : 400).foregroundStyle(Kit.ink).lineLimit(1)
+                    .frame(minHeight: 44)
+                    .overlay(alignment: .bottom) { Rectangle().fill(on ? Kit.ink : .clear).frame(height: 2).padding(.bottom, Spacing.x4) }
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+        }
     }
 }
 
@@ -216,6 +218,64 @@ struct SplitRows: View {
                 FactRow(name: Say.split(i, s), value: clock(Double(s.seconds)))
             }
         }
+    }
+}
+
+extension View {
+    /// The chosen row of a list: a short ink bar in the margin.
+    func inkBar(_ on: Bool) -> some View {
+        overlay(alignment: .leading) { if on { Capsule().fill(Color(hex: "#0B0C0E")).frame(width: 3, height: 24).offset(x: -Spacing.x12) } }
+    }
+}
+
+/// One line of the splits table: a name, a time, a pace and a climb. One under the other at the largest text sizes.
+struct SplitLine: View {
+    /// What each cell is, said beside it where there is no table to read it from.
+    var heads: [String?] = []
+    var cells: [String?]
+    var head = false, on = false
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        if type.isAccessibilitySize {
+            if !head {
+                VStack(alignment: .leading, spacing: Spacing.x4) {
+                    Text(cells[0] ?? "").kitType(.text, on ? 700 : 550)
+                    ForEach(Array(zip(heads, cells).dropFirst().enumerated()), id: \.offset) { _, c in if let n = c.0, let v = c.1 { Text("\(n) \(v)").kitType(.text, on ? 650 : 400).monospacedDigit() } }
+                }
+                .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Spacing.x12).contentShape(.rect)
+            }
+        } else {
+            HStack(spacing: 0) {
+                Text(cells[0] ?? "").frame(maxWidth: .infinity, alignment: .leading)
+                ForEach(1..<4, id: \.self) { i in if let c = cells[i] { Text(c).monospacedDigit().frame(width: i == 1 ? 72 : 86, alignment: .trailing) } }
+            }
+            .kitType(head ? .secondary : .text, on ? 650 : 400).lineLimit(1).minimumScaleFactor(0.6)
+            .foregroundStyle(Kit.ink).frame(minHeight: head ? 40 : 56).contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Time gained on one stretch as a bar, or lost as an empty one; the words say which.
+struct GainRow: View {
+    var name: String, words: String
+    /// Of the largest change: 1 is all of it gained, -1 all of it lost.
+    var share: Double
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: Spacing.x8))
+        row {
+            Text(name).frame(width: type.isAccessibilitySize ? nil : 92, alignment: .leading)
+            GeometryReader { g in
+                let bar = Capsule()
+                Group { if share < 0 { bar.strokeBorder(Kit.ink, lineWidth: 1.5) } else { bar.fill(Color(hex: "#0B0C0E")) } }
+                    .frame(width: share == 0 ? 0 : max(6, g.size.width * abs(share)), height: 6).frame(maxHeight: .infinity)
+            }
+            .frame(height: 8)
+            Text(words).monospacedDigit().frame(width: type.isAccessibilitySize ? nil : 128, alignment: .trailing)
+        }
+        .kitType(.secondary).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7).frame(minHeight: 24)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("gain")
     }
 }
 

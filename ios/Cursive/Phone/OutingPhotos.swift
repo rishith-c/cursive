@@ -24,20 +24,33 @@ import UIKit
 
     func load(_ run: Run) async {
         asks = status == .notDetermined
-        guard status == .authorized || status == .limited else { return }
+        var found: [One] = []
+        for (a, date, index, pinned) in Self.taken(on: run) {
+            if let image = await Self.image(a) { found.append(One(id: a.localIdentifier, date: date, index: index, pinned: pinned, image: image)) }
+        }
+        all = found
+    }
+
+    /// One photo for a small picture of the outing: rather one that was surely taken there. Never asks.
+    static func first(_ run: Run) async -> UIImage? {
+        let all = taken(on: run)
+        guard let one = all.first(where: \.pinned) ?? all.first else { return nil }
+        return await image(one.asset)
+    }
+
+    private static func taken(on run: Run) -> [(asset: PHAsset, date: Date, index: Int, pinned: Bool)] {
+        guard [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite)) else { return [] }
         let o = PHFetchOptions()
         o.predicate = NSPredicate(format: "mediaType == %d AND creationDate >= %@ AND creationDate <= %@", PHAssetMediaType.image.rawValue, run.start as NSDate, (run.start + run.elapsed) as NSDate)
         o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
         o.fetchLimit = 60
         var assets: [PHAsset] = []
         PHAsset.fetchAssets(with: o).enumerateObjects { a, _, _ in assets.append(a) }
-        var found: [One] = []
-        for a in assets where !a.mediaSubtypes.contains(.photoScreenshot) {
-            guard let date = a.creationDate, let at = run.photo(taken: date, at: a.location.map { Point(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }),
-                  let image = await Self.image(a) else { continue }
-            found.append(One(id: a.localIdentifier, date: date, index: at.index, pinned: at.pinned, image: image))
+        return assets.compactMap { a in
+            guard !a.mediaSubtypes.contains(.photoScreenshot), let date = a.creationDate,
+                  let at = run.photo(taken: date, at: a.location.map { Point(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude) }) else { return nil }
+            return (a, date, at.index, at.pinned)
         }
-        all = found
     }
 
     private static func image(_ a: PHAsset) async -> UIImage? {

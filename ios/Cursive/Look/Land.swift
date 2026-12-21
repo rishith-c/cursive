@@ -18,6 +18,8 @@ struct LandView: View {
     var quiet = false
     var room = LandCamera.Room()
     var touch = true
+    /// A finger on the line looks back along it; false: it only turns the land.
+    var slides = true
     /// For VoiceOver: what is at the picked place.
     var words = ""
     /// How far below the top the sky covers the land, for the words up there.
@@ -66,16 +68,17 @@ struct LandView: View {
                     }
                 } else { Kit.paper }
                 line(s)
-                ForEach(apart(s)) { pin in photo(pin, at: s.walked[pin.index], size: g.size) }
+                ForEach(apart(s)) { pin in photo(pin, at: s.walked[pin.index], size: g.size).opacity(under(s, s.walked[pin.index]) ? 0 : 1) }
+                    .animation(still ? nil : .easeOut(duration: 0.15), value: picked)
                 marker(s)
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 2).onChanged { move($0, s) }.onEnded { _ in drag = nil }, isEnabled: touch)
         }
         .clipped()
-        .task(id: "\(place) \(span)") {
+        .task(id: "\(place) \(Land.span(of: planned + walked + [place]))") {
             do {
-                let made = try await Land.load(around: place.coordinate, span: span, route: planned.isEmpty ? walked : planned)
+                let made = try await Land.load(around: place.coordinate, span: Land.span(of: planned + walked + [place]), route: planned.isEmpty ? walked : planned)
                 withAnimation(still ? nil : .easeOut(duration: 0.35)) { land = made }
             } catch { land = nil }
         }
@@ -83,7 +86,7 @@ struct LandView: View {
         .accessibilityLabel(land == nil ? "Your route" : "Your route on the land")
         .accessibilityValue(words)
         .accessibilityAdjustableAction { direction in
-            guard touch, walked.count > 1 else { return }
+            guard touch, slides, walked.count > 1 else { return }
             let step = max(1, walked.count / 20), now = picked ?? walked.count - 1
             pick(direction == .increment ? now + step : now - step)
         }
@@ -92,13 +95,6 @@ struct LandView: View {
 
     /// How strongly the sky covers the land behind the words at the top, from the top down.
     static let veil: [(Double, Double)] = [(0, 1), (0.6, 0.8), (1, 0)]
-    /// How far the outing goes, in steps of about 1.4 times, so the land is fetched again only when it has outgrown it.
-    private var span: Double {
-        let p = planned + walked + [place]
-        let o = p.map { $0.offset(from: place) }, x = o.map(\.x), y = o.map(\.y)
-        let far = p.count == 1 ? 1_000 : max(x.max()! - x.min()!, y.max()! - y.min()!)
-        return 500 * pow(2, min(14, max(0, (2 * log2(far / 500)).rounded(.up))) / 2)
-    }
 
     private func pick(_ i: Int) {
         let i = min(max(i, 0), walked.count - 1)
@@ -107,7 +103,7 @@ struct LandView: View {
     private func move(_ v: DragGesture.Value, _ s: Shown) {
         func gap(_ p: CGPoint, _ q: CGPoint) -> CGFloat { hypot(p.x - q.x, p.y - q.y) }
         if drag == nil {
-            let near = s.walked.count > 1 && s.walked.contains { gap($0, v.startLocation) < 36 }
+            let near = slides && s.walked.count > 1 && s.walked.contains { gap($0, v.startLocation) < 36 }
             drag = near || s.camera == nil ? .slide : .turn(from: turned)
         }
         switch drag! {
@@ -169,6 +165,12 @@ struct LandView: View {
             let p = s.walked[pin.index]
             if !kept.contains(where: { hypot(s.walked[$0.index].x - p.x, s.walked[$0.index].y - p.y) < 34 }) { kept.append(pin) }
         }
+    }
+    /// Is the marker on top of the photo pinned at `p`? The strip shows which one that is.
+    private func under(_ s: Shown, _ p: CGPoint) -> Bool {
+        guard let picked, s.walked.indices.contains(picked) else { return false }
+        let m = s.walked[picked]
+        return CGRect(x: m.x - 17, y: m.y - 36, width: 34, height: 63).intersects(CGRect(x: p.x - 14, y: p.y - 38, width: 28, height: 28))
     }
     private func photo(_ pin: Pin, at p: CGPoint, size: CGSize) -> some View {
         ZStack {

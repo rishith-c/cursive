@@ -105,6 +105,7 @@ struct Saved: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Kit.gap) {
+                if root { WeekCard().padding(.bottom, Spacing.x8) }
                 if !root { Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).foregroundStyle(Kit.ink) }.buttonStyle(.plain) }
                 Text("Saved").kitTitle(34).foregroundStyle(Kit.ink)
                 if saved.isEmpty { Text("Places you save appear here.").kitType(.text).foregroundStyle(Kit.muted) }

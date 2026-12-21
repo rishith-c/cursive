@@ -105,3 +105,40 @@ extension Run {
         return min(a, b)...max(a, b)
     }
 }
+
+/// Visits on one route, and what may be said about them. The best is the shortest moving time, in the whole seconds shown.
+struct Ranking: Sendable {
+    let runs: [Run]
+    private let times: [Int]
+    /// The one all others are measured against. With a tie for the best it is the earliest in the list, and nobody won.
+    let best: Int
+    let tied: Bool
+    init?(_ runs: [Run]) {
+        guard runs.count > 1 else { return nil }
+        self.runs = runs; times = runs.map { Int($0.seconds.rounded()) }
+        let least = times.min()!
+        best = times.firstIndex(of: least)!; tied = times.count { $0 == least } > 1
+    }
+    /// What stands beside a visit.
+    func note(_ i: Int) -> String {
+        let behind = times[i] - times[best]
+        return behind > 0 ? "\(Self.words(behind)) slower" : tied ? "Tied for fastest" : "Personal best"
+    }
+    /// The visit the best is set against when `i` is chosen: that one, or for the best itself the one before, or the first other.
+    func partner(_ i: Int, before: Int?) -> Int { i != best ? i : before.flatMap { $0 != best ? $0 : nil } ?? (best == 0 ? 1 : 0) }
+
+    /// "1 min 7 sec", "38 sec", "1 hr 2 min 5 sec".
+    static func words(_ s: Int) -> String {
+        [(s / 3600, "hr"), (s / 60 % 60, "min"), (s % 60, "sec")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " ")
+    }
+    /// One sentence about the largest change. Nil when there is no single largest, or only one stretch.
+    static func sentence(_ s: [SameWay.Stretch], unit: Double, called name: String) -> String? {
+        guard s.count > 1 else { return nil }
+        if s.allSatisfy({ $0.recorded && $0.gained == 0 }) { return "Both took the same time all the way." }
+        let known = s.indices.filter { s[$0].recorded }, most = known.map { abs(s[$0].gained) }.max() ?? 0
+        let top = known.filter { abs(s[$0].gained) == most }
+        guard most > 0, top.count == 1, known.count > 1 else { return nil }
+        let i = top[0], part = i == s.count - 1 && s[i].metres < unit - 0.01 ? "after \(name) \(i)" : "in \(name) \(i + 1)"
+        return "You \(s[i].gained > 0 ? "gained" : "lost") \(known.count == 2 ? "more" : "the most") time \(part)."
+    }
+}

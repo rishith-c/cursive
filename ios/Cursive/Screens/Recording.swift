@@ -4,6 +4,7 @@ import SwiftUI
 /// save one the app was closed in the middle of. Plain text until these have a design.
 struct KeepsRecording: ViewModifier {
     @Environment(Tracker.self) private var tracker
+    @Environment(\.goHome) private var goHome
     @State private var open: Plan?
 
     func body(content: Content) -> some View {
@@ -18,7 +19,7 @@ struct KeepsRecording: ViewModifier {
             content
         }
             .fullScreenCover(item: $open) { plan in
-                NavigationStack { TrackingView(plan: plan) }.environment(\.goHome) { _ in open = nil }
+                NavigationStack { TrackingView(plan: plan) }.environment(\.goHome) { open = nil; goHome($0) }
             }
             .alert("Unfinished outing", isPresented: .constant(tracker.unfinished != nil), presenting: tracker.unfinished) { _ in
                 Button("Resume") { tracker.resumeUnfinished(); open = tracker.live?.plan }

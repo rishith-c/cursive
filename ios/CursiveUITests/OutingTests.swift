@@ -12,6 +12,7 @@ import XCTest
     }
     /// From the fixture's East Peak plan to its Start button. The simulator stands in San Francisco, 14 miles away.
     static func open(_ app: XCUIApplication) {
+        allowLocation(4)
         XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 60), "no Plans tab")
         app.buttons["Plans"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 10), "no plan")
@@ -20,9 +21,16 @@ import XCTest
         app.buttons["Go"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip")
     }
+    /// Answers iOS's location question as a person would, if it is asked within so many seconds. Without this XCTest answers
+    /// it by itself, and may refuse.
+    static func allowLocation(_ wait: Double) {
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: wait), ask.buttons["Allow While Using App"].exists { ask.buttons["Allow While Using App"].tap() }
+    }
     /// Holds Start and answers the Health page if iOS shows it (once per install), as a person would.
     static func start(_ app: XCUIApplication, health: Bool = true) {
         app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
+        allowLocation(1)
         let all = app.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch
         if all.waitForExistence(timeout: 5) {
             if health { all.tap() }
@@ -133,6 +141,16 @@ import XCTest
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["dayAndKind"].firstMatch.label.hasSuffix("Run"), "the outing forgot that it was a run")
         shot("finished run")
+        // Done leads to the You tab with this outing on top; History under it keeps the bar.
+        app.buttons["Done"].firstMatch.tap()
+        let card = app.descendants(matching: .any)["weekCard"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "no week card on the You tab"); sleep(3); shot("You")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5)); sleep(2); shot("History under You")
+        XCTAssertTrue(app.buttons["You"].firstMatch.isSelected)
+        app.buttons["Plans"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 5), "the bar on History does not lead to Plans")
+        XCTAssertFalse(app.staticTexts["History"].exists)
         app.terminate(); app = ticket()
         XCTAssertTrue(app.buttons["Run"].firstMatch.isSelected, "the last choice was not kept")
         app.buttons["Hike"].firstMatch.tap()
@@ -176,7 +194,7 @@ import XCTest
         sleep(4); shot("the You card")
         card.tap()
         XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["been"].label, "You've been here 3 times")
+        XCTAssertEqual(app.staticTexts["been"].label, "You’ve been here 3 times")
         XCTAssertTrue(app.staticTexts["Fastest East Peak hike · 28:31"].waitForExistence(timeout: 10))
         app.buttons["Year"].tap()
         XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("4 outings"), app.staticTexts["sums"].label)
@@ -199,13 +217,64 @@ import XCTest
         XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("3 outings"), app.staticTexts["sums"].label)
     }
 
+    /// Two visits on one route: the difference is of the one chosen, and its splits add up to its total.
+    func testCompareAndSplits() {
+        var app = fixture("history")
+        app.buttons["Compare"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["comparing"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["comparing"].label, "3 hikes on the same 1.12 mi route")
+        func visit(_ i: Int) -> XCUIElement { app.buttons.matching(identifier: "visit").element(boundBy: i) }
+        XCTAssertTrue(visit(0).label.contains("Personal best"), visit(0).label)
+        XCTAssertTrue(visit(1).isSelected); let first = app.staticTexts["versus"].label
+        visit(2).tap()
+        XCTAssertTrue(visit(2).isSelected); let second = app.staticTexts["versus"].label
+        XCTAssertNotEqual(first, second)
+        visit(0).tap()
+        XCTAssertEqual(app.staticTexts["versus"].label, second, "the best keeps the visit it was set against")
+        sleep(2); shot("compare")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Splits of'")).firstMatch.tap()
+        let rows = app.buttons.matching(identifier: "split")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(rows.element(boundBy: 1).isSelected)
+        let there = app.staticTexts["spot"].label
+        rows.element(boundBy: 0).tap()
+        XCTAssertTrue(rows.element(boundBy: 0).isSelected); XCTAssertNotEqual(app.staticTexts["spot"].label, there)
+        sleep(1); shot("splits")
+        // The end of the height line belongs to the last split.
+        let line = app.descendants(matching: .any)["heightLine"].firstMatch
+        line.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.5)).press(forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.98, dy: 0.5)))
+        XCTAssertTrue(rows.element(boundBy: 1).isSelected)
+
+        app = fixture("different")
+        XCTAssertTrue(app.staticTexts["comparing"].waitForExistence(timeout: 20))
+        for name in ["versus", "gain", "change"] { XCTAssertFalse(app.staticTexts[name].exists, "\(name) between different routes") }
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'slower' OR label CONTAINS 'best'")).firstMatch.exists)
+        shot("different routes")
+    }
+
+    /// The share sheet opens with the route's file in it.
+    func testShareRoute() {
+        let app = fixture("finished")
+        XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 20))
+        let share = app.buttons["Share route as GPX"].firstMatch
+        for _ in 0..<6 where !share.isHittable { app.staticTexts["summary"].exists ? app.swipeUp(velocity: .slow) : () }
+        share.tap()
+        sleep(5); shot("share sheet")
+        let save = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10)); save.tap()
+        sleep(4); shot("save to files")
+        let done = app.buttons["Save"].firstMatch
+        if done.waitForExistence(timeout: 5) { done.tap(); sleep(2) }
+        shot("saved")
+    }
+
     func testFinishedLeadsToHistoryAndHome() {
         var app = fixture("finished")
         XCTAssertTrue(app.buttons["Collect your patch"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Back"].exists, "Back after Finish reopens the recording")
         app.buttons["View history"].tap()
         XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["been"].label, "You've been here once")
+        XCTAssertEqual(app.staticTexts["been"].label, "You’ve been here once")
         app = fixture("nogps")
         XCTAssertTrue(app.staticTexts["noGPS"].waitForExistence(timeout: 20))
         for name in ["summary", "spot"] { XCTAssertFalse(app.staticTexts[name].exists, "\(name) without a track") }

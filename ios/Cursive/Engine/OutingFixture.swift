@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `start`, and finished ones:
-/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`. The ways are drawn by a
+/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     static var name: String? { let a = ProcessInfo.processInfo.arguments; return a.firstIndex(of: "-outing").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
@@ -52,10 +52,14 @@ import SwiftUI
         case "finished": keep(plan(), .hike, ago: 0, seconds: 1711)
         case "nogps", "yougps": keep(plan(), .hike, ago: 0, seconds: 1938, gps: false)
         case "noland": keep(sea, .ride, ago: 0, seconds: 420)
-        case "history", "you":
+        case "history", "you", "compare", "splits":
             keep(plan(), .hike, ago: 30, seconds: 1755, wave: 0.02)
             keep(plan(), .hike, ago: 17, seconds: 1816, wave: 0.3)
             keep(beach, .run, ago: 1, seconds: 742, side: -1)
+            keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "different":
+            keep(plan(), .hike, ago: 40, seconds: 1500, gps: false)
+            keep(plan(), .hike, ago: 17, seconds: 1816, side: -1)
             keep(plan(), .hike, ago: 0, seconds: 1711)
         default: break
         }
@@ -77,6 +81,8 @@ import SwiftUI
         NavigationStack {
             switch name {
             case "finished", "nogps", "noland": Finished()
+            case "compare", "different": Finished(page: .compare)
+            case "splits": Finished(page: .splits)
             case "history", "empty": HistoryView()
             case "you", "younone", "yougps":
                 ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)
@@ -86,7 +92,17 @@ import SwiftUI
     }
     private struct Finished: View {
         @Query(Outings.newestFirst) private var all: [Outing]
-        var body: some View { if let o = all.first, let run = o.run, let plan = o.plan { SummaryView(run: run, plan: plan) } }
+        enum Page { case summary, compare, splits }
+        var page = Page.summary
+        var body: some View {
+            if let o = all.first, let run = o.run, let plan = o.plan {
+                switch page {
+                case .summary: SummaryView(run: run, plan: plan)
+                case .compare: CompareView(place: o)
+                case .splits: SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName)
+                }
+            }
+        }
     }
 }
 #endif

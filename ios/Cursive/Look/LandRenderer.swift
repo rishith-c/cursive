@@ -123,6 +123,14 @@ struct LandLight: Equatable {
         return land
     }
 
+    /// How far an outing goes, in steps of about 1.4 times, so the land is fetched again only when it has outgrown it.
+    nonisolated static func span(of p: [Point]) -> Double {
+        guard p.count > 1 else { return 1_000 }
+        let o = p.map { $0.offset(from: p[p.count - 1]) }, x = o.map(\.x), y = o.map(\.y)
+        let far = max(x.max()! - x.min()!, y.max()! - y.min()!)
+        return 500 * pow(2, min(14, max(0, (2 * log2(far / 500)).rounded(.up))) / 2)
+    }
+
     /// The last three, so the You tab, History and an outing do not each make the same land again.
     private static var kept: [(key: String, land: Land)] = []
 

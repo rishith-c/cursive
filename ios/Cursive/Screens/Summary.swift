@@ -13,6 +13,7 @@ struct SummaryView: View {
     /// A place on `way` looked at. Nil is the end.
     @State private var picked: Int?
     @State private var photos = OutingPhotos()
+    @State private var land: UIImage?
     @State private var patch = false
     @State private var history = false
     @State private var deleting = false
@@ -35,6 +36,7 @@ struct SummaryView: View {
         }
         .navigationBarBackButtonHidden(after)
         .task { await photos.load(run) }
+        .task { if plan.shot == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 220) } }
         .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: Say.units) }
         .navigationDestination(isPresented: $history) { HistoryView() }
         .alert("Delete this outing?", isPresented: $deleting) {
@@ -109,8 +111,8 @@ struct SummaryView: View {
             }
             if !type.isAccessibilitySize { Spacer(minLength: 0) }
             if reached {
-                // The patch itself, small; its words are read in full on its own page.
-                Button { patch = true } label: { Patch(shot: plan.shot, name: plan.placeName, date: run.start).frame(width: 220, height: 220).scaleEffect(72.0 / 220).frame(width: 72, height: 72) }
+                // The patch itself, small, without its words: the name is beside it.
+                Button { patch = true } label: { Patch(shot: plan.shot, land: land, date: run.start).frame(width: 220, height: 220).scaleEffect(72.0 / 220).frame(width: 72, height: 72) }
                     .buttonStyle(Pressed()).accessibilityLabel("Collect your patch")
             }
         }
@@ -142,11 +144,17 @@ struct SummaryView: View {
         if let pace = run.pace, run.metres >= 50 { line; FactRow(name: kind == .ride ? "Average speed" : "Average pace", value: Say.rate(pace, kind)) }
         if run.elapsed - run.seconds >= 1 { line; FactRow(name: "Elapsed with pauses", value: clock(run.elapsed)) }
         if let heart = run.heart { line; FactRow(name: "Average heart rate", value: "\(Int(heart.rounded())) bpm") }
+        if !splits.isEmpty { line; link("Splits with pace and climb") { SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName) } }
+        if let mine = Outings(context).one(run.id), Outings(context).at(place: plan.placeID).count(where: { $0.metres > 0 }) > 1 { line; link("Compare visits") { CompareView(place: mine) } }
         VStack(alignment: .leading, spacing: 0) {
             ShareLink(item: RouteFile(run: run, place: plan.placeName), preview: SharePreview("\(plan.placeName) route")) { Text("Share route as GPX").modifier(PillLook(main: false)) }
             KitButton(text: "Delete outing", style: .quiet) { deleting = true }
         }
         .padding(.top, Spacing.x16)
+    }
+
+    private func link<To: View>(_ words: String, @ViewBuilder to: () -> To) -> some View {
+        NavigationLink(destination: to) { HStack { Text(words); Spacer(minLength: Spacing.x8); Image(systemName: "chevron.right") }.kitType(.text, 550).frame(minHeight: 48).contentShape(.rect) }.buttonStyle(.plain)
     }
 
     private func delete() {

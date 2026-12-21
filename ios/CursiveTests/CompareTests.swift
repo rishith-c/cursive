@@ -97,4 +97,31 @@ final class CompareTests: XCTestCase {
         XCTAssertEqual(parts.first?.lowerBound, 0); XCTAssertEqual(parts.last?.upperBound, r.samples.count - 1)
         for (a, b) in zip(parts, parts.dropFirst()) { XCTAssertTrue(b.lowerBound <= a.upperBound && b.lowerBound >= a.upperBound - 1) }
     }
+
+    // MARK: What is said
+
+    private func timed(_ s: Double) -> Run { Run(start: .now, mode: "hike", name: "", samples: [Sample(t: 0, d: 0), Sample(t: s, d: 3000)]) }
+    func testTheBestIsTheShortestMovingTime() throws {
+        XCTAssertNil(Ranking([timed(100)]), "one visit has no best")
+        let r = try XCTUnwrap(Ranking([timed(3302), timed(2910), timed(3015)]))
+        XCTAssertEqual((0..<3).map(r.note), ["6 min 32 sec slower", "Personal best", "1 min 45 sec slower"])
+        // Another visit is set against the best; the best keeps the one before, or takes the latest other.
+        XCTAssertEqual(r.partner(2, before: 0), 2); XCTAssertEqual(r.partner(1, before: 2), 2); XCTAssertEqual(r.partner(1, before: nil), 0); XCTAssertEqual(r.partner(1, before: 1), 0)
+    }
+    func testATieHasNoWinner() throws {
+        let r = try XCTUnwrap(Ranking([timed(2910.3), timed(2909.8), timed(3000)]))
+        XCTAssertEqual((0..<3).map(r.note), ["Tied for fastest", "Tied for fastest", "1 min 30 sec slower"])
+        XCTAssertEqual(r.partner(r.best, before: nil), 1)
+    }
+    func testTheSentenceNamesALossAsPlainlyAsAGain() {
+        func say(_ gains: [Int?], last: Double = 500) -> String? {
+            Ranking.sentence(gains.enumerated().map { i, g in .init(metres: i == gains.count - 1 ? last : 1000, first: 100, second: 100 + (g ?? 0), recorded: g != nil) }, unit: 1000, called: "kilometre")
+        }
+        XCTAssertEqual(say([38, 67]), "You gained more time after kilometre 1.")
+        XCTAssertEqual(say([38, -67]), "You lost more time after kilometre 1.")
+        XCTAssertEqual(say([5, -12, 9]), "You lost the most time in kilometre 2.")
+        XCTAssertEqual(say([5, 9], last: 1000), "You gained more time in kilometre 2.")
+        XCTAssertEqual(say([0, 0]), "Both took the same time all the way.")
+        XCTAssertNil(say([20, -20])); XCTAssertNil(say([20])); XCTAssertNil(say([20, nil])); XCTAssertNil(say([0, nil]))
+    }
 }

@@ -8,7 +8,7 @@ struct HistoryView: View {
     /// The outings on the latest one's route, by the same activity.
     @State private var same: [Run] = []
     @Environment(\.goHome) private var goHome
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.modelContext) private var context
 
     enum Period: String, CaseIterable { case week, month, year
@@ -40,16 +40,27 @@ struct HistoryView: View {
             .foregroundStyle(Kit.ink).padding(Kit.margin)
         }
         .fadesUnderClock()
+        .fadesUnderBar()
         .background(Kit.paper)
+        // A page of the You tab: it keeps the bar. You leads back to the tab's first page.
+        .floatingBar(fade: Spacing.x32) { TabBar(tab: Binding { .you } set: { goHome($0) }) }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .task(id: all.map(\.id)) { await find(last) }
     }
 
     private func latest(_ last: Outing) -> some View {
         let been = all.count { $0.placeID == last.placeID && $0.reached }
-        return VStack(alignment: .leading, spacing: Spacing.x4) {
-            Text(last.placeName).kitType(.heading)
-            if been > 0 { Text(been == 1 ? "You've been here once" : "You've been here \(been) times").kitType(.secondary).accessibilityIdentifier("been") }
+        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: Spacing.x12))
+        return row {
+            VStack(alignment: .leading, spacing: Spacing.x4) {
+                Text(last.placeName).kitType(.heading)
+                if been > 0 { Text(been == 1 ? "You’ve been here once" : "You’ve been here \(been) times").kitType(.secondary).accessibilityIdentifier("been") }
+            }
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
+            // One visit has nothing beside it.
+            if all.count(where: { $0.placeID == last.placeID && $0.metres > 0 }) > 1 {
+                NavigationLink { CompareView(place: last) } label: { HStack(spacing: Spacing.x8) { Text("Compare"); Image(systemName: "chevron.right") }.kitType(.text, 550).frame(minHeight: 48).contentShape(.rect) }.buttonStyle(.plain)
+            }
         }
     }
 
@@ -128,14 +139,14 @@ private struct OutingRow: View {
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let o = outing, numbers = o.metres > 0 ? "\(Say.distance(o.metres)) · \(clock(o.moving))" : "\(clock(o.elapsed)) · no GPS"
-        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: Spacing.x12))
+        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: 0))
         row {
-            if let shot = Shot.pin(o.shot), !type.isAccessibilitySize { Photo(shot: shot).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: Spacing.x16)).accessibilityHidden(true) }
+            if !type.isAccessibilitySize { OutingPicture(outing: o, side: 56) }
             VStack(alignment: .leading, spacing: Spacing.x4) {
                 Text(o.placeName).kitType(.text, 550).lineLimit(type.isAccessibilitySize ? 3 : 1)
                 Text("\(o.kind.rawValue.capitalized) · \(numbers)").kitType(.secondary).monospacedDigit()
             }
-            if !type.isAccessibilitySize { Spacer(minLength: 0) }
+            if !type.isAccessibilitySize { Spacer(minLength: Spacing.x12) }
             Text(Say.day(o.start, weekday: false)).kitType(.secondary)
         }
         .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).contentShape(.rect)
