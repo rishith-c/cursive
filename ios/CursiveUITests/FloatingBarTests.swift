@@ -2,7 +2,8 @@ import XCTest
 
 /// The word bar floats on the bare page (approved picture, docs/white-base-approved.jpg): the cards fade out in the
 /// 32 pt above it and are clear by its top, so at rest and while scrolling the top 20 pt of the pill and the margins
-/// beside it are paper within 0.03, and no 1 px line runs across the screen above it.
+/// beside it are paper within 0.03, and no 1 px line runs across the screen above it. The pill's own soft shadow
+/// (buttons.css nav: 2 pt down, 16 pt blur, 8 % ink) may darken the 20 pt round its outline by up to 0.06.
 @MainActor final class FloatingBarTests: XCTestCase {
     func testPillFloatsOnPaper() throws {
         let app = XCUIApplication()
@@ -33,13 +34,17 @@ import XCTest
             }
             // The element's frame is the capsule; its hairline (a 3 pt rim round the outline) is the pill's own.
             let pill = bar.frame, r = pill.height / 2
-            func rim(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            func edge(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
                 let cx = min(pill.maxX - r, max(pill.minX + r, x))
-                return abs(hypot(x - cx, y - pill.midY) - r) < 3
+                return abs(hypot(x - cx, y - pill.midY) - r)
             }
+            func rim(_ x: CGFloat, _ y: CGFloat) -> Bool { edge(x, y) < 3 }
             // The pill's top 14 pt (its labels start below that) across the screen, and the margins beside its full height.
             var worst = 0.0, at = CGPoint.zero
-            func check(_ x: CGFloat, _ y: CGFloat) { let d = off(x, y); if d > worst { worst = d; at = CGPoint(x: x, y: y) } }
+            func check(_ x: CGFloat, _ y: CGFloat) {
+                let d = off(x, y) - (edge(x, y) < 20 ? 0.03 : 0)
+                if d > worst { worst = d; at = CGPoint(x: x, y: y) }
+            }
             for y in stride(from: pill.minY + 2, to: pill.minY + 14, by: 1) {
                 for x in stride(from: CGFloat(1), to: window.width - 1, by: 2) where !rim(x, y) { check(x, y) }
             }
