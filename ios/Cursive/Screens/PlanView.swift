@@ -1,4 +1,5 @@
 import MapKit
+import MessageUI
 import SwiftUI
 
 /// Screen 14: the plan as a ticket. Photo, the day, the route flown in 3D, the timeline, the sky, what to bring, who is in.
@@ -47,7 +48,15 @@ struct PlanView: View {
                 ForEach(plan.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 // The host's page: everyone in one message, and the plan in the calendar.
                 VStack(alignment: .leading, spacing: 0) {
-                    if !plan.crew.isEmpty { KitButton(text: "Message everyone", icon: "message", style: .quiet) { everyone = true } }
+                    // Messages only where the device can send texts; elsewhere the share sheet (WhosIn does the same).
+                    if !plan.crew.isEmpty {
+                        if MFMessageComposeViewController.canSendText() {
+                            KitButton(text: "Message everyone", icon: "message", style: .quiet) { everyone = true }
+                        } else {
+                            ShareLink(item: plan.message) { Label("Message everyone", systemImage: "message").modifier(PillLook(main: false)) }
+                                .buttonStyle(Pressed())
+                        }
+                    }
                     KitButton(text: "Add to Calendar", icon: "calendar.badge.plus", style: .quiet) { calendar = true }
                 }
                 .padding(.top, 16)

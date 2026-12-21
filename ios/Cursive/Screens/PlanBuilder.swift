@@ -68,6 +68,8 @@ struct PlanBuilder: View {
         .kitSheet(isPresented: $paywall) { Paywall(shot: gem.shot) }
         .task {
             #if DEBUG
+            // -crew: two friends already in, for the ticket's crew rows.
+            if Dump.args.contains("-crew") { crew = [Person(id: "a", name: "Maya Lin"), Person(id: "b", name: "Eli Park")] }
             if ["ticket", "invite"].contains(Dump.screen) { await make() }
             #endif
         }
