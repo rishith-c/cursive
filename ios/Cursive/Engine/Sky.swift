@@ -107,8 +107,15 @@ enum Sky {
     static func open(_ h: SkyHour, lat: Double? = nil, lon: Double? = nil) -> SkyCall.Chance {
         let cover = max(h.low, h.mid, h.high)
         let light = lat.flatMap { la in lon.map { Sun.altitude(at: h.date, lat: la, lon: $0) > -6 } } ?? h.daylight
-        if !light || h.rain >= 0.4 || cover >= 0.8 { return .poor }
+        if !light || h.rain >= 0.4 || cover >= 0.8 || h.cover > SkyColour.overcast { return .poor }
         return h.rain < 0.2 && cover < 0.4 ? .good : .fair
+    }
+
+    /// The kind of light an hour has, which picks the photo by the same numbers as the sentence under it: overcast is a
+    /// covered sky on a summit; anywhere else also a low one, or rain (what `open` calls poor by day).
+    static func light(_ h: SkyHour, elevation e: Double, summit: Bool) -> SkyColour.Light {
+        let covered = h.cover > SkyColour.overcast || (!summit && (h.rain >= 0.4 || max(h.low, h.mid, h.high) >= 0.8))
+        return SkyColour.light(elevation: e, cover: covered ? 1 : 0)
     }
 
     /// The hour nearest a moment, if one is within 90 minutes.

@@ -55,7 +55,9 @@ enum SkyColour {
 
     /// The kind of light: what a photo must show to stand for a moment.
     enum Light: String { case night, golden, day, overcast }
-    static func light(elevation e: Double, cover: Double = 0) -> Light { e < -6 ? .night : cover > 0.7 ? .overcast : e < 8 ? .golden : .day }
+    /// The cover above which a sky is called overcast.
+    static let overcast = 0.7
+    static func light(elevation e: Double, cover: Double = 0) -> Light { e < -6 ? .night : cover > overcast ? .overcast : e < 8 ? .golden : .day }
     /// The light a photo shows, from its most common colours: dark is night, warm and coloured is golden, else day.
     static func light(of colours: [SIMD3<Double>]) -> Light? {
         guard !colours.isEmpty else { return nil }
@@ -103,4 +105,9 @@ enum SkyColour {
             return OKLab.to(c)
         }
     }
+}
+
+extension SkyHour {
+    /// How much of the sky a summit sees covered this hour, 0…1.
+    var cover: Double { SkyColour.cover(low: low, mid: mid, high: high) }
 }
