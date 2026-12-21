@@ -105,7 +105,7 @@ struct TabBar: View {
         .background(.regularMaterial, in: .capsule)
         .overlay(Capsule().strokeBorder(Kit.line, lineWidth: 0.5))
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(.horizontal, Spacing.x48).padding(.bottom, Spacing.x12)
+        .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x12)
         .sensoryFeedback(.selection, trigger: tab)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tabBar")
@@ -139,6 +139,9 @@ struct Discover: View {
     @State private var filtering = false
     /// The search field in the scroll view, live: the frost begins behind it and the page is paper 180 pt below it.
     @State private var field = CGRect(x: 0, y: 110, width: 0, height: 52)
+    /// The status bar's height and the screen's, live: the header starts below the one, and Today's gem fits the other.
+    @State private var topInset: CGFloat = 47
+    @State private var screen: CGFloat = 874
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
@@ -155,7 +158,7 @@ struct Discover: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: Spacing.x16) {
                         asks
                         if let news = Friends.news.first { friendsLine(news) }
                         feed
@@ -166,12 +169,17 @@ struct Discover: View {
                 .padding(.bottom, 24)
             }
             .ignoresSafeArea(edges: .top)
+            .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
+                topInset = $0.width; screen = $0.height
+            }
             .scrollEdgeEffectStyle(.soft, for: .top)
+            // The cards fade to the bare page over the last 120 pt, so the word bar floats on paper (as approved).
+            .fadesUnderBar()
             // The header's calm sky, sharp to the search field's foot, then frosting into the white page.
             .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240).ignoresSafeArea() }
             .task { if finder.header == nil { finder.header = await finder.engine.header() } }
             .scrollDismissesKeyboard(.interactively)
-            .floatingBar { TabBar(tab: $tab) }
+            .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $asking) { AskResults(finder: finder) }
             .navigationDestination(item: $open) { gem in
@@ -208,11 +216,12 @@ struct Discover: View {
     /// The top of Discover: the town and the ask on a calm sky of its own, frosting into the page.
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.x16) {
-            Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(minHeight: 44)
+            Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.accent).frame(minHeight: 44)
+                .accessibilityIdentifier("town")
             KitField(text: $text, prompt: "What do you want to see?") { submit() }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { field = $0 }
         }
-        .padding(.horizontal, Kit.margin).padding(.top, Spacing.x64).padding(.bottom, Spacing.x32)
+        .padding(.horizontal, Kit.margin).padding(.top, topInset + Spacing.x16).padding(.bottom, Spacing.x24)
     }
 
     /// The examples and any follow-up question, on the frosted foot of the header.
@@ -220,6 +229,13 @@ struct Discover: View {
         VStack(alignment: .leading, spacing: Spacing.x12) {
             HRow {
                 HStack(spacing: Spacing.x16) { ForEach(examples, id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
+            }
+            // The row ends in a 32 pt fade to the sky, so no word is ever cut at the edge.
+            .mask {
+                GeometryReader { g in
+                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - Spacing.x32 / max(1, g.size.width))),
+                                           .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+                }
             }
             if let q = finder.followUp {
                 HStack(spacing: Spacing.x8) {
@@ -241,7 +257,7 @@ struct Discover: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(n.sentence).font(Kit.small).foregroundStyle(Kit.ink).lineLimit(2)
+            Text(n.sentence).font(Kit.inter(15, 500)).foregroundStyle(Kit.ink).lineLimit(2)
             Spacer(minLength: 0)
             KitButton(text: "Join", style: .quiet) { join(n) }
         }
@@ -293,7 +309,8 @@ struct Discover: View {
                     tools
                 }
                 if let top = shown.first {
-                    card(top, height: 360, titleSize: 26, kicker: [top.kind.noun.capitalized, top.distance].joined(separator: " · "),
+                    // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
+                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, kicker: [top.kind.noun.capitalized, top.distance].joined(separator: " · "),
                          subtitle: finder.lines[top.id] ?? (top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil) ?? top.area ?? top.distance)
                 } else {
                     Text("Every kind is filtered out.").font(Kit.body).foregroundStyle(Kit.muted)

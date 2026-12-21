@@ -113,9 +113,51 @@ extension View {
     /// Something that floats over the bottom of a page on its own (the word bar, the action bar): content scrolls
     /// underneath it to the screen's edge, and only the thing itself has any surface. The system's scroll-edge
     /// effect is off, so there is no strip or line behind it.
-    func floatingBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        scrollEdgeEffectHidden(true, for: .bottom)
-            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) { bar() }
+    /// With `fade`, scrolling content marked `fadesUnderBar()` fades to clear over that many points and is clear by
+    /// the bar's top, so the bar floats on the bare page (the word bar on Discover, as approved).
+    func floatingBar<Bar: View>(fade: CGFloat? = nil, @ViewBuilder _ bar: () -> Bar) -> some View {
+        modifier(FloatingBar(fade: fade, bar: bar()))
+    }
+
+    /// Scrolling content fades out above the floating bar and is clear by its top. A mask on the content only: the
+    /// page's photo and paper behind it are untouched.
+    func fadesUnderBar() -> some View { modifier(FadeUnderBar()) }
+}
+
+extension EnvironmentValues {
+    /// Where the floating bar starts, in global points, and the length of the fade above it; nil without a fade.
+    @Entry var barFade: (top: CGFloat, length: CGFloat)? = nil
+}
+
+private struct FloatingBar<Bar: View>: ViewModifier {
+    var fade: CGFloat?
+    var bar: Bar
+    @State private var top: CGFloat?
+    func body(content: Content) -> some View {
+        content
+            .environment(\.barFade, fade.flatMap { f in top.map { ($0, f) } })
+            .scrollEdgeEffectHidden(true, for: .bottom)
+            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) {
+                bar.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+            }
+    }
+}
+
+private struct FadeUnderBar: ViewModifier {
+    @Environment(\.barFade) private var fade
+    func body(content: Content) -> some View {
+        content.mask {
+            GeometryReader { g in
+                let f = g.frame(in: .global), h = max(1, f.height)
+                let clear = (fade?.top ?? .greatestFiniteMagnitude / 4) - f.minY, length = fade?.length ?? 0
+                LinearGradient(stops: [.init(color: .black, location: 0),
+                                       .init(color: .black, location: min(1, max(0, (clear - length) / h))),
+                                       .init(color: .clear, location: min(1, max(0, clear / h))),
+                                       .init(color: .clear, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
+        }
     }
 }
 
