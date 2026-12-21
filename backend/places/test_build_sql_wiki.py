@@ -120,12 +120,27 @@ class Reloads(unittest.TestCase):
         self.assertEqual(m["below_the_bar_but_an_osm_row"], {"lighthouse": [["osm:node/1", "Bayou Bend Overlook"]]})
 
     def test_quality_runs_from_the_bar_to_the_best(self):
-        low = dict(wiki("Q5", "Old Bridge", "bridge", 29.7, -95.3, "way/13", "bridge"), n_mentions=2)
-        high = dict(wiki("Q6", "High Falls", "waterfall", 29.7, -95.3, "node/14", "waterfall"), n_mentions=4)
-        self.assertEqual(build_sql_wiki.quality(dict(low, n_mentions=1)), 0.45)                                        # at the bar
-        self.assertEqual(build_sql_wiki.quality(low), 0.468)
-        self.assertEqual(build_sql_wiki.quality(high), 0.80)
-        self.assertEqual(build_sql_wiki.quality(dict(high, fee="yes")), 0.75)
+        q = build_sql_wiki.quality
+        def row(name, kind, **more):
+            at = dict(AT, **{k: more.pop(k) for k in list(more) if k in AT})
+            return dict(wiki("Q5", name, kind, 29.7, -95.3, "way/13", kind), at=at, **more)
+        at_the_bar = [row("Lake Park", "park", signals=["water (wikidata)"]), row("Big Park", "park", signals=["2 km2 or more", "state or regional park"]),
+                      row("Mill Trail", "trail", trail_km=1.5), row("Old Bridge", "bridge"), row("Old Fort", "historic_site", foot_at="Fort Trail")]
+        for r in at_the_bar:
+            self.assertIsNone(bar(r))
+            self.assertEqual(q(dict(r, n_mentions=1)), 0.45, r["name"])                 # let in by the least the bar asks
+            self.assertLessEqual(q(dict(r, n_mentions=4)), 0.503, r["name"])            # however often it is mentioned
+        self.assertEqual(q(row("High Falls", "waterfall", n_mentions=4)), 0.80)         # the best
+        self.assertEqual(q(row("View Park", "park", signals=["view (mapped)", "water (mapped)", "garden (mapped)"], n_mentions=4)), 0.80)
+        self.assertEqual(q(row("High Falls", "waterfall", n_mentions=4, fee="yes")), 0.75)
+        # more shown on the map, more quality
+        self.assertLess(q(row("Lake Park", "park", signals=["water (wikidata)"])), q(row("Lake Park", "park", signals=["water (wikidata)", "height (mapped)"])))
+        self.assertLess(q(row("Lake Park", "park", signals=["water (wikidata)", "height (mapped)"])), q(row("Lake Park", "park", signals=["view (mapped)"])))
+        self.assertLess(q(row("Mill Trail", "trail", trail_km=1.5)), q(row("Mill Trail", "trail", trail_km=6.0)))
+        self.assertLess(q(row("Mill Trail", "trail", trail_km=6.0)), q(row("Mill Trail", "trail", trail_km=6.0, on_trail="Mill Overlook")))
+        self.assertLess(q(row("Old Bridge", "bridge")), q(row("Old Bridge", "bridge", view_at="River View")))
+        self.assertLess(q(row("Oak Woods", "nature_reserve")), q(row("Oak Woods", "nature_reserve", access_at="Oak Trail")))
+        self.assertLess(q(row("Oak Woods", "nature_reserve", access_at="Oak Trail")), q(row("Sandy Beach", "beach")))
 
     def test_prepare_file(self):
         text = self.sql("sql_wiki", skip_prepare=False).split("delete from public.places")[0]
@@ -164,10 +179,9 @@ class Bar(unittest.TestCase):
         self.assertEqual(self.rule(self.row("Fountain Alley", "trail", trail_km=2.0)), "trail")                       # an alley: never
 
     def test_bridge_and_historic_site(self):
-        self.assertEqual(self.rule(self.row("Old Bridge", "bridge")), "bridge")                                        # a road bridge with a sidewalk
-        self.assertIsNone(bar(self.row("Old Bridge", "bridge", cls="trail")))                                          # a picture, and mapped as a path
-        self.assertIsNone(bar(self.row("Mill Covered Bridge", "bridge")))
-        self.assertEqual(self.rule(self.row("Mill Covered Bridge", "bridge", has_p18=False)), "bridge")
+        self.assertIsNone(bar(self.row("Old Bridge", "bridge")))                                                       # a picture; the map row is the foot access
+        self.assertEqual(self.rule(self.row("Old Bridge", "bridge", has_p18=False)), "bridge")
+        self.assertEqual(self.rule(self.row("Old Bridge", "bridge", was="river")), "bridge")                           # the picture is of something else
         self.assertIsNone(bar(self.row("Old Bridge", "bridge", has_p18=False, view_at="River View")))
         self.assertEqual(self.rule(self.row("Old Fort", "historic_site")), "historic_site")                           # a picture, but no ground to walk on
         self.assertIsNone(bar(self.row("Old Fort", "historic_site", foot_at="Fort Trail")))

@@ -501,9 +501,9 @@ def judge(c, m):
 #               playgrounds, boat ramps and sports grounds never. A community or school garden or a lawn is no reason.
 #   trail       its rows on the map stretch 1.5 km or more, or a mapped viewpoint, waterfall or summit lies on it. Streets,
 #               alleys, paseos and places never.
-#   bridge, historic site   a mapped viewpoint within 150 m, or a Wikidata picture and ground one can walk on: for a
-#               bridge, that it is mapped as a path or footway or is covered or pedestrian by name (a road bridge with
-#               a sidewalk does not count); for a historic site, that it is mapped as or beside a park, trail or garden
+#   bridge, historic site   a mapped viewpoint within 150 m, or a Wikidata picture and a way to walk there: every
+#               bridge in the cached map has mapped foot access or a sidewalk (a footbridge and a road bridge with a
+#               sidewalk look the same in it); a historic site must be mapped as or beside a park, trail or garden
 #   garden      community gardens and plazas never
 #   country     in the United States by Wikidata (P17), with a state in its "located in" chain (P131)
 # The first three are about access: a row that fails one is held. The others leave the row admitted, with "bar" set.
@@ -512,7 +512,6 @@ REACH_AT = 0.15                                                      # km: "at t
 PARK_BAR = ("view (mapped)", "height (mapped)", "water (mapped)", "garden (mapped)", "water (wikidata)", "2 km2 or more")
 NOT_A_TRAIL = re.compile(r"\b(alley|paseo|place|street|avenue|road|boulevard|lane|court|row|mews|arcade|concourse|quad|quadrangle|campus)\b", re.I)
 DULL_PARK = re.compile(r"\b(access|boat (launch|ramp)|launch|ramp|sports complex|athletic|ball ?fields?|dog park)\b", re.I)
-FOOTBRIDGE = re.compile(r"\b(covered|pedestrian|foot ?bridge|bikeway|walkway|swing)\b", re.I)
 COMMUNITY = re.compile(r"\b(community garden|community farm|farm|allotments?)\b", re.I)
 NOT_GROUND = re.compile(r"\b(coast guard|station|base|private|club|marina)\b", re.I)
 WALKABLE = ("park", "garden", "nature_reserve", "trail", "beach", "view")
@@ -563,9 +562,8 @@ def bar(r):
         if NOT_A_TRAIL.search(name): return "trail", "a street, alley, paseo or campus walk"
         if (at["trail_km"] or 0) < 1.5 and not at["on_trail"]: return "trail", "a trail whose rows on the map stretch under 1.5 km, with no mapped viewpoint, waterfall or summit on it"
     if k in ("bridge", "historic_site"):
-        # a bridge to walk: mapped as a path or footway, or covered or pedestrian by name. A sidewalk on a road bridge is not it.
-        foot = (r["osm"]["class"] == "trail" or FOOTBRIDGE.search(name)) if k == "bridge" else \
-            r["osm"]["access"] in ("yes", "permissive") or r["osm"]["class"] in WALKABLE or at["foot_at"]
+        # a bridge is in the cached map only with mapped foot access or a sidewalk, so the map row itself is the way on
+        foot = k == "bridge" or r["osm"]["access"] in ("yes", "permissive") or r["osm"]["class"] in WALKABLE or at["foot_at"]
         if not at["view_at"] and not (r["has_p18"] and not r["was"] and foot):
             return k, f"a {k.replace('_', ' ')} with no mapped viewpoint at it, and no picture with ground to walk on"
     if k == "garden" and (COMMUNITY.search(name) or SQUARE.search(name)): return "garden", "a community garden or a plaza"

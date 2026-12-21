@@ -24,19 +24,25 @@ How the rows join the table (the same rules as build_sql.py where they apply):
            Wikidata country (P17) is the United States are loaded.
   name     the name; where two or more places share it, the label with the town ("Buttermilk Falls (Walpack Township)"),
            and the bare name goes to alt_names, so a search for it still finds every one
-  quality  0.45 to 0.80, from the kind and mentions parts of the finder's score:
-             0.45 + 0.35 x (0.85 x (kind - 0.4) / 0.6 + 0.15 x mentions), minus 0.05 with a fee
-           kind is kind_value() of the finder: what the place is and what the map shows there (a park by its mapped
-           reason, a trail by its viewpoint or its length), from 0.4 (a bridge, a park at the bar) to 1.0 (a viewpoint,
-           waterfall or cave). Not in it: "hidden" (search adds its own bonus) and the picture (score_places gives its
-           0.20 only for a licensed photo_file, and these rows have none until the photo step has run on them).
+  quality  0.45 to 0.80: 0.45 + 0.35 x (0.85 x strength + 0.15 x mentions), minus 0.05 with a fee.
+           strength is 0 for a place let in by the least the bar asks, 1 for the most the map can show there:
+             park            0.6 for a mapped viewpoint, 0.2 for each further reason of the bar (the first is the way in)
+             trail           half for its length (1.5 km 0, 10 km and more 0.5), half for a viewpoint, waterfall or
+                             summit on it
+             bridge, site    0.5 for a mapped viewpoint at it
+             nature reserve  0.25, or 0.5 with a mapped public trail or viewpoint in it
+             the others      by the kind alone, the bar has no rule for them: lake, wetland 0; garden, pier 0.25;
+                             lighthouse, spring 0.5; hill 0.6; beach 0.75; viewpoint, waterfall, cave 1
+           mentions is that part of the finder's score. Not in it: "hidden" (search adds its own bonus) and the picture
+           (score_places gives its 0.20 only for a licensed photo_file, and these rows have none until the photo step
+           has run on them).
   tags     wikidata (so the photo and other-name steps can use the row), osm (the mapped feature), near (the nearest
            town), fee, was, why (the park reasons), mentions
 """
 import glob, hashlib, json, math, os, re, sys
 from build_sql import base, drop_duplicates, junk, lit
 from enrich_photos import load
-from find_places_wiki import RAW_CLASS, kind_value
+from find_places_wiki import KIND_SCORE, PARK_BAR, RAW_CLASS
 
 KIND = {"hill": "peak"}                                             # finder kind -> table kind; the rest keep their name
 OLD_KINDS = ["peak", "volcano", "view", "waterfall", "hot_spring", "geyser", "arch", "cave", "beach", "lighthouse"]
@@ -47,10 +53,20 @@ UPSERT = ("\non conflict (id) do update set source = excluded.source, kind = exc
           "lon = excluded.lon, region = excluded.region, tags = excluded.tags, sitelinks = excluded.sitelinks, known = excluded.known, "
           "quality = excluded.quality, alt_names = excluded.alt_names, updated_at = now();\n")
 
+def strength(r):
+    """0 for a place let in by the least the bar asks, 1 for the most the map can show there."""
+    k, at = r["kind"], r["at"]
+    if k == "park":
+        why = set(r["signals"]) & set(PARK_BAR)
+        return min(1, 0.6 * ("view (mapped)" in why) + 0.2 * (len(why) - 1))
+    if k == "trail": return 0.5 * bool(at["on_trail"]) + 0.5 * min(1, max(0, ((at["trail_km"] or 0) - 1.5) / 8.5))
+    if k in ("bridge", "historic_site"): return 0.5 * bool(at["view_at"])
+    if k == "nature_reserve": return 0.5 if at["access_at"] else 0.25
+    return min(1, max(0, (KIND_SCORE.get(k, 0.6) - 0.6) / 0.4))
+
 def quality(r):
     n = 2 + ("wikivoyage" in r["mentions"]) if r["was"] else r["n_mentions"]            # as in the finder's score()
-    kind, mentions = min(1, max(0, (kind_value(r) - 0.4) / 0.6)), min(1, max(0, (n - 1) / 3))
-    return round(0.45 + 0.35 * (0.85 * kind + 0.15 * mentions) - (0.05 if r["fee"] == "yes" else 0), 3)
+    return round(0.45 + 0.35 * (0.85 * strength(r) + 0.15 * min(1, max(0, (n - 1) / 3))) - (0.05 if r["fee"] == "yes" else 0), 3)
 
 def loaded_osm(out):
     """The OSM rows build_sql.py loads, by id: the same junk and duplicate rules, state by state."""
