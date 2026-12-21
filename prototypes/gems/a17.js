@@ -6,23 +6,8 @@ const mix=(a,b,u)=>a.map((v,j)=>v+(b[j]-v)*u)
 const smooth=t=>clamp(t)**2*(3-2*clamp(t))
 const pct=m=>(m-start)/(end-start)
 const axis=[360,540,720,900,1080]
-const colours=hex=>lab(hex.match(/../g).map(c=>parseInt(c,16)/255))
-const keys=[-18,-12,-6,0,6,12,20,32]
-// Continuous tangents through the elevation samples in OKLab.
-function spline(list){
- const points=list.split(' ').map(colours)
- const tangents=points.map((v,i)=>{
-   const a=Math.max(0,i-1),b=Math.min(i+1,keys.length-1)
-   return v.map((_,k)=>(points[b][k]-points[a][k])/(keys[b]-keys[a]))
- })
- return e=>{
-   if(e<=keys[0])return points[0]
-   const j=keys.findIndex(x=>x>=e)
-   if(j<0)return points.at(-1)
-   const i=j-1,h=keys[j]-keys[i],u=(e-keys[i])/h
-   return mix(points[i],points[j],smooth(u)).map((v,k)=>v+h*u*(1-u)*((1-u)*tangents[i][k]-u*tangents[j][k]))
- }
-}
+const revised=location.search==='?final'
+const {spline}=sunPath
 const palettes=[
  null,
  ['101e36 243e5c 916c68 f1996b f6c795 e9dbbe 8cbdce 368cc4',
@@ -61,7 +46,8 @@ function draw(canvas,style,day){
 const curve=Array.from({length:end-start+1},(_,i)=>(i?'L':'M')+(345*pct(i+start)).toFixed(2)+' '+curveY(i+start).toFixed(2)).join('')
 const hours=axis.map((m,i)=>'<span style="left:'+100*pct(m)+'%">'+['6 am','9 am','Noon','3 pm','6 pm'][i]+'</span>').join('')
 const root=document.querySelector('main')
-for(const [i,caption] of ['Current','1','2','3'].entries()){
+const captions=revised?['2 · Before','2 · Softer twilight']:['Current','1','2','3']
+for(const [i,caption] of captions.entries()){
  const f=document.createElement('figure')
  f.innerHTML='<div class="specimen"><img class="horizon" src="photos/fog.jpg" alt=""><h1></h1><p></p>'+
    '<div class="days">'+['Fri','Sat','Sun'].map((d,k)=>'<button>'+d+'<small>'+(k===1?'Good':'Poor')+'</small></button>').join('')+'</div>'+
@@ -99,7 +85,9 @@ function chooseDay(value){
    const line=f.querySelector('.interval')
    line.style.marginLeft=100*pct(417)+'%'
    line.style.width=day===1?100*(490-417)/(end-start)+'%':'0'
-   draw(f.querySelector('canvas'),i,day)
+   const canvas=f.querySelector('canvas')
+   if(revised&&i===1)sunPath.draw(canvas,day)
+   else draw(canvas,revised?2:i,day)
  })
  update(minute)
 }

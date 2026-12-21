@@ -115,10 +115,6 @@ const daylight=(()=>{
    use.disabled=unavailable
    use.textContent=unavailable?(t<440?'Earliest arrival · 7:20 AM':'After last light'):'Use this time'
  }
- function gradient(day){
-   return 'linear-gradient(90deg,'+levels.filter((t,i)=>!(i%4)||t===end)
-     .map(t=>color(weather(t,day).rgb)+' '+pc(t)).join(',')+')'
- }
  function configure(p,example){
    const model=example||state
    p.classList.add('solar')
@@ -127,7 +123,7 @@ const daylight=(()=>{
    p.insertBefore(el(p,'.copy'),el(p,'section'))
    band.setAttribute('aria-valuemin',start)
    band.setAttribute('aria-valuemax',end)
-   band.innerHTML='<div class="skycolor">'+arc+'</div><i class="pin"></i>'
+   band.innerHTML='<div class="skycolor"><canvas width="345" height="112"></canvas>'+arc+'</div><i class="pin"></i>'
    el(p,'.scale').innerHTML=labels
    const alert=el(p,'input')
    alert.checked=model.alert
@@ -135,7 +131,7 @@ const daylight=(()=>{
    function refresh(){
      const {day,time}=model
      days.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',day===i))
-     band.style.setProperty('--strip',gradient(day))
+     sunPath.draw(band.querySelector('canvas'),day)
      const w=forecast[day].window,line=el(p,'.window i')
      if(w){
        line.style.left=pc(w[0])

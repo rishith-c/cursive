@@ -4,7 +4,7 @@ const {PNG}=require('pngjs')
 const {join,resolve,sep}=require('node:path')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const id=process.argv[2],name={16:'A16-fade',17:'A17-sunpath',18:'A18-bar','19-live':'A19-live','19-memory':'A19-memory',20:'A20-activity'}[id]
+const id=process.argv[2],name={16:'A16-fade',17:'A17-sunpath','17-final':'A17-final',18:'A18-bar','19-live':'A19-live','19-memory':'A19-memory',20:'A20-activity'}[id]
 assert(name,'Choose a review')
 const fixture=id==='16'&&process.argv.find(s=>['white','dark'].includes(s))
 const draft='/private/tmp/'+name+(fixture?'-'+fixture:'')+'.png'
@@ -21,7 +21,7 @@ async function run(){
    if(url.host!=='preview.test'||!path.startsWith(__dirname+sep)||!fs.existsSync(path))return route.abort()
    return route.fulfill({path})
   })
-  await p.goto('http://preview.test/a'+id+'.html'+(fixture?'?test='+fixture:''))
+  await p.goto('http://preview.test/a'+(id==='17-final'?'17.html?final':id+'.html')+(fixture?'?test='+fixture:''))
   await p.evaluate(()=>Promise.all([window.ready,document.fonts.ready,...Array.from(document.images,i=>i.decode())]))
   assert.deepEqual(errors,[])
   const sheet=await p.locator('main').screenshot()
@@ -29,7 +29,7 @@ async function run(){
   if(!final)fs.writeFileSync(draft,sheet)
   const texts=await p.evaluate(id=>{
    const labels=Array.from(document.querySelectorAll('figcaption'),e=>e.innerText)
-   if((id.startsWith('19')||id==='20')?labels.length!==12||labels.some((t,i)=>!t.startsWith(String(1+i%3))):labels.join('/')!=='Current/1/2/3')throw Error('Option numbering')
+   if(id==='17-final'?labels.join('/')!=='2 · Before/2 · Softer twilight':(id.startsWith('19')||id==='20')?labels.length!==12||labels.some((t,i)=>!t.startsWith(String(1+i%3))):labels.join('/')!=='Current/1/2/3')throw Error('Option numbering')
    const samples=[]
    document.querySelectorAll('figure').forEach((f,i)=>{
     for(const button of f.querySelectorAll('button,[role=slider]')){
