@@ -15,7 +15,7 @@ def osm(i, kind, name, lat, lon):
 def wiki(q, name, kind, lat, lon, osm_id, cls, langs=2):
     return {"id": "wd:" + q, "qid": q, "name": name, "kind": kind, "was": None, "wikidata_name": None, "lat": lat, "lon": lon, "city": "houston",
             "dist_km": 1.0, "langs": langs, "area_km2": None, "has_p18": True, "has_commons": True, "mentions": ["wikipedia_en", "wikidata", "osm"],
-            "n_mentions": 3, "wikivoyage": None, "enwiki": name, "fee": None, "signals": [], "locality": "Houston", "label": name,
+            "n_mentions": 3, "wikivoyage": None, "enwiki": name, "fee": None, "signals": [], "signal_from": {}, "locality": "Houston", "state": "Texas", "label": name,
             "osm": {"id": osm_id, "name": name, "class": cls, "access": None, "fee": None, "lat": lat, "lon": lon, "by": "wikidata", "km": 0.0}}
 
 OSM_ROWS = [osm(1, "view", "Bayou Bend Overlook", 29.76, -95.42), osm(2, "beach", "Sylvan Beach", 29.65, -95.01)]
@@ -92,6 +92,11 @@ class Reloads(unittest.TestCase):
         self.load("sql"); self.load("sql_wiki")
         self.db.execute("delete from public.places where region = 'US-TX'")
         self.assertEqual(self.ids("wiki"), [])
+
+    def test_a_place_abroad_is_left_out(self):
+        row = wiki("Q4", "Jackson Park", "park", 42.29, -83.02, "way/12", "park"); row["state"] = "Ontario"
+        self.write_wiki(WIKI_ROWS + [row]); self.build(); self.load("sql"); self.load("sql_wiki")
+        self.assertEqual(self.ids("wiki"), ["wd:Q1", "wd:Q3"])
 
     def test_prepare_file(self):
         text = self.sql("sql_wiki", skip_prepare=False).split("delete from public.places")[0]

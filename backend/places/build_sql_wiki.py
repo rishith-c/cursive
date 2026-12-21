@@ -15,16 +15,22 @@ How the rows join the table (the same rules as build_sql.py where they apply):
   twice    a place the OSM pull already holds is not added again: its row gets the Wikipedia language count. "Already
            holds" = the mapped feature that let it in is a loaded OSM row, or a loaded OSM row of the same mapped kind
            has the same name within 1 km (the rule of drop_duplicates)
-  region   the state of the nearest loaded OSM row (about 10 km squares), so near a state line it can be the neighbour
-  quality  the finder's score without its "hidden" part, on 0 to 1: (score - 0.25 hidden) / 0.75. Search adds its own
-           bonus for hidden places, so it is not counted twice.
+  region   US-CA and the like. From the nearest town with a Wikipedia article when its title ends in a state ("Milpitas,
+           California"); a place whose nearest town ends in a Canadian province or Mexican state is left out (the radius
+           around Detroit reaches Ontario). Otherwise (the nearest article is a city or a district, "Harlem, Manhattan"):
+           the state most of the loaded OSM rows around it are in (about 10 km squares, up to two rings), else left out.
+  quality  0.15 + 0.55 kind + 0.05 mentions, minus 0.05 with a fee: the kind and mentions parts of the finder's score, on
+           the scale of score_places() (a bare viewpoint there is 0.40, a beach 0.50, a lighthouse 0.55). A park with no
+           mapped reason comes out at 0.37 to 0.42, a nature reserve at 0.59 to 0.64, a viewpoint at 0.70 to 0.75. Not in
+           it: "hidden" (search adds its own bonus) and the picture (score_places gives its 0.20 only for a licensed
+           photo_file, and these rows have none until the photo step has run on them).
   tags     wikidata (so the photo and other-name steps can use the row), osm (the mapped feature), near (the nearest
            town), fee, was, why (the park reasons), mentions
 """
 import glob, hashlib, json, math, os, re, sys
 from build_sql import base, drop_duplicates, junk, lit
 from enrich_photos import load
-from find_places_wiki import RAW_CLASS, score
+from find_places_wiki import RAW_CLASS, STATES, kind_value
 
 KIND = {"hill": "peak"}                                             # finder kind -> table kind; the rest keep their name
 OLD_KINDS = ["peak", "volcano", "view", "waterfall", "hot_spring", "geyser", "arch", "cave", "beach", "lighthouse"]
@@ -36,8 +42,8 @@ UPSERT = ("\non conflict (id) do update set source = excluded.source, kind = exc
           "quality = excluded.quality, alt_names = excluded.alt_names, updated_at = now();\n")
 
 def quality(r):
-    hidden = 1.0 if r["langs"] <= 2 else 0.7 if r["langs"] <= 4 else 0.3 if r["langs"] <= 9 else 0.0
-    return round(min(1, max(0, (score(r) - 0.25 * hidden) / 0.75)), 3)
+    n = 2 + ("wikivoyage" in r["mentions"]) if r["was"] else r["n_mentions"]            # as in the finder's score()
+    return round(min(1, max(0, 0.15 + 0.55 * kind_value(r) + 0.05 * min(1, max(0, (n - 1) / 3)) - (0.05 if r["fee"] == "yes" else 0))), 3)
 
 def loaded_osm(out):
     """The OSM rows build_sql.py loads, by id: the same junk and duplicate rules, state by state."""
@@ -70,9 +76,8 @@ def prepare(migrations):
             f"-- score_places() from {src}, unchanged but for one line: it scores only source = 'osm'.\n" + fn
             + "revoke all on function private.score_places(text) from public, anon, authenticated;\n")
 
-def main():
-    out = sys.argv[1]
-    migrations = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations")
+def rows_for_load(out):
+    """(the rows to insert, [(id of the OSM row that already is the place, its Wikipedia language count)])."""
     with open(os.path.join(out, "wiki_places.jsonl")) as f: rows = [json.loads(l) for l in f]
     osm = loaded_osm(out)
     cell, names = {}, {}
@@ -94,21 +99,31 @@ def main():
         for o in names.get((r["osm"]["class"], base(r["name"])), []):
             if math.hypot((r["lat"] - o["lat"]) * 111.0, (r["lon"] - o["lon"]) * 111.0 * math.cos(math.radians(r["lat"]))) < 1.0: return o
         return None
-    vals, merges, kinds, no_region = [], [], {}, 0
+    new, merged, abroad, nowhere = [], [], [], []
     for r in sorted(rows, key=lambda r: r["id"]):
         o = twin(r)
-        if o:                                                       # already a place: only the language count goes over
-            if r["langs"]: merges.append(f"update public.places set sitelinks = {r['langs']}, known = {'true' if r['langs'] >= 5 else 'false'}, "
-                                         f"updated_at = now() where id = {lit(o['id'])} and source = 'osm' and coalesce(sitelinks, 0) < {r['langs']};\n")
-            continue
-        kind = KIND.get(r["kind"], r["kind"]); reg = region(r["lat"], r["lon"]); no_region += reg is None
+        if o: merged.append((o["id"], r["langs"])); continue        # already a place: only the language count goes over
+        reg = "US-" + STATES[r["state"]] if r["state"] in STATES else None if r["state"] else region(r["lat"], r["lon"])
+        if reg is None: (abroad if r["state"] else nowhere).append(r["name"]); continue
         tags = {k: v for k, v in (("wikidata", r["qid"]), ("osm", r["osm"]["id"]), ("near", r["locality"]), ("fee", r["fee"]), ("was", r["was"]),
                                   ("why", ", ".join(r["signals"]) or None), ("mentions", r["n_mentions"])) if v is not None}
-        alt = (r["wikidata_name"] or "").lower() or None
-        vals.append("(" + ", ".join([lit(r["id"]), lit("wiki"), lit(kind), lit(r["name"][:200]), lit(r["lat"]), lit(r["lon"]), lit(reg),
-                                     lit(json.dumps(tags, ensure_ascii=False)) + "::jsonb", lit(r["langs"]), "true" if r["langs"] >= 5 else "false",
-                                     lit(quality(r)), lit(alt)]) + ")")
-        kinds[kind] = kinds.get(kind, 0) + 1
+        alt = " | ".join(dict.fromkeys(n.lower() for n in (r["name"] if r["label"] != r["name"] else None, r["wikidata_name"]) if n)) or None
+        new.append({"id": r["id"], "kind": KIND.get(r["kind"], r["kind"]), "name": r["label"][:200], "lat": r["lat"], "lon": r["lon"],
+                    "region": reg, "tags": tags, "sitelinks": r["langs"], "known": r["langs"] >= 5,
+                    "quality": quality(r), "alt_names": alt})
+    return new, merged, len(rows), abroad, nowhere
+
+def main():
+    out = sys.argv[1]
+    migrations = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "supabase", "migrations")
+    new, merged, n_read, abroad, nowhere = rows_for_load(out)
+    vals = ["(" + ", ".join([lit(r["id"]), lit("wiki"), lit(r["kind"]), lit(r["name"]), lit(r["lat"]), lit(r["lon"]), lit(r["region"]),
+                             lit(json.dumps(r["tags"], ensure_ascii=False)) + "::jsonb", lit(r["sitelinks"]), "true" if r["known"] else "false",
+                             lit(r["quality"]), lit(r["alt_names"])]) + ")" for r in new]
+    merges = [f"update public.places set sitelinks = {n}, known = {'true' if n >= 5 else 'false'}, updated_at = now() "
+              f"where id = {lit(i)} and source = 'osm' and coalesce(sitelinks, 0) < {n};\n" for i, n in merged if n]
+    kinds = {}
+    for r in new: kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
     assert set(kinds) <= set(OLD_KINDS + NEW_KINDS), sorted(set(kinds) - set(OLD_KINDS + NEW_KINDS))
     body = "delete from public.places where source = 'wiki';\n"      # a full replace of this source, and of nothing else
     for i in range(0, len(vals), 500):
@@ -122,8 +137,8 @@ def main():
         name = f"{n:03d}_{stem}_{hashlib.sha256(text.encode()).hexdigest()[:8]}.sql"
         with open(os.path.join(out, "sql_wiki", name), "w") as f: f.write(text)
         files.append(name)
-    manifest = {"read": len(rows), "inserted": len(vals), "already_an_osm_row": len(rows) - len(vals), "language_count_updates": len(merges),
-                "kinds": dict(sorted(kinds.items())), "without_region": no_region, "files": files}
+    manifest = {"read": n_read, "inserted": len(vals), "already_an_osm_row": len(merged), "language_count_updates": len(merges),
+                "kinds": dict(sorted(kinds.items())), "left_out_outside_the_us": abroad, "left_out_no_state_found": nowhere, "files": files}
     with open(os.path.join(out, "manifest_wiki.json"), "w") as f: json.dump(manifest, f, indent=1)
     print(json.dumps(manifest))
 
