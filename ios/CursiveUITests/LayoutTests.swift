@@ -39,6 +39,7 @@ import XCTest
                 b.tap(); sleep(3)
             }
             sleep(2)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = label; shot.lifetime = .keepAlways; add(shot)
             rules(app, label: label, bar: bar)
             app.terminate()
         }

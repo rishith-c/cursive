@@ -9,11 +9,11 @@ enum Kit {
     /// The warm white the photo fades into at the top of a page.
     static let warm = Color(hex: "#f3efe7")
     static let surface = Color(hex: "#fffefa").opacity(0.93)
-    static let ink = Color(hex: "#202620")
+    static let ink = Color(hex: "#0B0C0E")
     /// Secondary text on paper. On a photo's glass (cards, the Sky screen) secondary text is ink, lighter in weight.
     static let muted = Color(hex: "#686e65")
-    static let line = Color(hex: "#202620").opacity(0.12)
-    static let control = Color(hex: "#202620").opacity(0.05)
+    static let line = Color(hex: "#0B0C0E").opacity(0.12)
+    static let control = Color(hex: "#0B0C0E").opacity(0.05)
     static let onPhoto = Color.white
     /// The one filled button and selected text: deep navy (Rishith's direction 3, docs/gems.md).
     static let accent = Color(hex: "#142b48")
@@ -289,7 +289,7 @@ struct PillLook: ViewModifier {
     var main = true
     func body(content: Content) -> some View {
         content
-            .font(main ? Kit.inter(17, 600) : Kit.headline)
+            .font(main ? Kit.inter(17, 600) : Kit.inter(17, 550))
             .padding(.horizontal, main ? Pill.padding : 0).frame(minWidth: main ? Pill.minWidth : 44)
             .frame(height: Pill.height)
             .foregroundStyle(main ? Kit.onAccent : Kit.ink)
@@ -329,7 +329,7 @@ struct BlackLook: ViewModifier {
     var enabled: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if on {
-            content.font(Kit.inter(17, 600)).padding(.vertical, Spacing.x12)
+            content.font(Kit.inter(17, 550)).padding(.vertical, Spacing.x12)
                 .frame(maxWidth: .infinity, minHeight: Pill.height)
                 .foregroundStyle(enabled ? Color.white : Kit.muted)
                 .background(RoundedRectangle(cornerRadius: Spacing.x12).fill(enabled ? Color.black : Kit.ink.opacity(0.08)))

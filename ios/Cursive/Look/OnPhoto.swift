@@ -6,7 +6,7 @@ import SwiftUI
 enum OnPhoto {
     /// 4.5:1 with a margin, since a row's mean hides its brighter and darker parts.
     static let target = 5.0
-    static let ink = Frost.luminance(SIMD3(0x20, 0x26, 0x20) / 255)
+    static let ink = Frost.luminance(SIMD3(0x0B, 0x0C, 0x0E) / 255)
 
     struct Choice: Equatable { var white: Bool; var dim: Double }
 
@@ -23,6 +23,20 @@ enum OnPhoto {
         // White over the brightest row dimmed to the luminance white needs.
         let need = 1.05 / target - 0.05
         return Choice(white: true, dim: min(maxDim, max(0, 1 - encode(need) / encode(brightest))))
+    }
+
+    /// Type on a photo with at most `cap` of white under ink or of black under white (no wash): the least overlay that
+    /// reaches `target` on every row, else the most legible within the cap; nil when even that is under `floor`.
+    static func fit(_ grounds: [Double], cap: Double, target: Double, floor: Double) -> (white: Bool, amount: Double, ratio: Double)? {
+        guard !grounds.isEmpty else { return nil }
+        func ratio(white: Bool, _ a: Double) -> Double {
+            grounds.map { g in white ? Self.ratio(dimmed(g, a), 1) : Self.ratio(linear(encode(g) * (1 - a) + a), ink) }.min()!
+        }
+        let steps = stride(from: 0.0, through: cap + 1e-9, by: 0.01).map { $0 }
+        let reach = [false, true].compactMap { w in steps.first { ratio(white: w, $0) >= target }.map { (white: w, amount: $0, ratio: ratio(white: w, $0)) } }
+        if let best = reach.min(by: { $0.amount < $1.amount }) { return best }
+        let most = [false, true].map { (white: $0, amount: cap, ratio: ratio(white: $0, cap)) }.max { $0.ratio < $1.ratio }!
+        return most.ratio >= floor ? most : nil
     }
 
     /// Whether the chosen colour (ink or white, no dimming) reaches `target` on every ground row.

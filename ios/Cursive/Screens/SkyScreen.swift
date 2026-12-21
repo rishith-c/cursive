@@ -57,7 +57,7 @@ struct SkyScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text([gem.name, gem.area].compactMap { $0 }.joined(separator: " · "))
-                    .font(Kit.headline).foregroundStyle(top.white ? Color.white : Kit.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .font(Kit.inter(17, 570)).foregroundStyle(top.white ? Color.white : Kit.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { place = $0 }
                     .accessibilityIdentifier("skyPlace")
                     .padding(.top, Spacing.x16)
@@ -65,17 +65,17 @@ struct SkyScreen: View {
                 // that would push the window line under the bar (the free space goes to the top, not above Back).
                 Color.clear.frame(height: max(Spacing.x64, min(screen.height * 0.36 - place.maxY, visibleBottom - place.maxY - lower)))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(time.formatted(date: .omitted, time: .shortened)).font(Kit.display).tracking(Kit.displayTracking)
+                    Text(time.formatted(date: .omitted, time: .shortened).replacingOccurrences(of: "\u{202F}", with: " ")).font(Kit.display).tracking(56 * -0.055).monospacedDigit()
                         .foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { caption = $0 }
                         .accessibilityIdentifier("frostCaption")
-                    Text(verdict(m)).kitType(.text).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
+                    Text(verdict(m)).kitType(.text, 480).foregroundStyle(Kit.ink).padding(.top, Spacing.x8)
                     dayRow.padding(.top, Spacing.x24)
                     SunPath(minute: $minute, span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: date($0, day), lat: lat, lon: lon) },
                             colour: panelColour, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
-                    Text(windowLine).kitType(.secondary, 500).foregroundStyle(Kit.ink)
+                    Text(windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
                         .frame(maxWidth: .infinity).padding(.top, Spacing.x12)
                     // The photo's credit while one shows; its line is kept so the top does not jump.
                     Text(top.shot?.shortCredit ?? " ").kitType(.fine).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, Spacing.x8)
@@ -113,11 +113,15 @@ struct SkyScreen: View {
         /// The photo shown, if any, and whether it starts below the place line (its top is not plain sky).
         var shot: Shot?; var below = false
         var zenith: SIMD3<Double>; var horizon: SIMD3<Double>; var white: Bool; var dim: Double
+        /// White over a photo under ink, at most `photoCap`.
+        var lift = 0.0
     }
 
-    /// Type on the top keeps 7:1 (the sheet's place line sits on sky); chosen at 7.5, since a row's mean hides its
-    /// darker and brighter parts.
-    static let placeTarget = 7.5
+    /// Type on the top aims for 7:1 and never goes under 4.5:1 (the sheet's place line sits on sky); chosen at 7.5 and
+    /// 5, since a row's mean hides its darker and brighter parts.
+    static let placeTarget = 7.5, placeFloor = 5.0
+    /// The most a photo is lightened (under ink) or dimmed (under white) for the place line.
+    static let photoCap = 0.10
     /// Mean luminance step between neighbouring pixels above which the rows behind the place line are not plain sky.
     static let busy = 0.02
 
@@ -130,20 +134,19 @@ struct SkyScreen: View {
         let shot: Shot? = if own == now, let g = gem.shot { g } else {
             switch now {
             case .golden where chance == .good && relief != nil: SkyPhotos.aboveCloud
-            case .golden where minute >= 720 && c.low < 0.3 && cover < 0.3: SkyPhotos.sunset
+            // A ridge is wrong behind a sea horizon.
+            case .golden where minute >= 720 && c.low < 0.3 && cover < 0.3 && !seaHorizon: SkyPhotos.sunset
             case .overcast: SkyPhotos.overcast
             case .night: SkyPhotos.night
             default: nil
             }
         }
-        // On a photo (its top edge at the top of the screen): ink or white at 7:1 with no dimming, on plain sky.
+        // On a photo (its top edge at the top of the screen), on plain sky: ink or white at 7:1, lightened or dimmed by
+        // at most 0.10 to get there, and never under 4.5:1.
         let band = place.minY...place.maxY, size = CGSize(width: screen.width, height: topHeight)
-        if let shot, let f = frosts[shot.file] {
-            let pick = OnPhoto.pick(f.ground(band, in: size, anchorTop: true), maxDim: 0, target: Self.placeTarget)
-            let plain = f.busy(0...topHeight * 0.22, in: size, anchorTop: true) <= Self.busy
-            if plain, pick.dim == 0, OnPhoto.reaches(f.ground(band, in: size, anchorTop: true), white: pick.white, target: Self.placeTarget) {
-                return Top(shot: shot, zenith: s.zenith, horizon: s.horizon, white: pick.white, dim: 0)
-            }
+        if let shot, let f = frosts[shot.file], f.busy(0...topHeight * 0.22, in: size, anchorTop: true) <= Self.busy,
+           let fit = OnPhoto.fit(f.ground(band, in: size, anchorTop: true), cap: Self.photoCap, target: Self.placeTarget, floor: Self.placeFloor) {
+            return Top(shot: shot, zenith: s.zenith, horizon: s.horizon, white: fit.white, dim: fit.white ? fit.amount : 0, lift: fit.white ? 0 : fit.amount)
         }
         // On the computed sky (alone, or above a photo that starts below the place line): ink where the sky is light
         // enough or can be made so by lightening it; white on a dark sky.
@@ -161,6 +164,9 @@ struct SkyScreen: View {
         let below = shot != nil && frosts[shot!.file] != nil
         return Top(shot: below ? shot : nil, below: below, zenith: z, horizon: h, white: pick.white, dim: pick.dim)
     }
+
+    /// A beach or a lighthouse looks out over the sea: no ridge photo at its sunset.
+    private var seaHorizon: Bool { gem.kind == .beach || gem.name.localizedCaseInsensitiveContains("lighthouse") }
 
     /// The photo's frame: from the top of the screen to where it has faded into paper, just above the time.
     private var topHeight: CGFloat { max(1, caption.minY - Spacing.x8) }
@@ -185,8 +191,10 @@ struct SkyScreen: View {
                     .id(shot.file)
                     .transition(.opacity)
             }
-            // Only on the computed night sky, when neither ink nor white reads: the least dimming that lets white read.
+            // Behind the place line only: the least dimming (under white) or lightening (under ink) that lets it read;
+            // on a photo at most 0.10.
             Color.black.opacity(t.dim).mask(GlassLayers.ease(from: place.maxY + Spacing.x16, length: Spacing.x64, h, rising: false))
+            Color.white.opacity(t.lift).mask(GlassLayers.ease(from: place.maxY + Spacing.x16, length: Spacing.x64, h, rising: false))
         }
         .animation(still ? nil : .easeOut(duration: 0.25), value: t.shot?.file)
     }

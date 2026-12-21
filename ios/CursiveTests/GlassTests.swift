@@ -8,7 +8,7 @@ import XCTest
 /// by the real GlassLayers view (ImageRenderer), so the masks and tint measured are the ones on screen.
 @MainActor final class GlassTests: XCTestCase {
     static let page = CGSize(width: 402, height: 874)
-    static let ink = SIMD3<Double>(0x20, 0x26, 0x20) / 255, muted = SIMD3<Double>(0x68, 0x6e, 0x65) / 255
+    static let ink = SIMD3<Double>(0x0B, 0x0C, 0x0E) / 255, muted = SIMD3<Double>(0x68, 0x6e, 0x65) / 255
     /// A page as HeroPage lays it out on a 402 x 874 phone: caption 342…422, frost from 128 above it, paper 100 below.
     static let caption = (top: CGFloat(342), bottom: CGFloat(422))
     static var pageSharp: CGFloat { caption.top - Spacing.glass }

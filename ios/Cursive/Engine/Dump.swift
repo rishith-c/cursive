@@ -7,10 +7,11 @@ import Foundation
 @MainActor enum Dump {
     static let args = ProcessInfo.processInfo.arguments
 
-    /// -osmfixture: three real Bay Area summits with their mapped heights, as Overpass returns them, instead of the network.
+    /// -osmfixture: three real Bay Area summits with their mapped heights and one beach (for the sea-horizon sunset), as
+    /// Overpass returns them, instead of the network.
     static func useFixtures() {
         guard args.contains("-osmfixture") else { return }
-        OSM.fixture = Data(#"{"elements":[{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}}]}"#.utf8)
+        OSM.fixture = Data(#"{"elements":[{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}},{"type":"node","id":358772170,"lat":37.8320,"lon":-122.5390,"tags":{"natural":"beach","name":"Rodeo Beach"}}]}"#.utf8)
     }
 
     /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;

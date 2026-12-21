@@ -216,7 +216,7 @@ struct Frost: @unchecked Sendable {
     }
 
     /// The lower third's mean colour, lightened in OKLab (hue kept, chroma kept or raised, so never grey) to luminance
-    /// 0.6, which keeps ink #202620 near 9:1 over the blurred photo (the panel covers it at `panelTop`).
+    /// 0.6, which keeps ink #0B0C0E above 9:1 over the blurred photo (the panel covers it at `panelTop`).
     static func panelColour(_ mean: SIMD3<Double>) -> SIMD3<Double> {
         var lab = OKLab.from(mean)
         // A light panel, as approved; a muted photo still gives a coloured panel (chroma at least 0.03).

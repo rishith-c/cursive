@@ -23,4 +23,22 @@ final class OnPhotoTests: XCTestCase {
     func testNoWashOverAPhoto() {
         for ground in stride(from: 0.0, through: 1.0, by: 0.01) { XCTAssertLessThanOrEqual(OnPhoto.pick([ground], maxDim: 0.15).dim, 0.15) }
     }
+
+    /// The place line on a bundled photo: lightened or dimmed by at most 0.10, 7:1 where that reaches it, never under
+    /// 4.5:1 (else the photo starts below the line), and the least overlay that does it.
+    func testPhotoFitKeepsTheCapAndTheFloor() {
+        for ground in stride(from: 0.0, through: 1.0, by: 0.005) {
+            guard let f = OnPhoto.fit([ground], cap: 0.10, target: 7, floor: 4.5) else {
+                // Nothing within the cap reads at 4.5:1: a mid grey, where neither ink nor white is far enough away.
+                XCTAssertLessThan(max(OnPhoto.ratio(ground, OnPhoto.ink), OnPhoto.ratio(ground, 1)), 4.5, "ground \(ground)")
+                continue
+            }
+            XCTAssertLessThanOrEqual(f.amount, 0.10 + 1e-9, "ground \(ground)")
+            XCTAssertGreaterThanOrEqual(f.ratio, 4.5, "ground \(ground)")
+            if f.ratio < 7 { XCTAssertEqual(f.amount, 0.10, accuracy: 1e-9, "ground \(ground): stopped short of the cap under 7:1") }
+            if f.amount > 0, f.ratio >= 7, let less = OnPhoto.fit([ground], cap: max(0, f.amount - 0.01), target: 7, floor: 0) {
+                XCTAssertLessThan(less.ratio, 7, "ground \(ground): \(f.amount) is more overlay than 7:1 needs")
+            }
+        }
+    }
 }
