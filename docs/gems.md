@@ -34,6 +34,16 @@ Rules: the model only words things. Every fact (height, distance, times, weather
 - **Apple WeatherKit** needs the paid Apple Developer account (500,000 calls a month are included).
 - **Photos:** Apple Look Around pictures may be shown inside the app only. They cannot be used in adverts or posts.
 
+## One app: plan it, then track it (added 2026-12-20, wins)
+
+Cursive is one app, not two. The tracking already built (GPS route, distance, pace, climb, heart rate, Live Activity, summary) lives inside it:
+- **Go** on a plan starts tracking the outing: the route line, climb left to the summit, time to sunrise or sunset, and a Live Activity on the lock screen.
+- **Finish** makes the summary (distance, climb, time, photos) and that summary earns the patch and the Story card.
+- Runs and rides can still be asked for ("a 3 mile run somewhere pretty"): same ask field, same plan page, same tracking.
+
+### No stock screens, ever
+Rishith rejected the plain iOS settings look (grey grouped lists, default pickers like "5 km", blue checkmark chips). Never show him or ship a screen made of default Form, List, Picker, Toggle or system-blue controls. Every control is Cursive's own component from the design system: photo cards, faded gradients, big type, custom chips, sliders and sheets. Engine test screens stay internal and are never screenshotted for Rishith.
+
 ## Accounts and friends, with no server bill
 - Sign in with Apple only.
 - CloudKit: a public database for profiles and friend codes, and shared zones for plans and logs. No server for us to run or pay for.
