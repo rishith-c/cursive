@@ -1,0 +1,59 @@
+import CoreLocation
+import MapKit
+
+/// Builds a plan with Apple Maps: the drive, the walk from the road, parking and a coffee stop that is not a chain.
+@MainActor enum Planner {
+    static func build(_ gem: Gem, wish: Wish, sky: SkyCall?, from here: CLLocation, weather: SkySource = AppleSky(), now: Date = .now) async -> Plan? {
+        let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
+        var legs = Legs()
+        let request = MKDirections.Request()
+        request.source = MKMapItem(location: here, address: nil)
+        request.destination = MKMapItem(location: destination, address: nil)
+        request.transportType = .automobile
+        if let route = try? await MKDirections(request: request).calculate().routes.first {
+            legs.driveSeconds = route.expectedTravelTime; legs.driveMetres = route.distance
+            legs.drive = points(route.polyline, every: 20)
+            // The walk from where the road ends.
+            if let end = legs.drive.last.map({ CLLocation(latitude: $0[0], longitude: $0[1]) }), end.distance(from: destination) > 80 {
+                let w = MKDirections.Request()
+                w.source = MKMapItem(location: end, address: nil); w.destination = MKMapItem(location: destination, address: nil); w.transportType = .walking
+                if let walk = try? await MKDirections(request: w).calculate().routes.first {
+                    legs.walkSeconds = walk.expectedTravelTime; legs.walkMetres = walk.distance; legs.walk = points(walk.polyline, every: 1)
+                }
+            }
+        }
+        let end = legs.drive.last.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) } ?? destination.coordinate
+        legs.parkingName = await nearest(.parking, around: end, within: 800)?.name
+        // Coffee near the far end of the drive, so it is on the way back.
+        let coffeeAt = legs.drive.count > 4 ? legs.drive[legs.drive.count * 3 / 4] : [end.latitude, end.longitude]
+        if let cafe = await nearest(.cafe, around: .init(latitude: coffeeAt[0], longitude: coffeeAt[1]), within: 4_000, skipChains: true) {
+            legs.coffeeName = cafe.name; legs.coffeeTown = cafe.addressRepresentations?.cityName
+        }
+        let hours = (try? await weather.hours(at: destination.coordinate)) ?? []
+        let ready = (legs.driveSeconds ?? 0) + (legs.walkSeconds ?? 0) + 25 * 60
+        guard let (moment, name) = PlanMath.moment(for: wish, sky: sky, hours: hours, lat: destination.coordinate.latitude, lon: destination.coordinate.longitude, now: now, ready: ready)
+        else { return nil }
+        return PlanMath.make(place: gem, wish: wish, moment: moment, momentName: name, legs: legs, sky: sky, hours: hours)
+    }
+
+    private static func nearest(_ category: MKPointOfInterestCategory, around c: CLLocationCoordinate2D, within metres: Double, skipChains: Bool = false) async -> MKMapItem? {
+        let r = MKLocalPointsOfInterestRequest(center: c, radius: metres)
+        r.pointOfInterestFilter = MKPointOfInterestFilter(including: [category])
+        let here = CLLocation(latitude: c.latitude, longitude: c.longitude)
+        let items = (try? await MKLocalSearch(request: r).start().mapItems) ?? []
+        return items.filter { !skipChains || !Hidden.isChain($0.name ?? "") }.min { $0.location.distance(from: here) < $1.location.distance(from: here) }
+    }
+
+    private static func points(_ line: MKPolyline, every n: Int) -> [[Double]] {
+        let all = line.coordinates
+        return all.enumerated().filter { $0.offset % n == 0 || $0.offset == all.count - 1 }.map { [$0.element.latitude, $0.element.longitude] }
+    }
+}
+
+extension MKMultiPoint {
+    var coordinates: [CLLocationCoordinate2D] {
+        var list = [CLLocationCoordinate2D](repeating: .init(), count: pointCount)
+        getCoordinates(&list, range: NSRange(location: 0, length: pointCount))
+        return list
+    }
+}

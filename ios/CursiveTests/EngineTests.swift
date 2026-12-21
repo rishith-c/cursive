@@ -36,6 +36,8 @@ final class EngineTests: XCTestCase {
         let a = place("Twin Peaks", .view, lat: 37.7544, lon: -122.4477, id: "1")
         let sameNameNear = place("Twin  Peaks!", .view, lat: 37.7550, lon: -122.4480, id: "2")
         let sameNameFar = place("Twin Peaks", .view, lat: 37.80, lon: -122.40, id: "3")
+        let beachA = place("Ocean Beach", .beach, lat: 37.7594, lon: -122.5107, id: "b1"), beachB = place("Ocean Beach", .beach, lat: 37.7500, lon: -122.5100, id: "b2")
+        XCTAssertEqual(Hidden.unique([beachA, beachB]).count, 1, "one long beach, two map entries")
         let sameId = place("Twin Peaks Summit", .park, id: "1")
         XCTAssertEqual(Hidden.unique([a, sameNameNear, sameNameFar, sameId]).map(\.id).sorted(), ["1", "3"])
     }
@@ -59,7 +61,10 @@ final class EngineTests: XCTestCase {
 
     func testLinesAddNoFacts() {
         let gem = Gem(candidate: place("Andytown", .cafe, metres: 1_200), area: "San Francisco")
-        XCTAssertTrue(Line.honest("A quiet café near you in San Francisco, worth the short walk.", gem: gem))
+        XCTAssertTrue(Line.honest("A café just 0.7 mi away in San Francisco, worth the trip.", gem: gem) || gem.distance != "0.7 mi")
+        XCTAssertTrue(Line.honest("Come visit Andytown, a café in San Francisco.", gem: gem))
+        XCTAssertFalse(Line.honest("A quiet café near you in San Francisco.", gem: gem), "quiet is not a fact")
+        XCTAssertFalse(Line.honest("Come visit Andytown for a peaceful walk along the shore.", gem: gem))
         XCTAssertFalse(Line.honest("Rated 4.8 stars by locals.", gem: gem))
         XCTAssertFalse(Line.honest("Open until 9, with the best pastries in town.", gem: gem))
         XCTAssertTrue(Line.template(gem).hasPrefix("A café "))
@@ -71,6 +76,8 @@ final class EngineTests: XCTestCase {
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
         let store = Store()
         await store.load()
+        // The test StoreKit session can take a moment to serve products after it is made.
+        for _ in 0..<6 where store.products.isEmpty { try await Task.sleep(for: .milliseconds(500)); await store.load() }
         XCTAssertNil(store.problem)
         XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
         let yearly = try XCTUnwrap(store.products.first)

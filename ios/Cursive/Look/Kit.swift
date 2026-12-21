@@ -3,22 +3,37 @@ import SwiftUI
 /// Cursive's own controls. The tokens are neutral on purpose: the chosen design direction fills them in.
 /// Screens use only these, never Form, List, Picker, Toggle or system blue.
 enum Kit {
-    static let paper = Color(white: 0.965)
-    static let surface = Color.white
-    static let ink = Color(white: 0.07)
-    static let muted = Color(white: 0.42)
-    static let line = Color(white: 0.86)
+    // Look A (light), values from prototypes/gems/style.css until TOKENS.md lands. Change them here only.
+    static let paper = Color(hex: "#fffefa")
+    static let surface = Color(hex: "#fffef7").opacity(0.93)
+    static let ink = Color(hex: "#20221e")
+    static let muted = Color(hex: "#57554d")
+    static let line = Color(hex: "#29271e").opacity(0.14)
+    static let control = Color(hex: "#252a24").opacity(0.063)
     static let onPhoto = Color.white
-    static let accent = Color(white: 0.07)
-    static let radius: CGFloat = 22
+    /// The one bright element on a screen: the main button.
+    static let accent = Color(hex: "#ff7029")
+    static let onAccent = Color(hex: "#22170d")
+    /// Small icons beside rows.
+    static let icon = Color(hex: "#ab3800")
+    static let selected = Color(hex: "#20221e")
+    static let radius: CGFloat = 28
     static let gap: CGFloat = 16
-    static let margin: CGFloat = 20
+    static let margin: CGFloat = 24
+    static let control56: CGFloat = 56
 
-    static func title(_ size: CGFloat = 34) -> Font { .system(size: size, weight: .bold) }
-    static let headline = Font.system(size: 19, weight: .semibold)
-    static let body = Font.system(size: 17)
+    static func title(_ size: CGFloat = 38) -> Font { .system(size: size, weight: .bold) }
+    static let titleTracking: CGFloat = -0.045
+    static let headline = Font.system(size: 17, weight: .semibold)
+    static let body = Font.system(size: 16)
     static let small = Font.system(size: 14)
     static let tiny = Font.system(size: 12)
+    static let number = Font.system(size: 48, weight: .bold)
+}
+
+extension Text {
+    /// A large heading with the tight tracking of the look.
+    func kitTitle(_ size: CGFloat = 38) -> some View { font(Kit.title(size)).tracking(size * Kit.titleTracking) }
 }
 
 extension Color {
@@ -65,10 +80,17 @@ struct KitChip: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
             .foregroundStyle(on ? Kit.paper : Kit.ink)
-            .background(on ? Kit.ink : Kit.surface, in: .capsule)
+            .background(on ? Kit.selected : Kit.surface, in: .capsule)
             .overlay { Capsule().strokeBorder(on ? .clear : Kit.line) }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Pressed())
+    }
+}
+
+/// Every tap gives a small, quick press.
+struct Pressed: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }
 
@@ -87,17 +109,17 @@ struct KitButton: View {
             }
             .font(Kit.headline)
             .frame(maxWidth: style == .main ? .infinity : nil)
-            .padding(.horizontal, 20).padding(.vertical, 15)
-            .foregroundStyle(style == .main ? Kit.paper : style == .onPhoto ? Kit.onPhoto : Kit.ink)
+            .padding(.horizontal, 22).frame(height: Kit.control56)
+            .foregroundStyle(style == .main ? Kit.onAccent : style == .onPhoto ? Kit.onPhoto : Kit.ink)
             .background {
                 switch style {
                 case .main: Capsule().fill(Kit.accent)
-                case .quiet: Capsule().fill(Kit.surface).overlay(Capsule().strokeBorder(Kit.line))
+                case .quiet: Capsule().fill(Kit.control).overlay(Capsule().strokeBorder(Kit.line))
                 case .onPhoto: Capsule().fill(.ultraThinMaterial)
                 }
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Pressed())
         .disabled(busy)
     }
 }
@@ -168,12 +190,12 @@ struct KitChoice<Value: Hashable>: View {
                 Button { selection = option.0 } label: {
                     Text(option.1).font(Kit.small.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 10)
                         .foregroundStyle(selection == option.0 ? Kit.paper : Kit.ink)
-                        .background(selection == option.0 ? Kit.ink : .clear, in: .capsule)
+                        .background(selection == option.0 ? Kit.selected : .clear, in: .capsule)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4).background(Kit.surface, in: .capsule).overlay { Capsule().strokeBorder(Kit.line) }
+        .padding(4).background(Kit.control, in: .capsule).overlay { Capsule().strokeBorder(Kit.line) }
     }
 }
 
@@ -193,7 +215,7 @@ struct KitCard<Badge: View>: View {
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 6) {
                     badge
-                    Text(title).font(Kit.title(30)).foregroundStyle(Kit.onPhoto).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(title).kitTitle(30).foregroundStyle(Kit.onPhoto).lineLimit(2).minimumScaleFactor(0.7)
                     Text(subtitle).font(Kit.small.weight(.medium)).foregroundStyle(Kit.onPhoto.opacity(0.9))
                 }
                 .padding(Kit.margin)
@@ -238,5 +260,140 @@ extension View {
         sheet(isPresented: isPresented) {
             content().presentationBackground(Kit.paper).presentationDragIndicator(.visible).presentationCornerRadius(Kit.radius + 10)
         }
+    }
+}
+
+
+/// The page behind a place: its photo's colours fading into paper, drifting slowly so the page is never still.
+struct TintBackground: View {
+    var tint: Tint
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: still)) { t in
+            let phase = still ? 0 : t.date.timeIntervalSinceReferenceDate / 14
+            let wash = tint.colours.isEmpty ? [Kit.line] : Array(tint.colours.prefix(3))
+            LinearGradient(colors: wash.map { $0.opacity(0.38) } + [Kit.paper, Kit.paper],
+                           startPoint: UnitPoint(x: 0.5 + 0.35 * sin(phase), y: 0), endPoint: UnitPoint(x: 0.5 - 0.35 * sin(phase * 0.7), y: 0.85))
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// A number that ticks to its new value.
+struct Ticking: View {
+    var value: String
+    var unit: String?
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(value).font(Kit.number).tracking(-2).contentTransition(.numericText()).monospacedDigit()
+            if let unit { Text(unit).font(Kit.title(22)) }
+        }
+        .foregroundStyle(Kit.ink)
+        .animation(.snappy, value: value)
+    }
+}
+
+/// A line drawn along a route, growing from start to `progress`.
+struct RouteLine: Shape {
+    var points: [CGPoint]   // 0...1 in both axes
+    var progress: CGFloat
+    var animatableData: CGFloat { get { progress } set { progress = newValue } }
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        guard let first = points.first else { return p }
+        p.move(to: CGPoint(x: first.x * rect.width, y: first.y * rect.height))
+        for q in points.dropFirst() { p.addLine(to: CGPoint(x: q.x * rect.width, y: q.y * rect.height)) }
+        return p.trimmedPath(from: 0, to: progress)
+    }
+    /// [lat, lon] pairs fitted into a unit square, north up.
+    static func fit(_ coords: [[Double]]) -> [CGPoint] {
+        guard let minLat = coords.map({ $0[0] }).min(), let maxLat = coords.map({ $0[0] }).max(),
+              let minLon = coords.map({ $0[1] }).min(), let maxLon = coords.map({ $0[1] }).max() else { return [] }
+        let cosine = cos((minLat + maxLat) / 2 * .pi / 180)
+        let span = max((maxLat - minLat), (maxLon - minLon) * cosine, 1e-9)
+        return coords.map { CGPoint(x: 0.5 + (($0[1] - (minLon + maxLon) / 2) * cosine) / span * 0.9, y: 0.5 - (($0[0] - (minLat + maxLat) / 2)) / span * 0.9) }
+    }
+}
+
+/// A full-bleed photo at the top that stretches when pulled, drifts slower than the page, and folds into a small bar.
+struct HeroPage<Content: View>: View {
+    var shot: Shot?
+    var title: String
+    var subtitle: String
+    var bar: String?
+    var height: CGFloat = 460
+    var trailing: AnyView?
+    @ViewBuilder var content: Content
+    @Environment(\.dismiss) private var dismiss
+    @State private var scrolled = 0.0
+
+    var body: some View {
+        let tint = Tint(shot)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Photo(shot: shot)
+                    .frame(height: height).frame(maxWidth: .infinity).clipped()
+                    .visualEffect { c, proxy in
+                        let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
+                        return c.scaleEffect(y > 0 ? 1 + y / height : 1, anchor: .bottom).offset(y: y > 0 ? 0 : -y * 0.35)
+                    }
+                    .overlay { LinearGradient(colors: [.black.opacity(0.45), .clear, .clear, tint.deep.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 0.97)], startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .bottom) {
+                        VStack(spacing: 4) {
+                            Text(title).kitTitle(38).multilineTextAlignment(.center)
+                            Text(subtitle).font(Kit.body.weight(.medium))
+                        }
+                        .foregroundStyle(Kit.onPhoto).shadow(color: .black.opacity(0.3), radius: 10).padding(.horizontal, Kit.margin).padding(.bottom, 64)
+                    }
+                content.padding(.horizontal, Kit.margin).padding(.top, -8).padding(.bottom, 40)
+            }
+        }
+        .background(TintBackground(tint: tint))
+        .ignoresSafeArea(edges: .top)
+        .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in scrolled = y }
+        .overlay(alignment: .top) {
+            let folded = min(1, max(0, (scrolled - height + 150) / 60))
+            HStack {
+                Button { dismiss() } label: { Image(systemName: "chevron.left") }.buttonStyle(Circled(folded: folded))
+                Spacer()
+                Text(folded > 0.5 ? title : (bar ?? "")).font(Kit.headline).foregroundStyle(folded > 0.5 ? Kit.ink : Kit.onPhoto).lineLimit(1)
+                Spacer()
+                if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 8)
+            .background { Rectangle().fill(.regularMaterial).opacity(folded).ignoresSafeArea(edges: .top) }
+        }
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// The round frosted button over photos.
+struct Circled: ButtonStyle {
+    var folded = 0.0
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(Kit.headline).foregroundStyle(folded > 0.5 ? Kit.ink : Kit.onPhoto)
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(Color(hex: "#131914").opacity(0.4 * (1 - folded))).background(.ultraThinMaterial.opacity(1 - folded), in: .circle))
+            .overlay(Circle().strokeBorder(.white.opacity(0.25 * (1 - folded))))
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+    }
+}
+
+/// A line with an icon, for facts on a page.
+struct KitFact: View {
+    var icon: String
+    var title: String
+    var detail: String?
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: icon).font(Kit.headline).foregroundStyle(Kit.icon).frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(Kit.headline).foregroundStyle(Kit.ink)
+                if let detail { Text(detail).font(Kit.small).foregroundStyle(Kit.muted) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 10)
     }
 }

@@ -55,12 +55,17 @@ extension Kind {
     private var shots: [String: Shot?] = [:]
     /// Set when OpenStreetMap could not be reached on the last search.
     private(set) var osmProblem: String?
+    private(set) var osmError: String?
+    /// What happened to each photo search, for the debug dump.
+    private(set) var photoLog: [String] = []
+    private(set) var foundCount = 0
+    var searchErrors: [String] = []
 
     func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20) async -> [Gem] {
         var found: [Candidate] = []
         let searches = kinds.filter { $0.categories != nil || $0.words != nil }.map { kind in
             Task { @MainActor in
-                for item in await Self.search(kind, around: here, radius: radius) {
+                for item in await self.search(kind, around: here, radius: radius) {
                     guard let name = item.name else { continue }
                     let c = item.location.coordinate
                     let id = item.identifier?.rawValue ?? "\(name)@\(c.latitude),\(c.longitude)"
@@ -72,10 +77,11 @@ extension Kind {
         osmProblem = nil
         if kinds.contains(where: \.fromOSM) {
             do { found += try await OSM.places(around: here, radius: radius).filter { kinds.contains($0.kind) } }
-            catch { osmProblem = "OpenStreetMap could not be reached, so peaks, waterfalls and springs may be missing." }
+            catch { osmProblem = "OpenStreetMap could not be reached, so peaks, waterfalls and springs may be missing."; osmError = "\(error)" }
         }
         for s in searches { await s.value }
 
+        foundCount = found.count
         // The photo is the product: look for photos for the likely ones, then drop places without one.
         var likely = Hidden.rank(found, radius: radius, count: count * 2)
         for batch in stride(from: 0, to: likely.count, by: 6).map({ Array(likely[$0..<min($0 + 6, likely.count)]) }) {
@@ -86,16 +92,32 @@ extension Kind {
             guard let s = shots[c.id] ?? nil else { return nil }
             var c = c; c.photo = s.quality; return c
         }
-        return Hidden.rank(likely, radius: radius, count: count).map {
-            Gem(candidate: $0, area: items[$0.id]?.addressRepresentations?.cityName, shot: shots[$0.id] ?? nil)
-        }
+        // The same photo never shows twice in one list.
+        var pages = Set<URL>()
+        return Hidden.rank(likely, radius: radius, count: count * 2).compactMap { c -> Gem? in
+            let shot = shots[c.id] ?? nil
+            if let page = shot?.page { guard pages.insert(page).inserted else { return nil } }
+            return Gem(candidate: c, area: items[c.id]?.addressRepresentations?.cityName, shot: shot)
+        }.prefix(count).map { $0 }
     }
 
-    private static func search(_ kind: Kind, around here: CLLocation, radius: Double) async -> [MKMapItem] {
+    private func search(_ kind: Kind, around here: CLLocation, radius: Double) async -> [MKMapItem] {
         if let categories = kind.categories {
-            let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: min(radius, 50_000))
+            // Apple caps a points-of-interest circle at MKLocalPointsOfInterestRequest.maxRadius (2 km).
+            // Wider asks search by words over the whole region, still limited to this kind's categories.
+            if radius <= MKLocalPointsOfInterestRequest.maxRadius {
+                let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: radius)
+                request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories)
+                do { return try await MKLocalSearch(request: request).start().mapItems }
+                catch { searchErrors.append("\(kind.rawValue): \(error.localizedDescription)"); return [] }
+            }
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = kind.title
+            request.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
+            request.resultTypes = .pointOfInterest
             request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories)
-            return (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+            do { return try await MKLocalSearch(request: request).start().mapItems }
+            catch { searchErrors.append("\(kind.rawValue): \(error.localizedDescription)"); return [] }
         }
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = kind.words
@@ -126,7 +148,12 @@ extension Kind {
     private func commons(_ c: Candidate, key: String) async -> Shot? {
         var request = URLRequest(url: Photos.commonsURL(lat: c.latitude, lon: c.longitude, radius: c.kind.photoRadius), timeoutInterval: 20)
         request.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: request), let images = try? Photos.parseCommons(data) else { return nil }
+        let reply: (Data, URLResponse)
+        do { reply = try await URLSession.shared.data(for: request) } catch { photoLog.append("\(c.name): commons \(error.localizedDescription)"); return nil }
+        guard let images = try? Photos.parseCommons(reply.0) else {
+            photoLog.append("\(c.name): commons unreadable \(String(decoding: reply.0.prefix(150), as: UTF8.self))"); return nil
+        }
+        photoLog.append("\(c.name): commons \(images.count) images, \(Photos.rank(images).count) usable")
         // Of the three best by what Commons says, keep the sharpest.
         var best: (CommonsImage, Data, CGImage, Double)?
         for image in Photos.rank(images).prefix(3) {

@@ -1,0 +1,124 @@
+import Foundation
+
+/// One outing, ready to send to friends. Every time and number in it came from a tool or the sun maths.
+struct Plan: Codable, Sendable, Identifiable, Hashable {
+    struct Step: Codable, Sendable, Hashable { var time: Date; var title: String; var detail: String }
+    var id = UUID()
+    var placeID: String, placeName: String, kind: Kind
+    var lat: Double, lon: Double
+    var ele: Double?
+    var shot: Shot?
+    var moment: Date
+    var momentName: String
+    var steps: [Step] = []
+    var driveMinutes: Int?, driveMetres: Double?
+    var walkMinutes: Int?, walkMetres: Double?
+    var coffee: String?
+    var parking: String?
+    var bring: [String] = []
+    var weather: String?
+    var sky: SkyCall?
+    /// The drive and the walk as [lat, lon] pairs, for the map.
+    var drive: [[Double]] = []
+    var walk: [[Double]] = []
+    var people = 1
+    var notes: [String] = []
+    var leave: Date? { steps.first?.time }
+}
+
+/// What the plan needs to know about getting there, from Apple Maps.
+struct Legs: Sendable {
+    var driveSeconds: Double?, driveMetres: Double?
+    var walkSeconds: Double?, walkMetres: Double?
+    var parkingName: String?
+    var coffeeName: String?, coffeeTown: String?
+    var drive: [[Double]] = [], walk: [[Double]] = []
+}
+
+enum PlanMath {
+    /// The days a wish allows, from `now`.
+    static func days(_ when: Wish.When, now: Date, calendar: Calendar = .current) -> [Date] {
+        let today = calendar.startOfDay(for: now)
+        let week = (0..<7).map { calendar.date(byAdding: .day, value: $0, to: today)! }
+        switch when {
+        case .today: return [today]
+        case .tomorrow: return [week[1]]
+        case .weekend: return week.filter { calendar.isDateInWeekend($0) }
+        case .week: return week
+        }
+    }
+
+    /// The moment the outing is for, and its name: sunrise, sunset, golden hour or the best hour for clouds below.
+    /// Picks the day with the least rain and wind when hours are known, else the first day there is time for.
+    static func moment(for wish: Wish, sky: SkyCall?, hours: [SkyHour], lat: Double, lon: Double, now: Date, ready: TimeInterval, calendar: Calendar = .current) -> (Date, String)? {
+        if wish.mood == .aboveClouds, let hour = sky?.hour, hour > now + ready { return (hour, "Clouds below, best chance") }
+        let options: [(Date, String)] = days(wish.when, now: now, calendar: calendar).compactMap { day in
+            switch wish.mood {
+            case .sunrise, .aboveClouds: Sun.rise(on: day, lat: lat, lon: lon, calendar: calendar).map { ($0, "Sunrise") }
+            case .sunset: Sun.set(on: day, lat: lat, lon: lon, calendar: calendar).map { ($0, "Sunset") }
+            default: Sun.golden(on: day, lat: lat, lon: lon, calendar: calendar).evening.map { ($0.lowerBound, "Golden hour") }
+            }
+        }.filter { $0.0 > now + ready }
+        guard !hours.isEmpty else { return options.first }
+        func cost(_ t: Date) -> Double {
+            guard let h = hours.min(by: { abs($0.date.timeIntervalSince(t)) < abs($1.date.timeIntervalSince(t)) }),
+                  abs(h.date.timeIntervalSince(t)) < 3 * 3600 else { return 9 }
+            return h.rain * 3 + min(h.wind, 15) / 15 + (wish.mood == .aboveClouds ? 0 : h.low * 0.5)
+        }
+        return options.min { cost($0.0) < cost($1.0) }
+    }
+
+    /// What to bring, from the place, the light and the weather.
+    static func bring(kind: Kind, ele: Double?, sunAtMoment: Double, darkWalk: Bool, rain: Double?, mood: Wish.Mood, effort: Wish.Effort) -> [String] {
+        var list = ["Water"]
+        if (ele ?? 0) >= 300 || sunAtMoment < 10 || [.peak, .view].contains(kind) { list.append("A warm layer") }
+        if darkWalk { list.append("A headlamp") }
+        if (rain ?? 0) >= 0.3 { list.append("A rain jacket") }
+        if sunAtMoment > 30 { list.append("Sunscreen") }
+        if mood == .snow { list.append("Traction for snow") } else if effort == .hard { list.append("Shoes with good grip") }
+        if [.swim, .hotSpring].contains(kind) { list.append("Swimwear and a towel") }
+        return list
+    }
+
+    /// Builds the timeline backwards from the moment. Nothing is guessed: a missing leg is left out and said in notes.
+    static func make(place: Gem, wish: Wish, moment: Date, momentName: String, legs: Legs, sky: SkyCall?, hours: [SkyHour]) -> Plan {
+        var plan = Plan(placeID: place.id, placeName: place.name, kind: place.kind, lat: place.candidate.latitude, lon: place.candidate.longitude,
+                        ele: place.candidate.ele, shot: place.shot, moment: moment, momentName: momentName, sky: sky, people: wish.people)
+        let drive = legs.driveSeconds.map { ($0 / 60).rounded(.up) }, walk = legs.walkSeconds.map { ($0 / 60).rounded(.up) }
+        plan.driveMinutes = drive.map(Int.init); plan.driveMetres = legs.driveMetres
+        plan.walkMinutes = walk.map(Int.init); plan.walkMetres = legs.walkMetres
+        plan.drive = legs.drive; plan.walk = legs.walk
+        plan.parking = legs.parkingName.map { "Parking: \($0). Check signs for fees and hours." }
+        let miles = { (m: Double) in Measurement(value: m, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road)) }
+        let setUp: TimeInterval = 10 * 60, park: TimeInterval = 10 * 60
+        let walkStart = moment - setUp - (walk ?? 0) * 60
+        let arrive = walkStart - park
+        if let drive {
+            plan.steps.append(.init(time: arrive - drive * 60, title: "Leave", detail: "\(Int(drive)) min drive" + (legs.driveMetres.map { ", \(miles($0))" } ?? "")))
+        } else { plan.notes.append("The driving time could not be found.") }
+        plan.steps.append(.init(time: arrive, title: "Arrive", detail: legs.parkingName.map { "Park at \($0)" } ?? "Find parking near the start"))
+        if let walk, let metres = legs.walkMetres, metres > 80 {
+            plan.steps.append(.init(time: walkStart, title: "Walk", detail: "\(miles(metres)), about \(Int(walk)) min"))
+        }
+        plan.steps.append(.init(time: moment - 5 * 60, title: "Set up", detail: [.peak, .view].contains(place.kind) ? "Find your spot and face the light" : "Find your spot"))
+        plan.steps.append(.init(time: moment, title: momentName, detail: place.name))
+        if let coffee = legs.coffeeName {
+            plan.coffee = coffee
+            plan.steps.append(.init(time: moment + 30 * 60 + (walk ?? 0) * 60, title: "Coffee", detail: "\(coffee)" + (legs.coffeeTown.map { " in \($0)" } ?? "") + ", on the way back. Check it is open."))
+        }
+        let sunNow = Sun.altitude(at: moment, lat: plan.lat, lon: plan.lon)
+        let darkWalk = Sun.altitude(at: walkStart, lat: plan.lat, lon: plan.lon) < -4 || (momentName == "Sunset" || momentName == "Golden hour") && Sun.altitude(at: moment + 3600, lat: plan.lat, lon: plan.lon) < -4
+        let hour = hours.min { abs($0.date.timeIntervalSince(moment)) < abs($1.date.timeIntervalSince(moment)) }.flatMap { abs($0.date.timeIntervalSince(moment)) < 5400 ? $0 : nil }
+        if let hour { plan.weather = "Rain \(Int((hour.rain * 100).rounded()))%, wind \(Int(hour.wind.rounded())) m/s" + (hour.low > 0.6 ? ", low cloud" : "") }
+        else { plan.notes.append("The weather for that hour could not be checked.") }
+        plan.bring = bring(kind: place.kind, ele: place.candidate.ele, sunAtMoment: sunNow, darkWalk: darkWalk, rain: hour?.rain, mood: wish.mood, effort: wish.effort)
+        if (place.candidate.ele ?? 0) > 1_500 || wish.effort == .hard { plan.notes.append("This one can be steep or far from help. Tell someone where you are going.") }
+        return plan
+    }
+}
+
+/// Free accounts: one plan a week.
+enum Planned {
+    static func thisWeek(_ now: Date = .now) -> Int { UserDefaults.standard.integer(forKey: "plans " + FreeTier.week(now)) }
+    static func add(_ now: Date = .now) { UserDefaults.standard.set(thisWeek(now) + 1, forKey: "plans " + FreeTier.week(now)) }
+}

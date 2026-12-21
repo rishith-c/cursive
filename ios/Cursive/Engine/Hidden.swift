@@ -113,7 +113,9 @@ enum Hidden {
         if a.id == b.id { return true }
         guard key(a.name) == key(b.name) else { return false }
         let metresPerDegree = 111_320.0, cosine = cos(a.latitude * .pi / 180)
-        return hypot((a.latitude - b.latitude) * metresPerDegree, (a.longitude - b.longitude) * metresPerDegree * cosine) < 250
+        // A beach, park or trail can stretch for kilometres, with several map entries along it.
+        let reach: Double = [.beach, .park, .nationalPark, .trail].contains(a.kind) ? 3_000 : 250
+        return hypot((a.latitude - b.latitude) * metresPerDegree, (a.longitude - b.longitude) * metresPerDegree * cosine) < reach
     }
 
     /// The best places with no chains, no repeats, and a mix of kinds: each further place of a kind counts for less.

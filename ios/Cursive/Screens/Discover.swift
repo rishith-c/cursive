@@ -102,7 +102,7 @@ struct Discover: View {
             .scrollDismissesKeyboard(.interactively)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(item: $open) { gem in
-                PlaceView(gem: gem, line: finder.lines[gem.id], sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : nil, finder: finder)
+                PlaceView(gem: gem, line: finder.lines[gem.id], sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : nil, wish: finder.answer?.wish ?? Wish(), finder: finder)
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall() }

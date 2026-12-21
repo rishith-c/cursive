@@ -8,7 +8,12 @@ import SwiftUI
     var body: some SwiftUI.Scene {
         WindowGroup {
             if testing { Color.clear } else {
-                Discover().environment(store).tint(Kit.ink).task { await store.load() }
+                Discover().environment(store).tint(Kit.ink).task {
+                    #if DEBUG
+                    await Dump.runIfAsked()
+                    #endif
+                    await store.load()
+                }
             }
         }
         .modelContainer(for: Place.self)

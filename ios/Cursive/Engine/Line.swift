@@ -20,13 +20,20 @@ enum Line {
         return honest(text, gem: gem) ? text : template(gem)
     }
 
-    /// Rejects a line that adds numbers or claims the facts do not hold.
+    /// Words a line may use besides the facts: joining words only, so it cannot describe what it does not know.
+    static let glue: Set<String> = ["a", "an", "the", "in", "at", "is", "it", "its", "just", "only", "away", "near", "nearby", "close", "visit", "come",
+        "see", "go", "head", "out", "to", "of", "and", "with", "for", "this", "that", "from", "you", "your", "here", "there", "right", "around",
+        "by", "on", "up", "down", "over", "mi", "mile", "miles", "km", "kilometers", "kilometres", "ft", "feet", "m", "meters", "metres", "high",
+        "tall", "drive", "trip", "spot", "place", "worth", "check", "try", "find", "found", "little", "about", "within", "less", "than", "under"]
+
+    /// Rejects a line that uses a word not in the facts or the joining words, or a number the facts do not hold.
     static func honest(_ text: String, gem: Gem) -> Bool {
-        let given = gem.name + gem.distance + (gem.height ?? "") + (gem.area ?? "")
+        let given = [gem.name, gem.kind.noun, gem.kind.title, gem.distance, gem.height ?? "", gem.area ?? ""].joined(separator: " ")
+        let words = { (s: String) in Set(s.lowercased().split { !$0.isLetter }.map(String.init)) }
+        let allowed = words(given).union(glue)
         let digits = text.filter(\.isNumber)
-        let claims = ["star", "rating", "rated", "review", "open", "hour", "price", "$", "famous", "award", "best", "oldest", "since", "\n"]
-        return !text.isEmpty && text.count <= 160
+        return !text.isEmpty && text.count <= 160 && !text.contains("\n")
             && digits.allSatisfy { given.contains($0) }
-            && !claims.contains { text.lowercased().contains($0) && !given.lowercased().contains($0) }
+            && words(text).isSubset(of: allowed)
     }
 }

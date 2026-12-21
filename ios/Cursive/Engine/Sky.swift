@@ -36,7 +36,7 @@ struct FixedSky: SkySource {
 }
 
 /// A chance, never a promise.
-struct SkyCall: Codable, Sendable, Equatable {
+struct SkyCall: Codable, Sendable, Hashable {
     enum Chance: String, Codable, Sendable { case good, fair, poor }
     var chance: Chance
     var hour: Date?

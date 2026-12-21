@@ -52,7 +52,7 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(c[1].ele!, 762, accuracy: 0.1); XCTAssertFalse(c[1].famous)
         XCTAssertEqual(c[2].kind, .beach); XCTAssertEqual(c[2].latitude, 37.80)
         XCTAssertEqual(c[0].metres, 48_600, accuracy: 1_500)
-        XCTAssertTrue(OSM.query(lat: 37.75, lon: -122.4, radius: 25_000).contains(#"node["natural"="peak"]["name"](around:25000,37.75,-122.4);"#))
+        XCTAssertTrue(OSM.query(lat: 37.75, lon: -122.4, radius: 25_000).contains(#"node["natural"="peak"]["name"](around:25000,37.75,-122.4);"#) && OSM.query(lat: 0, lon: 0, radius: 1).hasSuffix("out center tags qt 400;"))
         // Famous, crowded places rank lower than an unknown one like them.
         XCTAssertGreaterThan(Hidden.score(Candidate(id: "a", name: "a", kind: .peak, metres: 9_000, latitude: 0, longitude: 0, ele: 800), radius: 50_000),
                              Hidden.score(Candidate(id: "b", name: "b", kind: .peak, metres: 9_000, latitude: 0, longitude: 0, ele: 800, famous: true), radius: 50_000))
@@ -149,5 +149,13 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Photos.hex(p[0]), "#78aadc"); XCTAssertEqual(Photos.hex(p[1]), "#466e32"); XCTAssertEqual(Photos.hex(p[2]), "#be6e46")
         let flat = Photos.palette(Photos.pixels(image(20, 20) { _, _ in (10, 10, 10) }, side: 20).rgb)
         XCTAssertEqual(flat.count, 1)
+    }
+}
+
+final class OSMRemarkTests: XCTestCase {
+    func testABusyServerIsAFailureNotAnEmptyMap() {
+        let busy = #"{"elements":[],"remark":"runtime error: Query timed out in \"query\" at line 1 after 26 seconds."}"#
+        XCTAssertThrowsError(try OSM.parse(Data(busy.utf8), from: CLLocation(latitude: 0, longitude: 0)))
+        XCTAssertEqual(try OSM.parse(Data(#"{"elements":[]}"#.utf8), from: CLLocation(latitude: 0, longitude: 0)).count, 0)
     }
 }
