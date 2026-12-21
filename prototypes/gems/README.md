@@ -1,5 +1,11 @@
 # Cursive · hidden gems
 
+**A9 and A10 previews** · [Save from a Reel](a7.html?sheet&set=reel) · [Invite tickets](a7.html?sheet&set=qr)
+
+Try [finding a place](a7.html#finding), [the carousel](a7.html#swipe), [the floating card](a7.html#floating), [manual search](a7.html#manual), [Saved](a7.html#reelSaved) and [empty Saved](a7.html#reelEmpty). The comparison shows a keyboard illustration. The single-screen version uses a text input. Search filters four local examples. The Reel, source links, save confirmations, forecasts and link-only action are simulated. Plan it opens the existing East Peak example. No Instagram data is fetched. The [landscapes and portraits](../../docs/media.md) are licensed illustrations.
+
+The QR proposal uses a locally generated ReportLab version 2-L symbol with an inert sample URI. Only A10 option 1 uses it. Run `node prototypes/gems/reel.cjs` with Chrome, Playwright and pngjs to check the flows and write `A9-reel.png` and `A10-ticket.png` to `/private/tmp` for review.
+
 **A8 colour review** · [Eight-phone sheet](../../.concepts/gems/A8-buttons.png) · [Scrub the four skies](a7.html?sheet&set=buttons) · [Restored white path](a7.html?sheet&set=path)
 
 Column 0 preserves the approved white preview. Columns 1–3 share black and white controls. Compare plain paper, a sunrise gradient behind the title, and colour confined to small details. The sky strip covers 5–11 AM. Its colours use the existing fog, sun, forest and bridge photos.

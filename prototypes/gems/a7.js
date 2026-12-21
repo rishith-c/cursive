@@ -14,6 +14,7 @@ function view(id,pic,end,prev,title,sub,content,foot='',corner=''){
  views[id]=()=>heroPhoto(pic,title,sub)+(prev?back(prev):'')+corner+'<section>'+content()+'</section>'+foot
 }
 function mountA7(p,id){
+ if(p.querySelector('.reelSheet'))return mountReel(p,id)
  if(id==='discover'){
    prepareFix(p,'A')
    p.classList.remove('frost','tall')
@@ -32,6 +33,7 @@ function mountA7(p,id){
 function startA7(){
  Object.assign(screens,views)
  if(!board)return show(location.hash.slice(1))
+ if(['reel','qr'].includes(params.get('set')))return reviewSheets(params.get('set'))
  if(params.get('set')==='buttons'){
    main.className='buttons'
    for(const [i,label] of ['Now','Black and white','Sky gradient','Sky accents'].entries()){
