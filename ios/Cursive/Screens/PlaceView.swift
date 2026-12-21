@@ -21,7 +21,6 @@ struct PlaceView: View {
         let place = context.existing(gem)
         HeroPage(shot: gem.shot, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
                  trailing: AnyView(Button {
-                     guard store.pro else { paywall = true; return }
                      let p = context.place(for: gem)
                      p.saved.toggle(); p.savedAt = p.saved ? .now : nil
                  } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())),

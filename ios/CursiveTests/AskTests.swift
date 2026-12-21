@@ -7,8 +7,7 @@ final class AskTests: XCTestCase {
     func testTemplateReadsTheHeadlineSentence() {
         let w = Wish.template("I want a peak so I can post on my Insta, I want to be above the clouds.")
         XCTAssertEqual(w.want, .peak); XCTAssertEqual(w.mood, .aboveClouds); XCTAssertEqual(w.kinds, [.peak]); XCTAssertNil(w.followUp)
-        XCTAssertEqual(w.reach(pro: true), 45_000, "an hour of driving by default for peaks")
-        XCTAssertEqual(w.reach(pro: false), 25_000, "free reach is capped")
+        XCTAssertEqual(w.reach(), 45_000, "an hour of driving by default for peaks")
     }
 
     func testTemplateFields() {

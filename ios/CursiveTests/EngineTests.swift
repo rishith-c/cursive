@@ -43,11 +43,6 @@ final class EngineTests: XCTestCase {
     }
 
     func testFreeTier() {
-        XCTAssertTrue(FreeTier.canOpen("a", pro: false, openedToday: []))
-        XCTAssertTrue(FreeTier.canOpen("c", pro: false, openedToday: ["a", "b"]))
-        XCTAssertFalse(FreeTier.canOpen("d", pro: false, openedToday: ["a", "b", "c"]))
-        XCTAssertTrue(FreeTier.canOpen("b", pro: false, openedToday: ["a", "b", "c"]), "opening one again does not count twice")
-        XCTAssertTrue(FreeTier.canOpen("z", pro: true, openedToday: ["a", "b", "c", "d"]))
         XCTAssertTrue(FreeTier.canPlan(pro: false, plansThisWeek: 0))
         XCTAssertFalse(FreeTier.canPlan(pro: false, plansThisWeek: 1))
         XCTAssertTrue(FreeTier.canPlan(pro: true, plansThisWeek: 9))
@@ -55,14 +50,14 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(FreeTier.people(pro: true))
         let calendar = Calendar(identifier: .gregorian)
         let night = Date(timeIntervalSince1970: 1_800_000_000)
-        XCTAssertNotEqual(FreeTier.day(night, calendar: calendar), FreeTier.day(night + 86_400, calendar: calendar))
         XCTAssertEqual(FreeTier.week(night, calendar: calendar), FreeTier.week(night + 60, calendar: calendar))
     }
 
     func testLinesAddNoFacts() {
         let gem = Gem(candidate: place("Andytown", .cafe, metres: 1_200), area: "San Francisco")
-        XCTAssertTrue(Line.honest("A café just 0.7 mi away in San Francisco, worth the trip.", gem: gem) || gem.distance != "0.7 mi")
-        XCTAssertTrue(Line.honest("Come visit Andytown, a café in San Francisco.", gem: gem))
+        XCTAssertTrue(Line.honest("A café just 0.7 mi away in San Francisco, a little trip.", gem: gem) || gem.distance != "0.7 mi")
+        XCTAssertFalse(Line.honest("Come visit Andytown in San Francisco.", gem: gem), "an invitation is not a fact")
+        XCTAssertFalse(Line.honest("Andytown is a café in San Francisco.", gem: gem), "neither how far nor how high")
         XCTAssertFalse(Line.honest("A quiet café near you in San Francisco.", gem: gem), "quiet is not a fact")
         XCTAssertFalse(Line.honest("Come visit Andytown for a peaceful walk along the shore.", gem: gem))
         XCTAssertFalse(Line.honest("Rated 4.8 stars by locals.", gem: gem))

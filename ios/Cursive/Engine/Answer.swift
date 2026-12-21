@@ -13,18 +13,11 @@ struct Answer: Sendable {
 }
 
 @MainActor enum Asker {
-    static func answer(_ wish: Wish, byModel: Bool, here: CLLocation, pro: Bool, finder: GemFinder, sky: SkySource? = nil) async -> Answer {
+    static func answer(_ wish: Wish, byModel: Bool, here: CLLocation, finder: GemFinder, sky: SkySource? = nil) async -> Answer {
         let source = sky ?? Sky.live
         var answer = Answer(wish: wish, byModel: byModel)
-        var kinds = wish.kinds
-        if !pro {
-            let locked = kinds.filter { !$0.free }
-            kinds = kinds.filter(\.free)
-            if !locked.isEmpty { answer.notes.append("\(locked.map(\.title).joined(separator: ", ")) come with Pro.") }
-            if kinds.isEmpty { return answer }
-        }
-        let radius = wish.reach(pro: pro)
-        let gems = await finder.find(around: here, radius: radius, kinds: kinds, count: 12)
+        let radius = wish.reach()
+        let gems = await finder.find(around: here, radius: radius, kinds: wish.kinds, count: 12)
         if let problem = finder.osmProblem { answer.notes.append(problem) }
         guard !gems.isEmpty else {
             answer.notes.append("Nothing with a good photo was found within \(Gem.distance(radius)).")

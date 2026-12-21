@@ -11,7 +11,9 @@ import Foundation
     /// Overpass returns them, instead of the network.
     static func useFixtures() {
         guard args.contains("-osmfixture") else { return }
-        OSM.fixture = Data(#"{"elements":[{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}},{"type":"node","id":358772170,"lat":37.8320,"lon":-122.5390,"tags":{"natural":"beach","name":"Rodeo Beach"}}]}"#.utf8)
+        // -peaks: three more, so the results show a full list.
+        let more = args.contains("-peaks") ? #"{"type":"node","id":358772163,"lat":37.8606,"lon":-122.4307,"tags":{"natural":"peak","name":"Mount Livermore","ele":"240"}},{"type":"node","id":358772164,"lat":37.6930,"lon":-122.4390,"tags":{"natural":"peak","name":"San Bruno Mountain","ele":"400"}},{"type":"node","id":358772165,"lat":37.7544,"lon":-122.4477,"tags":{"natural":"peak","name":"Twin Peaks","ele":"281"}},"# : ""
+        OSM.fixture = Data((#"{"elements":["# + more + #"{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}},{"type":"node","id":358772170,"lat":37.8320,"lon":-122.5390,"tags":{"natural":"beach","name":"Rodeo Beach"}}]}"#).utf8)
     }
 
     /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
@@ -52,12 +54,12 @@ import Foundation
     static func runIfAsked() async {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-dump"), i + 1 < args.count else { return }
-        let sentence = args[i + 1], pro = args.contains("-pro")
+        let sentence = args[i + 1]
         let start = Date.now
         useFixtures()
         guard let here = await Here.now() else { print("DUMP no location"); exit(1) }
         let (wish, byModel) = await Wish.read(sentence)
-        var out: [String: Any] = ["sentence": sentence, "byModel": byModel, "pro": pro,
+        var out: [String: Any] = ["sentence": sentence, "byModel": byModel,
                                   "here": [here.coordinate.latitude, here.coordinate.longitude],
                                   "wish": (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(wish))) ?? [:],
                                   "followUp": wish.followUp?.text ?? NSNull()]
@@ -66,7 +68,7 @@ import Foundation
         let finder = GemFinder()
         let sky = Dump.sky
         do { _ = try await AppleSky().hours(at: here.coordinate) } catch { out["weatherKitError"] = "\(error)" }
-        let a = await Asker.answer(w, byModel: byModel, here: here, pro: pro, finder: finder, sky: sky)
+        let a = await Asker.answer(w, byModel: byModel, here: here, finder: finder, sky: sky)
         out["osmError"] = finder.osmError ?? NSNull()
         out["found"] = finder.foundCount
         out["photoLog"] = finder.photoLog

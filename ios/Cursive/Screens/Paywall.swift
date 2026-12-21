@@ -21,9 +21,9 @@ struct Paywall: View {
                 if !store.pro { prices }
                 if let problem = store.problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("storeProblem") }
                 VStack(alignment: .leading, spacing: 8) {
-                    KitFact(icon: "mountain.2", title: "Every place, every day", detail: "Open as many places as you like. Free shows \(FreeTier.gemsPerDay) a day.")
-                    KitFact(icon: "person.3", title: "Plans for the whole group", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week; joining is always free.")
-                    KitFact(icon: "binoculars", title: "Farther and rarer", detail: "Search up to \(Gem.distance(FreeTier.reach(pro: true))) away, with waterfalls, hot springs and more.")
+                    // Only what Pro does today, from the one list in docs/pricing.md.
+                    KitFact(icon: "ticket", title: "Unlimited plans", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week; joining is always free.")
+                    KitFact(icon: "mountain.2", title: "Every terrain style", detail: "\(styles) for the 3D land. Free has Sage.")
                 }
                 // Stacked at the accessibility sizes, where "Terms" was cut to "T...".
                 (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.x24))) {
@@ -51,8 +51,10 @@ struct Paywall: View {
     private var subtitle: String {
         if store.pro { return "On. Thank you." }
         if store.trialAvailable, let trial = chosen?.trial { return "\(trial.prefix(1).uppercased() + trial.dropFirst()) free" }
-        return "Every place, every plan"
+        return "Unlimited plans, every terrain style"
     }
+    /// "Clay, Snow, Night and Blueprint".
+    private var styles: String { Skin.allCases.filter { $0.pro && $0 != .navy }.map(\.name).formatted(.list(type: .and)) }
     private var mainText: String {
         guard let p = chosen else { return store.problem == nil || store.busy ? "Loading…" : "Try again" }
         return store.trialAvailable && p.trial != nil ? "Start 7 days free" : "Subscribe"
