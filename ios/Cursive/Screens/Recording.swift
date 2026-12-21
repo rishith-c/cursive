@@ -7,16 +7,16 @@ struct KeepsRecording: ViewModifier {
     @State private var open: Plan?
 
     func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if let live = tracker.live, !tracker.watched {
-                    Button { open = live.plan } label: {
-                        Text("Recording \(live.name). Open").kitType(.secondary).foregroundStyle(Kit.ink).lineLimit(1)
-                            .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain).background(Kit.paper).accessibilityIdentifier("recording")
+        VStack(spacing: 0) {
+            if let live = tracker.live, !tracker.watched {
+                Button { open = live.plan } label: {
+                    Text("Recording \(live.name). Open").kitType(.secondary).foregroundStyle(Kit.ink).lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
                 }
+                .buttonStyle(.plain).background(Kit.paper, ignoresSafeAreaEdges: .top).accessibilityIdentifier("recording")
             }
+            content
+        }
             .fullScreenCover(item: $open) { plan in
                 NavigationStack { TrackingView(plan: plan) }.environment(\.goHome) { _ in open = nil }
             }

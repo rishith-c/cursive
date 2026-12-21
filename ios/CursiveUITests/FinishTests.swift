@@ -5,14 +5,10 @@ import XCTest
 @MainActor final class FinishTests: XCTestCase {
     func testFinishFarFromThePlace() {
         let app = XCUIApplication()
-        // The simulator stands in San Francisco, 14 miles from East Peak.
-        app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "ticket", "-notpro"]
+        app.launchArguments = ["-planfixture", "-notpro"]
         app.launch()
-        let go = app.buttons["Go"].firstMatch
-        XCTAssertTrue(go.waitForExistence(timeout: 240), "no ticket")
-        go.tap()
+        OutingTests.open(app)
         let start = app.staticTexts["Start trip"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 10), "no Start trip")
         start.press(forDuration: 1.2)
         let finish = app.buttons["Finish"].firstMatch
         XCTAssertTrue(finish.waitForExistence(timeout: 10), "no Finish")

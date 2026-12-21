@@ -1,0 +1,61 @@
+import XCTest
+
+/// The recording through the real screens: the clock, Back, and an app killed in the middle.
+@MainActor final class OutingTests: XCTestCase {
+    private func ticket() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-planfixture", "-notpro"]
+        app.launch()
+        OutingTests.open(app)
+        return app
+    }
+    /// From the fixture's East Peak plan to its Start button. The simulator stands in San Francisco, 14 miles away.
+    static func open(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 60), "no Plans tab")
+        app.buttons["Plans"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 10), "no plan")
+        app.staticTexts["East Peak"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Go"].firstMatch.waitForExistence(timeout: 10), "no ticket")
+        app.buttons["Go"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip")
+    }
+    private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    private func elapsed(_ app: XCUIApplication) -> Int {
+        let s = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'elapsed'")).firstMatch.label.split(separator: " ")[0].split(separator: ":").compactMap { Int($0) }
+        return s.reduce(0) { $0 * 60 + $1 }
+    }
+
+    func testClockBackAndAKilledApp() {
+        var app = ticket()
+        sleep(12)   // reading the screen before starting
+        app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 20), "no Finish")
+        sleep(2)
+        XCTAssertLessThan(elapsed(app), 10, "the clock ran before Start")
+        shot("recording")
+        app.buttons["Back"].firstMatch.tap()
+        let strip = app.buttons["recording"].firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 10), "no way back to the recording")
+        shot("after Back")
+        XCTAssertTrue(app.buttons["Back"].firstMatch.isHittable, "the line covers the page's Back")
+        sleep(2)
+        strip.tap()
+        XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 10), "Back threw the recording away")
+        XCTAssertGreaterThanOrEqual(elapsed(app), 4)
+        app.terminate()   // as iOS or a crash would
+
+        app = XCUIApplication(); app.launchArguments = ["-notpro"]; app.launch()
+        let alert = app.alerts["Unfinished outing"].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 30), "the outing was lost")
+        shot("offer")
+        alert.buttons["Resume"].tap()
+        XCTAssertTrue(app.buttons["Finish"].firstMatch.waitForExistence(timeout: 10), "Resume did not open the recording")
+        shot("resumed")
+        app.buttons["Finish"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["notReached"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 10))
+        app.terminate(); app.launch()
+        XCTAssertFalse(app.alerts["Unfinished outing"].waitForExistence(timeout: 5), "offered again after Finish")
+    }
+}
