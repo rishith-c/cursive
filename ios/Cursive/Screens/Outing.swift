@@ -23,7 +23,7 @@ struct TrackingView: View {
 
     var body: some View {
         let toMoment = max(0, plan.moment.timeIntervalSince(live.now))
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: plan.momentName, bar: "Tracking", height: 320) {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: plan.momentName, height: 320) {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -90,7 +90,7 @@ struct SummaryView: View {
     @State private var patch = false
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: run.start.formatted(.dateTime.weekday(.wide).month().day().hour().minute()), bar: "Outing summary", height: 360, back: false) {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: run.start.formatted(.dateTime.weekday(.wide).month().day().hour().minute()), height: 360, back: false) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading) {

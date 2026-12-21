@@ -104,8 +104,9 @@ import SwiftUI
     }
 
     /// The hour: the sun's direction, colour and strength, the sky, and the cloud sea's height. Nil is a calm default:
-    /// a soft sun from the upper left and no cloud sea.
-    func apply(_ m: SkyMoment?, animated: Bool) {
+    /// a soft sun from the upper left and no cloud sea. With `paperSky` there is no sky: the page's paper shows behind
+    /// the land, so a card has no band of the hour's colour over it.
+    func apply(_ m: SkyMoment?, animated: Bool, paperSky: Bool = false) {
         let light = m?.light ?? simd_normalize(SIMD3<Float>(0.55, -0.62, 0.55))
         let strength = m?.lightStrength ?? 1
         let colour = m?.lightColour ?? [1, 0.96, 0.9]
@@ -113,6 +114,7 @@ import SwiftUI
         sun.light.intensity = 600 + 3_400 * strength
         sun.light.color = UIColor(red: CGFloat(colour.x), green: CGFloat(colour.y), blue: CGFloat(colour.z), alpha: 1)
         let tones: (SIMD3<Float>, SIMD3<Float>) = m.map { (skin.ownSky ? skin.skyTones.0 : $0.skyTop, skin.ownSky ? skin.skyTones.1 : $0.skyBottom) } ?? skin.skyTones
+        sky.isEnabled = !paperSky
         sky.model?.materials = [UnlitMaterial(texture: Self.gradient(tones, haze: true))].compactMap { $0 }
         if let metres = m?.cloudTop(ground: Double(grid.low), summit: summitMetres) {
             let y = (Float(metres) - grid.low) * Self.exaggeration * Self.scale
@@ -365,6 +367,8 @@ struct TerrainView: View {
     var skin: Skin?
     /// Drag to orbit and pinch to zoom. Off inside scrolling pages, where TerrainExplorer opens it full screen instead.
     var touch = false
+    /// A card on the page: no sky, the page's paper behind, so only the land and the route show.
+    var paperSky = false
     var metres: Double = 6_000
     @State private var model: TerrainModel?
     @State private var failed = false
@@ -373,7 +377,7 @@ struct TerrainView: View {
 
     var body: some View {
         ZStack {
-            Kit.warm
+            paperSky ? Kit.paper : Kit.warm
             if let model {
                 RealityView { content in
                     content.camera = .virtual
@@ -393,7 +397,7 @@ struct TerrainView: View {
                         }
                     }
                 } update: { _ in
-                    model.apply(moment, animated: !still)
+                    model.apply(moment, animated: !still, paperSky: paperSky)
                 }
                 .realityViewCameraControls(touch ? .orbit : .none)
             } else if failed {

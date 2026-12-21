@@ -13,7 +13,7 @@ struct PlanView: View {
     private let time = Date.FormatStyle(date: .omitted, time: .shortened)
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, bar: "Your plan", height: 400) {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, height: 400) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plan.momentName + " at " + plan.moment.formatted(.dateTime.hour().minute())).kitTitle(28).foregroundStyle(Kit.ink)
@@ -125,16 +125,16 @@ struct RouteFlight: View {
     @State private var fly = 0
     @State private var exploring = false
 
-    /// The plan's hour: its sun, and the cloud sea when the plan is above the clouds.
+    /// The plan's hour: its sun. No cloud sea on the card: it would hide the land and the route under a pale wash.
     private var moment: SkyMoment {
         var m = SkyMoment.at(plan.moment, lat: plan.lat, lon: plan.lon, hours: [], relief: nil)
-        m.verdict = plan.chance ?? plan.sky?.chance; m.low = plan.sky != nil ? 0.8 : nil
+        m.verdict = plan.chance ?? plan.sky?.chance
         return m
     }
 
     var body: some View {
         let route = (plan.drive.suffix(60) + plan.walk).map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
-        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment, skin: .navy)
+        TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment, skin: .navy, paperSky: true)
             .id(fly)
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: Spacing.x8) {

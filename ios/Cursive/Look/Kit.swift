@@ -526,7 +526,6 @@ struct HeroPage<Content: View>: View {
     var shot: Shot?
     var title: String
     var subtitle: String
-    var bar: String?
     var height: CGFloat = 470
     var trailing: AnyView?
     var overlay: AnyView?
@@ -572,7 +571,7 @@ struct HeroPage<Content: View>: View {
                     Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: folded)).accessibilityLabel(closes ? "Close" : "Back")
                 } else { Color.clear.frame(width: 44, height: 44) }
                 Spacer()
-                Text(folded > 0.5 ? title : (bar ?? "")).font(Kit.headline).foregroundStyle(folded > 0.5 ? Kit.ink : Kit.onPhoto).lineLimit(1)
+                Text(title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).opacity(folded > 0.5 ? 1 : 0)
                 Spacer()
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }
