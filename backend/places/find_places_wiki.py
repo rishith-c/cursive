@@ -11,6 +11,9 @@ Usage: python3 find_places_wiki.py OUT CACHE [city ...] [--radius=100]   find pl
        python3 find_places_wiki.py OUT CACHE --top [city ...]            print the top 8 "hidden first" for each city
 Reads OUT/raw/US-*.jsonl (from pull_places.py). Writes OUT/wiki_places.jsonl (admitted) and OUT/wiki_held.jsonl (held,
 each with its reason); everything else it keeps is in CACHE. Nothing here touches the database.
+An admitted row also says whether it is good enough to load: "bar" is null, or "rule: why" for the first rule of the
+bar it fails (section 4b); "at" holds what the map shows there, "country" and "region" what Wikidata says (asked only
+for rows that pass the other rules, in at most 15 calls, one a minute; kept in CACHE/wd_where.json).
 Data: Wikipedia, Wikivoyage (CC BY-SA), Wikidata (CC0), (c) OpenStreetMap contributors (ODbL).
 """
 import glob, gzip, http.client, json, math, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
@@ -431,14 +434,20 @@ def near(m, lat, lon, r):
     out = [(km(lat, lon, f["lat"], f["lon"]), f) for i in range(a - n, a + n + 1) for j in range(b - n, b + n + 1) for f in m["grid"].get((i, j), ())]
     return sorted((x for x in out if x[0] <= r), key=lambda x: x[0])
 
-def extent(m, f):
-    """How far the ways that carry this trail's name stretch, km: the widest pair in the chain of them (links up to
-    3 km) that holds f. The map is read as one row per name and ~1 km square, so a long trail is many rows."""
-    rest = [g for g in m["name"].get((f["t"], "trail"), []) if g is not f]; chain, todo = [f], [f]
+def chain(m, f):
+    """The map rows that carry this trail's name and hang together (links up to 3 km), f among them. The map is read
+    as one row per name and ~1 km square, so a long trail is many rows and a short one is one."""
+    rest = [g for g in m["name"].get((f["t"], "trail"), []) if g is not f]; got, todo = [f], [f]
     while todo:
         x = todo.pop(); hit = [g for g in rest if km(x["lat"], x["lon"], g["lat"], g["lon"]) <= 3]
-        rest = [g for g in rest if g not in hit]; chain += hit; todo += hit
-    return max((km(x["lat"], x["lon"], y["lat"], y["lon"]) for x in chain for y in chain), default=0.0)
+        rest = [g for g in rest if g not in hit]; got += hit; todo += hit
+    return got
+
+def extent(m, f):
+    """How far the rows of this trail stretch, km: the widest pair in its chain. Not its length: a trail on one row
+    (under about 1 km, or mapped as one long way) gives 0."""
+    c = chain(m, f)
+    return max((km(x["lat"], x["lon"], y["lat"], y["lon"]) for x in c for y in c), default=0.0)
 
 def matches(c, m):
     """Mapped features that are this place, best first: by Wikidata id, the same name, the name plus unit words, then
@@ -475,6 +484,126 @@ def judge(c, m):
     return {"id": f["id"], "name": f["name"], "class": f["class"], "access": f["access"], "fee": f["fee"], "lat": f["lat"], "lon": f["lon"],
             "by": BY[how], "km": round(d, 2), "f": f}, None
 
+# ---- 4b. The bar for loading ------------------------------------------------------------------------------------------
+# An admitted place is real and open as far as the map says. The bar asks more: is it worth sending someone there,
+# and can the cached map show a way in. evidence() reads the map around a place into r["at"]; bar() decides from the
+# row alone, so each rule can be tested on a made-up row. The first rule a row fails is the one it is counted under.
+#   island      it sits on an island whose own row is held
+#   lighthouse  public mapped ground (park, reserve, garden, viewpoint, beach, trail, historic site) within 150 m of the light
+#   reserve     for a refuge, wildlife area, sanctuary or wilderness (by name, whatever kind the map gives it): a public
+#               mapped trail or viewpoint within its reach
+#               (300 m of its mapped centre, more with a known area), or one within 5 km that carries its name. For a
+#               research, marine, ecological or experimental reserve only one that carries its name counts: a path next
+#               door does not open land kept for study. The cache has no outlines, car parks or visitor centres, so
+#               one with neither is held: it may be closed land. Other reserves (state forests, nature preserves) pass.
+#   park        a mapped viewpoint, summit, beach, pier, waterfall or garden, or a Wikidata lake, river or wetland, within
+#               reach, or 2 km2 and more. A word in the name or the state-park class is not enough. Plazas, squares,
+#               playgrounds, boat ramps and sports grounds never. A community or school garden or a lawn is no reason.
+#   trail       its rows on the map stretch 1.5 km or more, or a mapped viewpoint, waterfall or summit lies on it. Streets,
+#               alleys, paseos and places never.
+#   bridge, historic site   a mapped viewpoint within 150 m, or a Wikidata picture and ground one can walk on: for a
+#               bridge, that it is mapped as a path or footway or is covered or pedestrian by name (a road bridge with
+#               a sidewalk does not count); for a historic site, that it is mapped as or beside a park, trail or garden
+#   garden      community gardens and plazas never
+#   country     in the United States by Wikidata (P17), with a state in its "located in" chain (P131)
+# The first three are about access: a row that fails one is held. The others leave the row admitted, with "bar" set.
+ACCESS_RULES = ("island", "lighthouse", "reserve")
+REACH_AT = 0.15                                                      # km: "at the place"
+PARK_BAR = ("view (mapped)", "height (mapped)", "water (mapped)", "garden (mapped)", "water (wikidata)", "2 km2 or more")
+NOT_A_TRAIL = re.compile(r"\b(alley|paseo|place|street|avenue|road|boulevard|lane|court|row|mews|arcade|concourse|quad|quadrangle|campus)\b", re.I)
+DULL_PARK = re.compile(r"\b(access|boat (launch|ramp)|launch|ramp|sports complex|athletic|ball ?fields?|dog park)\b", re.I)
+FOOTBRIDGE = re.compile(r"\b(covered|pedestrian|foot ?bridge|bikeway|walkway|swing)\b", re.I)
+COMMUNITY = re.compile(r"\b(community garden|community farm|farm|allotments?)\b", re.I)
+NOT_GROUND = re.compile(r"\b(coast guard|station|base|private|club|marina)\b", re.I)
+WALKABLE = ("park", "garden", "nature_reserve", "trail", "beach", "view")
+REFUGE = re.compile(r"\b(refuge|wildlife|sanctuary|wilderness|game (area|lands?))\b", re.I)
+STUDY = re.compile(r"\b(research|marine|ecological|experimental|biological|field station)\b", re.I)
+
+def evidence(r, f, m, islands):
+    """What the cached map shows at an admitted place, as names of the mapped features (None when there is none):
+    view_at, ground_at, foot_at (within 150 m of the pin), trail_km and on_trail (for a mapped trail), access_at and
+    access_own (for a reserve: a public trail or viewpoint in reach, and one carrying its name), island (the held
+    island it is on)."""
+    close = [g for d, g in near(m, r["lat"], r["lon"], REACH_AT) if g["id"] != f["id"] and g["access"] not in BLOCKED and not NOT_A_REASON.search(g["name"])]
+    name = lambda rows, classes: next((g["name"] for g in rows if g["class"] in classes), None)
+    at = {"view_at": name(close, ("view",)), "ground_at": name([g for g in close if not NOT_GROUND.search(g["name"])], LAND),
+          "foot_at": name(close, WALKABLE), "trail_km": None, "on_trail": None, "access_at": None, "access_own": None, "island": None}
+    if f["class"] == "trail":
+        rows = chain(m, f); at["trail_km"] = round(max((km(x["lat"], x["lon"], y["lat"], y["lon"]) for x in rows for y in rows), default=0.0), 1)
+        at["on_trail"] = next((g["name"] for x in rows for d, g in near(m, x["lat"], x["lon"], REACH_AT)
+                               if g["class"] in ("view", "waterfall", "hill") and g["access"] not in BLOCKED and not NOT_A_REASON.search(g["name"])), None)
+    if r["kind"] == "nature_reserve" or REFUGE.search(r["name"] + " " + (r["wikidata_name"] or "")):
+        w = words(r["wikidata_name"] or r["name"]); reach = max(0.3, min(3.0, 0.6 * math.sqrt(r["area_km2"] or 0)))
+        ways = [(d, g) for d, g in near(m, f["lat"], f["lon"], 5) if g["id"] != f["id"] and g["class"] in ("trail", "view")
+                and g["access"] not in BLOCKED and not NOT_A_REASON.search(g["name"]) and not BORROWED.search(g["name"])]
+        at["access_own"] = next((g["name"] for d, g in ways if inside(w, g["w"])), None)
+        at["access_at"] = at["access_own"] or next((g["name"] for d, g in ways if d <= reach), None)
+    t = tokens(r["wikidata_name"] or r["name"]) | tokens(r["name"])
+    for i in islands:                                               # named after the island, or within the island's own size of its centre
+        d = km(r["lat"], r["lon"], i["lat"], i["lon"])
+        if (i["core"] and i["core"] <= t and d <= 3) or d <= max(0.2, 0.6 * math.sqrt(i["area_km2"] or 0)): at["island"] = i["name"]; break
+    return at
+
+def bar(r):
+    """None when the place may be loaded, else (rule, why). See the list above."""
+    at, k, name = r["at"], r["kind"], r["name"]
+    if at["island"]: return "island", f"on {at['island']}, an island with no mapped way across"
+    if k == "lighthouse" and not at["ground_at"] and r["osm"]["class"] not in LAND:
+        return "lighthouse", "a lighthouse with no mapped public ground within 150 m of the light"
+    both = name + " " + (r["wikidata_name"] or "")
+    if k == "nature_reserve" and STUDY.search(both) and not at["access_own"]:
+        return "reserve", "a research or marine reserve with no mapped public trail or viewpoint of its name: it may be closed land"
+    if REFUGE.search(both) and not at["access_at"]:                 # whatever kind the map gives it: a park, a wetland
+        return "reserve", "a refuge or wildlife area with no mapped public trail or viewpoint in it or at its edge: it may be closed land"
+    if k == "park":
+        if SQUARE.search(name): return "park", "a plaza, square or playground"
+        if DULL_PARK.search(name): return "park", "a boat ramp, access site or sports ground"
+        if not set(r["signals"]) & set(PARK_BAR): return "park", "a park with no mapped viewpoint, summit, water or garden, and under 2 km2"
+    if k == "trail":
+        if NOT_A_TRAIL.search(name): return "trail", "a street, alley, paseo or campus walk"
+        if (at["trail_km"] or 0) < 1.5 and not at["on_trail"]: return "trail", "a trail whose rows on the map stretch under 1.5 km, with no mapped viewpoint, waterfall or summit on it"
+    if k in ("bridge", "historic_site"):
+        # a bridge to walk: mapped as a path or footway, or covered or pedestrian by name. A sidewalk on a road bridge is not it.
+        foot = (r["osm"]["class"] == "trail" or FOOTBRIDGE.search(name)) if k == "bridge" else \
+            r["osm"]["access"] in ("yes", "permissive") or r["osm"]["class"] in WALKABLE or at["foot_at"]
+        if not at["view_at"] and not (r["has_p18"] and not r["was"] and foot):
+            return k, f"a {k.replace('_', ' ')} with no mapped viewpoint at it, and no picture with ground to walk on"
+    if k == "garden" and (COMMUNITY.search(name) or SQUARE.search(name)): return "garden", "a community garden or a plaza"
+    if "country" in r:
+        if r["country"] is None: return "country", "no country on Wikidata" if r["qid"] else "not on Wikidata, so no country"
+        if r["country"] != "US": return "country", "not in the United States on Wikidata"
+        if not r["region"]: return "country", "no state in its Wikidata 'located in' chain"
+    return None
+
+def where(ids, cache, log, most=15):
+    """{Qid: {"c": [country codes], "s": [state codes]}} from Wikidata: the ISO code of its country (P17 -> P297) and
+    of every state up to five steps up its "located in" chain (P131 -> P300, "US-CA"). One call a minute, one try
+    each, 150 ids a call, plain joins (an open-ended P131* path for 400 ids ran into the server's time limit), and
+    never more than `most` calls in all (counted in the file). A call
+    that fails ends the step: the places not answered stay without a country, and so below the bar."""
+    path = os.path.join(cache, "wd_where.json"); c = load(path); c.setdefault("calls", 0)
+    todo = sorted(set(ids) - set(c))
+    old = PAUSE["wikimedia"]; PAUSE["wikimedia"] = 60
+    try:
+        for i in range(0, len(todo), 150):
+            if c["calls"] >= most: log(f"  where: the limit of {most} calls is used up; {len(todo) - i} places stay without a country"); break
+            batch = todo[i:i + 150]; c["calls"] += 1; save(path, c)                # counted before it is sent
+            got = {q: {"c": set(), "s": set()} for q in batch}
+            try:
+                up = " UNION ".join("{ ?i %s ?s . ?s wdt:P300 ?iso }" % "/".join(["wdt:P131"] * n) for n in range(1, 6))
+                rows = sparql("SELECT DISTINCT ?i ?c ?iso WHERE { VALUES ?i { %s } { ?i wdt:P17 ?cc . ?cc wdt:P297 ?c } UNION %s }"
+                              % (values(batch), up), tries=1)
+            except (NoAnswer, ValueError, urllib.error.HTTPError) as ex:        # ValueError: the answer broke off (the server's time limit)
+                if isinstance(ex, urllib.error.HTTPError) and ex.code in (403, 429): raise
+                log(f"  where: no usable answer ({str(ex)[:80]}); {len(todo) - i} places stay without a country"); save_counts(); break
+            for r in rows:
+                if "c" in r: got[qid(r["i"])]["c"].add(r["c"])
+                if "iso" in r: got[qid(r["i"])]["s"].add(r["iso"])
+            for q, v in got.items(): c[q] = {"c": sorted(v["c"]), "s": sorted(v["s"])}
+            save(path, c); save_counts(); log(f"  where: {len(batch)} places asked, call {c['calls']} of at most {most}")
+    finally: PAUSE["wikimedia"] = old
+    return c
+
 # ---- 5. One city ----------------------------------------------------------------------------------------------------
 TOWN = {}
 # Read off their member titles in the cache: ghost towns, former settlements, counties. Not a "near" anyone knows.
@@ -505,6 +634,7 @@ def town_classes(cache):
 # The junk words of build_sql.py: a pin named so is not a reason to send someone to the park around it.
 NOT_A_REASON = re.compile(r"\b(landfill|trashmore|slag|sledding|snowboarding|webcam|substation|parking|interchange|terminal|spillway|launch|"
                           r"club|spa|palace|plaza|rooftop|lounge|hotel|casino|golf|sighting)\b", re.I)
+PLAIN_GARDEN = re.compile(r"\b(community|school|lawn|playgarden|educational|children'?s?)\b", re.I)
 VIEW_W = re.compile(r"\b(view|overlook|vista|lookout|point|heights|bluffs?|hills?|mount|mountain|summit|ridge|peak|cliffs?|palisades|knob|butte)\b", re.I)
 WATER_W = re.compile(r"\b(lakes?|pond|beach|bay|harbor|harbour|river|creek|falls|shores?|cove|lagoon|island|pier|waterfront|riverside|"
                      r"riverfront|lakefront|lakeside|bayfront|canal|marsh|slough|bayou|reservoir|springs?|brook|dunes?|seashore|inlet)\b", re.I)
@@ -519,13 +649,14 @@ def park_signals(r, own, big, m, waters):
     for d, f in near(m, r["lat"], r["lon"], reach):
         s = {"view": "view (mapped)", "hill": "height (mapped)", "beach": "water (mapped)", "pier": "water (mapped)",
              "waterfall": "water (mapped)", "garden": "garden (mapped)"}.get(f["class"])
-        if s and f["id"] != own and f["access"] not in BLOCKED and not NOT_A_REASON.search(f["name"]): got.setdefault(s, f["name"])
+        if s and f["id"] != own and f["access"] not in BLOCKED and not NOT_A_REASON.search(f["name"]) \
+                and not (f["class"] == "garden" and PLAIN_GARDEN.search(f["name"])): got.setdefault(s, f["name"])
     if r["was"] in ("lake", "river", "wetland", "island"): got["water (wikidata)"] = r["wikidata_name"] or r["name"]
     else:
         w = min(((km(r["lat"], r["lon"], la, lo), n) for la, lo, n in waters if abs(la - r["lat"]) < 0.02), default=(99, None))   # the nearest
         if w[0] <= reach: got["water (wikidata)"] = w[1]
     if big: got["state or regional park"] = "its Wikidata class"
-    elif (r["area_km2"] or 0) >= 2: got["2 km2 or more"] = "its Wikidata area"
+    if (r["area_km2"] or 0) >= 2: got["2 km2 or more"] = "its Wikidata area"       # a state park too: its size passes the bar, its class does not
     for rx, s in ((VIEW_W, "view (name)"), (WATER_W, "water (name)"), (GARDEN_W, "garden (name)")):
         if rx.search(r["name"]) and not any(k.startswith(s.split()[0]) for k in got): got[s] = "its name"
     return got
@@ -577,7 +708,7 @@ def city_places(city, radius, raw, cache, log):
     towns = [((t.split(",")[0], t.split(", ")[-1] if ", " in t else None), la, lo) for q, (t, la, lo) in arts.items()
              if tc & set(p31[q]) and not t.split(",")[0].endswith(" County")]
     waters = [(c["lat"], c["lon"], c["name"]) for c in cands if c["kind"] in ("lake", "river", "wetland")]
-    admitted, held, taken, big, changed = [], [], {}, {}, 0
+    admitted, held, taken, big, changed, feat = [], [], {}, {}, 0, {}
     for c in sorted(cands, key=lambda c: c["id"]):
         osm, why = judge(c, m) if m is not None else (None, "access not checked: the map server gave no answer")
         if c["gone"]: osm, why = None, "Wikidata says it no longer exists"
@@ -615,7 +746,7 @@ def city_places(city, radius, raw, cache, log):
                "lat": pin[0], "lon": pin[1], "city": city, "dist_km": round(km(lat, lon, *pin), 1), "langs": c["langs"], "area_km2": c["area_km2"],
                "has_p18": c["has_p18"], "has_commons": c["has_commons"], "mentions": mentions, "n_mentions": len(mentions),
                "wikivoyage": {"type": l["type"], "page": l["page"]} if l else None, "enwiki": c["enwiki"], "osm": osm}
-        if osm: admitted.append(row); taken.setdefault(osm["id"], []).append(row); big[row["id"]] = c["big"]
+        if osm: admitted.append(row); taken.setdefault(osm["id"], []).append(row); big[row["id"]] = c["big"]; feat[row["id"]] = f
         else: row["reason"] = why; held.append(row)
 
     def hold(r, keep, why):
@@ -633,6 +764,11 @@ def city_places(city, radius, raw, cache, log):
         best = min(((km(r["lat"], r["lon"], la, lo), t) for t, la, lo in towns if abs(la - r["lat"]) < 0.25), default=(99, (None, None)))
         r["locality"] = best[1][0] if best[0] <= 25 else None
         r["state"] = best[1][1] if best[0] <= 25 and (best[1][1] in STATES or best[1][1] in ABROAD) else None
+    islands = [{"name": r["name"], "lat": r["lat"], "lon": r["lon"], "area_km2": r["area_km2"], "core": tokens(r["name"]) - WORDS - ISLE}
+               for r in held if r["reason"].startswith("an island with no")]
+    for r in list(admitted):                                        # the access rules of the bar hold a row; the rest only mark it
+        r["at"] = evidence(r, feat[r["id"]], m, islands); b = bar(r)
+        if b and b[0] in ACCESS_RULES: admitted.remove(r); r["reason"] = b[1]; held.append(r)
     kept = {}                                                       # one place under two names ("X" and "X State Park"), 1.5 km apart or less
     for r in sorted(admitted, key=lambda r: (-score(r), r["id"])):
         t = tokens(r["name"]); core = t - WORDS
@@ -653,6 +789,7 @@ def city_places(city, radius, raw, cache, log):
 def write_outputs(out, cache):
     """The two files, from every finished city; a place in reach of two cities is written once, for the nearer. A name
     that two or more admitted places share gets its town beside it in "label"."""
+    wh = load(os.path.join(cache, "wd_where.json"))
     for name, key in (("wiki_places.jsonl", "admitted"), ("wiki_held.jsonl", "held")):
         best = {}
         for p in sorted(glob.glob(os.path.join(cache, "res_*.json"))):
@@ -668,6 +805,15 @@ def write_outputs(out, cache):
                     where = t if t and t.lower() not in r["name"].lower() else f"near {r['locality']}" if r["locality"] else None
                     r["label"] = f"{r['name']} ({where})" if count[r["name"].lower()] > 1 and where else r["name"]
                     r["score"] = score(r)
+                    b = bar(r)                                      # rules 1 to 5 first: only a place that passes them was asked about
+                    if not b:
+                        w = wh.get(r["qid"]) if r["qid"] else None
+                        us = sorted(x for x in (w or {}).get("s", []) if x.startswith("US-"))
+                        r["country"] = None if not w else "US" if "US" in w["c"] or us else (w["c"] or [None])[0]
+                        named = "US-" + STATES[r["state"]] if r["state"] in STATES else None
+                        r["region"] = None if not us else named if named in us else us[0]      # in two states: the nearest town's, if it is one of them
+                        b = bar(r)
+                    r["bar"] = f"{b[0]}: {b[1]}" if b else None
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
         os.replace(os.path.join(out, name + ".part"), os.path.join(out, name))
 
@@ -691,6 +837,8 @@ SQUARE = re.compile(r"\b(plaza|square|triangle|circle|playground|mall|malls|cour
 
 def kind_value(r):
     k = KIND_SCORE.get(r["kind"], 0.4)
+    if r["kind"] == "trail":                                       # a viewpoint, waterfall or summit on it; else how far it runs
+        k = 0.75 if r["at"]["on_trail"] else 0.65 if (r["at"]["trail_km"] or 0) >= 3 else 0.55
     if r["kind"] == "park": k = max([k] + [PARK_WHY[s] for s in r["signals"]])
     if r["kind"] in ("park", "garden") and SQUARE.search(r["name"]): k = 0.4 if any("(mapped)" in s for s in r["signals"]) else 0.3
     return k
@@ -731,6 +879,12 @@ def main():
         for city in cities: city_places(city, radius, raw, cache, log)
     except Refused as ex:
         log(f"STOPPED, a server refused: {ex}. Nothing was retried elsewhere; finished cities are written."); code = 2
+    try:
+        if code == 0:
+            rows = [r for p in sorted(glob.glob(os.path.join(cache, "res_*.json"))) for r in load(p)["admitted"]]
+            where(sorted({r["qid"] for r in rows if r["qid"] and not bar(r)}), cache, log)
+    except Refused as ex:
+        log(f"STOPPED, a server refused: {ex}. Places not asked about stay without a country."); code = 2
     save_counts(); write_outputs(out, cache)
     log(f"requests so far: {STATE['count']}, refusals: {len(STATE['refusals'])}")
     sys.exit(code)
