@@ -73,7 +73,7 @@ The photo fades into a soft white page. Reference: `.concepts/gems/A.png` and `p
 - Calm type, normal case, few sizes; grey secondary text; small line icons.
 - Round frosted buttons on the photo; one dark green pill for the main action, a quiet text button beside it.
 - Lots of air. No orange pills, no cards in rows, no mono text, no dark screens.
-- Font: one of the three pairs on that sheet (Rishith picks; until then 01, Bricolage Grotesque + Instrument Sans). No serif, no display experiments.
+- Font: **pair 03, Manrope (titles) + Inter (text)**, both OFL (Rishith picked, 2026-12-20). No serif, no display experiments.
 New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in this same language.
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
