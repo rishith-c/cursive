@@ -406,7 +406,7 @@ struct Filters: View {
                         Spacer()
                         Capsule().fill(on.wrappedValue ? Kit.accent : Color(uiColor: .systemGray5)).frame(width: 51, height: 31)
                             .overlay(alignment: on.wrappedValue ? .trailing : .leading) {
-                                Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).padding(2)
+                                Circle().fill(.white).shadow(color: .black.opacity(0.15), radius: 2, y: 1).frame(width: 27, height: 27).frame(width: 31, height: 31)
                             }
                     }
                     .frame(minHeight: Spacing.rowHeight).contentShape([.interaction, .accessibility], .rect)
