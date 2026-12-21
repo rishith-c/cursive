@@ -545,6 +545,8 @@ struct HeroPage<Content: View>: View {
     var overlay: AnyView?
     /// In a sheet the leading button closes instead of going back.
     var closes = false
+    /// No way back: the page after Finish, which must not reopen the finished recording.
+    var back = true
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
     /// The caption in the scroll view, live: the frost begins `Spacing.glass` above it and the page is paper
@@ -577,7 +579,9 @@ struct HeroPage<Content: View>: View {
         .overlay(alignment: .top) {
             let folded = min(1, max(0, (scrolled - height + 150) / 60))
             HStack {
-                Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: folded)).accessibilityLabel(closes ? "Close" : "Back")
+                if back {
+                    Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: folded)).accessibilityLabel(closes ? "Close" : "Back")
+                } else { Color.clear.frame(width: 44, height: 44) }
                 Spacer()
                 Text(folded > 0.5 ? title : (bar ?? "")).font(Kit.headline).foregroundStyle(folded > 0.5 ? Kit.ink : Kit.onPhoto).lineLimit(1)
                 Spacer()

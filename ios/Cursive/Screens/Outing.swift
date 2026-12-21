@@ -8,6 +8,9 @@ struct TrackingView: View {
     @State private var health = Health()
     @State private var finished: Run?
     @State private var started = false
+    /// Set by Finish: a finished outing cannot be resumed (audit 13).
+    @State private var over = false
+    @Environment(\.goHome) private var goHome
     private let units: Units = Locale.current.measurementSystem == .metric ? .kilometres : .miles
 
     init(plan: Plan) {
@@ -47,9 +50,10 @@ struct TrackingView: View {
             }
         }
         .actionBar {
-            if started { KitButton(text: live.paused ? "Resume" : "Pause", icon: live.paused ? "play.fill" : "pause.fill", style: .quiet) { live.toggle() } }
+            if started && !over { KitButton(text: live.paused ? "Resume" : "Pause", icon: live.paused ? "play.fill" : "pause.fill", style: .quiet) { live.toggle() } }
         } main: {
-            if started { KitButton(text: "Finish", icon: "flag") { Haptics.play(.thud); finished = live.finish() } }
+            if over { KitButton(text: "Done") { goHome(.you) } }
+            else if started { KitButton(text: "Finish", icon: "flag") { Haptics.play(.thud); over = true; finished = live.finish() } }
             else { HoldButton(text: "Start trip") { started = true; live.begin(health: health) } }
         }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: units) }
@@ -74,9 +78,11 @@ extension Run: Hashable {
     func hash(into h: inout Hasher) { h.combine(id) }
 }
 
-/// Finish: what was done, drawn in, and the patch it earned.
+/// Finish: what was done, drawn in, and the patch it earned. Done leaves for the You tab; there is no way back
+/// to the finished recording (audit 13).
 struct SummaryView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.goHome) private var goHome
     var run: Run
     var plan: Plan
     var units: Units
@@ -84,7 +90,7 @@ struct SummaryView: View {
     @State private var patch = false
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: run.start.formatted(.dateTime.weekday(.wide).month().day().hour().minute()), bar: "Outing summary", height: 360) {
+        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: run.start.formatted(.dateTime.weekday(.wide).month().day().hour().minute()), bar: "Outing summary", height: 360, back: false) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading) {
@@ -105,15 +111,33 @@ struct SummaryView: View {
                 }
                 .foregroundStyle(Kit.ink)
                 profile
-                KitButton(text: "Collect your patch", icon: "seal") { patch = true }.padding(.top, 8)
+                if !reached {
+                    Text("You did not reach \(plan.placeName), so this outing does not count as a visit.")
+                        .kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("notReached")
+                }
             }
         }
+        .actionBar {
+            if reached { KitButton(text: "Done", style: .quiet) { goHome(.you) } }
+        } main: {
+            if reached { KitButton(text: "Collect your patch", icon: "seal") { patch = true } }
+            else { KitButton(text: "Done") { goHome(.you) } }
+        }
+        .navigationBarBackButtonHidden(true)
         .onAppear {
             withAnimation(.snappy(duration: 0.9)) { shown = true }
-            // Been there: this outing goes into the history on the phone.
-            context.place(for: plan.gem).visit(run.start)
+            // Been there: only an outing that reached the place goes into the history on the phone (audit 8).
+            if reached { context.place(for: plan.gem).visit(run.start) }
         }
         .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: units) }
+    }
+
+    /// The recording came within `SummaryView.near` of the place.
+    private var reached: Bool { Self.reached(run, plan) }
+    static let near = 200.0
+    static func reached(_ run: Run, _ plan: Plan) -> Bool {
+        let place = Point(lat: plan.lat, lon: plan.lon)
+        return run.samples.contains { $0.point.map { $0.distance(to: place) <= near } ?? false }
     }
 
     /// Height along the way, drawn in when the page opens.
@@ -134,6 +158,7 @@ struct SummaryView: View {
 
 /// The patch for a place, and a Story card to share it.
 struct PatchView: View {
+    @Environment(\.goHome) private var goHome
     var plan: Plan
     var run: Run
     var units: Units
@@ -156,6 +181,7 @@ struct PatchView: View {
                 }
             }
         }
+        .actionBar {} main: { KitButton(text: "Done") { goHome(.you) } }
         .task(id: hideName) { story = render() }
     }
 

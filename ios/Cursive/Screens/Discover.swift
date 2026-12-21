@@ -116,14 +116,25 @@ struct TabBar: View {
 struct Root: View {
     @State private var tab = Tab.discover
     @State private var finder = Finder()
+    /// Bumped by `goHome`, so the tab's stack starts again at its root.
+    @State private var fresh = 0
     var body: some View {
-        switch tab {
-        case .discover: Discover(finder: finder, tab: $tab)
-        case .map: GemMap(finder: finder, tab: $tab)
-        case .plans: PlansHome(finder: finder, tab: $tab)
-        case .you: YouHome(finder: finder, tab: $tab)
+        Group {
+            switch tab {
+            case .discover: Discover(finder: finder, tab: $tab)
+            case .map: GemMap(finder: finder, tab: $tab)
+            case .plans: PlansHome(finder: finder, tab: $tab)
+            case .you: YouHome(finder: finder, tab: $tab)
+            }
         }
+        .id(fresh)
+        .environment(\.goHome) { t in tab = t; fresh += 1 }
     }
+}
+
+extension EnvironmentValues {
+    /// Leaves whatever is open for a tab's root (audit 13: Done after an outing).
+    @Entry var goHome: (Tab) -> Void = { _ in }
 }
 
 /// Screen 6, Discover: the ask, friends' rings, today's gem full width, then a feed with rhythm.
