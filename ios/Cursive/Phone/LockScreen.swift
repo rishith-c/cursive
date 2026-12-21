@@ -38,20 +38,17 @@ import UniformTypeIdentifiers
     /// that it knows the app still runs.
     func show(_ live: LiveRun, sure: Bool = false) {
         guard live.plan != nil else { return }
-        let new = state(live, sure: sure), front = UIApplication.shared.applicationState == .active
+        if activity != nil, let shown, shown.mode == mode(live), shown.sure == sure, shown.land == picture?.data, Date.now.timeIntervalSince(shown.read) < Self.every { return }
+        let front = UIApplication.shared.applicationState == .active
         if front { draw(live) }
-        let content = ActivityContent(state: new, staleDate: Date.now + OutingActivity.silence)
-        guard let activity else {
-            // iOS lets an app put a card up only while it is on screen; until then this is tried again.
-            guard front, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-            activity = try? Activity.request(attributes: OutingActivity(place: String(live.name.prefix(40)), kind: live.kind.rawValue.capitalized), content: content).id
-            shown = new
-            return
-        }
-        if let shown, shown.mode == new.mode, shown.sure == new.sure, shown.land == new.land, new.read.timeIntervalSince(shown.read) < Self.every { return }
+        // iOS lets an app put a card up only while it is on screen; until then this is tried again.
+        guard activity != nil || front && ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let new = state(live, sure: sure), content = ActivityContent(state: new, staleDate: Date.now + OutingActivity.silence)
         shown = new
-        Task { await Self.update(activity, content) }
+        if let activity { Task { await Self.update(activity, content) } }
+        else { activity = try? Activity.request(attributes: OutingActivity(place: String(live.name.prefix(40)), kind: live.kind.rawValue.capitalized), content: content).id }
     }
+    private func mode(_ live: LiveRun) -> State.Mode { live.resting ? .resting : live.paused ? .paused : live.lost ? .lost : live.ahead == .here ? .arrived : .going }
 
     func end() {
         if activity != nil { Self.clear() }
@@ -59,7 +56,7 @@ import UniformTypeIdentifiers
     }
 
     func state(_ live: LiveRun, sure: Bool) -> State {
-        var s = State(mode: live.resting ? .resting : live.paused ? .paused : live.lost ? .lost : live.ahead == .here ? .arrived : .going,
+        var s = State(mode: mode(live),
                       distance: live.accuracy == nil && live.distance == 0 ? nil : live.units.distance(live.distance), unit: live.units.short,
                       moving: live.lost ? live.lastHeard : live.seconds, read: .now - Clock.now.timeIntervalSince(live.now), sure: sure)   // by the phone's own clock, which runs the card
         let plan = live.plan?.walk.map { Point(lat: $0[0], lon: $0[1]) } ?? [], walked = live.run.way(60).compactMap { live.recorder.samples[$0].point }
