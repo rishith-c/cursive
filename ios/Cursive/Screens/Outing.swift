@@ -58,7 +58,7 @@ struct TrackingView: View {
         .floatingBar(fade: Spacing.x32) { controls.padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x8) }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .kitSheet(isPresented: $details) { if let live { OutingDetails(run: live.run, elapsed: live.elapsed, moving: live.seconds, pace: live.pace) } }
-        .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: Tracker.units) }
+        .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan) }
         .onAppear { tracker.watched = true }
         .onDisappear { tracker.watched = false; tracker.cancel() }
     }
@@ -242,9 +242,7 @@ struct OutingDetails: View {
                 if let heart = last.heart { FactRow(name: "Heart rate", value: "\(Int(heart.rounded())) bpm") }
                 if !splits.isEmpty {
                     Text("Splits").kitType(.heading).foregroundStyle(Kit.ink).padding(.top, Spacing.section).padding(.bottom, Spacing.heading)
-                    ForEach(Array(splits.enumerated()), id: \.offset) { i, s in
-                        FactRow(name: s.metres >= Say.units.metres - 0.01 ? "\(Say.units == .miles ? "Mile" : "Kilometre") \(i + 1)" : "Last \(Say.distance(s.metres))", value: clock(Double(s.seconds)))
-                    }
+                    SplitRows(splits: splits)
                 }
             }
             .padding(Kit.margin)
@@ -256,75 +254,6 @@ struct OutingDetails: View {
 extension Run: Hashable {
     static func == (a: Run, b: Run) -> Bool { a.id == b.id }
     func hash(into h: inout Hasher) { h.combine(id) }
-}
-
-/// Finish: what was done, drawn in, and the patch it earned. Done leaves for the You tab; there is no way back
-/// to the finished recording (audit 13).
-struct SummaryView: View {
-    @Environment(\.goHome) private var goHome
-    var run: Run
-    var plan: Plan
-    var units: Units
-    @State private var shown = false
-    @State private var patch = false
-
-    var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: run.start.formatted(.dateTime.weekday(.wide).month().day().hour().minute()), height: 360, back: false) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading) {
-                        Ticking(value: shown ? units.distance(run.metres) : "0.00", unit: units.short)
-                        Text("Distance").kitType(.secondary).foregroundStyle(Kit.muted)
-                    }
-                    Spacer()
-                    VStack(alignment: .leading) {
-                        Ticking(value: shown ? clock(run.elapsed) : "0:00", unit: nil)
-                        Text("Time out").kitType(.secondary).foregroundStyle(Kit.muted)
-                    }
-                    Spacer()
-                }
-                HStack {
-                    Label(run.climb.map { "\(units.height($0)) \(units.climb) climbed" } ?? "Climb not measured", systemImage: "mountain.2").font(Kit.headline)
-                    Spacer()
-                    if let ele = plan.ele { Text("\(units.height(ele)) \(units.climb) at the top").kitType(.secondary).foregroundStyle(Kit.muted) }
-                }
-                .foregroundStyle(Kit.ink)
-                profile
-                if !reached {
-                    Text("You did not reach \(plan.placeName), so this outing does not count as a visit.")
-                        .kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("notReached")
-                }
-            }
-        }
-        .actionBar {
-            if reached { KitButton(text: "Done", style: .quiet) { goHome(.you) } }
-        } main: {
-            if reached { KitButton(text: "Collect your patch", icon: "seal") { patch = true } }
-            else { KitButton(text: "Done") { goHome(.you) } }
-        }
-        .navigationBarBackButtonHidden(true)
-        .onAppear { withAnimation(.snappy(duration: 0.9)) { shown = true } }
-        .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: units) }
-    }
-
-    /// The outing counts as a visit. `Outings.save` keeps the visit by the same rule at Finish (audit 8).
-    private var reached: Bool { Self.reached(run, plan) }
-    static func reached(_ run: Run, _ plan: Plan) -> Bool { run.reached(Point(lat: plan.lat, lon: plan.lon)) }
-
-    /// Height along the way, drawn in when the page opens.
-    private var profile: some View {
-        let heights = run.trace(60).compactMap(\.height)
-        let low = heights.min() ?? 0, span = max(1, (heights.max() ?? 1) - low)
-        let points = heights.enumerated().map { CGPoint(x: Double($0.offset) / Double(max(1, heights.count - 1)), y: 1 - ($0.element - low) / span * 0.9) }
-        return Group {
-            if points.count > 2 {
-                RouteLine(points: points, progress: shown ? 1 : 0).stroke(Kit.accent, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-                    .animation(.easeOut(duration: 1.2), value: shown).frame(height: 90)
-            } else {
-                Text("No height was measured on this outing.").kitType(.secondary).foregroundStyle(Kit.muted)
-            }
-        }
-    }
 }
 
 /// The patch for a place, and a Story card to share it.

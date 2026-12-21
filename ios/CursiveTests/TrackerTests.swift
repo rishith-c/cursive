@@ -353,7 +353,7 @@ extension CLLocation {
     }
     func testBothUsageTextsAreThere() {
         // Asking to write without the text crashes the app.
-        for key in ["NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"] { XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: key), key) }
+        for key in ["NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription", "NSPhotoLibraryUsageDescription"] { XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: key), key) }
     }
 
     /// The real Health store. It needs the permission, which a UI test gives (OutingTests), so it is skipped without it.

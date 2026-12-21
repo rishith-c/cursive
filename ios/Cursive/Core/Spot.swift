@@ -38,4 +38,16 @@ extension Run {
         let span = max(30, high - low)
         return (Array(stride(from: 0, to: all.count - 1, by: step)) + [all.count - 1]).map { k in (all[k], samples[all[k]].d / metres, (samples[all[k]].height! - low) / span) }
     }
+
+    /// Where on the way a photo belongs, by its own date and position. `pinned`: it was taken there; without a position
+    /// only the time is known. Nil when it is not from this outing: another time, or another place at that time.
+    func photo(taken date: Date, at place: Point?) -> (index: Int, pinned: Bool)? {
+        let t = date.timeIntervalSince(start)
+        guard t >= 0, t <= elapsed, let then = samples.indices.min(by: { abs(wall($0) - t) < abs(wall($1) - t) }) else { return nil }
+        // Two minutes either side: a photo can be stamped a little late, and the way may pass the same place twice.
+        let near = samples.indices.filter { samples[$0].point != nil && abs(wall($0) - t) <= 120 }
+        guard let place, let best = near.min(by: { samples[$0].point!.distance(to: place) < samples[$1].point!.distance(to: place) }) else { return (then, false) }
+        return samples[best].point!.distance(to: place) <= 150 ? (best, true) : nil
+    }
+    private func wall(_ i: Int) -> Double { samples[i].at ?? samples[i].t }
 }

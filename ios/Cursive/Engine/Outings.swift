@@ -50,13 +50,7 @@ import SwiftData
     /// The whole recording: `run.route`, `run.trace()` for heights, `run.splits(_:)`, heart rate. Reads the series from disk.
     var run: Run? { track.flatMap { try? Packed.decode(Run.self, from: $0.run) } }
     /// A GPX file of this outing to hand to a share sheet, named by place and day. Nil without a recorded way.
-    func gpxFile() throws -> URL? {
-        guard let run, !run.route.isEmpty else { return nil }
-        let day = start.formatted(.iso8601.year().month().day()), name = "\(placeName) \(day)".replacing(/[\/:\\]/, with: "-")
-        let url = URL.temporaryDirectory.appending(path: name + ".gpx")
-        try Data(run.gpx.utf8).write(to: url, options: [.atomic, .completeFileProtection])
-        return url
-    }
+    func gpxFile() throws -> URL? { try run?.gpxFile(placeName) }
     /// The plan it was recorded for.
     var plan: Plan? { track.flatMap { try? Packed.decode(Plan.self, from: $0.plan) } }
 }
@@ -66,6 +60,16 @@ import SwiftData
     @Attribute(.externalStorage) var run: Data
     @Attribute(.externalStorage) var plan: Data
     init(run: Data, plan: Data) { self.run = run; self.plan = plan }
+}
+
+extension Run {
+    func gpxFile(_ place: String) throws -> URL? {
+        guard !route.isEmpty else { return nil }
+        let day = start.formatted(.iso8601.year().month().day()), name = "\(place) \(day)".replacing(/[\/:\\]/, with: "-")
+        let url = URL.temporaryDirectory.appending(path: name + ".gpx")
+        try Data(gpx.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
 }
 
 /// JSON, compressed: about a tenth of the size for a recording.
@@ -83,7 +87,7 @@ enum Packed {
 
     /// Sums over one week, month or year.
     struct Total: Equatable, Sendable, Identifiable {
-        var start: Date, count = 0, metres = 0.0, moving = 0.0, climb = 0.0, reached = 0
+        var start: Date, count = 0, metres = 0.0, moving = 0.0, elapsed = 0.0, climb = 0.0, reached = 0
         var id: Date { start }
     }
     struct Records { var longest: Outing?, highest: Outing?, longestTime: Outing?, fastest: Outing? }
@@ -109,10 +113,16 @@ enum Packed {
         for o in all() where kind == nil || o.kind == kind {
             guard let start = calendar.dateInterval(of: period, for: o.start)?.start else { continue }
             var t = sums[start] ?? Total(start: start)
-            t.count += 1; t.metres += o.metres; t.moving += o.moving; t.climb += o.climb ?? 0; t.reached += o.reached ? 1 : 0
+            t.count += 1; t.metres += o.metres; t.moving += o.moving; t.elapsed += o.elapsed; t.climb += o.climb ?? 0; t.reached += o.reached ? 1 : 0
             sums[start] = t
         }
         return sums.values.sorted { $0.start > $1.start }
+    }
+
+    /// The week, month or year that `now` is in; nothing in it is a count of 0.
+    func total(_ period: Calendar.Component, now: Date, calendar: Calendar = .current) -> Total {
+        let start = calendar.dateInterval(of: period, for: now)?.start ?? now
+        return totals(by: period, calendar: calendar).first { $0.start == start } ?? Total(start: start)
     }
 
     /// The best of one kind of outing. The fastest counts from 1 km, so a short test is not a record.

@@ -131,6 +131,7 @@ import XCTest
         XCTAssertFalse(app.buttons["Done"].waitForExistence(timeout: 2), "one tap ended the outing")
         OutingTests.finish(app)
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["dayAndKind"].firstMatch.label.hasSuffix("Run"), "the outing forgot that it was a run")
         shot("finished run")
         app.terminate(); app = ticket()
         XCTAssertTrue(app.buttons["Run"].firstMatch.isSelected, "the last choice was not kept")
@@ -153,9 +154,80 @@ import XCTest
         XCTAssertTrue(app.buttons["Collect your patch"].firstMatch.waitForExistence(timeout: 10), "reached the place, and no patch")
         sleep(2)
         shot("walked")
-        let metres = app.staticTexts.allElementsBoundByIndex.map(\.label).compactMap { l in ["0.24", "0.25", "0.26"].contains(l) ? l : nil }
-        XCTAssertFalse(metres.isEmpty, "400 m is 0.25 mi")
+        let line = app.staticTexts["summary"].firstMatch.label
+        XCTAssertTrue(["0.24 mi", "0.25 mi", "0.26 mi"].contains { line.hasPrefix($0) }, "400 m is 0.25 mi, not: \(line)")
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193))
+    }
+
+    private func fixture(_ name: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-outing", name, "-clock", "7:08"]
+        app.launch()
+        return app
+    }
+
+    /// The You card opens History; History opens an outing; its height line and its route show the same place; deleting it
+    /// says what stays, and the list and the totals follow.
+    func testHistory() {
+        let app = fixture("you")
+        let card = app.descendants(matching: .any)["weekCard"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertTrue(card.label.contains("this week"), card.label)
+        sleep(4); shot("the You card")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["been"].label, "You've been here 3 times")
+        XCTAssertTrue(app.staticTexts["Fastest East Peak hike · 28:31"].waitForExistence(timeout: 10))
+        app.buttons["Year"].tap()
+        XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("4 outings"), app.staticTexts["sums"].label)
+        sleep(2); shot("history")
+        app.buttons.matching(identifier: "outing").element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 10))
+        let line = app.descendants(matching: .any)["heightLine"].firstMatch, end = app.staticTexts["spot"].label
+        line.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).press(forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.45, dy: 0.5)))
+        let there = app.staticTexts["spot"].label
+        XCTAssertNotEqual(there, end)
+        XCTAssertEqual(app.descendants(matching: .any)["land"].firstMatch.value as? String, there, "the land and the height line show two places")
+        sleep(2); shot("an outing")
+        for _ in 0..<5 where !app.buttons["Delete outing"].isHittable { app.staticTexts["summary"].swipeUp() }
+        shot("its end")
+        app.buttons["Delete outing"].tap()
+        let alert = app.alerts["Delete this outing?"].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5)); shot("delete")
+        alert.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["been"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("3 outings"), app.staticTexts["sums"].label)
+    }
+
+    func testFinishedLeadsToHistoryAndHome() {
+        var app = fixture("finished")
+        XCTAssertTrue(app.buttons["Collect your patch"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Back"].exists, "Back after Finish reopens the recording")
+        app.buttons["View history"].tap()
+        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["been"].label, "You've been here once")
+        app = fixture("nogps")
+        XCTAssertTrue(app.staticTexts["noGPS"].waitForExistence(timeout: 20))
+        for name in ["summary", "spot"] { XCTAssertFalse(app.staticTexts[name].exists, "\(name) without a track") }
+        app = fixture("empty")
+        XCTAssertTrue(app.staticTexts["Your first route"].waitForExistence(timeout: 20))
+    }
+
+    /// Photos are asked for only by the person's own tap, and a refusal is taken without another word. It changes the
+    /// simulator's permission, so it runs only when asked: TEST_RUNNER_PERMISSIONS=1.
+    func testPhotosAskedThenRefused() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PERMISSIONS"] == "1", "set TEST_RUNNER_PERMISSIONS=1")
+        XCUIApplication().resetAuthorizationStatus(for: .photos)
+        let app = fixture("finished"), ask = app.buttons["Show photos you took on this outing"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 20))
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        XCTAssertFalse(system.waitForExistence(timeout: 3), "asked before the tap")
+        ask.tap()
+        XCTAssertTrue(system.waitForExistence(timeout: 10)); shot("photos question")
+        system.buttons.element(boundBy: system.buttons.count - 1).tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "still asking after a no")
+        XCTAssertTrue(app.staticTexts["summary"].exists)
+        shot("photos refused")
     }
 
     /// Refused location, then allowed in Settings: the screen says what is wrong, and the recording starts by itself.

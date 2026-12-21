@@ -21,6 +21,8 @@ struct Words<T: Hashable>: View {
             }
             Spacer(minLength: 0)
         }
+        // As the action bar: past this size three words no longer fit on a line at one size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
@@ -121,7 +123,7 @@ struct HeightLine: View {
                 ctx.fill(ground, with: .color(Color(hex: "#e2ebf2")))
                 ctx.stroke(Path { $0.addLines(on) }, with: .color(Kit.accent), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
                 if let at, let i = points.indices.min(by: { abs(points[$0].index - at) < abs(points[$1].index - at) }) {
-                    let p = on[i]
+                    let p = CGPoint(x: min(max(on[i].x, 6), size.width - 6), y: on[i].y)   // whole at both ends
                     ctx.stroke(Path { $0.move(to: CGPoint(x: p.x, y: 0)); $0.addLine(to: CGPoint(x: p.x, y: size.height)) }, with: .color(Kit.ink), lineWidth: 1.5)
                     let dot = Path(ellipseIn: CGRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10))
                     ctx.fill(dot, with: .color(LandView.route)); ctx.stroke(dot, with: .color(Kit.accent), lineWidth: 2)
@@ -143,6 +145,80 @@ struct HeightLine: View {
 
 extension OutingKind { var done: String { switch self { case .hike: "walked"; case .run: "run"; case .ride: "ridden" } } }
 
+/// The page of a recorded outing: the land stays at the top, the words scroll under it.
+struct LandPage<Top: View, Content: View>: View {
+    var back = true
+    @ViewBuilder var land: Top
+    @ViewBuilder var content: Content
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        GeometryReader { g in
+            VStack(spacing: 0) {
+                land
+                    .overlay(alignment: .bottom) { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x64).allowsHitTesting(false) }
+                    .overlay(alignment: .topLeading) {
+                        if back { Button { dismiss() } label: { Image(systemName: "chevron.left") }.buttonStyle(Circled()).accessibilityLabel("Back").padding(.leading, Kit.margin).padding(.top, g.safeAreaInsets.top) }
+                    }
+                    .frame(height: (g.size.height + g.safeAreaInsets.top) * (type.isAccessibilitySize ? 0.28 : 0.42))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) { content }
+                        .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            .ignoresSafeArea(edges: .top)
+        }
+        .background(Kit.paper)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// The outing's photos in a row. The one nearest to the place looked at has a line round it.
+struct PhotoStrip: View {
+    var photos: [OutingPhotos.One]
+    var chosen: String?
+    var pick: (OutingPhotos.One) -> Void
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        if photos.count > 3 {
+            ScrollViewReader { r in
+                HRow { row.frame(height: 84) }
+                    .onAppear { if let chosen { r.scrollTo(chosen) } }
+                    .onChange(of: chosen) { _, id in if let id { withAnimation(still ? nil : .snappy) { r.scrollTo(id) } } }
+            }
+        } else { row }
+    }
+    private var row: some View {
+        HStack(spacing: Spacing.x8) {
+            ForEach(photos) { p in
+                Button { pick(p) } label: {
+                    Color.clear.overlay { Image(uiImage: p.image).resizable().scaledToFill() }
+                        .frame(minWidth: photos.count > 3 ? 108 : 0, maxWidth: photos.count > 1 ? .infinity : 170).frame(height: 76)
+                        .clipShape(.rect(cornerRadius: Spacing.x16)).contentShape(.rect)
+                        .overlay { if p.id == chosen { RoundedRectangle(cornerRadius: Spacing.x16 + 4).strokeBorder(Kit.ink, lineWidth: 2).padding(-Spacing.x4) } }
+                }
+                .buttonStyle(Pressed())
+                .accessibilityLabel("Photo from \(Say.time(p.date))").accessibilityAddTraits(p.id == chosen ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, Spacing.x4)
+    }
+}
+
+/// An outing's splits, a line between them.
+struct SplitRows: View {
+    var splits: [Split]
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(splits.enumerated()), id: \.offset) { i, s in
+                if i > 0 { Divider().overlay(Kit.line) }
+                FactRow(name: Say.split(i, s), value: clock(Double(s.seconds)))
+            }
+        }
+    }
+}
+
 /// Numbers as the outing screens say them.
 @MainActor enum Say {
     static var units: Units { Tracker.units }
@@ -153,6 +229,16 @@ extension OutingKind { var done: String { switch self { case .hike: "walked"; ca
     static func speed(_ p: Double) -> String { String(format: "%.1f", 3600 / (p * units.metres)) }
     static var speedUnit: String { units == .miles ? "mph" : "km/h" }
     static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+    /// "Tuesday, Jan 5", with the year when it is not this one.
+    static func day(_ d: Date, weekday: Bool = true) -> String {
+        var f = Date.FormatStyle.dateTime.month(.abbreviated).day()
+        if weekday { f = f.weekday(.wide) }
+        if !Calendar.current.isDate(d, equalTo: Clock.now, toGranularity: .year) { f = f.year() }
+        return d.formatted(f)
+    }
+    static func split(_ i: Int, _ s: Split) -> String {
+        s.metres >= units.metres - 0.01 && units.distance(s.metres) == "1.00" ? "\(units == .miles ? "Mile" : "Kilometre") \(i + 1)" : "Last \(distance(s.metres))"
+    }
     static func rate(_ p: Double, _ kind: OutingKind) -> String { kind == .ride ? "\(speed(p)) \(speedUnit)" : pace(p) }
     /// What a place on the way is: when, how high, how fast. Only what was measured.
     static func spot(_ s: Spot, _ kind: OutingKind, when: Bool = true) -> String {

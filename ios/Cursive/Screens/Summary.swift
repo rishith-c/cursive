@@ -1,0 +1,184 @@
+import CoreTransferable
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// A finished outing (A19 memory, option 1): the route on its land with the photos where they were taken, and the height
+/// line under it. Sliding either moves the same place. Every number is the recording's; what was not measured is left out.
+struct SummaryView: View {
+    let run: Run, plan: Plan
+    /// Right after Finish there is no way back to the recording (audit 13): Done goes home. From History there is Back.
+    var after = true
+    private let way: [Int], profile: [(index: Int, x: Double, y: Double)], splits: [Split]
+    private let kind: OutingKind
+    /// A place on `way` looked at. Nil is the end.
+    @State private var picked: Int?
+    @State private var photos = OutingPhotos()
+    @State private var patch = false
+    @State private var history = false
+    @State private var deleting = false
+    @State private var failed = false
+    @Environment(\.goHome) private var goHome
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(\.dynamicTypeSize) private var type
+
+    init(run: Run, plan: Plan, after: Bool = true) {
+        self.run = run; self.plan = plan; self.after = after
+        way = run.way(); profile = run.profile(); splits = run.splits(Say.units.metres); kind = OutingKind(rawValue: run.mode) ?? .hike
+    }
+
+    var body: some View {
+        Group {
+            if after {
+                page.actionBar { KitButton(text: "Done", style: .quiet) { goHome(.you) } } main: { KitButton(text: "View history") { history = true } }
+            } else { page }
+        }
+        .navigationBarBackButtonHidden(after)
+        .task { await photos.load(run) }
+        .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: Say.units) }
+        .navigationDestination(isPresented: $history) { HistoryView() }
+        .alert("Delete this outing?", isPresented: $deleting) {
+            Button("Delete", role: .destructive, action: delete)
+            Button("Keep it", role: .cancel) {}
+        } message: { Text(Self.deletes(inHealth: Outings(context).one(run.id)?.inHealth == true, visit: reached)) }
+        .alert("The outing could not be deleted.", isPresented: $failed) {}
+    }
+
+    @ViewBuilder private var page: some View {
+        if way.count > 1 {
+            let at = way[min(picked ?? way.count - 1, way.count - 1)], there = Say.spot(run.spot(at), kind)
+            LandPage(back: !after) {
+                LandView(place: Point(lat: plan.lat, lon: plan.lon), light: LandLight(at: run.start + run.elapsed, lat: plan.lat, lon: plan.lon),
+                         walked: way.compactMap { run.samples[$0].point }, picked: $picked,
+                         pins: photos.all.filter(\.pinned).map { .init(index: near($0.index), image: $0.image) },
+                         room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), words: there)
+            } content: {
+                title
+                Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
+                if !reached { notReached }
+                if profile.count > 2 {
+                    HeightLine(points: profile, at: Binding { at } set: { i in picked = i.map(near) }, words: there).padding(.top, Spacing.x16)
+                }
+                Text(there).kitType(.secondary, 550).monospacedDigit().padding(.top, Spacing.x4).accessibilityIdentifier("spot")
+                gallery(at).padding(.top, Spacing.x12)
+                if !splits.isEmpty { SplitRows(splits: splits).padding(.top, Spacing.x8) }
+                more
+            }
+        } else { timeOnly }
+    }
+
+    // MARK: Without a track
+
+    private var timeOnly: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if !after { Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).frame(width: 44, height: 44, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Back") }
+                Text(plan.placeName).kitType(.title).accessibilityAddTraits(.isHeader)
+                Text("\(Say.day(run.start)) · \(run.mode.capitalized)").kitType(.secondary).padding(.top, Spacing.x4)
+                gallery(nil).padding(.top, Spacing.x24)
+                FactRow(name: "Elapsed time", value: clock(run.elapsed)).padding(.top, Spacing.x24)
+                // One position is a signal, and no route.
+                Text(way.isEmpty ? "No GPS signal" : "Too short for a route").kitType(.heading).padding(.top, Spacing.x24)
+                Text(way.isEmpty ? "Your time is saved. Route, distance and pace need a GPS track." : "Your time is saved. The outing ended before there was a route to draw.").kitType(.text).lineHeight(.text).padding(.top, Spacing.x12).padding(.bottom, Spacing.x24).accessibilityIdentifier("noGPS")
+                if !reached { notReached }
+                FactRow(name: "Started", value: Say.time(run.start))
+                Divider().overlay(Kit.line)
+                FactRow(name: "Finished", value: Say.time(run.start + run.elapsed))
+                if let heart = run.heart { Divider().overlay(Kit.line); FactRow(name: "Average heart rate", value: "\(Int(heart.rounded())) bpm") }
+                KitButton(text: "Delete outing", style: .quiet) { deleting = true }.padding(.top, Spacing.x16)
+            }
+            .foregroundStyle(Kit.ink).padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fadesUnderClock()
+        .background(Kit.paper)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+
+    // MARK: Pieces
+
+    private var reached: Bool { run.reached(Point(lat: plan.lat, lon: plan.lon)) }
+    private var notReached: some View {
+        Text(way.isEmpty ? "Without GPS it cannot count as a visit to \(plan.placeName)." : "You did not reach \(plan.placeName), so this outing does not count as a visit.").kitType(.text).lineHeight(.text).padding(.vertical, Spacing.x8).accessibilityIdentifier("notReached")
+    }
+    private var title: some View {
+        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.x12))
+        return row {
+            VStack(alignment: .leading, spacing: Spacing.x4) {
+                Text(plan.placeName).kitType(.title).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                Text("\(Say.day(run.start)) · \(run.mode.capitalized)").kitType(.secondary).accessibilityIdentifier("dayAndKind")
+            }
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
+            if reached {
+                // The patch itself, small; its words are read in full on its own page.
+                Button { patch = true } label: { Patch(shot: plan.shot, name: plan.placeName, date: run.start).frame(width: 220, height: 220).scaleEffect(72.0 / 220).frame(width: 72, height: 72) }
+                    .buttonStyle(Pressed()).accessibilityLabel("Collect your patch")
+            }
+        }
+    }
+    /// "1.94 mi · 48:30 moving · 932 ft climbed".
+    static func line(_ run: Run) -> String {
+        [Say.distance(run.metres), "\(clock(run.seconds)) moving", run.climb.map { "\(Say.height($0)) climbed" }].compactMap { $0 }.joined(separator: " · ")
+    }
+    static func deletes(inHealth: Bool, visit: Bool) -> String {
+        "Its route and numbers\(visit ? ", and the visit it earned," : "") are removed from this iPhone for good."
+            + (inHealth ? " Its workout stays in Apple Health. You can delete it there." : "")
+    }
+    /// The place on `way` nearest to a sample.
+    private func near(_ sample: Int) -> Int { way.indices.min { abs(way[$0] - sample) < abs(way[$1] - sample) } ?? 0 }
+
+    @ViewBuilder private func gallery(_ at: Int?) -> some View {
+        if photos.asks {
+            Button { Task { await photos.ask(run) } } label: {
+                HStack(spacing: Spacing.x8) { Image(systemName: "photo"); Text("Show photos you took on this outing") }.kitType(.text, 550).frame(minHeight: 48).contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityHint("They are read on this iPhone only")
+        } else if !photos.all.isEmpty {
+            PhotoStrip(photos: photos.all, chosen: at.flatMap { at in photos.all.min { abs($0.index - at) < abs($1.index - at) }?.id }) { if at != nil { picked = near($0.index) } }
+        }
+    }
+
+    @ViewBuilder private var more: some View {
+        let line = Divider().overlay(Kit.line)
+        if let pace = run.pace, run.metres >= 50 { line; FactRow(name: kind == .ride ? "Average speed" : "Average pace", value: Say.rate(pace, kind)) }
+        if run.elapsed - run.seconds >= 1 { line; FactRow(name: "Elapsed with pauses", value: clock(run.elapsed)) }
+        if let heart = run.heart { line; FactRow(name: "Average heart rate", value: "\(Int(heart.rounded())) bpm") }
+        VStack(alignment: .leading, spacing: 0) {
+            ShareLink(item: RouteFile(run: run, place: plan.placeName), preview: SharePreview("\(plan.placeName) route")) { Text("Share route as GPX").modifier(PillLook(main: false)) }
+            KitButton(text: "Delete outing", style: .quiet) { deleting = true }
+        }
+        .padding(.top, Spacing.x16)
+    }
+
+    private func delete() {
+        do { try Outings(context).delete(run.id); if after { goHome(.you) } else { dismiss() } } catch { failed = true }
+    }
+}
+
+/// The GPX file of a route, written when the share sheet asks for it.
+struct RouteFile: Transferable {
+    var run: Run, place: String
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: UTType(filenameExtension: "gpx") ?? .xml) { f in
+            guard let url = try f.run.gpxFile(f.place) else { throw CocoaError(.fileNoSuchFile) }
+            return SentTransferredFile(url)
+        }
+    }
+}
+
+/// An outing opened from History: its recording is read from disk first.
+struct OutingView: View {
+    var outing: Outing
+    @State private var read: (run: Run, plan: Plan)?
+    @State private var broken = false
+    var body: some View {
+        ZStack {
+            Kit.paper.ignoresSafeArea()
+            if let read { SummaryView(run: read.run, plan: read.plan, after: false) }
+            else if broken { Text("This recording cannot be read.").kitType(.text).foregroundStyle(Kit.ink) }
+        }
+        .task {
+            guard read == nil else { return }
+            if let run = outing.run, let plan = outing.plan { read = (run, plan) } else { broken = true }
+        }
+    }
+}

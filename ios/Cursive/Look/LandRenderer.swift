@@ -110,14 +110,21 @@ struct LandLight: Equatable {
     /// `around` is the place of the plan, never where the person is: the elevation comes over the network, tile by tile.
     /// `span` is how far the outing goes, in metres.
     static func load(around c: CLLocationCoordinate2D, span: Double, route: [Point]) async throws -> Land {
+        let key = "\(c.latitude) \(c.longitude) \(span) \(route.count)"
+        if let i = kept.firstIndex(where: { $0.key == key }) { return kept[i].land }
         // The hills behind and before the route, as wide as they are seen.
         let metres = span * 5.6, cell = metres / 420
         let zoom = min(15, max(9, Int(log2(Relief.metresPerPixel(lat: c.latitude, zoom: 0) / cell).rounded())))
         var grid = try await Relief.grid(around: c, metres: metres, zoom: zoom, cells: 420)
         // Bumps smaller than a grain are left out, as on any map at this scale: the hills keep their shape and height.
         grid.values = soft(grid.values, width: grid.width, by: span / 55 / grid.spacing)
-        return try await Land(grid: grid, span: span, place: c, route: route)
+        let land = try await Land(grid: grid, span: span, place: c, route: route)
+        kept = kept.suffix(2) + [(key, land)]
+        return land
     }
+
+    /// The last three, so the You tab, History and an outing do not each make the same land again.
+    private static var kept: [(key: String, land: Land)] = []
 
     init(grid: HeightGrid, span: Double, place: CLLocationCoordinate2D, route: [Point]) async throws {
         let grain = Float(span / 55)

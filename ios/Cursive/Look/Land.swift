@@ -66,7 +66,7 @@ struct LandView: View {
                     }
                 } else { Kit.paper }
                 line(s)
-                ForEach(pins) { pin in if s.walked.indices.contains(pin.index) { photo(pin, at: s.walked[pin.index], size: g.size) } }
+                ForEach(apart(s)) { pin in photo(pin, at: s.walked[pin.index], size: g.size) }
                 marker(s)
             }
             .contentShape(.rect)
@@ -75,7 +75,7 @@ struct LandView: View {
         .clipped()
         .task(id: "\(place) \(span)") {
             do {
-                let made = try await Land.load(around: place.coordinate, span: span, route: planned)
+                let made = try await Land.load(around: place.coordinate, span: span, route: planned.isEmpty ? walked : planned)
                 withAnimation(still ? nil : .easeOut(duration: 0.35)) { land = made }
             } catch { land = nil }
         }
@@ -162,6 +162,14 @@ struct LandView: View {
     }
     private var dot: some View { Circle().fill(.white).stroke(Kit.accent, lineWidth: 2).frame(width: 20, height: 20).overlay { Circle().fill(Kit.accent).frame(width: 12, height: 12) } }
 
+    /// The photos with room between them; the strip under the land has them all.
+    private func apart(_ s: Shown) -> [Pin] {
+        pins.reduce(into: []) { kept, pin in
+            guard s.walked.indices.contains(pin.index) else { return }
+            let p = s.walked[pin.index]
+            if !kept.contains(where: { hypot(s.walked[$0.index].x - p.x, s.walked[$0.index].y - p.y) < 34 }) { kept.append(pin) }
+        }
+    }
     private func photo(_ pin: Pin, at p: CGPoint, size: CGSize) -> some View {
         ZStack {
             Circle().fill(.white).stroke(Kit.accent, lineWidth: 2).frame(width: 10, height: 10).position(p)

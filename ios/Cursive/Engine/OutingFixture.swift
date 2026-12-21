@@ -3,13 +3,14 @@ import CoreLocation
 import SwiftData
 import SwiftUI
 
-/// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `start`. The ways are drawn by a
+/// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `start`, and finished ones:
+/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     static var name: String? { let a = ProcessInfo.processInfo.arguments; return a.firstIndex(of: "-outing").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
     static let top = Point(lat: 37.9235, lon: -122.5965)
 
-    static func way(_ k: Double, side: Double = 1) -> Point {
+    static func way(_ k: Double, side: Double = 1, to top: Point = top) -> Point {
         let r = 1 - k
         return top.moved(east: -1500 * r + 170 * sin(k * 9) * r, north: side * (-1150 * r + 210 * sin(k * 6 + 1) * r))
     }
@@ -23,11 +24,11 @@ import SwiftUI
         return p
     }
     /// A recorder that has walked to `k` of the way, ending now.
-    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = Clock.now, side: Double = 1, wave: Double = 0.12) -> (Recorder, RoundTrip?) {
+    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = Clock.now, side: Double = 1, wave: Double = 0.12, place: Point = top) -> (Recorder, RoundTrip?) {
         var r = Recorder(start: end - seconds, kind: kind), trip = plan().walk.isEmpty ? nil : RoundTrip(to: Route(name: "", metres: 0, points: plan().walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []))
         let n = Int(seconds / 5)
         for i in 0...n {
-            let u = Double(i) / Double(n), at = k * (u + wave * sin(u * .pi * 2) / .pi / 2), p = way(at, side: side)
+            let u = Double(i) / Double(n), at = k * (u + wave * sin(u * .pi * 2) / .pi / 2), p = way(at, side: side, to: place)
             r.rise(to: 500 + 284 * at + 14 * sin(at * 11), by: .gps)
             r.add(Fix(time: r.start + u * seconds, point: p, accuracy: 5)); trip?.update(p)
         }
@@ -35,6 +36,30 @@ import SwiftUI
         return (r, trip)
     }
 
+    /// Finished outings, newest last, kept in the throw-away store.
+    static func seed(_ t: Tracker) {
+        let day = 86_400.0, now = Clock.now
+        func keep(_ p: Plan, _ kind: OutingKind, ago: Double, seconds: Double, side: Double = 1, wave: Double = 0.12, to k: Double = 1, gps: Bool = true) {
+            var r = recorder(to: k, seconds: seconds, kind: kind, end: now - ago * day, side: side, wave: wave, place: Point(lat: p.lat, lon: p.lon)).0
+            if !gps { r = Recorder(start: now - ago * day - seconds, kind: kind); r.tick(at: now - ago * day, force: true) }
+            r.finish(at: now - ago * day)
+            _ = try? t.outings.save(Run(id: UUID(), start: r.start, mode: kind.rawValue, name: p.placeName, target: nil, r), plan: p)
+        }
+        var beach = plan(route: false); beach.placeID = "fixture-rodeo"; beach.placeName = "Rodeo Beach"; beach.kind = .beach; beach.lat = 37.8324; beach.lon = -122.5383
+        // Open sea: no land there to draw.
+        var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
+        switch name {
+        case "finished": keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "nogps", "yougps": keep(plan(), .hike, ago: 0, seconds: 1938, gps: false)
+        case "noland": keep(sea, .ride, ago: 0, seconds: 420)
+        case "history", "you":
+            keep(plan(), .hike, ago: 30, seconds: 1755, wave: 0.02)
+            keep(plan(), .hike, ago: 17, seconds: 1816, wave: 0.3)
+            keep(beach, .run, ago: 1, seconds: 742, side: -1)
+            keep(plan(), .hike, ago: 0, seconds: 1711)
+        default: break
+        }
+    }
     static func apply(_ t: Tracker) {
         let kind: OutingKind = name == "run" ? .run : name == "ride" ? .ride : .hike
         switch name {
@@ -45,11 +70,23 @@ import SwiftUI
             t.resume(u)
             t.live?.take([CLLocation(coordinate: way(0.9).coordinate, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Clock.now)])
             if name == "paused" { t.live?.toggle() }
-        default: break
+        default: seed(t)
         }
     }
     @ViewBuilder static var screen: some View {
-        NavigationStack { TrackingView(plan: plan()) }
+        NavigationStack {
+            switch name {
+            case "finished", "nogps", "noland": Finished()
+            case "history", "empty": HistoryView()
+            case "you", "younone", "yougps":
+                ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)
+            default: TrackingView(plan: plan())
+            }
+        }
+    }
+    private struct Finished: View {
+        @Query(Outings.newestFirst) private var all: [Outing]
+        var body: some View { if let o = all.first, let run = o.run, let plan = o.plan { SummaryView(run: run, plan: plan) } }
     }
 }
 #endif

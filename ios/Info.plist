@@ -15,6 +15,8 @@
 	</dict>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion counts your steps and measures how far you climb.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Cursive shows the photos you took during an outing where you took them on its route. They stay on this phone.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Manrope.ttf</string>
