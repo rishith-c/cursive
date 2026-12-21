@@ -25,15 +25,18 @@ struct PhotoFrostFade: View {
     var panel = false
     /// The Sky screen: the photo's top edge at the frame's top (its sky behind the status bar), not centred.
     var anchorTop = false
+    /// What shows until the photo is in (by default the shot's own colours, else navy).
+    var fallback: [Color]?
     @State private var loaded: Frost.Loaded?
 
-    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false, anchorTop: Bool = false) {
+    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false, anchorTop: Bool = false, fallback: [Color]? = nil) {
         self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone; self.panel = panel; self.anchorTop = anchorTop
+        self.fallback = fallback
         _loaded = State(initialValue: Frost.cached(shot))
     }
 
     var body: some View {
-        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel, anchorTop: anchorTop)
+        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: fallback ?? (Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours), sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel, anchorTop: anchorTop)
             .task(id: shot?.file) { if loaded == nil || loaded?.file != shot?.file { loaded = await Frost.load(shot) } }
             .accessibilityHidden(true)
     }

@@ -175,9 +175,15 @@ struct Discover: View {
             .scrollEdgeEffectStyle(.soft, for: .top)
             // The cards fade to the bare page over the last 120 pt, so the word bar floats on paper (as approved).
             .fadesUnderBar()
-            // The header's calm sky, sharp to the search field's foot, then frosting into the white page.
-            .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240).ignoresSafeArea() }
-            .task { if finder.header == nil { finder.header = await finder.engine.header() } }
+            // The header's calm sky, sharp to the search field's foot, then frosting into the white page. Until the
+            // photo is in (loading, offline) the header is white paper, so its ink labels read.
+            .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240, fallback: [Kit.paper, Kit.paper]).ignoresSafeArea() }
+            .task {
+                #if DEBUG
+                if Dump.args.contains("-noheader") { return }
+                #endif
+                if finder.header == nil { finder.header = await finder.engine.header() }
+            }
             .scrollDismissesKeyboard(.interactively)
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .toolbarVisibility(.hidden, for: .navigationBar)
