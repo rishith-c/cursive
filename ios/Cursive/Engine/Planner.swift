@@ -3,7 +3,9 @@ import MapKit
 
 /// Builds a plan with Apple Maps: the drive, the walk from the road, parking and a coffee stop that is not a chain.
 @MainActor enum Planner {
+    /// Nil when nothing fits, or when the chosen time has already passed (audit 6).
     static func build(_ gem: Gem, wish: Wish, sky: SkyCall?, from here: CLLocation, weather: SkySource? = nil, at chosen: Date? = nil, now: Date = .now) async -> Plan? {
+        if let chosen, chosen <= now { return nil }
         let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
         var legs = Legs()
         let request = MKDirections.Request()
