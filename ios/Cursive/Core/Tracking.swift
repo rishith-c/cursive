@@ -131,6 +131,7 @@ struct Recorder: Sendable {
     private var before = 0.0              // moving seconds before this stretch
     private var since: Date?              // nil while paused
     private var anchor: Fix?              // last reading that counted
+    private var jump: Fix?                // a reading too far from the anchor to be reached on foot
     private var lastMove = 0.0
     private var height: Double?, low: Double?
 
@@ -148,7 +149,7 @@ struct Recorder: Sendable {
         tick(at: now, force: true)
         before = elapsed(at: now)
         since = nil
-        anchor = nil; low = nil           // moving while paused must not count
+        anchor = nil; jump = nil; low = nil // moving while paused must not count
     }
     mutating func resume(at now: Date) { if paused { since = now; lastMove = before } }
 
@@ -161,8 +162,20 @@ struct Recorder: Sendable {
             return true
         }
         let step = a.point.distance(to: fix.point), time = fix.time.timeIntervalSince(a.time)
+        guard time > 0 else { return false }
+        if step / time > Self.topSpeed {
+            // A jump: a wild reading, or the GPS relocking somewhere else (a bad first fix). The jump never counts;
+            // when the next reading is within reach of it, the jump was right and the run goes on from there.
+            if let j = jump, fix.time > j.time, j.point.distance(to: fix.point) / fix.time.timeIntervalSince(j.time) <= Self.topSpeed {
+                anchor = j; jump = nil
+                return add(fix)
+            }
+            jump = fix
+            return false
+        }
+        jump = nil
         // Standing still makes the reading wander, so a step has to beat the noise.
-        guard time > 0, step >= max(5, fix.accuracy), step / time <= Self.topSpeed else { return false }
+        guard step >= max(5, fix.accuracy) else { return false }
         anchor = fix
         append(at: fix.time, distance: distance + step, point: fix.point)
         lastMove = samples[samples.count - 1].t
