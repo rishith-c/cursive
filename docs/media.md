@@ -23,3 +23,38 @@ The offline study in `prototypes/home/index.html` embeds the following assets.
 - **Type** — [Inter](https://github.com/google/fonts/tree/main/ofl/inter) and [Newsreader](https://github.com/google/fonts/tree/main/ofl/newsreader) variable Latin subsets from Fontsource ([roman](https://cdn.jsdelivr.net/npm/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2), [italic](https://cdn.jsdelivr.net/npm/@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2)). Each is licensed under the SIL Open Font License 1.1. Both copyright notices and the license are embedded in the HTML.
 
 The reference reel supplied motion measurements only. No frames or audio from it are included.
+
+## Cursive hidden gems
+
+All 15 landscape photos in `prototypes/gems/photos/` are free Unsplash photographs under the [Unsplash License](https://unsplash.com/license). They illustrate a Marin outing. The check-in is a mock, and these photos do not establish access, exact camera positions, time of day or forecast conditions. No Look Around imagery is used.
+
+- [fog.jpg by Cedric Letsch](https://unsplash.com/photos/mkL577yq8h4)
+- [sun.jpg by Ronan Furuta](https://unsplash.com/photos/n0PX6aAPDNs)
+- [forest.jpg by Zetong Li](https://unsplash.com/photos/9Bs33_xwbHQ)
+- [walk.jpg by Kevin Wolf](https://unsplash.com/photos/x-2VGzBYL74)
+- [ridge.jpg by Aaron Lee](https://unsplash.com/photos/Qo_WAibzJxE)
+- [mist.jpg by Karthik Sreenivas](https://unsplash.com/photos/yClh_CmtLNg)
+- [coast.jpg by Nate Johnston](https://unsplash.com/photos/0a80eF5qDv0)
+- [hills.jpg by Spencer DeMera](https://unsplash.com/photos/y9b8YhhW0fQ)
+- [bridge.jpg by Ion (Ivan) Sipilov](https://unsplash.com/photos/mXezlqGsbGo)
+- [trail.jpg by Kevin Martin Jose](https://unsplash.com/photos/iojBW00CfZY)
+- [look.jpg by Kevin Wolf](https://unsplash.com/photos/pY3W0vLP1jE)
+- [grove.jpg by Karthik Sreenivas](https://unsplash.com/photos/lAH6KK6-lqI)
+- [rock.jpg by Tyler Prahm](https://unsplash.com/photos/s-1rRY2CqDo)
+- [gold.jpg by Taisia Karaseva](https://unsplash.com/photos/e5wZWeERAng)
+- [road.jpg by Kshitij Lawate](https://unsplash.com/photos/AZU52yc86Vs)
+
+### Friend portraits and relief
+
+These six additional portrait crops use the [Unsplash License](https://unsplash.com/license). They represent fictional profiles for internal design review. They do not identify the models as users or imply endorsements.
+
+- [person0 · Oktavianus Mulyadi](https://unsplash.com/photos/4ZBng8sJmhw)
+- [person1 · Ali Kazal](https://unsplash.com/photos/mpPfqvh04Fc)
+- [person2 · Fotografía Editorial](https://unsplash.com/photos/FBfBZbXpUaQ)
+- [person3 · Jacinto](https://unsplash.com/photos/HpgeKDAoyCE)
+- [person4 · Amin Naderloei](https://unsplash.com/photos/9gkDpIm93KA)
+- [person5 · Alano Oliveira](https://unsplash.com/photos/3UknV3EZVBs)
+
+[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) supplied the [north](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/5226/12647.png) and [south](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/5226/12648.png) East Peak Terrarium tiles. [Mapzen elevation source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Elevation data by Mapzen and USGS. The samples in `north.js` and `dem.js` store decimeters, downsampled 2:1 from decoded RGB heights. Vertical exaggeration and the route, friends and weather are illustrative.
+
+Typography uses Fontsource variable Latin WOFF2 fonts. Each font has its own copyright notice and SIL OFL 1.1 in [fonts](../prototypes/gems/fonts/). Manrope and Inter are the selected pair. Four other fonts support the original comparison only.
