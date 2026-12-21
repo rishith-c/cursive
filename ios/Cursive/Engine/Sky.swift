@@ -100,10 +100,12 @@ enum Sky {
         return h.low >= 0.8 && h.mid <= 0.15 && h.high <= 0.25 && relief >= 500 ? .good : .fair
     }
 
-    /// For a place without a summit: how open the sky is that hour.
-    static func open(_ h: SkyHour) -> SkyCall.Chance {
+    /// For a place without a summit: how open the sky is that hour. Given the place, an hour counts as light while
+    /// the sun is above -6 degrees, so the sunrise and sunset hours are judged on their sky, not ruled out as night.
+    static func open(_ h: SkyHour, lat: Double? = nil, lon: Double? = nil) -> SkyCall.Chance {
         let cover = max(h.low, h.mid, h.high)
-        if !h.daylight || h.rain >= 0.4 || cover >= 0.8 { return .poor }
+        let light = lat.flatMap { la in lon.map { Sun.altitude(at: h.date, lat: la, lon: $0) > -6 } } ?? h.daylight
+        if !light || h.rain >= 0.4 || cover >= 0.8 { return .poor }
         return h.rain < 0.2 && cover < 0.4 ? .good : .fair
     }
 

@@ -279,7 +279,8 @@ struct SkyScreen: View {
         guard let run = runs.first(where: { $0.contains(around) }) ?? runs.first else { return nil }
         let civil = Sun.crossings(-6, on: days[i], lat: lat, lon: lon)
         let light = (civil.rise.map { Int($0.timeIntervalSince(days[i]) / 60) } ?? 0)...(civil.set.map { Int($0.timeIntervalSince(days[i]) / 60) } ?? 1440)
-        let lo = max(run.first! * 60, earliest(i), relief != nil ? light.lowerBound : 0), hi = min((run.last! + 1) * 60, s.upperBound, relief != nil ? light.upperBound : 1440)
+        // Every kind needs light to see by: a window never runs into the dark.
+        let lo = max(run.first! * 60, earliest(i), light.lowerBound), hi = min((run.last! + 1) * 60, s.upperBound, light.upperBound)
         guard lo < hi else { return nil }
         return (topRank == 2 ? "Good" : "Fair", lo...hi)
     }
@@ -310,7 +311,7 @@ struct SkyScreen: View {
         if m.sunAltitude < -6 { return "Too dark to see the view" }
         guard let v = m.verdict, let h = Sky.hour(near: time, in: hours) else { return "No forecast for this hour" }
         let word = v == .good ? "Good" : v == .fair ? "Fair" : "Poor"
-        guard relief != nil else { return "\(word) sky" }
+        guard relief != nil else { return Self.openVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, place: gem.name) }
         if v != .poor { return "\(word) chance above the clouds" }
         if SkyColour.cover(low: h.low, mid: h.mid, high: h.high) > 0.7 { return "Overcast at the summit" }
         if h.low < 0.3 {
@@ -318,6 +319,23 @@ struct SkyScreen: View {
             return window(day) == nil ? "Clear, with no fog below the peak" : "Mostly clear over \(gem.name)"
         }
         return "Poor chance above the clouds"
+    }
+
+    /// A place without a summit, in the peaks' voice: what you will see, from the same hour and verdict.
+    static func openVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, place: String) -> String {
+        let cover = SkyColour.cover(low: h.low, mid: h.mid, high: h.high)
+        let at = morning ? "at sunrise" : "at sunset"
+        if h.rain >= 0.4 { return "Rain likely over \(place)" }
+        if abs(sunAltitude) < 6 {
+            if v == .poor { return cover > 0.7 ? "Overcast \(at)" : "Cloudy \(at)" }
+            if h.low >= 0.3 { return "Low cloud on the horizon" }
+            return v == .good ? "Clear \(at)" : "Some cloud \(at)"
+        }
+        switch v {
+        case .good: return "Mostly clear over \(place)"
+        case .fair: return "Some cloud over \(place)"
+        case .poor: return cover > 0.7 ? "Overcast over \(place)" : "Cloudy over \(place)"
+        }
     }
 
     private func rank(_ c: SkyCall.Chance) -> Int { c == .good ? 2 : c == .fair ? 1 : 0 }
@@ -332,7 +350,7 @@ struct SkyScreen: View {
         for h in hours where Calendar.current.isDate(h.date, inSameDayAs: days[i]) {
             let hour = Calendar.current.component(.hour, from: h.date)
             guard hour >= first else { continue }
-            out[hour] = relief.map { Sky.chance(h, relief: $0) } ?? Sky.open(h)
+            out[hour] = relief.map { Sky.chance(h, relief: $0) } ?? Sky.open(h, lat: lat, lon: lon)
         }
         return out
     }

@@ -44,7 +44,7 @@ struct SkyMoment: Equatable {
         let colour: SIMD3<Float> = !day ? [0.55, 0.63, 0.85] : low ? [1, 0.74, 0.52] : [1, 0.97, 0.92]
         let sky = skyColours(altitude: sun.altitude)
         let hour = Sky.hour(near: date, in: hours)
-        let verdict = hour.map { h in relief.map { Sky.chance(h, relief: $0) } ?? Sky.open(h) }
+        let verdict = hour.map { h in relief.map { Sky.chance(h, relief: $0) } ?? Sky.open(h, lat: lat, lon: lon) }
         return SkyMoment(date: date, sunAltitude: sun.altitude, sunAzimuth: sun.azimuth, light: -simd_normalize(toSun), lightStrength: strength,
                          lightColour: colour, skyTop: sky.top, skyBottom: sky.bottom, low: hour?.low, verdict: verdict)
     }
