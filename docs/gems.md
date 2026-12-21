@@ -1,0 +1,66 @@
+# Cursive: find the cool spots near you, then go with friends
+
+Newest brief (2026-12-20). It replaces modes.md, worlds.md, onboarding.md and the running app. Where any other doc differs, this one wins.
+
+## Why it can make money
+- "Gorpcore" is now "quiet outdoor": earth tones, real places, attainable outdoor moments, and over 1 billion TikTok views. Gen Z wants the spot, not the gear.
+- Paid trip planners prove people pay: Wanderlog makes about $147K a month at $5.99 and $16.99. Nobody owns "the cool spot near me this weekend, planned for my friends".
+- The hook: open the app, and within 3 seconds see five beautiful, little-known places near you. Tap one, tap "Plan it", and your friends get a ready plan in Messages.
+
+## Core loop
+1. **Discover.** A feed of nearby gems: viewpoints, tide pools, swimming holes, quiet trails, forests, secret beaches, plus the cool local stops (independent cafés, bakeries, thrift and gear shops, record stores). Chains are left out. Every card shows a big real photo, its distance and one honest line.
+2. **Plan it.** One tap builds the outing: best time from WeatherKit (golden hour, low wind, no rain), driving time, a coffee stop on the way, sunset time, what to bring (layers, water, headlamp), and parking.
+3. **Invite.** Send the plan to friends through Messages (link plus a rich preview). Friends tap In or Out, and the plan updates for everyone.
+4. **Go.** Directions in Apple Maps, a Live Activity with the countdown to golden hour, offline details.
+5. **Field log.** After the outing, a photo check-in. You earn a **patch** for the place, like a hiking patch. Patches build a collection and a map of where you have been. Friends see each other's logs.
+
+## The headline feature: say the view you want (added 2026-12-20, this section wins)
+
+The first thing on Discover is one text field, not an orb: **"What do you want to see?"** You can type or dictate. Below it are tappable examples: Above the clouds · A peak for sunset · Swimming hole · Hidden beach · Snowy trail · Easy and pretty · Somewhere nobody goes.
+
+Example: *"I want a peak so I can post on my Insta, I want to be above the clouds."* Cursive answers with one plan, not a list:
+
+1. **Understands it.** The on-device Apple model turns the sentence into a request: kind of place (peak, view, water, forest), mood (above the clouds, sunset, quiet), effort (easy, medium, hard), how far to drive, when, and how many people. It may ask one short question back, for example "Sunrise or sunset?".
+2. **Finds real places.** Peaks, viewpoints, waterfalls, hot springs and beaches come from OpenStreetMap (name, exact position, summit height) and Apple Maps. Chains and famous crowded spots rank lower.
+3. **Checks the sky.** For "above the clouds", it looks for a day and hour when low cloud is thick below and the summit is higher than the cloud layer (Apple WeatherKit gives cloud by height, and the summit height comes from the map data). It gives a **chance** (good, fair, poor) and never a promise. If no day this week works, it says so and offers the best other view.
+4. **Builds the plan.** When to leave, the drive, parking, the walk up (distance, climb, time), where to stand for the photo, sunrise or sunset to the minute, a stop for coffee or food after, and what to bring.
+5. **Makes the chat and invites.** One tap opens Messages with the chosen friends already added and the plan card attached. Sending it creates the group chat. Friends tap In or Out on the card, and the plan page shows who is coming. Apple does not let an app send messages by itself, so the user taps Send once.
+6. **After.** A photo check-in earns the patch, and a share card sized for Instagram Stories.
+
+Rules: the model only words things. Every fact (height, distance, times, weather) comes from a tool. No invented ratings, no safety promises, and a clear note when a walk is steep, snowy or far from help.
+
+### Data sources and limits
+- **OpenStreetMap** (free, needs the credit line "© OpenStreetMap contributors" in the app). The public query server is fine for the prototype. Before launch we need our own copy or a paid host, which costs money: Rishith decides.
+- **Apple WeatherKit** needs the paid Apple Developer account (500,000 calls a month are included).
+- **Photos:** Apple Look Around pictures may be shown inside the app only. They cannot be used in adverts or posts.
+
+## Accounts and friends, with no server bill
+- Sign in with Apple only.
+- CloudKit: a public database for profiles and friend codes, and shared zones for plans and logs. No server for us to run or pay for.
+- Add friends from contacts, by friend code or by link.
+
+## Free and Pro
+- **Free:** 3 gems a day, 1 plan a week, 2 people per plan.
+- **Pro:** unlimited gems, auto-plan with weather, groups of any size, all categories, offline packs, the full patch collection, and early access to new spots.
+- **Price:** 7-day free trial, then $4.99 a month or $29.99 a year. The yearly plan is the default and is shown as $2.50 a month. Rishith decides the final prices.
+- **Paywall:** shown after the first "Plan it", the moment of highest intent, never before the first feed. Copy follows Apple guideline 3.1.2: price, trial length, renewal, cancel anytime, restore, terms and privacy.
+
+## Look: quiet outdoor
+- Big, vivid, real photos. Behind them, faded gradients taken from each photo's own colours, so every place has its own tint.
+- Earth tones: moss, clay, sand, slate and fog, with one bright accent for actions (signal orange, like trail markers).
+- One type family. Large, confident headings and simple words. Standard iOS controls where they help: tab bar, sheets, Maps.
+- No orb, no glow, no purple, no fake 3D, no AI-generated images or people.
+- Every screen must be understood by someone who has never seen it.
+
+## Screens
+Welcome (3 swipeable photos, Sign in with Apple, location) · Discover feed · Map view · Gem detail · Plan it sheet · Plan page (friends, RSVPs, weather, timeline) · Invite (Messages) · Paywall · Field log / patch earned · Profile (patches, map, friends) · Friends · Settings.
+Also: home and lock screen widgets ("A gem near you today"), a Live Activity for an outing, App Intents ("Find a gem near me"), share sheet, and empty, offline, no-location and denied states.
+
+## Data, honestly
+Places and photos come from Apple MapKit points of interest and Look Around. The one-line description is written by the on-device Apple model from those facts only. Never invent ratings, hours, safety or legal access. Each gem has a "Report a problem" button.
+
+## Who does what
+- **Astra (rishith-codex-f0ad):** the design system and every screen at full detail, as real HTML first, then the Swift look.
+- **Swift agent:** the engine (gems, photos, the free limit, StoreKit), then Plan it, CloudKit accounts, friends, widgets and the Live Activity.
+- **rishith-claude-lead:** the plan, reviews, integration, phone installs, and the App Store listing.
+- Rishith decides the look, the prices and the name, and creates the App Store Connect record himself.
