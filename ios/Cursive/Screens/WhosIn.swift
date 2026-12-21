@@ -31,13 +31,13 @@ struct WhosIn: View {
                 HStack {
                     Text("Friends").kitTitle(24).foregroundStyle(Kit.ink)
                     Spacer()
-                    Button { picking = true } label: { Label("Add", systemImage: "plus").font(Kit.small.weight(.semibold)).foregroundStyle(Kit.ink) }.buttonStyle(Pressed())
+                    Button { picking = true } label: { Label("Add", systemImage: "plus").font(Kit.inter(14, 600)).foregroundStyle(Kit.ink) }.buttonStyle(Pressed())
                 }
                 if friends.isEmpty { Text("Add friends from your contacts.").font(Kit.body).foregroundStyle(Kit.muted) }
                 ForEach(friends) { f in
                     HStack(spacing: 12) {
                         Text(f.name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
-                            .font(Kit.small.weight(.semibold)).foregroundStyle(Kit.ink).frame(width: 36, height: 36).background(Kit.control, in: .circle)
+                            .font(Kit.inter(14, 600)).foregroundStyle(Kit.ink).frame(width: 36, height: 36).background(Kit.control, in: .circle)
                         Text(f.name).font(Kit.body).foregroundStyle(Kit.ink)
                         Spacer()
                         Text("Invited").font(Kit.small).foregroundStyle(Kit.muted)

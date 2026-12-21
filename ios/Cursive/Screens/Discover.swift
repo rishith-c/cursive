@@ -38,7 +38,11 @@ import SwiftUI
 
     private func run(_ wish: Wish, pro: Bool) async {
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
+        #if DEBUG
+        let a = await Asker.answer(wish, byModel: false, here: here, pro: pro, finder: engine, sky: Dump.sky)
+        #else
         let a = await Asker.answer(wish, byModel: false, here: here, pro: pro, finder: engine)
+        #endif
         answer = a
         await write([a.pick].compactMap { $0 } + a.others)
     }
@@ -67,7 +71,7 @@ struct Discover: View {
                         Text("Cursive").font(Kit.headline).foregroundStyle(Kit.ink)
                         Spacer()
                         NavigationLink { Saved(finder: finder) } label: { Image(systemName: "bookmark").font(Kit.headline).foregroundStyle(Kit.ink) }
-                        Button { paywall = true } label: { Text(store.pro ? "Pro" : "Go Pro").font(Kit.small.weight(.semibold)).foregroundStyle(Kit.ink) }
+                        Button { paywall = true } label: { Text(store.pro ? "Pro" : "Go Pro").font(Kit.inter(14, 600)).foregroundStyle(Kit.ink) }
                             .buttonStyle(.plain).padding(.leading, 12)
                     }
                     Text("What do you want to see?").font(Kit.title(34)).foregroundStyle(Kit.ink).padding(.top, 8)
@@ -106,7 +110,16 @@ struct Discover: View {
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall() }
-            .task { await finder.loadFeed(pro: store.pro) }
+            .task {
+                #if DEBUG
+                Dump.useFixtures()
+                if let sentence = Dump.open {
+                    text = sentence; await finder.ask(sentence, pro: true)
+                    open = finder.answer?.pick; return
+                }
+                #endif
+                await finder.loadFeed(pro: store.pro)
+            }
         }
     }
 
@@ -122,9 +135,9 @@ struct Discover: View {
             if allowed { Opened.add(gem.id); opened = Opened.today(); open = gem } else { paywall = true }
         } label: {
             KitCard(shot: gem.shot, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.distance, gem.height].compactMap { $0 }.joined(separator: " · ")) {
-                if let sky { Text("Above the clouds: \(sky.chance.rawValue) chance").font(Kit.tiny.weight(.semibold)).foregroundStyle(Kit.onPhoto)
+                if let sky { Text("Above the clouds: \(sky.chance.rawValue) chance").font(Kit.inter(13, 600)).foregroundStyle(Kit.onPhoto)
                     .padding(.horizontal, 10).padding(.vertical, 5).background(.ultraThinMaterial, in: .capsule) }
-                if !allowed { Label("Pro", systemImage: "lock.fill").font(Kit.tiny.weight(.semibold)).foregroundStyle(Kit.onPhoto)
+                if !allowed { Label("Pro", systemImage: "lock.fill").font(Kit.inter(13, 600)).foregroundStyle(Kit.onPhoto)
                     .padding(.horizontal, 10).padding(.vertical, 5).background(.ultraThinMaterial, in: .capsule) }
             }
         }

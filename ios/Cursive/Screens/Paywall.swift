@@ -37,7 +37,7 @@ struct Paywall: View {
                     Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
                     Button("Privacy") { privacy = true }
                 }
-                .font(Kit.small.weight(.medium)).foregroundStyle(Kit.ink).buttonStyle(.plain)
+                .font(Kit.inter(14, 500)).foregroundStyle(Kit.ink).buttonStyle(.plain)
                 KitButton(text: "Not now", style: .quiet) { dismiss() }
             }
             .padding(Kit.margin)

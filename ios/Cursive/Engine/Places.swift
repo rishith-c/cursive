@@ -12,6 +12,8 @@ import SwiftData
     var saved: Bool
     var savedAt: Date?
     var visits: [Date]
+    /// The last time you were here; a plain field so lists can filter on it.
+    var lastVisit: Date?
     var shotData: Data?
     var ele: Double?
 
@@ -26,10 +28,22 @@ import SwiftData
     }
 }
 
+extension Place {
+    func visit(_ date: Date = .now) {
+        guard !visits.contains(where: { abs($0.timeIntervalSince(date)) < 60 }) else { return }
+        visits.append(date); lastVisit = max(lastVisit ?? date, date)
+    }
+}
+
 extension ModelContext {
-    func place(for gem: Gem) -> Place {
+    /// The stored place, if it was ever saved or visited. Reading never stores anything.
+    func existing(_ gem: Gem) -> Place? {
         let id = gem.id
-        if let p = try? fetch(FetchDescriptor<Place>(predicate: #Predicate { $0.id == id })).first { return p }
+        return try? fetch(FetchDescriptor<Place>(predicate: #Predicate { $0.id == id })).first
+    }
+    /// The stored place, made when something is first kept about it.
+    func place(for gem: Gem) -> Place {
+        if let p = existing(gem) { return p }
         let p = Place(gem); insert(p); return p
     }
 }

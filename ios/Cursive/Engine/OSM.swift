@@ -69,8 +69,12 @@ enum OSM {
         }
     }
 
+    /// Debug only: a fixed Overpass reply used instead of the network (set by the dump's -osmfixture).
+    nonisolated(unsafe) static var fixture: Data?
+
     /// Places around here, from the cache when it is fresh.
     static func places(around here: CLLocation, radius: Double) async throws -> [Candidate] {
+        if let fixture { return try parse(fixture, from: here) }
         let tier = tiers.first { $0 >= radius } ?? tiers.last!
         // Areas snap to a 0.05 degree grid (about 5 km), so nearby searches share one query.
         let lat = (here.coordinate.latitude * 20).rounded() / 20, lon = (here.coordinate.longitude * 20).rounded() / 20

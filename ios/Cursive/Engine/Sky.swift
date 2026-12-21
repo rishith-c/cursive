@@ -56,11 +56,11 @@ enum Sky {
             return SkyCall(chance: .poor, hour: nil, reason: "No daylight hour this week has thick low cloud with clear sky above it.")
         }
         let good = best.low >= 0.8 && best.mid <= 0.15 && best.high <= 0.25 && relief >= 500
-        var reason = "Low cloud \(percent(best.low)), middle \(percent(best.mid)), high \(percent(best.high)) at "
+        var reason = "Low cloud \(percent(best.low)) with clear sky above, "
             + best.date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).weekday(.wide))
-            + ", and the top is \(Int(relief)) m above where you start."
-        if best.wind >= 10 { reason += " It will be windy at the top." }
-        reason += " A chance, not a promise: how high the cloud reaches is not known."
+            + ". The top is \(Int(relief)) m above you."
+        if best.wind >= 10 { reason += " Windy at the top." }
+        reason += " A chance, not a promise."
         return SkyCall(chance: good ? .good : .fair, hour: best.date, reason: reason)
     }
 }

@@ -1,34 +1,51 @@
 import SwiftUI
+import UIKit
 
 /// Cursive's own controls. The tokens are neutral on purpose: the chosen design direction fills them in.
 /// Screens use only these, never Form, List, Picker, Toggle or system blue.
 enum Kit {
-    // Look A (light), values from prototypes/gems/style.css until TOKENS.md lands. Change them here only.
+    // The standard: docs/look-standard.png (Rishith, 2026-12-20). Colours sampled from it. Change them here only.
     static let paper = Color(hex: "#fffefa")
-    static let surface = Color(hex: "#fffef7").opacity(0.93)
-    static let ink = Color(hex: "#20221e")
-    static let muted = Color(hex: "#57554d")
-    static let line = Color(hex: "#29271e").opacity(0.14)
-    static let control = Color(hex: "#252a24").opacity(0.063)
+    /// The warm white the photo fades into at the top of a page.
+    static let warm = Color(hex: "#f3efe7")
+    static let surface = Color(hex: "#fffefa").opacity(0.93)
+    static let ink = Color(hex: "#202620")
+    static let muted = Color(hex: "#686e65")
+    static let line = Color(hex: "#202620").opacity(0.12)
+    static let control = Color(hex: "#202620").opacity(0.05)
     static let onPhoto = Color.white
-    /// The one bright element on a screen: the main button.
-    static let accent = Color(hex: "#ff7029")
-    static let onAccent = Color(hex: "#22170d")
-    /// Small icons beside rows.
-    static let icon = Color(hex: "#ab3800")
-    static let selected = Color(hex: "#20221e")
+    /// The one main action on a screen: a dark green pill.
+    static let accent = Color(hex: "#24382d")
+    static let onAccent = Color.white
+    /// Small line icons beside rows.
+    static let icon = Color(hex: "#67726a")
+    static let selected = Color(hex: "#24382d")
     static let radius: CGFloat = 28
     static let gap: CGFloat = 16
     static let margin: CGFloat = 24
     static let control56: CGFloat = 56
 
-    static func title(_ size: CGFloat = 38) -> Font { .system(size: size, weight: .bold) }
-    static let titleTracking: CGFloat = -0.045
-    static let headline = Font.system(size: 17, weight: .semibold)
-    static let body = Font.system(size: 16)
-    static let small = Font.system(size: 14)
-    static let tiny = Font.system(size: 12)
-    static let number = Font.system(size: 48, weight: .bold)
+    // Manrope for titles, Inter for text (pair 03, both OFL, bundled in Resources/Fonts). Both are variable fonts:
+    // the weight is set on the font's weight axis, since SwiftUI's .weight() does not reach a custom variable font.
+    static func uiFont(_ family: String, _ size: CGFloat, _ weight: CGFloat) -> UIFont {
+        let base = UIFontDescriptor(fontAttributes: [.family: family])
+        let wght = NSNumber(value: 0x77676874) // 'wght'
+        let d = base.addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: NSNumber(value: Double(weight))]])
+        return UIFont(descriptor: d, size: size)
+    }
+    static func font(_ family: String, _ size: CGFloat, _ weight: CGFloat, _ style: UIFont.TextStyle) -> Font {
+        Font(UIFontMetrics(forTextStyle: style).scaledFont(for: uiFont(family, size, weight)))
+    }
+    static func manrope(_ size: CGFloat, _ weight: CGFloat) -> Font { font("Manrope", size, weight, size >= 28 ? .largeTitle : .title2) }
+    static func inter(_ size: CGFloat, _ weight: CGFloat = 400) -> Font { font("Inter", size, weight, size >= 17 ? .headline : size >= 15 ? .body : .footnote) }
+    static func title(_ size: CGFloat = 38) -> Font { manrope(size, 700) }
+    static func heading(_ size: CGFloat = 22) -> Font { manrope(size, 600) }
+    static let titleTracking: CGFloat = -0.025
+    static let headline = inter(17, 500)
+    static let body = inter(16)
+    static let small = inter(14)
+    static let tiny = inter(13)
+    static let number = manrope(48, 700)
 }
 
 extension Text {
@@ -60,7 +77,8 @@ struct Photo: View {
     var shot: Shot?
     var body: some View {
         if let shot, let image = UIImage(contentsOfFile: Photos.folder.appending(path: shot.file).path) {
-            Image(uiImage: image).resizable().scaledToFill()
+            // Fill whatever frame it is given, without reporting the filled size back to the layout.
+            Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else {
             LinearGradient(colors: Tint(shot).colours.isEmpty ? [Kit.line, Kit.muted] : Tint(shot).colours, startPoint: .top, endPoint: .bottom)
         }
@@ -76,7 +94,7 @@ struct KitChip: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if locked { Image(systemName: "lock.fill").font(Kit.tiny) }
-                Text(text).font(Kit.small.weight(.medium))
+                Text(text).font(Kit.inter(14, 500))
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
             .foregroundStyle(on ? Kit.paper : Kit.ink)
@@ -104,23 +122,34 @@ struct KitButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let icon { Image(systemName: icon) }
+                if let icon { Image(systemName: icon).font(.system(size: 16, weight: .regular)) }
                 Text(busy ? "One moment…" : text)
             }
-            .font(Kit.headline)
-            .frame(maxWidth: style == .main ? .infinity : nil)
-            .padding(.horizontal, 22).frame(height: Kit.control56)
+            .font(style == .main ? Kit.inter(17, 600) : Kit.headline)
+            .padding(.horizontal, style == .quiet ? 12 : 30).frame(minWidth: style == .main ? 140 : nil).frame(height: Kit.control56)
             .foregroundStyle(style == .main ? Kit.onAccent : style == .onPhoto ? Kit.onPhoto : Kit.ink)
             .background {
                 switch style {
                 case .main: Capsule().fill(Kit.accent)
-                case .quiet: Capsule().fill(Kit.control).overlay(Capsule().strokeBorder(Kit.line))
+                case .quiet: Color.clear
                 case .onPhoto: Capsule().fill(.ultraThinMaterial)
                 }
             }
+            .contentShape(.capsule)
         }
         .buttonStyle(Pressed())
         .disabled(busy)
+    }
+}
+
+/// The bottom of a page: a quiet text button and the one green pill.
+struct KitActions<Quiet: View, Main: View>: View {
+    @ViewBuilder var quiet: Quiet
+    @ViewBuilder var main: Main
+    var body: some View {
+        HStack { quiet; Spacer(); main }
+            .padding(.horizontal, Kit.margin).padding(.top, 12).padding(.bottom, 4)
+            .background { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper, Kit.paper], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
     }
 }
 
@@ -157,7 +186,7 @@ struct KitSlider: View {
     var label: (Double) -> String
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(label(value)).font(Kit.small.weight(.medium)).foregroundStyle(Kit.ink)
+            Text(label(value)).font(Kit.inter(14, 500)).foregroundStyle(Kit.ink)
             GeometryReader { g in
                 let f = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
                 ZStack(alignment: .leading) {
@@ -188,7 +217,7 @@ struct KitChoice<Value: Hashable>: View {
         HStack(spacing: 4) {
             ForEach(options, id: \.0) { option in
                 Button { selection = option.0 } label: {
-                    Text(option.1).font(Kit.small.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 10)
+                    Text(option.1).font(Kit.inter(14, 600)).frame(maxWidth: .infinity).padding(.vertical, 10)
                         .foregroundStyle(selection == option.0 ? Kit.paper : Kit.ink)
                         .background(selection == option.0 ? Kit.selected : .clear, in: .capsule)
                 }
@@ -216,7 +245,7 @@ struct KitCard<Badge: View>: View {
                 VStack(alignment: .leading, spacing: 6) {
                     badge
                     Text(title).kitTitle(30).foregroundStyle(Kit.onPhoto).lineLimit(2).minimumScaleFactor(0.7)
-                    Text(subtitle).font(Kit.small.weight(.medium)).foregroundStyle(Kit.onPhoto.opacity(0.9))
+                    Text(subtitle).font(Kit.inter(14, 500)).foregroundStyle(Kit.onPhoto.opacity(0.9))
                 }
                 .padding(Kit.margin)
             }
@@ -271,9 +300,12 @@ struct TintBackground: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 20, paused: still)) { t in
             let phase = still ? 0 : t.date.timeIntervalSinceReferenceDate / 14
-            let wash = tint.colours.isEmpty ? [Kit.line] : Array(tint.colours.prefix(3))
-            LinearGradient(colors: wash.map { $0.opacity(0.38) } + [Kit.paper, Kit.paper],
-                           startPoint: UnitPoint(x: 0.5 + 0.35 * sin(phase), y: 0), endPoint: UnitPoint(x: 0.5 - 0.35 * sin(phase * 0.7), y: 0.85))
+            ZStack {
+                LinearGradient(colors: [Kit.warm, Kit.paper], startPoint: .top, endPoint: .bottom)
+                // A slow, faint drift of the photo's own colour through the warm white.
+                LinearGradient(colors: [(tint.colours.first ?? Kit.warm).opacity(0.10), .clear],
+                               startPoint: UnitPoint(x: 0.5 + 0.35 * sin(phase), y: 0), endPoint: UnitPoint(x: 0.5 - 0.35 * sin(phase * 0.7), y: 0.7))
+            }
         }
         .ignoresSafeArea()
     }
@@ -321,7 +353,7 @@ struct HeroPage<Content: View>: View {
     var title: String
     var subtitle: String
     var bar: String?
-    var height: CGFloat = 460
+    var height: CGFloat = 470
     var trailing: AnyView?
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
@@ -337,16 +369,20 @@ struct HeroPage<Content: View>: View {
                         let y = proxy.frame(in: .scrollView(axis: .vertical)).minY
                         return c.scaleEffect(y > 0 ? 1 + y / height : 1, anchor: .bottom).offset(y: y > 0 ? 0 : -y * 0.35)
                     }
-                    .overlay { LinearGradient(colors: [.black.opacity(0.45), .clear, .clear, tint.deep.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.75), .init(color: .clear, location: 0.97)], startPoint: .top, endPoint: .bottom))
-                    .overlay(alignment: .bottom) {
-                        VStack(spacing: 4) {
-                            Text(title).kitTitle(38).multilineTextAlignment(.center)
-                            Text(subtitle).font(Kit.body.weight(.medium))
+                    // Darken under the status bar and behind the title, then let the photo dissolve into the page.
+                    .overlay { LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .clear, location: 0.22),
+                                                      .init(color: .clear, location: 0.5), .init(color: .black.opacity(0.38), location: 0.82)],
+                                              startPoint: .top, endPoint: .bottom) }
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.78), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .overlay(alignment: .bottomLeading) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(title).kitTitle(38).lineLimit(2).minimumScaleFactor(0.7)
+                            Text(subtitle).font(Kit.inter(16, 500))
                         }
-                        .foregroundStyle(Kit.onPhoto).shadow(color: .black.opacity(0.3), radius: 10).padding(.horizontal, Kit.margin).padding(.bottom, 64)
+                        .foregroundStyle(Kit.onPhoto).shadow(color: .black.opacity(0.25), radius: 8, y: 1)
+                        .padding(.horizontal, Kit.margin + 4).padding(.bottom, 84)
                     }
-                content.padding(.horizontal, Kit.margin).padding(.top, -8).padding(.bottom, 40)
+                content.padding(.horizontal, Kit.margin).padding(.top, 4).padding(.bottom, 40)
             }
         }
         .background(TintBackground(tint: tint))
@@ -355,7 +391,7 @@ struct HeroPage<Content: View>: View {
         .overlay(alignment: .top) {
             let folded = min(1, max(0, (scrolled - height + 150) / 60))
             HStack {
-                Button { dismiss() } label: { Image(systemName: "chevron.left") }.buttonStyle(Circled(folded: folded))
+                Button { dismiss() } label: { Image(systemName: "chevron.left") }.buttonStyle(Circled(folded: folded)).accessibilityLabel("Back")
                 Spacer()
                 Text(folded > 0.5 ? title : (bar ?? "")).font(Kit.headline).foregroundStyle(folded > 0.5 ? Kit.ink : Kit.onPhoto).lineLimit(1)
                 Spacer()
@@ -368,14 +404,14 @@ struct HeroPage<Content: View>: View {
     }
 }
 
-/// The round frosted button over photos.
+/// The round frosted button over photos: matte, light, a dark line icon.
 struct Circled: ButtonStyle {
     var folded = 0.0
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(Kit.headline).foregroundStyle(folded > 0.5 ? Kit.ink : Kit.onPhoto)
+        configuration.label.font(.system(size: 17, weight: .regular)).foregroundStyle(Kit.ink)
             .frame(width: 44, height: 44)
-            .background(Circle().fill(Color(hex: "#131914").opacity(0.4 * (1 - folded))).background(.ultraThinMaterial.opacity(1 - folded), in: .circle))
-            .overlay(Circle().strokeBorder(.white.opacity(0.25 * (1 - folded))))
+            .background(Circle().fill(.white.opacity(0.55 * (1 - folded))).background(.ultraThinMaterial.opacity(1 - folded), in: .circle))
+            .overlay(Circle().strokeBorder(.white.opacity(0.5 * (1 - folded)), lineWidth: 0.5))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
     }
 }
@@ -386,14 +422,14 @@ struct KitFact: View {
     var title: String
     var detail: String?
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon).font(Kit.headline).foregroundStyle(Kit.icon).frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Kit.headline).foregroundStyle(Kit.ink)
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Image(systemName: icon).font(.system(size: 18, weight: .light)).foregroundStyle(Kit.icon).frame(width: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Kit.inter(16, 500)).foregroundStyle(Kit.ink)
                 if let detail { Text(detail).font(Kit.small).foregroundStyle(Kit.muted) }
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 7)
     }
 }

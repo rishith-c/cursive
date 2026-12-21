@@ -5,11 +5,29 @@ import Foundation
 
 /// Debug only: `-dump "sentence"` runs the whole ask on the simulator's location and prints what was found, then quits.
 @MainActor enum Dump {
+    static let args = ProcessInfo.processInfo.arguments
+
+    /// -osmfixture: three real Bay Area summits with their mapped heights, as Overpass returns them, instead of the network.
+    static func useFixtures() {
+        guard args.contains("-osmfixture") else { return }
+        OSM.fixture = Data(#"{"elements":[{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}}]}"#.utf8)
+    }
+
+    /// -skyfixed: a made-up good morning tomorrow, to run the above-the-clouds path while WeatherKit is not signed in.
+    static var sky: SkySource {
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
+        return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : AppleSky()
+    }
+
+    /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
+    static var open: String? { args.firstIndex(of: "-open").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+
     static func runIfAsked() async {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-dump"), i + 1 < args.count else { return }
         let sentence = args[i + 1], pro = args.contains("-pro")
         let start = Date.now
+        useFixtures()
         guard let here = await Here.now() else { print("DUMP no location"); exit(1) }
         let (wish, byModel) = await Wish.read(sentence)
         var out: [String: Any] = ["sentence": sentence, "byModel": byModel, "pro": pro,
@@ -19,7 +37,9 @@ import Foundation
         var w = wish
         if w.followUp != nil { w.answer("Sunset") }
         let finder = GemFinder()
-        let a = await Asker.answer(w, byModel: byModel, here: here, pro: pro, finder: finder)
+        let sky = Dump.sky
+        do { _ = try await AppleSky().hours(at: here.coordinate) } catch { out["weatherKitError"] = "\(error)" }
+        let a = await Asker.answer(w, byModel: byModel, here: here, pro: pro, finder: finder, sky: sky)
         out["osmError"] = finder.osmError ?? NSNull()
         out["found"] = finder.foundCount
         out["photoLog"] = finder.photoLog
@@ -30,13 +50,15 @@ import Foundation
              "famous": g.candidate.famous, "photo": g.shot?.source.rawValue ?? NSNull(), "credit": g.shot?.credit ?? NSNull(),
              "colours": g.shot?.colours ?? [], "line": await Line.write(g)]
         }
+        out["osmSource"] = args.contains("-osmfixture") ? "fixture (debug)" : "Overpass"
+        out["skySource"] = args.contains("-skyfixed") ? "fixed (debug)" : "WeatherKit"
         out["pick"] = a.pick != nil ? await row(a.pick!) : NSNull()
         out["sky"] = a.sky.map { ["chance": $0.chance.rawValue, "reason": $0.reason] } ?? NSNull()
         var others: [[String: Any]] = []
         for g in a.others.prefix(8) { others.append(await row(g)) }
         out["others"] = others
         out["notes"] = a.notes
-        if let pick = a.pick, let plan = await Planner.build(pick, wish: w, sky: a.sky, from: here) {
+        if let pick = a.pick, let plan = await Planner.build(pick, wish: w, sky: a.sky, from: here, weather: sky) {
             let f = Date.FormatStyle(date: .abbreviated, time: .shortened)
             var p: [String: Any] = [:]
             p["moment"] = "\(plan.momentName) \(plan.moment.formatted(f))"

@@ -15,7 +15,11 @@ struct Gem: Identifiable, Hashable, Sendable {
         Measurement(value: candidate.metres, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road))
     }
     var height: String? {
-        candidate.ele.map { Measurement(value: $0, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))) }
+        candidate.ele.map { m in
+            let feet = Locale.current.measurementSystem == .us
+            return Measurement(value: feet ? m / 0.3048 : m, unit: feet ? UnitLength.feet : UnitLength.meters)
+                .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+        }
     }
     /// A link anyone can open, in Apple Maps on a Mac or iPhone or in a browser.
     var mapsLink: URL {
@@ -94,11 +98,18 @@ extension Kind {
         }
         // The same photo never shows twice in one list.
         var pages = Set<URL>()
-        return Hidden.rank(likely, radius: radius, count: count * 2).compactMap { c -> Gem? in
+        var gems = Hidden.rank(likely, radius: radius, count: count * 2).compactMap { c -> Gem? in
             let shot = shots[c.id] ?? nil
             if let page = shot?.page { guard pages.insert(page).inserted else { return nil } }
             return Gem(candidate: c, area: items[c.id]?.addressRepresentations?.cityName, shot: shot)
         }.prefix(count).map { $0 }
+        // Places from OpenStreetMap carry no town: ask Apple Maps where they are.
+        for i in gems.indices where gems[i].area == nil {
+            guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: gems[i].candidate.latitude, longitude: gems[i].candidate.longitude)),
+                  let item = try? await request.mapItems.first else { continue }
+            gems[i].area = item.addressRepresentations?.cityWithContext ?? item.addressRepresentations?.regionName
+        }
+        return gems
     }
 
     private func search(_ kind: Kind, around here: CLLocation, radius: Double) async -> [MKMapItem] {
@@ -154,9 +165,10 @@ extension Kind {
             photoLog.append("\(c.name): commons unreadable \(String(decoding: reply.0.prefix(150), as: UTF8.self))"); return nil
         }
         photoLog.append("\(c.name): commons \(images.count) images, \(Photos.rank(images).count) usable")
-        // Of the three best by what Commons says, keep the sharpest.
+        // Of the three best pictures of this place, keep the sharpest.
         var best: (CommonsImage, Data, CGImage, Double)?
-        for image in Photos.rank(images).prefix(3) {
+        defer { photoLog.append("\(c.name): chose \(best?.0.title ?? "none")") }
+        for image in Photos.choices(images, place: c.name).prefix(3) {
             var r = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
             r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
             guard let (bytes, _) = try? await URLSession.shared.data(for: r), let cg = Photos.image(bytes) else { continue }

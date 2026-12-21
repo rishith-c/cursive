@@ -91,7 +91,7 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0, rain: 0.6)], relief: 1_100).chance, .poor, "rain")
         let low = Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0)], relief: 120)
         XCTAssertEqual(low.chance, .poor); XCTAssertTrue(low.reason.contains("120 m"))
-        XCTAssertTrue(Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0, wind: 14)], relief: 900).reason.contains("windy"))
+        XCTAssertTrue(Sky.aboveClouds([hour(2, low: 0.95, mid: 0, high: 0, wind: 14)], relief: 900).reason.contains("Windy at the top"))
     }
 
     func testFixedSkyProvider() async throws {
@@ -149,6 +149,27 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Photos.hex(p[0]), "#78aadc"); XCTAssertEqual(Photos.hex(p[1]), "#466e32"); XCTAssertEqual(Photos.hex(p[2]), "#be6e46")
         let flat = Photos.palette(Photos.pixels(image(20, 20) { _, _ in (10, 10, 10) }, side: 20).rgb)
         XCTAssertEqual(flat.count, 1)
+    }
+
+    func testPhotoChoicesSkipPeopleAnimalsAndStreets() {
+        func img(_ t: String) -> CommonsImage {
+            CommonsImage(title: t, url: URL(string: "https://x/\(abs(t.hashValue))")!, thumb: nil, page: nil, width: 4000, height: 3000,
+                         mime: "image/jpeg", author: "A", licence: "CC BY-SA 4.0")
+        }
+        for t in ["File:Women's March Pacifica (32326337793).jpg", "File:Killdeer at Rodeo Beach.jpg", "File:Oysters.jpg",
+                  "File:SS Grand Canyon State at Alameda, December 2018.JPG", "File:USA-Alameda-2015 San Antonio Avenue-1.jpg",
+                  "File:Pacific poison oak (Toxicodendron diversilobum).jpg", "File:Brown pelican in flight at Rodeo Beach.jpg",
+                  "File:Laika ac China Beach (6419558385).jpg", "File:Carlos at Fort Funston (25294885996).jpg"] {
+            XCTAssertTrue(Photos.offSubject(t), t)
+        }
+        XCTAssertFalse(Photos.offSubject("File:Sunset (Ocean Beach).jpg"))
+        XCTAssertFalse(Photos.offSubject("File:Sunset at Ocean Beach.jpg"))
+        XCTAssertFalse(Photos.offSubject("File:Northern California Coast as seen from Muir Beach Overlook.jpg"))
+        XCTAssertTrue(Photos.choices([img("File:Pacific Manor, Pacifica, CA.jpg")], place: "Pacifica Esplanade").isEmpty, "one shared word is not the place")
+        let rodeo = [img("File:Killdeer at Rodeo Beach.jpg"), img("File:Rodeo Beach, Marin Headlands.jpg"), img("File:Marin Headlands (50849).jpg")]
+        XCTAssertEqual(Photos.choices(rodeo, place: "Rodeo Beach").map(\.title), ["File:Rodeo Beach, Marin Headlands.jpg"], "a file naming the place wins")
+        let none = [img("File:Oysters.jpg"), img("File:Pacific Manor, Pacifica, CA.jpg"), img("File:Northern California Coast.jpg")]
+        XCTAssertEqual(Photos.choices(none, place: "Thornton State Beach").map(\.title), ["File:Northern California Coast.jpg"], "else scenery only")
     }
 }
 

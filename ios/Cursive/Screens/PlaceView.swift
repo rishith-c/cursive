@@ -17,36 +17,42 @@ struct PlaceView: View {
     @State private var problem: String?
 
     var body: some View {
-        let place = context.place(for: gem)
+        let place = context.existing(gem)
         HeroPage(shot: gem.shot, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
                  trailing: AnyView(Button {
                      guard store.pro else { paywall = true; return }
-                     place.saved.toggle(); place.savedAt = place.saved ? .now : nil
-                 } label: { Image(systemName: place.saved ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled()))) {
-            VStack(alignment: .leading, spacing: 6) {
-                if let height = gem.height { Text("The view from \(height)").kitTitle(24).foregroundStyle(Kit.ink) }
-                Text(written ?? line ?? Line.template(gem)).font(Kit.body).foregroundStyle(Kit.muted)
-                if let sky { KitFact(icon: "cloud", title: "Above the clouds: \(sky.chance.rawValue) chance", detail: sky.reason).padding(.top, 8) }
-                KitFact(icon: "car", title: "\(gem.distance) away", detail: "Straight-line distance; the plan works out the drive.")
-                if !place.visits.isEmpty {
-                    KitFact(icon: "checkmark.circle", title: "Been here \(place.visits.count) time\(place.visits.count == 1 ? "" : "s")",
-                            detail: "Last \(place.visits.last!.formatted(date: .abbreviated, time: .omitted))")
-                }
-                if let problem { Text(problem).font(Kit.small).foregroundStyle(Kit.muted) }
-                HStack {
-                    Link("Report a problem", destination: report).underline()
-                    Spacer()
-                    if let credit = gem.shot?.credit {
-                        if let page = gem.shot?.page { Link(credit, destination: page).underline() } else { Text(credit) }
+                     let p = context.place(for: gem)
+                     p.saved.toggle(); p.savedAt = p.saved ? .now : nil
+                 } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled()))) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(heading).font(Kit.heading(22)).foregroundStyle(Kit.ink)
+                Text(written ?? line ?? Line.template(gem)).font(Kit.body).foregroundStyle(Kit.muted).lineSpacing(3).padding(.top, 8)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
+                    KitFact(icon: "car", title: "\(gem.distance) away", detail: "Drive time and parking come with the plan")
+                    if let place, let last = place.lastVisit {
+                        KitFact(icon: "checkmark.circle", title: "Been here \(place.visits.count) time\(place.visits.count == 1 ? "" : "s")",
+                                detail: "Last \(last.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
-                .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1).padding(.top, 8)
-                if gem.candidate.osm { Text(OSM.credit).font(Kit.tiny).foregroundStyle(Kit.muted) }
-                HStack(spacing: 12) {
-                    KitButton(text: "Directions", icon: "location.north", style: .quiet) { finder.engine.directions(to: gem) }
-                    KitButton(text: "Plan it", busy: planning) { Task { await makePlan() } }
-                }
                 .padding(.top, 20)
+                if let problem { Text(problem).font(Kit.small).foregroundStyle(Kit.muted).padding(.top, 12) }
+                HStack {
+                    Link("Report a problem", destination: report)
+                    Spacer(minLength: 16)
+                    if let credit = gem.shot?.shortCredit {
+                        if let page = gem.shot?.page { Link(credit, destination: page) } else { Text(credit) }
+                    }
+                }
+                .font(Kit.tiny).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.85).padding(.top, 22)
+                if gem.candidate.osm { Text(OSM.credit).font(Kit.tiny).foregroundStyle(Kit.muted).padding(.top, 4) }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            KitActions {
+                KitButton(text: "Directions", icon: "location", style: .quiet) { finder.engine.directions(to: gem) }
+            } main: {
+                KitButton(text: "Plan it", busy: planning) { Task { await makePlan() } }
             }
         }
         .navigationDestination(item: $plan) { PlanView(plan: $0, finder: finder) }
@@ -63,6 +69,13 @@ struct PlaceView: View {
         Planned.add(); plan = made
     }
 
+    /// What the page leads with: the reason to go, from facts only.
+    private var heading: String {
+        if sky != nil { return "Above the clouds" }
+        if let height = gem.height { return "The view from \(height)" }
+        return gem.area.map { "\(gem.kind.noun.capitalized) in \($0)" } ?? gem.kind.noun.capitalized
+    }
+
     private var report: URL {
         gem.candidate.osm ? URL(string: "https://www.openstreetmap.org/note/new#map=17/\(gem.candidate.latitude)/\(gem.candidate.longitude)")! : gem.mapsLink
     }
@@ -70,7 +83,7 @@ struct PlaceView: View {
 
 struct Saved: View {
     @Query(filter: #Predicate<Place> { $0.saved }, sort: \Place.savedAt, order: .reverse) private var saved: [Place]
-    @Query(filter: #Predicate<Place> { !$0.visits.isEmpty }, sort: \Place.name) private var visited: [Place]
+    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
     @Environment(\.dismiss) private var dismiss
     var finder: Finder
     var body: some View {

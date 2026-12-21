@@ -11,6 +11,8 @@ struct Shot: Codable, Hashable, Sendable {
     var page: URL?            // the photo's page, for the credit link
     var colours: [String]     // 3 to 5 hex colours, most common first
     var quality: Double       // 0 to 1, used in ranking
+    /// The credit as a page shows it; the link goes to the file on Commons.
+    var shortCredit: String? { credit.map { $0.replacingOccurrences(of: ", Wikimedia Commons", with: "") } }
 }
 
 /// One image from Wikimedia Commons near a place.
@@ -84,9 +86,48 @@ enum Photos {
         } ?? []
     }
 
+    /// Words of a place name that say which place it is ("Rodeo" in "Rodeo Beach"), not what kind.
+    static func nameWords(_ name: String) -> Set<String> {
+        let generic: Set<String> = ["park", "beach", "state", "point", "mount", "mountain", "peak", "the", "of", "and", "trail", "view", "vista",
+                                    "lookout", "overlook", "falls", "lake", "cove", "hill", "east", "west", "north", "south", "san", "santa", "francisco", "area"]
+        return Set(name.lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count >= 4 && !generic.contains($0) })
+    }
+
     /// The usable images, best first.
     static func rank(_ images: [CommonsImage]) -> [CommonsImage] {
         images.filter { $0.score != nil }.sorted { $0.score! > $1.score! }
+    }
+
+    /// A file whose name says it shows people, an event, an animal, a plant, a vehicle or a street is not a picture of the place.
+    static func offSubject(_ title: String) -> Bool {
+        let t = title.lowercased()
+        let words = Set(t.split { !$0.isLetter }.map(String.init))
+        let stop: Set<String> = ["march", "protest", "rally", "parade", "festival", "concert", "game", "race", "regatta", "sailgp", "wedding",
+            "portrait", "skater", "people", "crowd", "avenue", "street", "boulevard", "blvd", "building", "house", "basilica", "church",
+            "museum", "station", "school", "airport", "parking", "construction", "reconstruction", "ship", "boat", "ss", "mv", "uss",
+            "minidrone", "drone", "dog", "dogs", "pelican", "killdeer", "wagtail", "gull", "bird", "birds", "oyster", "oysters", "flower",
+            "flowers", "oak", "willow", "gall", "sandbags", "windsock", "car", "bus", "train", "sign", "plaque", "interior", "statue"]
+        // "Killdeer at Rodeo Beach", "Carlos at Fort Funston": something photographed at the place, unless that something is scenery.
+        if let m = t.firstMatch(of: #/^(?:file:)?(.+?) (?:at|ac|in|on) /#), !scenic(String(m.1)) { return true }
+        // A Latin species name in brackets, "(Pelecanus occidentalis)", means a plant or animal.
+        return !words.isDisjoint(with: stop) || title.contains(/\([A-Z][a-z]+ [a-z]+\)/)
+    }
+
+    /// Words that say a file shows scenery.
+    static func scenic(_ title: String) -> Bool {
+        let words = Set(title.lowercased().split { !$0.isLetter }.map(String.init))
+        return !words.isDisjoint(with: ["beach", "coast", "view", "overlook", "sunset", "sunrise", "headlands", "cliff", "cliffs", "bay", "shore",
+            "trail", "summit", "peak", "mount", "mountain", "falls", "waterfall", "lake", "ocean", "sea", "cove", "point", "vista", "hill", "hills",
+            "ridge", "canyon", "creek", "river", "forest", "park", "spring", "springs", "lagoon", "dunes", "rocks", "fog", "panoramio"])
+    }
+
+    /// The pictures worth trying for a place: off-subject files dropped; files that name the place if there are any,
+    /// otherwise ones whose name says scenery. Best by Commons quality first.
+    static func choices(_ images: [CommonsImage], place: String) -> [CommonsImage] {
+        let usable = rank(images).filter { !offSubject($0.title) }
+        let words = nameWords(place)
+        let named = usable.filter { !words.isEmpty && words.isSubset(of: nameWords($0.title)) }
+        return named.isEmpty ? usable.filter { scenic($0.title) } : named
     }
 
     // MARK: Pixels

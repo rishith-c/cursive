@@ -7,6 +7,7 @@ struct TrackingView: View {
     @State private var live: LiveRun
     @State private var health = Health()
     @State private var finished: Run?
+    @State private var started = false
     private let units: Units = Locale.current.measurementSystem == .metric ? .kilometres : .miles
 
     init(plan: Plan) {
@@ -49,7 +50,7 @@ struct TrackingView: View {
                 }
             }
         }
-        .task { live.begin(health: health) }
+        .task { if !started { started = true; live.begin(health: health) } }
         .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan, units: units) }
     }
 
@@ -109,8 +110,7 @@ struct SummaryView: View {
         .onAppear {
             withAnimation(.snappy(duration: 0.9)) { shown = true }
             // Been there: this outing goes into the history on the phone.
-            let place = context.place(for: plan.gem)
-            if !place.visits.contains(where: { abs($0.timeIntervalSince(run.start)) < 60 }) { place.visits.append(run.start) }
+            context.place(for: plan.gem).visit(run.start)
         }
         .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: units) }
     }
@@ -181,7 +181,7 @@ struct Patch: View {
                 Spacer()
                 Text(name.uppercased()).font(.system(size: 13, weight: .heavy)).tracking(1).foregroundStyle(Kit.onPhoto)
                     .padding(.horizontal, 12).padding(.vertical, 5).background(Tint(shot).deep, in: .capsule).lineLimit(1).minimumScaleFactor(0.6)
-                Text(date.formatted(.dateTime.year())).font(Kit.tiny.weight(.bold)).foregroundStyle(Kit.onPhoto).padding(.bottom, 18)
+                Text(date.formatted(.dateTime.year())).font(Kit.inter(13, 700)).foregroundStyle(Kit.onPhoto).padding(.bottom, 18)
             }
         }
         .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
@@ -192,16 +192,20 @@ struct StoryCard: View {
     var plan: Plan, run: Run, units: Units
     var name: String?
     var body: some View {
+        // Look Around pictures may be shown only inside the app, so a shared card uses the place's colours instead.
+        let shareable = plan.shot?.source == .commons ? plan.shot : nil
         ZStack {
-            Photo(shot: plan.shot)
+            if shareable != nil { Photo(shot: shareable) } else { LinearGradient(colors: Tint(plan.shot).colours.isEmpty ? [Kit.muted, Kit.ink] : Tint(plan.shot).colours, startPoint: .top, endPoint: .bottom) }
             LinearGradient(colors: [.clear, Tint(plan.shot).deep.opacity(0.9)], startPoint: .center, endPoint: .bottom)
             VStack(spacing: 14) {
                 Spacer()
-                Patch(shot: plan.shot, name: name ?? "A hidden gem", date: run.start).frame(width: 150, height: 150)
+                Patch(shot: shareable, name: name ?? "A hidden gem", date: run.start).frame(width: 150, height: 150)
                 if let name { Text(name).kitTitle(30).foregroundStyle(.white) }
                 Text("\(units.distance(run.metres)) \(units.short)" + (run.climb.map { " · \(units.height($0)) \(units.climb) climbed" } ?? ""))
                     .font(Kit.headline).foregroundStyle(.white.opacity(0.9))
-                Text("Found with Cursive").font(Kit.small.weight(.semibold)).foregroundStyle(.white.opacity(0.8)).padding(.bottom, 40)
+                Text("Found with Cursive").font(Kit.inter(14, 600)).foregroundStyle(.white.opacity(0.8))
+                if let credit = shareable?.credit { Text(credit).font(.system(size: 8)).foregroundStyle(.white.opacity(0.75)) }
+                Spacer().frame(height: 28)
             }
         }
         .clipped()

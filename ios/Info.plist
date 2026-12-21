@@ -8,6 +8,11 @@
 	<string>Cursive uses your location to find places near you, and to record your outing, also with the screen off.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion counts your steps and measures how far you climb.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Manrope.ttf</string>
+		<string>Inter.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
