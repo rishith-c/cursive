@@ -1,0 +1,79 @@
+body.board main{display:grid;grid-template-columns:repeat(3,393px);align-items:start;gap:24px}
+.board figcaption{text-align:left;margin:0 0 16px 12px}
+article{font-variant-numeric:tabular-nums}
+aside{color:var(--ink)}
+.relief,.elevation{position:relative;width:100%;height:200px;touch-action:none;cursor:ew-resize;border-radius:24px;overflow:hidden}
+.relief canvas,.relief svg,.elevation svg{position:absolute;inset:0;width:100%;height:100%}
+.elevation{height:64px;overflow:visible}
+.work{position:absolute;inset:60px 24px 128px;display:flex;flex-direction:column}
+.work header{height:44px;flex:none}
+.work header span{font:500 15px/20px Inter;display:flex;align-items:center;gap:6px}
+.work h1{font-size:26px;line-height:34px}
+.work .reading{font:700 64px/72px Manrope;letter-spacing:-.06em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.reading em{font:550 22px/26px Inter;letter-spacing:-.03em;margin-left:8px}
+.metric{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:12px}
+.metric b{font:700 21px/26px Manrope;letter-spacing:-.035em}
+.metric+.metric{border-top:1px solid var(--line)}
+.work .details{justify-content:space-between;margin-top:auto;min-height:48px;font-weight:550}
+.work .details svg{width:18px}
+.work .timing{font-size:17px;line-height:24px;display:flex;align-items:center;gap:8px}
+.work .location{margin-bottom:8px;font-weight:550}
+.work .note{margin:8px 0 16px}
+.work .focus{font:700 34px/40px Manrope;letter-spacing:-.04em}
+.work footer,footer.controls{height:64px;bottom:36px;gap:12px}
+.controls button{font-weight:550;flex:1;height:64px;border-radius:20px;position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;white-space:nowrap}
+.controls .filled{background:var(--ink);padding:0 12px;font-size:20px}
+.controls .finish{border:1px solid #0b0c0e40}
+.finish:after{content:"";position:absolute;left:0;right:100%;height:100%;background:#0b0c0e20}
+.finish.pressing:after{right:0;transition:right .6s linear}
+.one .work>.relief{width:393px;height:546px;position:absolute;top:-60px;left:-24px;border-radius:0;mask-image:linear-gradient(transparent,black 25%,black 76%,transparent 88%);z-index:-1}
+.one .work{isolation:isolate}
+.one{background:linear-gradient(#d6e6f3,var(--paper) 40%)}
+.one .work header{margin-bottom:384px}
+.one .location{font:700 24px/30px Manrope;letter-spacing:-.04em;margin-bottom:4px}
+.one .readout{margin:6px 0}
+.one .reading{font-size:56px;line-height:64px}
+.one .metrics{display:flex;gap:20px}
+.one .metrics .metric{border:none;gap:8px;font-size:15px}
+.one .metrics b{font-size:18px}
+.one .metrics .metric+.metric{border:none}
+.two .reading{font-size:108px;line-height:116px;margin-top:8px}
+.two .reading em{font-size:24px}
+.two .note{margin:4px 0 20px}
+.two .relief{height:112px;margin:12px 0 16px;flex:none}
+.two .timing{margin-top:8px}
+.three .sample,.memory .sample{height:184px;border-radius:20px;flex:none}
+.three .sample span,.memory .sample span{left:16px;bottom:16px}
+.three .sample small,.memory .sample small{margin-top:4px}
+.three .sample img,.memory .sample img{object-position:50% 40%}
+.three .sample canvas,.memory .sample canvas{position:absolute;inset:0;width:100%;height:100%}
+.three .sample:after,.memory .sample:after{display:none}
+.three .relief{height:152px;flex:none}
+.three .sample{margin:8px 0 16px}
+.three .reading{font-size:48px;line-height:56px}
+.three .timing{margin:4px 0 16px}
+.three .height{display:flex;align-items:baseline;justify-content:space-between;margin-top:12px}
+.three .height b{font-weight:600}
+.three .height span{font-size:15px}
+.drawer{position:absolute;inset:52px 0 124px;padding:12px 24px;overflow:auto;background:var(--paper);z-index:4}
+.drawer h2{margin:16px 0}
+.drawer .close{font-weight:600}
+.drawer .metric{min-height:44px}
+.finished{padding:76px 24px 0}
+.finished img{display:block;width:128px;margin:40px auto}
+.finished h1{text-align:center}
+.finished p{margin:12px 0 24px;text-align:center}
+@media(prefers-reduced-motion:reduce){.finish.pressing:after{transition:none}}
+.two .relief{border-radius:20px}
+.two .bigpair{display:flex;gap:44px;margin-bottom:12px}
+.bigpair div{font:700 46px/52px Manrope;letter-spacing:-.05em}
+.bigpair small{margin-top:4px;font-weight:500}
+.two.paused .reading{font-size:84px}
+.paused .relief canvas,.paused .sample canvas{filter:saturate(.22) brightness(1.14)!important}
+.paused .relief svg{opacity:.82}
+.paused .work h1{font-size:24px}
+.work header span{white-space:nowrap}
+.past .work header span{cursor:pointer;min-height:44px;text-decoration:underline}
+.three .reading em{font-size:26px;font-weight:600}
+.three .reading{font-size:56px}
+.three .readout{margin-bottom:4px}

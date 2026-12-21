@@ -1,17 +1,17 @@
-// Node, Chrome, Playwright and pngjs. Run with 16, 17 or 18, then --final after review.
+// Node, Chrome, Playwright and pngjs. Run with 16, 17, 18, 19-live or 19-memory, then --final after review.
 const {chromium}=require('playwright')
 const {PNG}=require('pngjs')
 const {join,resolve,sep}=require('node:path')
 const fs=require('node:fs')
 const assert=require('node:assert/strict')
-const id=process.argv[2],name={16:'A16-fade',17:'A17-sunpath',18:'A18-bar'}[id]
-assert(name,'Choose 16, 17 or 18')
+const id=process.argv[2],name={16:'A16-fade',17:'A17-sunpath',18:'A18-bar','19-live':'A19-live','19-memory':'A19-memory'}[id]
+assert(name,'Choose a review')
 const fixture=id==='16'&&process.argv.find(s=>['white','dark'].includes(s))
 const draft='/private/tmp/'+name+(fixture?'-'+fixture:'')+'.png'
 const linear=Array.from({length:256},(_,v)=>v<11?v/3294.6:((v/255+.055)/1.055)**2.4)
 const lum=(d,i=0)=>.05+.2126*linear[d[i]]+.7152*linear[d[i+1]]+.0722*linear[d[i+2]]
 async function run(){
- const browser=await chromium.launch({channel:'chrome'})
+ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
  try{
   const p=await browser.newPage({viewport:{width:1692,height:1000}})
   const errors=[]
@@ -26,9 +26,9 @@ async function run(){
   const sheet=await p.locator('main').screenshot()
   const final=!fixture&&process.argv.includes('--final')
   if(!final)fs.writeFileSync(draft,sheet)
-  const texts=await p.evaluate(()=>{
+  const texts=await p.evaluate(id=>{
    const labels=Array.from(document.querySelectorAll('figcaption'),e=>e.innerText)
-   if(labels.join('/')!=='Current/1/2/3')throw Error('Option numbering')
+   if(id.startsWith('19')?labels.length!==12||labels.some((t,i)=>!t.startsWith(String(1+i%3))):labels.join('/')!=='Current/1/2/3')throw Error('Option numbering')
    const samples=[]
    document.querySelectorAll('figure').forEach((f,i)=>{
     for(const button of f.querySelectorAll('button,[role=slider]')){
@@ -49,7 +49,7 @@ async function run(){
     }
    })
    return samples
-  })
+  },id)
   if(fixture)console.log(fixture,'lower photo luminance',await p.locator('.v1 .sample').evaluateAll(bs=>bs.map(b=>b.dataset.luma)))
   const mask=await p.addStyleTag({content:'figure *{-webkit-text-fill-color:transparent!important}'})
   const bg=PNG.sync.read(await p.locator('main').screenshot())
@@ -60,7 +60,7 @@ async function run(){
      for(let x=Math.floor(card.left)-1;x<card.right+1;x++)
        if(lum(bg.data,4*(y*bg.width+x))<.35)errors.push('Clip edge '+x+','+y)
   }
-  const min=[21,21,21,21]
+  const min=Array(await p.locator('figure').count()).fill(21)
   for(const t of texts){
     let ratio=21
     const ink=lum(t.ink)
@@ -68,13 +68,23 @@ async function run(){
      const l=lum(bg.data,4*(y*bg.width+x))
      ratio=Math.min(ratio,Math.max(l/ink,ink/l))
     }
-    if(ratio<4.5&&(!fixture||t.i===1))errors.push([t.i,t.text,ratio.toFixed(2)])
+    if(ratio<(id==='19-live'?7:4.5)&&(!fixture||t.i===1))errors.push([t.i,t.text,ratio.toFixed(2)])
     min[t.i]=Math.min(min[t.i],ratio)
   }
   console.log(name,bg.width,bg.height,'minimum text contrast',min.map(n=>n.toFixed(2)),errors)
   assert(texts.length>=12)
   assert.deepEqual(errors,[])
   await p.evaluate(()=>window.checkReview?.())
+  if(id==='19-live'){
+    const first=p.locator('article').first(),hold=first.locator('.finish')
+    await first.locator('.details').click()
+    assert.equal(await first.locator('.drawer').getByText('Splits').count(),1)
+    await first.locator('.close').click()
+    await hold.click({delay:60})
+    assert(await first.locator('.pause').isVisible())
+    await hold.click({delay:700})
+    assert(await first.locator('.finished').isVisible())
+  }
   if(final){
     const reviewed=fs.readFileSync(draft),a=PNG.sync.read(reviewed),b=PNG.sync.read(sheet)
     assert(a.width===b.width&&a.height===b.height)
