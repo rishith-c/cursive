@@ -171,16 +171,18 @@ struct KitChip: View {
     var text: String
     var on = false
     var locked = false
+    /// Plain words in ink, no outline (Discover's examples, as approved).
+    var plain = false
     var action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
                 if locked { Image(systemName: "lock").font(Kit.tiny) }
-                Text(text).font(Kit.inter(15, on ? 700 : 400)).lineLimit(1)
+                Text(text).font(Kit.inter(15, on ? 700 : plain ? 500 : 400)).lineLimit(1)
             }
-            .padding(.horizontal, Spacing.x16).frame(minWidth: 44, minHeight: 44)
-            .foregroundStyle(on ? Kit.ink : Kit.muted)
-            .overlay { Capsule().strokeBorder(on ? Kit.ink : Kit.line, lineWidth: on ? 1.5 : 1) }
+            .padding(.horizontal, plain ? 0 : Spacing.x16).frame(minWidth: 44, minHeight: 44)
+            .foregroundStyle(on || plain ? Kit.ink : Kit.muted)
+            .overlay { if !plain { Capsule().strokeBorder(on ? Kit.ink : Kit.line, lineWidth: on ? 1.5 : 1) } }
             .contentShape(.capsule)
         }
         .buttonStyle(Pressed())
@@ -261,6 +263,7 @@ struct KitField: View {
             TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Kit.ink.opacity(0.75)), axis: .vertical)
                 .font(Kit.body).foregroundStyle(Kit.ink).tint(Kit.ink)
                 .lineLimit(1...4).submitLabel(.go).focused($focused)
+                .accessibilityLabel(prompt)
                 .onSubmit(submit)
             if !text.isEmpty {
                 Button { focused = false; submit() } label: {
@@ -272,6 +275,11 @@ struct KitField: View {
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8).frame(minHeight: 56)
         .background(Kit.paper, in: .capsule)
         .overlay { Capsule().strokeBorder(Kit.line) }
+        // The whole capsule is the target: a tap anywhere on it starts typing.
+        .contentShape(.capsule)
+        .onTapGesture { focused = true }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("field")
     }
 }
 
@@ -312,6 +320,8 @@ struct KitCard<Badge: View>: View {
     var shot: Shot?
     var title: String
     var subtitle: String
+    /// A small line above the title ("Peak · 16 mi").
+    var kicker: String? = nil
     var height: CGFloat = 440
     var titleSize: CGFloat = 30
     @ViewBuilder var badge: Badge
@@ -320,13 +330,16 @@ struct KitCard<Badge: View>: View {
     var body: some View {
         let pad = titleSize < 26 ? Spacing.x16 : Kit.margin
         let top = max(height * 0.4, height - text - pad - Spacing.x16)
-        let sharp = top * 0.45
-        PhotoFrostFade(shot: shot, sharp: sharp, fade: top - sharp + Spacing.x16, ramp: top - sharp + Spacing.x16, textGap: top - sharp, paper: false)
+        // The photo stays vivid to just above the text; below, a panel in the photo's own colour takes over through
+        // the blurred photo, with no grey.
+        let sharp = max(height * 0.3, top - 72)
+        PhotoFrostFade(shot: shot, sharp: sharp, fade: top - sharp + Spacing.x16, ramp: top - sharp + Spacing.x16, textGap: top - sharp, paper: false, panel: true)
             .frame(maxWidth: .infinity).frame(height: height)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 8) {
                     badge
-                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(2).minimumScaleFactor(0.7)
+                    if let kicker { Text(kicker).font(Kit.inter(13, 500)).foregroundStyle(Kit.ink) }
+                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(2).minimumScaleFactor(0.8)
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
@@ -338,8 +351,8 @@ struct KitCard<Badge: View>: View {
 }
 
 extension KitCard where Badge == EmptyView {
-    init(shot: Shot?, title: String, subtitle: String, height: CGFloat = 440, titleSize: CGFloat = 30) {
-        self.init(shot: shot, title: title, subtitle: subtitle, height: height, titleSize: titleSize) { EmptyView() }
+    init(shot: Shot?, title: String, subtitle: String, kicker: String? = nil, height: CGFloat = 440, titleSize: CGFloat = 30) {
+        self.init(shot: shot, title: title, subtitle: subtitle, kicker: kicker, height: height, titleSize: titleSize) { EmptyView() }
     }
 }
 

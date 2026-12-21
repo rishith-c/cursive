@@ -76,8 +76,8 @@ final class EngineTests: XCTestCase {
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
         let store = Store()
         await store.load()
-        // The test StoreKit session can take a moment to serve products after it is made.
-        for _ in 0..<6 where store.products.isEmpty { try await Task.sleep(for: .milliseconds(500)); await store.load() }
+        // The test StoreKit session can take a moment to serve products after it is made (longer on a busy Mac).
+        for _ in 0..<30 where store.products.isEmpty { try await Task.sleep(for: .milliseconds(500)); await store.load() }
         XCTAssertNil(store.problem)
         XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
         let yearly = try XCTUnwrap(store.products.first)

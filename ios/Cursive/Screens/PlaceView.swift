@@ -122,6 +122,8 @@ struct Saved: View {
     /// Terrain style and sound. Styles other than Sage are Pro; they change the model, the sky and the dial together.
     private var settings: some View {
         VStack(alignment: .leading, spacing: Spacing.heading) {
+            // The way to Pro, now that Discover's header carries only the town and the ask.
+            KitButton(text: store.pro ? "Cursive Pro is on" : "Go Pro", style: .quiet) { paywall = true }
             Text("Terrain style").font(Kit.heading()).foregroundStyle(Kit.ink)
             HRow {
                 HStack(spacing: Spacing.x8) {

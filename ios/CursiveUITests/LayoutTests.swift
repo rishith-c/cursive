@@ -75,13 +75,16 @@ import XCTest
         }
         guard let snap = try? app.snapshot() else { XCTFail("\(label): no snapshot"); return }
         var problems: [String] = []
-        func walk(_ e: XCUIElementSnapshot, inBar: Bool, inRow: Bool) {
+        func walk(_ e: XCUIElementSnapshot, inBar: Bool, inRow: Bool, inField: Bool = false) {
             // The system's own pieces are not ours to measure: the hidden navigation bar, the sheet grabber, the map's legal link.
             // The real iOS switch reports only its own small frame; each use sits in a row at least 44 tall (frame(minHeight: 44)).
             if e.elementType == .navigationBar || e.identifier == "BackButton" || e.label == "Sheet Grabber" || e.label == "Legal"
                 || e.identifier.hasPrefix("MKAttribution") || e.elementType == .switch { return }
             let id = e.identifier
             let nowBar = inBar || id == "actionBar"
+            // A text field's target is its whole capsule (KitField focuses on a tap anywhere in it).
+            if id == "field", e.frame.height < 43.5 { problems.append("field '\(e.label.prefix(30))' target \(Int(e.frame.width))x\(Int(e.frame.height))") }
+            let nowField = inField || id == "field"
             let nowRow = inRow || id == "row"
             let f = e.frame
             let onScreen = f.intersects(screen) && f.width > 0 && f.height > 0
@@ -89,11 +92,13 @@ import XCTest
             let name = "\(e.elementType == .staticText ? "text" : "button") '\(e.label.prefix(30))'"
             if onScreen && (text || button) {
                 if let b = barFrame, !nowBar, f.intersects(b), f.height < screen.height / 2 { problems.append("\(name) under the bar \(f)") }
-                if button && (f.width < 43.5 || f.height < 43.5) { problems.append("\(name) target \(Int(f.width))x\(Int(f.height))") }
+                // A control scrolled mostly off the screen reports only its visible sliver: measure whole ones.
+                let whole = f.minY >= screen.minY - 0.5 && f.maxY <= screen.maxY + 0.5
+                if button && whole && !(nowField && e.elementType == .textField) && (f.width < 43.5 || f.height < 43.5) { problems.append("\(name) target \(Int(f.width))x\(Int(f.height))") }
                 if !nowRow && f.minX < 23.5 && f.minX > -1 && f.width < screen.width - 1 { problems.append("\(name) starts at \(f.minX)") }
                 if text && !nowRow && f.maxX > screen.maxX - 23.5 + 0.5 { problems.append("\(name) runs to \(f.maxX)") }
             }
-            for c in e.children { walk(c, inBar: nowBar, inRow: nowRow) }
+            for c in e.children { walk(c, inBar: nowBar, inRow: nowRow, inField: nowField) }
         }
         walk(snap, inBar: false, inRow: false)
         for p in Set(problems).sorted() { XCTFail("\(label): \(p)") }

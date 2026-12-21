@@ -15,6 +15,8 @@ import SwiftUI
     var busy = false
     /// The town you are in, for the header.
     var city: String?
+    /// Discover's own sky photo, never one of the cards' photos.
+    var header: Shot?
     /// Today's gem: how open its sky is in the next daylight hours, and when.
     var todaySky: (chance: SkyCall.Chance, when: String)?
 
@@ -156,7 +158,6 @@ struct Discover: View {
                     VStack(alignment: .leading, spacing: 24) {
                         asks
                         if let news = Friends.news.first { friendsLine(news) }
-                        if !finder.feed.isEmpty { tools }
                         feed
                         footer
                     }
@@ -166,7 +167,9 @@ struct Discover: View {
             }
             .ignoresSafeArea(edges: .top)
             .scrollEdgeEffectStyle(.soft, for: .top)
-            .background { PhotoFrostFade(shot: finder.feed.first?.shot, sharp: field.minY, ramp: field.maxY + 180 - field.minY).ignoresSafeArea() }
+            // The header's calm sky, sharp to the search field's foot, then frosting into the white page.
+            .background { PhotoFrostFade(shot: finder.header, sharp: field.maxY, fade: 200, ramp: 240).ignoresSafeArea() }
+            .task { if finder.header == nil { finder.header = await finder.engine.header() } }
             .scrollDismissesKeyboard(.interactively)
             .floatingBar { TabBar(tab: $tab) }
             .toolbarVisibility(.hidden, for: .navigationBar)
@@ -202,18 +205,11 @@ struct Discover: View {
         if Wish.template(sentence).followUp == nil { asking = true }
     }
 
-    /// The top of Discover: the photo of today's gem with the town and the ask on it, frosting into the page.
+    /// The top of Discover: the town and the ask on a calm sky of its own, frosting into the page.
     private var header: some View {
         VStack(alignment: .leading, spacing: Spacing.x16) {
-            HStack {
-                Color.clear.frame(width: 80, height: 1)
-                Spacer()
-                Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink)
-                Spacer()
-                Button { paywall = true } label: { Text(store.pro ? "Pro" : "Go Pro").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(height: 44) }
-                    .buttonStyle(.plain)
-            }
-            KitField(text: $text, prompt: "What view do you want?") { submit() }
+            Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(minHeight: 44)
+            KitField(text: $text, prompt: "What do you want to see?") { submit() }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView(axis: .vertical)) } action: { field = $0 }
         }
         .padding(.horizontal, Kit.margin).padding(.top, Spacing.x64).padding(.bottom, Spacing.x32)
@@ -223,7 +219,7 @@ struct Discover: View {
     private var asks: some View {
         VStack(alignment: .leading, spacing: Spacing.x12) {
             HRow {
-                HStack(spacing: Spacing.x8) { ForEach(examples, id: \.self) { e in KitChip(text: e) { text = e; submit() } } }
+                HStack(spacing: Spacing.x16) { ForEach(examples, id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
             }
             if let q = finder.followUp {
                 HStack(spacing: Spacing.x8) {
@@ -255,12 +251,22 @@ struct Discover: View {
         if let gem = finder.feed.first(where: { $0.name == n.place }) { open = gem }
     }
 
-    /// Filters and Map, quiet words above the feed.
+    /// Map and Filters, quiet words at the end of the "Today's gem" row.
     private var tools: some View {
-        HStack(spacing: Spacing.x24) {
-            KitButton(text: "Filters", style: .quiet) { filtering = true }
+        HStack(spacing: Spacing.x16) {
             KitButton(text: "Map", style: .quiet) { tab = .map }
-            Spacer()
+            KitButton(text: "Filters", style: .quiet) { filtering = true }
+        }
+        .fixedSize()
+    }
+
+    /// The cards Discover shows: each leads with a photograph (a relief belongs to the place page and the ticket),
+    /// and no photo twice on the screen.
+    private var shown: [Gem] {
+        var seen: Set<String> = finder.header.map { [$0.page?.absoluteString ?? $0.file] } ?? []
+        return finder.feed.filter { g in
+            guard let s = g.shot, s.source != .terrain, !hiddenKinds.split(separator: ",").contains(Substring(g.kind.rawValue)) else { return false }
+            return seen.insert(s.page?.absoluteString ?? s.file).inserted
         }
     }
 
@@ -278,12 +284,17 @@ struct Discover: View {
                 HStack(spacing: 12) { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: 240) } }
             }
         } else {
-            let shown = finder.feed.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) }
+            let shown = self.shown
             let rest = Array(shown.dropFirst())
             VStack(alignment: .leading, spacing: Spacing.heading) {
-                Text("Today's gem").font(Kit.heading()).foregroundStyle(Kit.ink)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Today's gem").font(Kit.heading()).foregroundStyle(Kit.ink)
+                    Spacer(minLength: Spacing.x16)
+                    tools
+                }
                 if let top = shown.first {
-                    card(top, height: 290, subtitle: [top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil, top.distance].compactMap { $0 }.joined(separator: " · "))
+                    card(top, height: 360, titleSize: 26, kicker: [top.kind.noun.capitalized, top.distance].joined(separator: " · "),
+                         subtitle: finder.lines[top.id] ?? (top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil) ?? top.area ?? top.distance)
                 } else {
                     Text("Every kind is filtered out.").font(Kit.body).foregroundStyle(Kit.muted)
                 }
@@ -320,13 +331,13 @@ struct Discover: View {
         .buttonStyle(Pressed())
     }
 
-    private func card(_ gem: Gem, height: CGFloat, small: Bool = false, subtitle: String? = nil) -> some View {
+    private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, kicker: String? = nil, subtitle: String? = nil) -> some View {
         let allowed = FreeTier.canOpen(gem.id, pro: store.pro, openedToday: opened)
         return Button {
             if allowed { Opened.add(gem.id); opened = Opened.today(); open = gem } else { paywall = true }
         } label: {
             KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : [gem.kind.noun.capitalized, gem.distance, gem.height].compactMap { $0 }.joined(separator: " · ")),
-                    height: height, titleSize: small ? 20 : 30) {
+                    kicker: kicker, height: height, titleSize: titleSize ?? (small ? 20 : 28)) {
                 if !allowed { Label("Pro", systemImage: "lock.fill").font(Kit.inter(13, 600)).foregroundStyle(Kit.ink)
                     .padding(.horizontal, 12).padding(.vertical, 4).background(.ultraThinMaterial, in: .capsule) }
             }
@@ -340,6 +351,7 @@ struct Discover: View {
             if !store.pro { Text("\(max(0, FreeTier.gemsPerDay - opened.count)) of \(FreeTier.gemsPerDay) free places left today") }
             if finder.feed.contains(where: \.candidate.osm) { Text("Places: Apple Maps and \(OSM.credit)") }
             if finder.feed.contains(where: { $0.shot?.source == .commons }) { Text("Photos: Wikimedia Commons; each photo is credited on its page.") }
+            if let sky = finder.header?.shortCredit { Text("Sky: " + sky) }
         }
         .font(Kit.tiny).foregroundStyle(Kit.muted)
     }

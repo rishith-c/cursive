@@ -21,15 +21,17 @@ struct PhotoFrostFade: View {
     var paper = true
     /// The hour's grade (Sky screen): colour and dimming over the photo, kept off the glass behind the text.
     var tone: GlassLayers.Tone?
+    /// Cards: the glass under the text is a panel in the photo's own colour (Frost.panel), not white.
+    var panel = false
     @State private var loaded: Frost.Loaded?
 
-    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil) {
-        self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone
+    init(shot: Shot?, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, tone: GlassLayers.Tone? = nil, panel: Bool = false) {
+        self.shot = shot; self.sharp = sharp; self.fade = fade; self.ramp = ramp; self.textGap = textGap; self.paper = paper; self.tone = tone; self.panel = panel
         _loaded = State(initialValue: Frost.cached(shot))
     }
 
     var body: some View {
-        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone)
+        GlassLayers(photo: loaded?.photo, glass: loaded?.glass, fallback: Tint(shot).colours.isEmpty ? [Kit.accent, Kit.accent.opacity(0.6)] : Tint(shot).colours, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, tone: tone, panel: panel)
             .task(id: shot?.file) { if loaded == nil || loaded?.file != shot?.file { loaded = await Frost.load(shot) } }
             .accessibilityHidden(true)
     }
@@ -47,6 +49,7 @@ struct GlassLayers: View {
     var textGap: CGFloat = Spacing.glass
     var paper = true
     var tone: Tone?
+    var panel = false
     @Environment(\.accessibilityReduceTransparency) private var reduce
 
     struct Tone: Equatable { var colour: Color; var strength: Double; var dim: Double }
@@ -68,6 +71,8 @@ struct GlassLayers: View {
                     if paper {
                         // Paper rising to all but a trace of the photo, eased at both ends so it has no start line.
                         Kit.paper.mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: Frost.paperTop))
+                    } else if panel {
+                        Color(red: glass.panel.x, green: glass.panel.y, blue: glass.panel.z).mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: Frost.panelTop))
                     } else {
                         Kit.paper.mask(Self.ease(from: sharp, length: ramp, h, rising: true, top: glass.tint(at: textGap / ramp), curve: Self.easeOut))
                     }
@@ -112,6 +117,11 @@ struct Frost: @unchecked Sendable {
     let dark: SIMD3<Double>
     /// The soft copy's mean luminance, row by row from the top.
     let rows: [Double]
+    /// A card's text panel: the mean colour of the photo's lower third, lightened only as far as ink needs (4.5:1
+    /// with margin), so the panel is the photo's own colour and never grey.
+    let panel: SIMD3<Double>
+    /// How much the panel covers the blurred photo behind the text.
+    static let panelTop = 0.9
 
 
     static let width: CGFloat = 160
@@ -175,7 +185,20 @@ struct Frost: @unchecked Sendable {
         guard let soft = copy(softSigma), let frosted = copy(frostSigma) else { return nil }
         let px = pixels(soft), w = soft.width
         let rows = stride(from: 0, to: px.count, by: w).map { i in px[i..<min(px.count, i + w)].map(luminance).reduce(0, +) / Double(w) }
-        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows)
+        let lower = Array(px[(px.count * 2 / 3 / w * w)...])
+        let mean = lower.isEmpty ? SIMD3<Double>(repeating: 0.8) : lower.reduce(.zero, +) / Double(lower.count)
+        return Frost(soft: UIImage(cgImage: soft), frosted: UIImage(cgImage: frosted), dark: darkest(soft), rows: rows, panel: panelColour(mean))
+    }
+
+    /// The lower third's mean colour, lightened in OKLab (hue kept, chroma kept or raised, so never grey) to luminance
+    /// 0.6, which keeps ink #202620 near 9:1 over the blurred photo (the panel covers it at `panelTop`).
+    static func panelColour(_ mean: SIMD3<Double>) -> SIMD3<Double> {
+        var lab = OKLab.from(mean)
+        // A light panel, as approved; a muted photo still gives a coloured panel (chroma at least 0.03).
+        let chroma = (lab.y * lab.y + lab.z * lab.z).squareRoot()
+        if chroma > 0.001 { let k = max(1.3, 0.03 / chroma); lab.y *= k; lab.z *= k }
+        while lab.x < 1, luminance(OKLab.to(lab)) < 0.6 { lab.x += 0.01 }
+        return OKLab.to(lab)
     }
 
     /// The colour at the 2nd percentile of luminance.

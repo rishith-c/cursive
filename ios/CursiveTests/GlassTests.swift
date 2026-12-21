@@ -36,8 +36,8 @@ import XCTest
     static func contrast(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
 
     /// Renders the layers at 1x and returns the luminance of each pixel, row-major.
-    func render(_ photo: UIImage, _ glass: Frost, size: CGSize, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true) -> [[Double]] {
-        let r = ImageRenderer(content: GlassLayers(photo: photo, glass: glass, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper).frame(width: size.width, height: size.height))
+    func render(_ photo: UIImage, _ glass: Frost, size: CGSize, sharp: CGFloat, fade: CGFloat = 220, ramp: CGFloat = 180, textGap: CGFloat = Spacing.glass, paper: Bool = true, panel: Bool = false) -> [[Double]] {
+        let r = ImageRenderer(content: GlassLayers(photo: photo, glass: glass, sharp: sharp, fade: fade, ramp: ramp, textGap: textGap, paper: paper, panel: panel).frame(width: size.width, height: size.height))
         r.scale = 1
         let px = Frost.pixels(r.cgImage!), w = Int(size.width)
         return stride(from: 0, to: px.count, by: w).map { px[$0..<$0 + w].map(Frost.luminance) }
@@ -71,9 +71,9 @@ import XCTest
         var sets = try photos().map { ($0.0, $0.1, $0.2) }
         if let relief = try reliefStill() { sets.append(relief) }
         let size = CGSize(width: 171, height: 250), text: CGFloat = 52, pad = Spacing.x16
-        let top = max(size.height * 0.4, size.height - text - pad - Spacing.x16), sharp = top * 0.45
+        let top = max(size.height * 0.4, size.height - text - pad - Spacing.x16), sharp = max(size.height * 0.3, top - 72)
         for (f, ui, g) in sets {
-            let lum = render(ui, g, size: size, sharp: sharp, fade: top - sharp + Spacing.x16, ramp: top - sharp + Spacing.x16, textGap: top - sharp, paper: false)
+            let lum = render(ui, g, size: size, sharp: sharp, fade: top - sharp + Spacing.x16, ramp: top - sharp + Spacing.x16, textGap: top - sharp, paper: false, panel: true)
             let darkest = lum[Int(top)..<Int(size.height) - Int(pad)].flatMap { $0[Int(pad)..<Int(size.width - pad)] }.min()!
             let ratio = Self.contrast(darkest, Frost.luminance(Self.ink))
             print("card \(f): ink \(String(format: "%.1f", ratio))")

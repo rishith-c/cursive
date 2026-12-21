@@ -237,6 +237,24 @@ extension Kind {
         return sd > 0.05
     }
 
+    /// Discover's header photo, fetched once and kept with its credit.
+    func header() async -> Shot? {
+        let file = Curated.sky
+        let key = "sky-" + String(file.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init).prefix(40))
+        let store = "headerShot-" + key
+        if let data = UserDefaults.standard.data(forKey: store), let shot = try? JSONDecoder().decode(Shot.self, from: data),
+           FileManager.default.fileExists(atPath: Photos.folder.appending(path: shot.file).path) { return shot }
+        var r = URLRequest(url: Curated.url(file), timeoutInterval: 20)
+        r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: r), let image = try? Photos.parseCommons(data).first else { return nil }
+        var t = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
+        t.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
+        guard let (bytes, _) = try? await URLSession.shared.data(for: t), let cg = Photos.image(bytes),
+              let shot = save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page, quality: 1) else { return nil }
+        if let encoded = try? JSONEncoder().encode(shot) { UserDefaults.standard.set(encoded, forKey: store) }
+        return shot
+    }
+
     /// The curated photo of the nearest place of the same kind.
     private func nearby(_ c: Candidate, key: String) async -> Shot? {
         guard let hero = Curated.nearest(kind: c.kind, lat: c.latitude, lon: c.longitude) else { return nil }

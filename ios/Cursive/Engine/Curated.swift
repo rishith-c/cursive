@@ -23,6 +23,11 @@ enum Curated {
         Hero(name: "Corona Heights", lat: 37.7652, lon: -122.4380, file: "File:Corona Heights - San Francisco, CA.jpg", kind: .park),
     ]
 
+    /// Discover's header: a calm sky with nothing busy behind the search field, never a place's own photo
+    /// (docs/white-base-approved.jpg, phone 1). "Warm Clouds" by Chaste Fabrice, CC BY-SA 4.0, Wikimedia Commons;
+    /// the credit is read from Commons and shown at the foot of Discover.
+    static let sky = "File:Warm Clouds.jpg"
+
     /// The curated hero of the same kind nearest a place (any kind if none), to stand in when a place has no picture.
     static func nearest(kind: Kind, lat: Double, lon: Double) -> Hero? {
         let here = CLLocation(latitude: lat, longitude: lon)
