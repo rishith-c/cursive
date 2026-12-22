@@ -25,22 +25,28 @@ import UserNotifications
     /// Products, at most `limit` seconds of waiting: with none by then (no network, or none sold here) a plain problem
     /// line, so the paywall never waits for ever.
     func load(limit: Double = 8) async {
-        busy = true; defer { busy = false }
+        busy = true
         #if DEBUG
         // -slowstore: the App Store takes twelve seconds, to see the paywall wait.
         if Dump.args.contains("-slowstore") { try? await Task.sleep(for: .seconds(12)) }
         #endif
-        let found = await withTaskGroup(of: [Product]?.self) { group in
-            group.addTask { try? await Product.products(for: [Self.yearly, Self.monthly]) }
-            group.addTask { try? await Task.sleep(for: .seconds(limit)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
+        let found = await Self.answer(within: limit) { try? await Product.products(for: [Self.yearly, Self.monthly]) }
         if let found, !found.isEmpty { products = found.sorted { $0.price > $1.price }; problem = nil }
         else if products.isEmpty { problem = "Prices could not be loaded. Check your connection and try again." }
-        trialAvailable = await products.first?.subscription?.isEligibleForIntroOffer ?? false
+        let plan = products.first?.subscription
+        trialAvailable = plan == nil ? false : await Self.answer(within: limit) { await plan?.isEligibleForIntroOffer } ?? false
+        busy = false   // the prices are known, or not to be had: reading the purchases must not hold the button
         await refresh()
+    }
+
+    /// What `work` gives, or nil after `limit` seconds even when it never ends. Not a task group: that waits for all its
+    /// tasks, and a request to the App Store can go on after it is cancelled.
+    nonisolated static func answer<T: Sendable>(within limit: Double, _ work: @escaping @Sendable () async -> T?) async -> T? {
+        let (answers, give) = AsyncStream<T?>.makeStream()
+        let asked = Task { give.yield(await work()) }, late = Task { try? await Task.sleep(for: .seconds(limit)); give.yield(nil) }
+        defer { asked.cancel(); late.cancel() }
+        for await answer in answers { return answer }
+        return nil
     }
 
     /// iOS's question about notifications, for the reminder before the trial is paid for; then the reminder itself.
