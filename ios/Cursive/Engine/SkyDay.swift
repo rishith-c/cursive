@@ -78,14 +78,15 @@ struct SkyDay {
         return min(s.upperBound, max(earliest, m))
     }
 
-    /// When a watched event falls on this day, on the whole minute, with the hour and the chance it is judged by.
-    func moment(_ event: SkyEvent) -> (date: Date, hour: SkyHour, chance: SkyCall.Chance)? {
+    /// When a watched event falls on this day, on the whole minute, with the hour it is judged by and whether it is
+    /// worth a message.
+    func moment(_ event: SkyEvent) -> (date: Date, hour: SkyHour, good: Bool)? {
         let t: Date? = switch event {
         case .sunrise: Sun.rise(on: start, lat: lat, lon: lon, calendar: calendar)
         case .sunset: Sun.set(on: start, lat: lat, lon: lon, calendar: calendar)
         case .aboveClouds: date(best)
         }
         guard let t = t.map({ date(minute($0)) }), let hour = Sky.hour(near: t, in: hours) else { return nil }
-        return (t, hour, rate(hour))
+        return (t, hour, event == .aboveClouds ? rate(hour) == .good : Sky.colourful(hour, lat: lat, lon: lon))
     }
 }

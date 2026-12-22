@@ -21,16 +21,17 @@ struct Watched: Codable, Equatable, Sendable, Identifiable {
     var ele: Double?
     var area: String?
     var shot: Shot?
-    var events: [SkyEvent]
     /// The drive and walk, and where they were measured from.
     var legs: Legs?
     var from: Home?
 
-    init(_ gem: Gem, events: [SkyEvent]? = nil) {
+    init(_ gem: Gem) {
         id = gem.id; name = gem.name; kind = gem.kind; lat = gem.candidate.latitude; lon = gem.candidate.longitude
         ele = gem.candidate.ele; area = gem.area; shot = gem.shot
-        self.events = events ?? (gem.candidate.ele == nil ? [.sunrise, .sunset] : SkyEvent.allCases)
     }
+    /// What it is watched for: only above the clouds where it can stand well above them, else a colourful sunrise or
+    /// sunset. Worked out each time, since it depends on how high the person's home is.
+    func events(relief: Double?) -> [SkyEvent] { (relief ?? 0) >= Sky.goodRelief ? [.aboveClouds] : [.sunrise, .sunset] }
     func gem(from home: Home?) -> Gem {
         Gem(candidate: Candidate(id: id, name: name, kind: kind, metres: home?.metres(lat: lat, lon: lon) ?? 0, latitude: lat, longitude: lon, ele: ele), area: area, shot: shot)
     }
@@ -53,10 +54,12 @@ struct SkyPick: Codable, Equatable, Sendable, Identifiable {
     var event: SkyEvent
     /// What the forecast shows, "Fog below, clear above".
     var words: String
-    /// The clearer (or the more above the clouds), the higher.
+    /// The more above the clouds, or the more colour, the higher.
     var score: Double
     var plan: Plan
     var id: UUID { plan.id }
+    /// For a Friday: told in Thursday's message, but not one of the weekend's three.
+    var friday: Bool { Calendar(identifier: .gregorian).component(.weekday, from: plan.moment) == 6 }
     /// The same place and hour, whatever else changed.
     func same(_ o: SkyPick) -> Bool { plan.placeID == o.plan.placeID && event == o.event && abs(plan.moment.timeIntervalSince(o.plan.moment)) < 5400 }
 }
@@ -66,7 +69,7 @@ struct SkyAlert: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var send: Date
     var title: String, body: String
-    /// One for an evening's message; up to three, best first, for the weekend's.
+    /// One for an evening's message. The weekend's: a good Friday first, if there is one, then up to three places, best first.
     var picks: [SkyPick]
     var weekend: Bool { id.hasPrefix("weekend") }
 }
@@ -82,12 +85,31 @@ enum AlertPlanner {
         }
     }
 
-    /// 7 pm the evening before; and an hour before leaving when that is sooner.
-    static let evening = 19, thursday = 18, notice: TimeInterval = 3600
+    /// 7 pm the evening before; and an hour before leaving when that is sooner. Good news after 7 is still sent until
+    /// 9 pm, if leaving is at least a night's sleep away.
+    static let evening = 19, latest = 21, sleep: TimeInterval = 8 * 3600, thursday = 18, notice: TimeInterval = 3600
+    /// Rare, or people turn it off: at most two messages in any seven days, the weekend's among them.
+    static let most = 2, span = 7
+
+    /// The times of the messages of the last week, `before` and those of `alerts` since sent. Kept beside the alerts,
+    /// which are dropped once their moment is over or their sky turns bad.
+    static func sent(_ before: [Date], _ alerts: [SkyAlert], now: Date) -> [Date] {
+        Set(before + alerts.map(\.send)).filter { $0 <= now && $0 > now - Double(span + 1) * 86_400 }.sorted()
+    }
+
+    /// Whether a message may go on the day of `t`: none goes that day yet, and no seven days in a row would hold more
+    /// than `most`.
+    private static func room(_ t: Date, among others: [Date], _ cal: Calendar) -> Bool {
+        let taken = Set(others.map(cal.startOfDay)), day = cal.startOfDay(for: t)
+        guard !taken.contains(day) else { return false }
+        let days = (taken + [day]).sorted()
+        return days.indices.dropLast(most).allSatisfy { cal.dateComponents([.day], from: days[$0], to: days[$0 + most]).day! >= span }
+    }
 
     /// `watched` are the places this account may watch. A place with no entry in `forecasts` could not be checked this
-    /// time: what is already scheduled for it stays. `nearby` are more places for the weekend only.
-    static func changes(watched: [Watched], nearby: [Watched] = [], forecasts: [String: [SkyHour]], now: Date, zone: TimeZone, home: Home?, scheduled: [SkyAlert]) -> Changes {
+    /// time: what is already scheduled for it stays. `nearby` are more places for the weekend only. `sent` are the times
+    /// of the last week's messages (`sent(_:_:now:)`).
+    static func changes(watched: [Watched], nearby: [Watched] = [], forecasts: [String: [SkyHour]], now: Date, zone: TimeZone, home: Home?, scheduled: [SkyAlert], sent: [Date] = []) -> Changes {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
         let all = watched + nearby.filter { n in !watched.contains { $0.id == n.id } }
         let unchecked = Set(all.map(\.id).filter { forecasts[$0] == nil })
@@ -100,29 +122,38 @@ enum AlertPlanner {
         let kept = scheduled.filter { $0.send > now }.flatMap(\.picks).filter { unchecked.contains($0.plan.placeID) }
         var evenings: [String: (send: Date, pick: SkyPick)] = [:]
         for p in fresh + kept where mine.contains(p.plan.placeID) {
-            let send = send(for: p, home: home, calendar: cal)
-            guard send > now else { continue }
+            guard let send = send(for: p, home: home, now: now, calendar: cal) else { continue }
             let id = "sky-" + day(send, cal)
             if let have = evenings[id], !better(p, have.pick) { continue }
             evenings[id] = (send, p)
         }
-        for (id, e) in evenings { wanted[id] = message(id, send: e.send, picks: [e.pick], calendar: cal) }
-        // Thursday: the best three of Saturday and Sunday.
-        if let send = nextThursday(now, cal) {
-            let days = [2, 3].map { cal.date(byAdding: .day, value: $0, to: send)! }
+        var taken = Self.sent(sent, scheduled, now: now)
+        // Thursday: the best three places of Saturday and Sunday, each at its best hour. It is that day's only message,
+        // so a good Friday at a watched place is named first in it. It takes its room before the evenings do, or a week
+        // of good mornings would use both messages up before every Thursday.
+        if let six = nextThursday(now, cal) {
+            let pool = (fresh + kept).sorted(by: better)
+            func on(_ days: Int, _ p: SkyPick) -> Bool { cal.isDate(p.plan.moment, inSameDayAs: cal.date(byAdding: .day, value: days, to: six)!) }
             var three: [SkyPick] = []
-            for p in (fresh + kept).sorted(by: better) where days.contains(where: { cal.isDate(p.plan.moment, inSameDayAs: $0) }) {
-                if leave(p, home: home) > send + notice, !three.contains(where: { $0.same(p) }), three.count < 3 { three.append(p) }
+            for p in pool where (on(2, p) || on(3, p)) && leave(p, home: home) > six + notice {
+                if !three.contains(where: { $0.plan.placeID == p.plan.placeID }), three.count < 3 { three.append(p) }
             }
-            let id = "weekend-" + day(send, cal)
-            if !three.isEmpty { wanted[id] = message(id, send: send, picks: three, calendar: cal) }
+            let friday = pool.first { on(1, $0) && mine.contains($0.plan.placeID) && leave($0, home: home) - notice > now }
+            let send = friday.map { min(six, leave($0, home: home) - notice) } ?? six, id = "weekend-" + day(six, cal)
+            if !three.isEmpty, room(send, among: taken, cal) {
+                wanted[id] = message(id, send: send, picks: (friday.map { [$0] } ?? []) + three, calendar: cal); taken.append(send)
+            }
+        }
+        // The better evening first, and between equals the sooner.
+        for (id, e) in evenings.sorted(by: { a, b in better(a.value.pick, b.value.pick) }) where room(e.send, among: taken, cal) {
+            wanted[id] = message(id, send: e.send, picks: [e.pick], calendar: cal); taken.append(e.send)
         }
 
         var out = Changes()
         for old in scheduled {
             if old.send <= now {
-                // Already sent: it stays in Notification Centre while its first pick is ahead and still good.
-                if old.picks.first.map({ $0.plan.moment > now && good($0) }) != true { out.remove.append(old.id) }
+                // Already sent: it stays in Notification Centre while a pick of it is ahead and still good.
+                if !old.picks.contains(where: { $0.plan.moment > now && good($0) }) { out.remove.append(old.id) }
             } else if let new = wanted[old.id] {
                 if new.title != old.title || new.body != old.body || new.send != old.send || !zip(new.picks, old.picks).allSatisfy({ $0.same($1) }) || new.picks.count != old.picks.count { out.replace.append(new) }
             } else { out.remove.append(old.id) }
@@ -138,15 +169,15 @@ enum AlertPlanner {
         let relief = place.ele.map { $0 - (home?.ground ?? 0) }
         return (0..<8).flatMap { d -> [SkyPick] in
             let start = cal.date(byAdding: .day, value: d, to: cal.startOfDay(for: now))!
-            return place.events.compactMap { event in
-                if event == .aboveClouds, relief == nil { return nil }
+            return place.events(relief: relief).compactMap { event in
                 let day = SkyDay(start: start, lat: place.lat, lon: place.lon, relief: event == .aboveClouds ? relief : nil, hours: hours, calendar: cal)
-                guard let m = day.moment(event), m.chance == .good, m.date > now else { return nil }
+                guard let m = day.moment(event), m.good, m.date > now else { return nil }
                 let sky = event == .aboveClouds ? relief.map { Sky.aboveClouds([m.hour], relief: $0, now: .distantPast) } : nil
                 let name = PlanMath.name(for: m.date, gem: gem, sky: sky, hours: hours, lat: place.lat, lon: place.lon, calendar: cal)
                 let plan = PlanMath.make(place: gem, wish: Wish(), moment: m.date, momentName: name, legs: legs ?? Legs(), sky: sky, hours: hours)
-                let words = event == .aboveClouds ? "Fog below, clear above" : Sky.openVerdict(m.chance, m.hour, sunAltitude: Sun.altitude(at: m.date, lat: place.lat, lon: place.lon), morning: event == .sunrise, place: place.name)
-                return SkyPick(event: event, words: words, score: event == .aboveClouds ? Sky.clouds(m.hour) : -m.hour.cover - m.hour.rain, plan: plan)
+                let words = event == .aboveClouds ? "Fog below, clear above" : "Some cloud to catch the light, clear horizon"
+                let score = event == .aboveClouds ? Sky.clouds(m.hour) : SkyColour.broken(low: m.hour.low, mid: m.hour.mid, high: m.hour.high) - m.hour.rain
+                return SkyPick(event: event, words: words, score: score, plan: plan)
             }
         }
     }
@@ -166,9 +197,13 @@ enum AlertPlanner {
         p.plan.leave ?? p.plan.moment - PlanMath.lead(nil, metres: home?.metres(lat: p.plan.lat, lon: p.plan.lon) ?? 0)
     }
 
-    private static func send(for p: SkyPick, home: Home?, calendar cal: Calendar) -> Date {
-        let before = cal.date(byAdding: .day, value: -1, to: p.plan.moment)!
-        return min(cal.date(bySettingHour: evening, minute: 0, second: 0, of: before)!, leave(p, home: home) - notice)
+    /// When its message goes; nil when it is too late for one.
+    private static func send(for p: SkyPick, home: Home?, now: Date, calendar cal: Calendar) -> Date? {
+        let before = cal.date(byAdding: .day, value: -1, to: p.plan.moment)!, leave = leave(p, home: home)
+        let seven = cal.date(bySettingHour: evening, minute: 0, second: 0, of: before)!, nine = cal.date(bySettingHour: latest, minute: 0, second: 0, of: before)!
+        let send = min(seven, leave - notice)
+        if send > now { return send }
+        return now >= seven && now <= nine && leave.timeIntervalSince(now) >= sleep ? now : nil
     }
 
     /// The coming Thursday at 6 pm.
@@ -186,7 +221,8 @@ enum AlertPlanner {
         return t.formatted(f)
     }
 
-    /// "East Peak, tomorrow 7:22 AM" and "Fog below, clear above. Leave by 5:50 AM."
+    /// "East Peak, tomorrow 7:22 AM" and "Fog below, clear above. Leave by 5:50 AM.", and when a Friday leads the
+    /// weekend's: "Then Rodeo Beach, Saturday 4:58 PM."
     private static func message(_ id: String, send: Date, picks: [SkyPick], calendar cal: Calendar) -> SkyAlert {
         let first = picks[0], zone = cal.timeZone
         func when(_ p: SkyPick) -> String {
@@ -200,6 +236,7 @@ enum AlertPlanner {
             var f = Date.FormatStyle().weekday(.wide); f.timeZone = zone
             body += " Leave by \(sameDay ? "" : cal.isDate(leave, inSameDayAs: send) ? "today " : leave.formatted(f) + " ")\(clock(leave, zone))."
         }
+        if picks.count > 1, cal.component(.weekday, from: first.plan.moment) == 6 { body += " Then \(picks[1].plan.placeName), \(when(picks[1]))." }
         return SkyAlert(id: id, send: send, title: "\(first.plan.placeName), \(when(first))", body: body, picks: picks)
     }
 }
@@ -211,7 +248,8 @@ extension Plan {
         var p = self
         p.chance = PlanMath.verdict(at: moment, sky: sky, hours: hours, ele: ele, lat: lat, lon: lon)
         p.weather = PlanMath.weather(hour)
-        if p.chance != .good {
+        // Above the clouds has its verdict; a sunrise or sunset is judged on its colour, as it was for the message.
+        if sky != nil ? p.chance != .good : !Sky.colourful(hour, lat: lat, lon: lon) {
             p.weather = "The forecast has changed. " + PlanMath.weather(hour)
             p.sky?.reason = "The forecast has changed since the message."
         }

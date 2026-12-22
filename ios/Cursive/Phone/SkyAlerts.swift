@@ -28,7 +28,7 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
     nonisolated static let task = "app.cursive.sky"
     static var file: URL { URL.applicationSupportDirectory.appending(path: "sky-alerts.json") }
 
-    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home? }
+    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]? }
     private var kept: Kept { didSet { save() } }
     /// Every watched place, the first watched first, also those waiting for Pro.
     var watched: [Watched] { kept.watched }
@@ -68,7 +68,7 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
 
     func isAllowed() async -> Bool { await messages.allowed() == true }
 
-    /// Turns the alerts for a place on. iOS asks about notifications here and nowhere else.
+    /// Turns the alerts for a place on. iOS asks about notifications here, and when a free trial starts (Paywall).
     func watch(_ gem: Gem, pro: Bool) async -> Answer {
         if isOn(gem.id, pro: pro) { return .on }
         guard FreeTier.canWatch(pro: pro, watching: watched.count) else { return .needsPro }
@@ -156,9 +156,10 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
 
     /// No waiting in here: the places are the ones watched at this moment, whatever was switched while forecasts loaded.
     private func settle(_ forecasts: [String: [SkyHour]], nearby: [Watched]) {
-        let zone = TimeZone.current
+        let zone = TimeZone.current, sent = AlertPlanner.sent(kept.sent ?? [], alerts, now: Clock.now)
+        if sent != kept.sent ?? [] { kept.sent = sent }
         let c = AlertPlanner.changes(watched: refused ? [] : FreeTier.active(watched, pro: pro), nearby: refused ? [] : nearby, forecasts: forecasts,
-                                     now: Clock.now, zone: zone, home: kept.home, scheduled: alerts)
+                                     now: Clock.now, zone: zone, home: kept.home, scheduled: alerts, sent: sent)
         guard c != .init() else { return }
         messages.remove(c.remove)
         for a in c.replace + c.add { messages.add(a, zone: zone) }
@@ -200,8 +201,8 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         }
     }
 
-    /// Asks iOS for the next background check: in four hours, or at 5 pm when that is sooner, so the 7 pm message goes
-    /// by a late forecast. iOS may run it later, or never.
+    /// Asks iOS for the next background check: in four hours, or sooner at 5 pm, so the 7 pm message goes by a late
+    /// forecast, or at 7:30 pm, for good news that comes after it. iOS may run it later, or never.
     static func askForRefresh(now: Date = .now) {
         let request = BGAppRefreshTaskRequest(identifier: task)
         request.earliestBeginDate = nextCheck(after: now)
@@ -209,8 +210,8 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
     }
     static func cancelRefresh() { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: task) }
     static func nextCheck(after now: Date, calendar: Calendar = .current) -> Date {
-        let five = calendar.nextDate(after: now + 900, matching: DateComponents(hour: 17), matchingPolicy: .nextTime)!
-        return min(now + 4 * 3600, five)
+        let looks = [DateComponents(hour: 17, minute: 0), DateComponents(hour: 19, minute: 30)].compactMap { calendar.nextDate(after: now + 900, matching: $0, matchingPolicy: .nextTime) }
+        return ([now + 4 * 3600] + looks).min()!
     }
 }
 
@@ -238,6 +239,8 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         content.title = alert.title; content.body = alert.body; content.sound = .default
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
         var trigger: UNNotificationTrigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: alert.send), repeats: false)
+        // Good news after 7 pm goes at once: a calendar time that has passed never comes.
+        if alert.send <= Clock.now + 1 { trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false) }
         #if DEBUG
         // -alertsoon 40: the first message is delivered that many seconds from now instead of at 7 pm, to photograph a real one.
         if !soon, let i = Dump.args.firstIndex(of: "-alertsoon"), i + 1 < Dump.args.count, let s = Double(Dump.args[i + 1]) { trigger = UNTimeIntervalNotificationTrigger(timeInterval: s, repeats: false); soon = true }

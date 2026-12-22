@@ -38,10 +38,17 @@ enum SkyColour {
         let cover = Self.cover(low: low, mid: mid, high: high)
         // Around the sun's crossing, broken (half-covering) middle and high cloud over little low cloud lights up.
         let near = max(0, 1 - abs(e) / 6)
-        let broken = (4 * mid * (1 - mid) * 0.6 + 4 * high * (1 - high) * 0.4) * (1 - low) * near
+        let broken = Self.broken(low: low, mid: mid, high: high) * near
         z = weather(z, elevation: e, cover: cover, rain: rain)
         h = weather(h, elevation: e, cover: cover, rain: rain, boost: 1 + 0.6 * broken)
         return Sky(zenith: OKLab.to(z), horizon: OKLab.to(h))
+    }
+
+    /// How much cloud there is to catch the light at sunrise and sunset, 0…1: most with half-covering middle or high
+    /// cloud over no low cloud, none with a plain clear or a covered sky.
+    static func broken(low: Double, mid: Double, high: Double) -> Double {
+        let low = unit(low), mid = unit(mid), high = unit(high)
+        return (4 * mid * (1 - mid) * 0.6 + 4 * high * (1 - high) * 0.4) * (1 - low)
     }
 
     /// Overcast keeps the hue: chroma falls to a quarter and lightness settles toward a pale cloud. Rain darkens and greys.
