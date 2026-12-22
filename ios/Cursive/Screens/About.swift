@@ -25,7 +25,7 @@ struct AboutPage: View {
                 if let url = URL(string: About.privacy), !About.privacy.isEmpty { link("Privacy policy", url) }
 
                 heading("Places and maps")
-                credit("\(OSM.credit). Places and paths from OpenStreetMap, under the Open Database License.")
+                credit("© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License.")
                 link("OpenStreetMap copyright", URL(string: "https://www.openstreetmap.org/copyright")!)
                 credit("Search, addresses, Look Around and directions from Apple Maps.")
 
