@@ -50,7 +50,6 @@ struct ReplayLand: View {
     var slide: (Double) -> Void
     var step: (Int) -> Void
     @State private var land: Land?
-    @State private var tracing: Bool?
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -67,12 +66,19 @@ struct ReplayLand: View {
                     c.withCGContext { over.draw($0, size) }
                 }
                 .allowsHitTesting(false)
+                // Without land there is nothing to turn: any finger draws along the way.
+                TouchPad(draws: { camera == nil || LandTouch.onLine($0, line.way, at: mover.flight.s.x) }) { touch in
+                    switch touch {
+                    case .down: mover.change { $0.grab() }
+                    case .draw(let p): if let s = LandTouch.place(p, on: line.way, from: mover.flight.goal) { mover.change { $0.trace(to: s) }; slide(s) }
+                    case .drawn: mover.change { $0.lift() }
+                    case .turn(let d): mover.change { $0.turn(by: -d.x * 0.006, tilt: d.y * 0.004) }
+                    case .pinch(let k): mover.change { $0.pinch(to: k) }
+                    case .leave(let v): mover.change { $0.leave(turning: -v * 0.006) }
+                    case .twice: mover.change { $0.reset() }
+                    }
+                } reach: { mover.flight.held.reach }
             }
-            .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 2).onChanged { v in
-                if tracing == nil { tracing = LandTouch.onLine(v.startLocation, line.way, at: flight.s.x) }
-                if tracing == true, let s = LandTouch.place(v.location, on: line.way, from: flight.goal) { mover.change { $0.trace(to: s) }; slide(s) }
-            }.onEnded { _ in tracing = nil; mover.change { $0.lift() } })
             .onChange(of: g.size, initial: true) { _, size in mover.change { $0.frame(aspect: Float(size.width / max(1, size.height)), room: room) } }
         }
         .clipped()
@@ -88,11 +94,18 @@ struct ReplayLand: View {
         }
         .accessibilityElement()
         .accessibilityLabel(land == nil ? "Your route" : "Your route on the land")
-        .accessibilityValue(words)
+        .accessibilityValue(said)
         .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
         .accessibilityIdentifier("land")
     }
 
+    private var said: String {
+        #if DEBUG
+        // -flight: where the camera and the marker are, for the UI tests.
+        if Dump.args.contains("-flight") { let f = mover.flight, c = f.camera ?? LandCamera(); return String(format: "yaw %.3f pitch %.3f far %.1f s %.1f moves %d end %.1f", c.yaw, c.pitch, c.distance, f.s.x, mover.moves ? 1 : 0, f.way.last.map { simd_distance($0, c.position) } ?? 0) }
+        #endif
+        return words
+    }
     /// The way and the place on the view: over the land, or north up on paper where the land is not known.
     private func points(_ size: CGSize, _ camera: LandCamera?) -> (way: [CGPoint?], top: CGPoint?) {
         guard let camera, let land else {

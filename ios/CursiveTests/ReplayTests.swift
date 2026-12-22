@@ -31,6 +31,12 @@ import XCTest
         return f
     }
 
+    /// Until nothing moves; the number of pictures that took.
+    @discardableResult static func settle(_ f: inout LandFlight) -> Int {
+        for k in 0..<900 { if !f.step(1 / 60) { return k } }
+        XCTFail("still moving after 15 seconds"); return 900
+    }
+
     func testTimeAlongTheWay() {
         let r = Self.replay()
         XCTAssertEqual(r.points.count, 300); XCTAssertEqual(r.last, 299)
@@ -97,10 +103,10 @@ import XCTest
     func testTheFarEndIsTheWholeViewAgain() {
         var f = Self.flight(); let whole = f.camera!
         XCTAssertFalse(f.step(1 / 60), "at rest from the start")
-        f.go(to: 100); while f.step(1 / 60) {}
+        f.go(to: 100); Self.settle(&f)
         XCTAssertLessThan(f.camera!.distance, whole.distance * 0.7, "nearer on the way")
         let there = f.camera!; XCTAssertFalse(f.step(1)); XCTAssertLessThan(simd_distance(f.camera!.position, there.position), 0.02, "letting go keeps the place")
-        f.go(to: 299); while f.step(1 / 60) {}
+        f.go(to: 299); Self.settle(&f)
         XCTAssertLessThan(simd_distance(f.camera!.position, whole.position), 0.05); XCTAssertEqual(f.camera!.yaw, whole.yaw, accuracy: 0.001)
         for p in Self.ways["hook"]! { let q = f.camera!.project(p, aspect: f.aspect)!; XCTAssertTrue(q.x > 0.05 && q.x < 0.93 && q.y > 0.3 && q.y < 0.78, "\(q)") }
     }
@@ -127,13 +133,13 @@ import XCTest
     func testTheSunOfEachPlace() {
         let r = Self.replay(); var f = LandFlight(r)
         for s in [0.0, 80, 149, 220] {
-            f.go(to: s); while f.step(1 / 60) {}
+            f.go(to: s); Self.settle(&f)
             XCTAssertEqual(f.light.timeIntervalSince(r.start), r.value(r.wall, at: s), accuracy: 3)
             let a = Sun.position(at: f.light, lat: 37.9, lon: -122.6), b = Sun.position(at: r.date(r.value(r.wall, at: s)), lat: 37.9, lon: -122.6)
             XCTAssertEqual(a.altitude, b.altitude, accuracy: 0.05); XCTAssertEqual(a.azimuth, b.azimuth, accuracy: 0.05)
         }
         // Across the rest: 40 minutes are one step of the way.
-        f.go(to: 145); while f.step(1 / 60) {}
+        f.go(to: 145); Self.settle(&f)
         var before = f.hour.x, most = 0.0; f.go(to: 155)
         while f.step(1 / 60) { most = max(most, abs(f.hour.x - before)); before = f.hour.x }
         XCTAssertLessThan(most, 260, "the light jumps")
@@ -148,9 +154,51 @@ import XCTest
         f.trace(to: 80); _ = f.step(0); XCTAssertLessThan(simd_distance(f.camera!.position, c.position), 0.05)
     }
 
+    /// A finger beside the line turns the land, on it or on the marker it draws. Nearness is all that decides.
+    func testWhichGestureWins() {
+        let line: [CGPoint?] = (0...10).map { CGPoint(x: 40 + 30 * $0, y: 200) } + [nil, nil]
+        XCTAssertTrue(LandTouch.onLine(CGPoint(x: 100, y: 215), line, at: 9)); XCTAssertFalse(LandTouch.onLine(CGPoint(x: 100, y: 240), line, at: 9))
+        XCTAssertTrue(LandTouch.onLine(CGPoint(x: 310, y: 140), line, at: 9), "the marker stands above the line")
+        XCTAssertFalse(LandTouch.onLine(CGPoint(x: 100, y: 140), line, at: 9))
+        XCTAssertFalse(LandTouch.onLine(.zero, [], at: 0))
+        XCTAssertEqual(try XCTUnwrap(LandTouch.place(CGPoint(x: 115, y: 190), on: line, from: 2)), 2.5, accuracy: 0.001)
+        // There and back on one line: the finger stays on the leg it is on.
+        let back: [CGPoint?] = (0...20).map { CGPoint(x: 40 + 30 * Double($0 > 10 ? 20 - $0 : $0), y: 200) }
+        XCTAssertLessThan(try XCTUnwrap(LandTouch.place(CGPoint(x: 130, y: 200), on: back, from: 4)), 10)
+        XCTAssertGreaterThan(try XCTUnwrap(LandTouch.place(CGPoint(x: 130, y: 200), on: back, from: 16)), 10)
+    }
+
+    /// Turned, let go with speed, stopped by a hand; pinched to its limits; reset. Whole and on the way.
+    func testHoldingTheLand() {
+        for place in [299.0, 120] {
+            var f = Self.flight(); f.go(to: place); Self.settle(&f)
+            let rest = f.camera!
+            for _ in 0..<30 { f.turn(by: 0.02, tilt: 0.005); _ = f.step(1 / 60) }
+            f.leave(turning: 1.2); let left = f.camera!.yaw
+            XCTAssertGreaterThan(left - rest.yaw, 0.4); XCTAssertGreaterThan(f.camera!.pitch, rest.pitch)
+            for _ in 0..<20 { _ = f.step(1 / 60) }
+            XCTAssertGreaterThan(f.camera!.yaw, left + 0.1, "no momentum")
+            f.grab(); f.leave(); let caught = f.camera!.yaw
+            let k = Self.settle(&f)
+            XCTAssertLessThan(k, 60); XCTAssertEqual(f.camera!.yaw, caught, accuracy: 0.12, "a hand stops it")
+            XCTAssertEqual(f.goal, place, "turning the land does not move through the outing")
+            // Beyond the limits it gives way, and comes back when let go.
+            f.pinch(to: 0.01); Self.settle(&f); let nearest = f.camera!.distance
+            f.leave(); Self.settle(&f)
+            XCTAssertGreaterThan(f.camera!.distance, nearest); XCTAssertEqual(f.held.reach, LandFlight.reaches.lowerBound)
+            f.pinch(to: 9); f.leave(); Self.settle(&f); XCTAssertEqual(f.held.reach, LandFlight.reaches.upperBound)
+            f.reset(); Self.settle(&f)
+            let whole = Self.flight().camera!
+            XCTAssertLessThan(simd_distance(f.camera!.position, whole.position), 0.1); XCTAssertEqual(f.goal, place, "the marker stays")
+            // Half a turn too many comes back the short way.
+            f.turn(by: 9, tilt: 0); Self.settle(&f); let far = f.camera!.yaw
+            f.reset(); Self.settle(&f); XCTAssertLessThan(abs(f.camera!.yaw - far), .pi + 0.01)
+        }
+    }
+
     /// Without land the marker still moves.
     func testWithoutLand() {
-        var f = LandFlight(Self.replay()); f.go(to: 20); while f.step(1 / 60) {}
+        var f = LandFlight(Self.replay()); f.go(to: 20); Self.settle(&f)
         XCTAssertNil(f.camera); XCTAssertEqual(f.s.x, 20)
     }
 }

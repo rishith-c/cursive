@@ -87,6 +87,13 @@ struct LandFlight {
     private(set) var whole = true
     /// A finger is on the line: the land stays under it and only turns.
     private(set) var traced = false
+    /// How the person holds the land: turned, tilted, and its distance as a part of the usual one.
+    private(set) var held = Hold()
+    struct Hold: Equatable { var turn = 0.0, tilt = 0.0, reach = 1.0 }
+    /// How fast it was turning when the hand left.
+    private var spin = 0.0
+    /// The camera answers the hand at once, not in its own time.
+    private var close = false
     /// Reduce Motion: nothing glides, the land is always looked at whole.
     var still = false
 
@@ -129,16 +136,40 @@ struct LandFlight {
 
     /// Goes to a place; the far end is the whole view again.
     mutating func go(to place: Double) {
-        goal = min(max(place, 0), replay.last); whole = goal >= replay.last
+        goal = min(max(place, 0), replay.last); whole = goal >= replay.last; release()
     }
     /// The finger is on the line: the place under it, with the land where it is.
     mutating func trace(to place: Double) {
         let c = camera
-        goal = min(max(place, 0), replay.last); whole = false; traced = true
+        goal = min(max(place, 0), replay.last); whole = false; traced = true; release()
         guard let c, !still else { return }
         hold(ground(goal), as: c)
     }
     mutating func lift() { traced = false; whole = goal >= replay.last }
+
+    /// The way is followed again from behind; how near the person likes to be stays.
+    private mutating func release() { held.turn = 0; held.tilt = 0; spin = 0; close = false }
+
+    /// A hand on the land stops it where it is.
+    mutating func grab() { spin = 0 }
+    mutating func turn(by x: Double, tilt y: Double) {
+        close = true; held.turn += x
+        held.tilt = min(max(held.tilt + y, Self.tilts.lowerBound), Self.tilts.upperBound)
+    }
+    /// Beyond the nearest and the farthest it gives way more and more slowly.
+    mutating func pinch(to reach: Double) {
+        close = true
+        let a = Self.reaches.lowerBound, b = Self.reaches.upperBound
+        held.reach = reach < a ? a * pow(reach / a, 0.3) : reach > b ? b * pow(reach / b, 0.3) : reach
+    }
+    /// Let go while turning this fast, in radians a second.
+    mutating func leave(turning v: Double = 0) {
+        spin = still ? 0 : min(max(v, -6), 6)
+        held.reach = min(max(held.reach, Self.reaches.lowerBound), Self.reaches.upperBound)
+    }
+    /// The whole way again, as the page opened; the marker stays where it is.
+    mutating func reset() { whole = true; held = Hold(); spin = 0; close = false }
+    static let reaches = 0.4...1.5, tilts = -0.2...0.75
 
     /// Describes the camera from another place on the ground, without moving it.
     private mutating func hold(_ p: SIMD3<Float>, as c: LandCamera) {
@@ -170,6 +201,15 @@ struct LandFlight {
     /// The farthest of the way, as this camera sees it: behind it the haze begins.
     func edge(_ c: LandCamera) -> Float { seen.map { simd_dot($0, c.away) }.max() ?? 0 }
 
+    /// The whole view, nearer or farther about the middle of its room.
+    private func closer(_ c: LandCamera) -> LandCamera {
+        guard held.reach != 1 else { return c }
+        let x = (room.x.lowerBound + room.x.upperBound) / 2, y = (room.y.lowerBound + room.y.upperBound) / 2, half = tan(LandCamera.view / 2) * c.distance, k = Float(held.reach)
+        var c = c
+        c.target += (c.right * ((x - 0.5) * 2 * half * aspect) + c.up * ((0.5 - y) * 2 * half)) * (1 - k); c.distance *= k
+        return c
+    }
+
     // MARK: A moment later
 
     /// Moves on by `dt` seconds. False once nothing moves any more.
@@ -187,32 +227,38 @@ struct LandFlight {
         if there { s.set(goal); hour.set(light) }
         guard placed, let path else { return !there }
 
+        if spin != 0 {
+            held.turn += spin * dt; spin *= exp(-3 * dt)
+            if abs(spin) < 0.02 { spin = 0 }
+        }
         let marker = ground(s.x), toward = path.at(s.x)
         let wide = whole || still
-        let goalYaw = wide ? Float(side) : toward.yaw, goalPitch = wide ? LandCamera.tilt : toward.pitch
+        let goalYaw = (wide ? Float(side) : toward.yaw) + Float(held.turn), goalPitch = min(1.35, (wide ? LandCamera.tilt : toward.pitch) + Float(held.tilt))
         // The short way round.
         let turn = Double(CameraWay.near(goalYaw, Float(yaw.x)))
         if still {
-            let c = all(yaw: goalYaw, pitch: goalPitch)
+            let c = closer(all(yaw: goalYaw, pitch: goalPitch))
             yaw.set(Double(goalYaw)); pitch.set(Double(goalPitch)); hold(marker, as: c)
             return !there
         }
-        let slow = traced ? 1.6 : 1.1
+        let slow = close ? 0.12 : traced ? 1.6 : 1.1
         let from = yaw.x
         yaw.go(to: turn, in: slow, dt)
         // Never faster than a head turns.
-        if abs(yaw.x - from) > Self.fastest * dt { yaw.v = yaw.x > from ? Self.fastest : -Self.fastest; yaw.x = from + yaw.v * dt }
+        if !close, abs(yaw.x - from) > Self.fastest * dt { yaw.v = yaw.x > from ? Self.fastest : -Self.fastest; yaw.x = from + yaw.v * dt }
         pitch.go(to: Double(goalPitch), in: slow, dt)
-        var rests = yaw.rests(at: turn, within: 0.0005) && pitch.rests(at: Double(goalPitch), within: 0.0005)
+        var rests = spin == 0 && yaw.rests(at: turn, within: 0.0005) && pitch.rests(at: Double(goalPitch), within: 0.0005)
         if !traced {
             for i in 0..<3 { focus[i].go(to: Double(marker[i]), in: 0.6, dt) }
-            let p = SIMD3(Float(focus[0].x), Float(focus[1].x), Float(focus[2].x)), full = all(yaw: Float(yaw.x), pitch: Float(pitch.x))
+            let p = SIMD3(Float(focus[0].x), Float(focus[1].x), Float(focus[2].x)), full = closer(all(yaw: Float(yaw.x), pitch: Float(pitch.x)))
             var x = Double(room.x.lowerBound + room.x.upperBound) / 2, y = Double(room.y.lowerBound + room.y.upperBound) / 2 + 0.03, d = log(Double(full.distance * Self.near))
             if wide, let q = full.project(p, aspect: aspect) { x = Double(q.x); y = Double(q.y); d = log(Double(simd_dot(p - full.position, full.forward))) }
-            across.go(to: x, in: 0.9, dt); down.go(to: y, in: 0.9, dt); depth.go(to: d, in: 0.9, dt)
+            let glide = close ? 0.12 : 0.9
+            across.go(to: x, in: glide, dt); down.go(to: y, in: glide, dt); depth.go(to: d, in: glide, dt)
             rests = rests && across.rests(at: x, within: 0.0002) && down.rests(at: y, within: 0.0002) && depth.rests(at: d, within: 0.0005) && (0..<3).allSatisfy { focus[$0].rests(at: Double(marker[$0]), within: 0.002) }
             if rests { across.set(x); down.set(y); depth.set(d); yaw.set(turn); pitch.set(Double(goalPitch)) }
-            follow(marker)
+            // Held near while looked at whole, the marker may be out of the view: that is what the person asked for.
+            if !wide || held.reach >= 1 { follow(marker) }
         }
         return !(there && rests)
     }
