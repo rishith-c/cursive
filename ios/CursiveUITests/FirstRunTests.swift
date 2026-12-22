@@ -1,0 +1,125 @@
+import CoreLocation
+import XCTest
+
+/// The first run (A23 option 1, middle step A23b option 1) on a fresh start: no system question before "Use my
+/// location"; location allowed, refused, or allowed but silent each end on a real place near (fixture places, made-up
+/// sky); finished or skipped, it never comes back. TEST_RUNNER_BIG=1 runs it at the largest text. Pictures go to
+/// /tmp/fr. The silent case needs the simulator's location cleared first (`xcrun simctl location <id> clear`).
+@MainActor final class FirstRunTests: XCTestCase {
+    static let big = ProcessInfo.processInfo.environment["BIG"] == "1"
+    static let fresh = ["-firstrun", "-firstrunreset", "-fresh", "-osmfixture", "-skyfixture", "good"]
+        + (big ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
+    let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func shoot(_ name: String) {
+        let shot = XCUIScreen.main.screenshot(), a = XCTAttachment(screenshot: shot)
+        a.name = name; a.lifetime = .keepAlways; add(a)
+        try? FileManager.default.createDirectory(atPath: "/tmp/fr", withIntermediateDirectories: true)
+        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/fr/\(name)\(Self.big ? "-big" : "").png"))
+    }
+
+    private func start(_ args: [String] = FirstRunTests.fresh, reset: Bool = true) -> XCUIApplication {
+        let app = XCUIApplication()
+        if reset { app.resetAuthorizationStatus(for: .location) }
+        app.launchArguments = args
+        app.launch()
+        return app
+    }
+
+    /// Nothing from iOS on screen for a while.
+    private func noQuestion(_ where_: String, for seconds: Double = 2) {
+        XCTAssertFalse(system.alerts.firstMatch.waitForExistence(timeout: seconds), "iOS asked something on \(where_)")
+    }
+
+    private func answer(_ prefix: String) {
+        let ask = system.alerts.firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 10), "iOS did not ask for location")
+        ask.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch.tap()
+    }
+
+    /// Steps one and two, with no question from iOS on either; returns when "Use my location" has been tapped.
+    private func toLocation(_ app: XCUIApplication, _ name: String) {
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15), "no first run")
+        noQuestion("the first step")
+        shoot("\(name)-1-promise")
+        app.buttons["Find a morning"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.town"].waitForExistence(timeout: 5))
+        noQuestion("Where are you?", for: 1)
+        shoot("\(name)-2-town")
+        app.buttons["Use my location"].tap()
+    }
+
+    private func place(_ app: XCUIApplication, _ name: String, started: Date, taps: Int) {
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.placeName"].waitForExistence(timeout: 30), "no place")
+        let took = Date.now.timeIntervalSince(started)
+        print("FIRSTRUN \(name): first place after \(String(format: "%.1f", took)) s and \(taps) taps: \(app.descendants(matching: .any)["firstRun.placeName"].label)")
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.hour"].waitForExistence(timeout: 15), "no hour")
+        sleep(3) // the photo and the leave time
+        shoot("\(name)-3-place")
+        if name == "allowed" { XCTAssertLessThan(took, 20); XCTAssertLessThanOrEqual(taps, 3) }
+        app.buttons["View Discover"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.place"].waitForNonExistence(timeout: 5))
+        shoot("\(name)-4-discover")
+    }
+
+    func testAllowed() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
+        let app = start(), started = Date.now
+        toLocation(app, "allowed")
+        answer("Allow While")
+        place(app, "allowed", started: started, taps: 3)
+        // Finished: never again, even with nothing else known.
+        app.terminate()
+        let again = start(["-firstrun", "-fresh", "-osmfixture"], reset: false)
+        XCTAssertFalse(again.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 6), "the first run came back")
+    }
+
+    func testRefused() {
+        let app = start(), started = Date.now
+        toLocation(app, "refused")
+        answer("Don")
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.line"].waitForExistence(timeout: 10), "no word after refusing")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the town field is not ready")
+        shoot("refused-2-town-typing")
+        app.typeText("Oakland\n")
+        place(app, "refused", started: started, taps: 4)
+    }
+
+    /// Allowed, but no new fix comes: the phone's last place known if it has one (the simulator keeps one), else
+    /// the town field, ready. Either way a place, never a wait without end.
+    func testSilent() {
+        let app = start(), started = Date.now
+        toLocation(app, "silent")
+        answer("Allow While")
+        let line = app.descendants(matching: .any)["firstRun.line"], name = app.descendants(matching: .any)["firstRun.placeName"]
+        let deadline = Date.now + 20
+        while !line.exists, !name.exists, Date.now < deadline { usleep(200_000) }
+        XCTAssertTrue(line.exists || name.exists, "nothing 20 s after allowing")
+        if line.exists {
+            print("FIRSTRUN silent: no place known, asked for a town")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the town field is not ready")
+            shoot("silent-2-town-typing")
+            app.typeText("Oakland\n")
+            place(app, "silent", started: started, taps: 4)
+        } else {
+            print("FIRSTRUN silent: the last place known was used")
+            place(app, "silent", started: started, taps: 3)
+        }
+    }
+
+    /// Skip at once: into the app with no question from iOS, and the first run never comes back.
+    func testSkip() {
+        let app = start()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15))
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForNonExistence(timeout: 5))
+        noQuestion("Discover after Skip", for: 6)
+        shoot("skip-discover")
+        app.terminate()
+        let again = start(["-firstrun", "-fresh", "-osmfixture"], reset: false)
+        XCTAssertFalse(again.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 6), "the first run came back")
+        noQuestion("the next start after Skip", for: 4)
+    }
+}
