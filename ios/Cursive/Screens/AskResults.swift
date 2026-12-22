@@ -22,6 +22,11 @@ struct AskResults: View {
     private var three: [Gem] { finder.answer.map { ([$0.pick].compactMap { $0 } + $0.others).prefix(3).map { $0 } } ?? [] }
     private var shown: [Gem] { three.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
 
+    private func chooseTown() {
+        let t = town.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { Task { await finder.choose(t) } }
+    }
+
     var body: some View {
         HeroPage(title: finder.sentence, subtitle: subline, quoted: true) {
             VStack(alignment: .leading, spacing: 24) {
@@ -33,11 +38,9 @@ struct AskResults: View {
                     Slow(text: "Looking for places near you")
                 } else if finder.answer == nil, finder.needTown {
                     // The phone's place never came and none is known: one line, and the field ready for a town.
-                    Text(Finder.townLine).kitType(.text).foregroundStyle(Kit.ink)
-                    KitField(text: $town, prompt: "Your town", ready: true) {
-                        let t = town.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !t.isEmpty { Task { await finder.choose(t) } }
-                    }
+                    Text(finder.status ?? Finder.townLine).kitType(.text).foregroundStyle(Kit.ink)
+                    KitField(text: $town, prompt: "Your town", ready: true) { chooseTown() }
+                    if finder.status == Finder.noConnection { KitButton(text: "Try again", style: .quiet) { chooseTown() } }
                     LocationWayBack(finder: finder)
                 } else if finder.answer == nil {
                     // Location off, offline or something else stopped the ask: say what; the bar tries again.

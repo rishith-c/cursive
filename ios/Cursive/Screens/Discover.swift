@@ -55,10 +55,15 @@ struct LocationWayBack: View {
     /// The phone's place is not known and none was before: the screen asks for a town, its field ready.
     var needTown = false
     static let townLine = "Where are you? Type a town to see places near it."
+    /// A typed town with no connection: not "not found", which it may well be.
+    static let noConnection = "There is no connection, so the town cannot be looked up. Try again once you are connected."
 
     /// A typed town in place of the phone's: kept, then the feed (and the ask waiting, if any) for it.
     func choose(_ town: String) async {
-        guard let (_, name) = await Here.choose(town) else { status = "\(town) was not found. Try another town."; return }
+        guard let (_, name) = await Here.choose(town) else {
+            status = await Here.online() ? "\(town) was not found. Try another town." : Finder.noConnection
+            return
+        }
         city = name; needTown = false; status = nil; fresh = false
         if !sentence.isEmpty, answer == nil { await ask(sentence) }
         await loadFeed()
@@ -399,7 +404,10 @@ struct Discover: View {
             VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
             if let s = finder.status {
                 Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
-                if finder.needTown { LocationWayBack(finder: finder) }
+                if finder.needTown {
+                    if s == Finder.noConnection { KitButton(text: "Try again", style: .quiet) { submit() } }
+                    LocationWayBack(finder: finder)
+                }
                 else if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
                 else if !finder.fresh { KitButton(text: "Try again", style: .quiet) { Task { await finder.retry() } } }
             }
@@ -412,7 +420,8 @@ struct Discover: View {
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { return }
-        if finder.needTown { text = ""; Task { await finder.choose(sentence) }; return }
+        // The town stays in the field until it is found, so Try again (or a fix to it) needs no retyping.
+        if finder.needTown { Task { await finder.choose(sentence); if !finder.needTown { text = "" } }; return }
         Task { await finder.ask(sentence); if finder.followUp == nil { asking = true } }
         if Wish.template(sentence).followUp == nil { asking = true }
     }

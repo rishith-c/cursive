@@ -100,6 +100,9 @@ struct FirstRun: View {
             if let line {
                 Text(line).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.margin).padding(.bottom, Spacing.x24).accessibilityIdentifier("firstRun.line")
+                if line == Finder.noConnection {
+                    KitButton(text: "Try again", style: .quiet) { Task { await choose() } }.padding(.horizontal, Spacing.margin)
+                }
             }
         } bottom: {
             VStack(spacing: 0) {
@@ -254,7 +257,7 @@ struct FirstRun: View {
             step = .town; await ready()
             return
         }
-        if step == .town, let s = finder.status, s.hasSuffix("Try another town.") { line = s; await ready(); return }
+        if step == .town, let s = finder.status, s.hasSuffix("Try another town.") || s == Finder.noConnection { line = s; await ready(); return }
         step = .place
     }
 

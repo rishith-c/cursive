@@ -1,5 +1,6 @@
 import CoreLocation
 import MapKit
+import Network
 import UIKit
 
 /// A place worth going to, ready to show.
@@ -342,9 +343,22 @@ extension Kind {
 
     /// Finds a typed town with Apple Maps and keeps it; its name as Maps says it.
     static func choose(_ town: String) async -> (CLLocation, String)? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-offline") { return nil }
+        #endif
         guard let request = MKGeocodingRequest(addressString: town), let item = try? await request.mapItems.first else { return nil }
         chosen = item.location
         return (item.location, item.addressRepresentations?.cityName ?? item.name ?? town)
+    }
+    /// Whether iOS has a way to the internet now. `-offline` (debug) says no.
+    static func online() async -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-offline") { return false }
+        #endif
+        let monitor = NWPathMonitor()
+        defer { monitor.cancel() }
+        for await path in monitor { return path.status == .satisfied }
+        return true
     }
     /// The street address of a point, in Apple Maps' short form.
     static func address(_ l: CLLocation) async -> String? {
