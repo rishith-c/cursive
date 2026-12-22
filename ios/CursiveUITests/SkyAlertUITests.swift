@@ -23,7 +23,10 @@ import XCTest
     }
     private func theSwitch(_ app: XCUIApplication) -> XCUIElement {
         let s = app.switches["skySwitch"].firstMatch
-        XCTAssertTrue(s.waitForExistence(timeout: 240), "no switch on the place page")
+        // On a busy Mac a first start can take a minute, and iOS asks for the location only then.
+        let location = home.buttons["Allow While Using App"].firstMatch, end = Date.now + 240
+        while !s.waitForExistence(timeout: 5), Date.now < end { if location.exists { location.tap() } }
+        XCTAssertTrue(s.exists, "no switch on the place page")
         let bar = app.otherElements["actionBar"].firstMatch.frame
         for _ in 0..<4 where s.frame.maxY > bar.minY - 40 { app.swipeUp(velocity: .slow); sleep(1) }
         return s
@@ -75,6 +78,9 @@ import XCTest
         // A purchase left by another test would make this phone Pro.
         let shop = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "CursiveTests/Cursive.storekit")
         try SKTestSession(contentsOf: shop).clearTransactions()
+        // Discover first, so its places are kept for the weekend: two of them stand high enough for the fog.
+        let first = open(["-osmfixture"])
+        XCTAssertTrue(first.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 60), "Discover has no places"); sleep(3); first.terminate()
         var args = place; args[args.firstIndex(of: "tomorrow")!] = "weekend"
         let app = open(args + ["-screen", "place", "-alertsoon", "15"])
         theSwitch(app).tap(); answer("Allow"); sleep(3)
@@ -83,7 +89,8 @@ import XCTest
         XCTAssertTrue(note.waitForExistence(timeout: 60), "no weekend message"); print("message: \(note.label)"); shot("weekend message"); note.tap()
         XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 60)); sleep(2); shot("weekend")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fog below, clear above'")).count, 1, "one place more than once")
-        XCTAssertTrue(app.staticTexts["Only one place has a good sky this weekend. Watch more places to get up to three."].exists, "nothing says what is missing")
+        XCTAssertTrue(app.staticTexts["Only two places have a good sky this weekend. Watch more places to get up to three."].exists, "nothing says what is missing")
+        XCTAssertTrue(app.buttons["1 more with Pro"].exists, "the nearby pick is not offered")
         app.staticTexts["East Peak"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 20), "the pick has no plan")
     }
