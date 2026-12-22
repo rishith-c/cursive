@@ -8,7 +8,7 @@ import XCTest
     static let peak = ["-open", "A peak above the clouds", "-osmfixture"]
 
     func testPlace() { check(Self.peak + ["-screen", "place"], ready: "Plan it") }
-    func testSky() { check(Self.peak + ["-screen", "sky", "-skyfixture", "good", "-minute", "720"], ready: "Back") }
+    func testSky() { check(Self.peak + ["-screen", "sky", "-skyfixture", "good", "-minute", "720"], ready: "Use this time") }
     func testBuilder() { check(Self.peak + ["-screen", "builder"], ready: "Make the plan") }
     func testTicket() { check(Self.peak + ["-screen", "ticket"], ready: "Invite friends") }
     func testInvite() { check(Self.peak + ["-screen", "invite"], ready: "Send") }
