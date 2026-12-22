@@ -105,6 +105,7 @@ struct LandFlight {
     /// The camera: a place on the ground, where on the view that is, how far away, from which side and how high.
     private var focus = [Glide(0), Glide(0), Glide(0)], across = Glide(0.5), down = Glide(0.5), depth = Glide(0), yaw = Glide(0), pitch = Glide(Double(LandCamera.tilt))
     private var placed = false
+    private var risen: (from: [SIMD3<Float>], to: [SIMD3<Float>], part: Float)?
 
     /// How near the camera follows, of the distance that shows the whole way.
     static let near: Float = 0.54
@@ -119,10 +120,13 @@ struct LandFlight {
     // MARK: What it moves over
 
     mutating func lay(_ way: [SIMD3<Float>], place: SIMD3<Float>, ground: (Float, Float) -> Float) {
-        self.way = way; path = CameraWay(way, ground: ground); placed = false
+        path = CameraWay(way, ground: ground)
         seen = stride(from: 0, to: way.count, by: max(1, way.count / 60)).map { way[$0] } + [way[way.count - 1], place]
         let far = seen.max { simd_distance($0, way[0]) < simd_distance($1, way[0]) }!
         side = Double(LandCamera.yaw(from: way[0], to: far))
+        // Better ground under the same way: it is moved there gently, and the view stays.
+        if placed, way.count == self.way.count { risen = (self.way, way, 0); return }
+        self.way = way; risen = nil; placed = false
         yaw.set(side); settle()
     }
     mutating func frame(aspect: Float, room: LandCamera.Room) {
@@ -248,6 +252,11 @@ struct LandFlight {
             held.turn += spin * dt; spin *= exp(-3 * dt)
             if abs(spin) < 0.02 { spin = 0 }
         }
+        if let r = risen {
+            let part = still ? 1 : min(1, r.part + Float(dt / 0.35))
+            way = part < 1 ? zip(r.from, r.to).map { simd_mix($0, $1, SIMD3(repeating: part * part * (3 - 2 * part))) } : r.to
+            risen = part < 1 ? (r.from, r.to, part) : nil
+        }
         let marker = ground(s.x), toward = path.at(s.x)
         let wide = whole || still
         let goalYaw = (wide ? Float(side) : toward.yaw) + Float(held.turn), goalPitch = min(1.35, (wide ? LandCamera.tilt : toward.pitch) + Float(held.tilt))
@@ -256,7 +265,7 @@ struct LandFlight {
         if still {
             let c = closer(all(yaw: goalYaw, pitch: goalPitch))
             yaw.set(Double(goalYaw)); pitch.set(Double(goalPitch)); hold(marker, as: c)
-            return !there
+            return !there || risen != nil
         }
         let slow = close ? 0.12 : traced ? 1.6 : 1.1
         let from = yaw.x
@@ -277,7 +286,7 @@ struct LandFlight {
             // Held near while looked at whole, the marker may be out of the view: that is what the person asked for.
             if !wide || held.reach >= 1 { follow(marker) }
         }
-        return !(there && rests)
+        return !(there && rests) || risen != nil
     }
 
     /// However fast the marker goes, the camera keeps it on the view.

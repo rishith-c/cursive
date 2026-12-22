@@ -87,7 +87,7 @@ import XCTest
         XCTAssertEqual(play.label, "Play the outing"); XCTAssertEqual(flight.s, 60, accuracy: 15)
         play.tap()
         XCTAssertTrue(app.buttons["Play the outing"].firstMatch.waitForExistence(timeout: 20), "it never ends"); sleep(3)
-        XCTAssertEqual(flight.s, first.s, accuracy: 0.01); XCTAssertEqual(flight.far, first.far, accuracy: 1); XCTAssertEqual(flight.moves, 0)
+        XCTAssertEqual(flight.s, first.s, accuracy: 0.01); XCTAssertEqual(flight.far, first.far, accuracy: 8, "not whole again; finer ground may have come in since"); XCTAssertEqual(flight.moves, 0)
     }
 
     /// The page scrolls under the land, also from a finger that starts on the height line and goes up; neither moves the

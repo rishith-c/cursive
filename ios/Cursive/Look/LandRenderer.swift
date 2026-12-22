@@ -1,3 +1,4 @@
+import Accelerate
 import CoreLocation
 import MetalKit
 import SwiftUI
@@ -71,8 +72,15 @@ struct LandLight: Equatable {
     var sun: SIMD3<Float>
     /// 1 with the sun near the horizon, 0 in plain day.
     var warm: Float
+    /// Where it stands with nothing held back, for the shadows: east, how steep (the tangent of its height), south. Below
+    /// the horizon it is negative, and only a summit that looks over the edge still has light.
+    var cast: SIMD3<Float>
+    /// How much of the shadows is drawn, and how far the day is gone: 1 well before sunrise.
+    var shadow: Float, dusk: Float = 0
 
-    init(at date: Date, lat: Double, lon: Double) {
+    /// `whole`: the hour as it was, dark before sunrise. Without it the slopes have light at any hour, as in the approved
+    /// picture: for a page that shows a place, not a time.
+    init(at date: Date, lat: Double, lon: Double, whole: Bool = false) {
         let s = Sun.position(at: date, lat: lat, lon: lon)
         // Never lower than 14 degrees, as in the approved picture, so the slopes can be read before dawn too; and never
         // higher than 40, where every slope would look the same.
@@ -80,6 +88,10 @@ struct LandLight: Equatable {
         sun = [cos(alt) * sin(az), sin(alt), -cos(alt) * cos(az)]
         let t = Float(min(1, max(0, (s.altitude - 5) / 15)))
         warm = 1 - t * t * (3 - 2 * t)
+        cast = [sin(az), Float(tan(min(80, s.altitude) * .pi / 180)), -cos(az)]
+        func part(_ a: Double, _ b: Double) -> Float { let t = Float(min(1, max(0, (s.altitude - a) / (b - a)))); return t * t * (3 - 2 * t) }
+        shadow = whole ? 1 : part(0, 3)
+        if whole { dusk = 1 - part(-9, 1.5); warm *= part(-10, -1) }
     }
 
     /// The sky from the top of the view down, light enough for ink at 7:1 at any hour (a19-mountain.js; the day is the
@@ -87,12 +99,46 @@ struct LandLight: Equatable {
     var sky: [(at: Float, colour: SIMD3<Float>)] {
         func mix(_ day: SIMD3<Float>, _ dawn: SIMD3<Float>) -> SIMD3<Float> { simd_mix(day, dawn, [warm, warm, warm]) }
         return [(0, [0.80, 0.875, 0.925]), (0.24, mix([0.87, 0.925, 0.95], [1, 0.88, 0.82])), (0.45, mix([0.9, 0.94, 0.95], [1, 0.82, 0.68]))]
+            .map { stop in (stop.0, simd_mix(stop.1, Self.night[stop.0 == 0 ? 0 : stop.0 < 0.3 ? 1 : 2], SIMD3(repeating: dusk))) }
     }
-    var far: SIMD3<Float> { simd_mix([0.80, 0.875, 0.915], [0.99, 0.78, 0.62], [warm, warm, warm]) }
+    var far: SIMD3<Float> { simd_mix(simd_mix([0.80, 0.875, 0.915], [0.99, 0.78, 0.62], [warm, warm, warm]), [0.70, 0.73, 0.77], SIMD3(repeating: dusk)) }
+    /// The sky before sunrise, from the top down: as dark as ink at 7:1 allows.
+    private static let night: [SIMD3<Float>] = [[0.57, 0.65, 0.73], [0.70, 0.74, 0.78], [0.88, 0.80, 0.76]]
     /// What a lit ridge turns to.
     var rim: SIMD4<Float> { simd_mix(SIMD4(0.90, 0.88, 0.74, 0.34), SIMD4(0.98, 0.61, 0.32, 0.59), SIMD4(repeating: warm)) }
     /// A paused outing: a fifth of the colour, a little brighter.
     static func quiet(_ c: SIMD3<Float>) -> SIMD3<Float> { let g = simd_dot(c, [0.213, 0.715, 0.072]); return simd_min(simd_mix([g, g, g], c, [0.22, 0.22, 0.22]) * 1.14, [1, 1, 1]) }
+}
+
+/// The measured ground around a place: wide, and finer near it. In metres east and south of the place.
+struct LandGround: Sendable {
+    let wide: HeightGrid, fine: HeightGrid?
+    static func half(_ g: HeightGrid) -> Float { Float(g.width - 1) / 2 * Float(g.spacing) }
+    /// How much of the finer ground counts here: all of it near the place, none at its edge.
+    func part(_ x: Float, _ z: Float) -> Float {
+        guard let fine else { return 0 }
+        let h = Self.half(fine), t = min(1, max(0, (h - max(abs(x), abs(z))) / (h * 0.25)))
+        return t * t * (3 - 2 * t)
+    }
+    func height(_ x: Float, _ z: Float) -> Float {
+        func at(_ g: HeightGrid) -> Float {
+            let h = Self.half(g), s = Float(g.spacing)
+            return g.sample(Double((min(max(x, -h), h) + h) / s), Double((min(max(z, -h), h) + h) / s))
+        }
+        let k = part(x, z)
+        guard k > 0, let fine else { return at(wide) }
+        return k >= 1 ? at(fine) : at(wide) * (1 - k) + at(fine) * k
+    }
+    /// Where the lines of the mesh run, one way: close together between `a` and `b`, then wider and wider to the edge.
+    static func lines(_ a: Float, _ b: Float, step: Float, wide: Float, to edge: Float) -> [Float] {
+        let n = max(1, Int(((b - a) / step).rounded(.up))), inner = (0...n).map { a + (b - a) * Float($0) / Float(n) }
+        func out(_ from: Float) -> [Float] {
+            var all: [Float] = [], x = from, d = step
+            while x < edge { d = min(wide, d * 1.07); x += d; all.append(min(x, edge)) }
+            return all
+        }
+        return out(-a).reversed().map { -$0 } + inner + out(b)
+    }
 }
 
 /// The land around one place: measured elevation as a mesh, drawn by the approved picture's shader
@@ -101,27 +147,59 @@ struct LandLight: Equatable {
 @MainActor final class Land {
     /// The height is drawn twice the width.
     nonisolated static let rise: Float = 2
-    let grid: HeightGrid
+    let ground: LandGround
     /// Metres in one grain.
     let grain: Float
     /// The heights between which the slopes turn from pine to stone.
     let low: Float, high: Float
-    fileprivate let vertices: MTLBuffer, indices: MTLBuffer, count: Int
+    /// Metres between two contour lines; every fifth is stronger.
+    let interval: Float
+    fileprivate let vertices: MTLBuffer, indices: MTLBuffer, count: Int, points: Int
+    /// The heights for the shadows, and what they give at each vertex: how open the ground is to the sky, once, and whether
+    /// the sun reaches it, again whenever the sun has moved.
+    fileprivate let heights: [MTLBuffer], open: MTLBuffer, sunlit: MTLBuffer, size: LandSize
+    fileprivate var opened = false, cast: SIMD3<Float>?
 
     /// `around` is the place of the plan, never where the person is: the elevation comes over the network, tile by tile.
-    /// `span` is how far the outing goes, in metres.
-    static func load(around c: CLLocationCoordinate2D, span: Double, route: [Point]) async throws -> Land {
-        let key = "\(c.latitude) \(c.longitude) \(span) \(route.count)"
+    /// `span` is how far the outing goes, in metres. `fine`: also the closer ground around the place, for a view that comes near; `patient`: however long that takes.
+    static func load(around c: CLLocationCoordinate2D, span: Double, route: [Point], fine: Bool = true, patient: Bool = false) async throws -> Land {
+        let key = "\(c.latitude) \(c.longitude) \(span) \(route.count) \(fine)"
         if let i = kept.firstIndex(where: { $0.key == key }) { return kept[i].land }
         // The hills behind and before the route, as wide as they are seen.
         let metres = span * 5.6, cell = metres / 420
         let zoom = min(15, max(9, Int(log2(Relief.metresPerPixel(lat: c.latitude, zoom: 0) / cell).rounded())))
+        let close = fine ? Self.close(around: c, span: span) : nil
         var grid = try await Relief.grid(around: c, metres: metres, zoom: zoom, cells: 420)
         // Bumps smaller than a grain are left out, as on any map at this scale: the hills keep their shape and height.
         grid.values = soft(grid.values, width: grid.width, by: span / 55 / grid.spacing)
-        let land = try await Land(grid: grid, span: span, place: c, route: route)
-        kept = kept.suffix(2) + [(key, land)]
+        // On the phone already: always. Over the network: only if it is quick.
+        var near: HeightGrid?
+        if let close { let (m, z) = closer(c, span); near = patient || Relief.has(around: c, metres: m, zoom: z) ? await close.value : await soon(close, within: .seconds(0.8)) }
+        let land = try await Land(ground: LandGround(wide: grid, fine: near), span: span, place: c, route: route)
+        // Without its closer ground it is made again next time, when there may be a signal.
+        if near != nil || !fine { kept = kept.suffix(2) + [(key, land)] }
         return land
+    }
+    /// The finer tiles, chosen by the place and the size of the outing alone, so that asking for them tells nobody where the
+    /// person went. They go on loading when nobody waits any more, and are there the next time.
+    nonisolated private static func close(around c: CLLocationCoordinate2D, span: Double) -> Task<HeightGrid?, Never> {
+        let (metres, zoom) = closer(c, span)
+        return Task.detached {
+            guard var g = try? await Relief.grid(around: c, metres: metres, zoom: zoom, cells: 640), g.high - g.low > 3 else { return nil }
+            g.values = soft(g.values, width: g.width, by: max(0.6, span / 55 * 0.34 / g.spacing))
+            return g
+        }
+    }
+    nonisolated private static func closer(_ c: CLLocationCoordinate2D, _ span: Double) -> (metres: Double, zoom: Int) {
+        (span * 2.2, min(15, max(9, Int(log2(Relief.metresPerPixel(lat: c.latitude, zoom: 0) / (span / 300)).rounded()))))
+    }
+    /// What a task finds, if it does so soon: the picture does not wait for its details.
+    nonisolated private static func soon(_ task: Task<HeightGrid?, Never>, within: Duration) async -> HeightGrid? {
+        let (all, on) = AsyncStream<HeightGrid?>.makeStream()
+        let found = Task { on.yield(await task.value) }, late = Task { try? await Task.sleep(for: within); on.yield(nil) }
+        defer { found.cancel(); late.cancel() }
+        for await g in all { return g }
+        return nil
     }
 
     /// How far an outing goes, in steps of about 1.4 times, so the land is fetched again only when it has outgrown it.
@@ -135,80 +213,97 @@ struct LandLight: Equatable {
     /// The last three, so the You tab, History and an outing do not each make the same land again.
     private static var kept: [(key: String, land: Land)] = []
 
-    init(grid: HeightGrid, span: Double, place: CLLocationCoordinate2D, route: [Point]) async throws {
+    init(ground: LandGround, span: Double, place: CLLocationCoordinate2D, route: [Point]) async throws {
         let grain = Float(span / 55)
-        let made = await Task.detached { Self.build(grid, grain: grain, span: span, place: place, route: route) }.value
+        let made = await Task.detached { Self.build(ground, grain: grain, span: Float(span), place: place, route: route) }.value
         // A tile without data is all one height; nothing is drawn rather than a made-up plain.
-        guard made.high - made.low > 3, let gpu = LandGPU.shared,
-              let v = gpu.device.makeBuffer(bytes: made.vertices, length: made.vertices.count * MemoryLayout<SIMD4<Float>>.stride),
-              let i = gpu.device.makeBuffer(bytes: made.indices, length: made.indices.count * 4) else { throw URLError(.resourceUnavailable) }
-        self.grid = grid; self.grain = grain; low = made.low; high = max(made.high, made.low + Float(max(40, span * 0.05)))
-        vertices = v; indices = i; count = made.indices.count
+        guard made.high - made.low > 3, let gpu = LandGPU.shared else { throw URLError(.resourceUnavailable) }
+        func buffer<T>(_ a: [T]) throws -> MTLBuffer {
+            guard let b = gpu.device.makeBuffer(bytes: a, length: a.count * MemoryLayout<T>.stride) else { throw URLError(.resourceUnavailable) }
+            return b
+        }
+        self.ground = ground; self.grain = grain; low = made.low; high = max(made.high, made.low + Float(max(40, span * 0.05)))
+        let rise = high - low
+        interval = [2, 5, 10, 20, 25, 50, 100, 200].min { abs(rise / $0 - 24) < abs(rise / $1 - 24) }!
+        vertices = try buffer(made.vertices); indices = try buffer(made.indices); count = made.indices.count; points = made.vertices.count / 2
+        let near = ground.fine ?? ground.wide
+        heights = [try buffer(ground.wide.values), try buffer(near.values)]
+        guard let open = gpu.device.makeBuffer(length: points * 4), let sunlit = gpu.device.makeBuffer(length: points * 4) else { throw URLError(.resourceUnavailable) }
+        self.open = open; self.sunlit = sunlit
+        size = LandSize(wide: Int32(ground.wide.width), fine: ground.fine == nil ? 0 : Int32(near.width), wideStep: Float(ground.wide.spacing), fineStep: Float(near.spacing), grain: grain, span: Float(span), count: Int32(points))
     }
 
-    /// A Gaussian blur, `by` cells wide.
+    /// A Gaussian blur, `by` cells wide; past the edge it is the edge's.
     nonisolated static func soft(_ z: [Float], width w: Int, by sigma: Double) -> [Float] {
         let h = z.count / w, r = Int((sigma * 2.5).rounded(.up)), k = (-r...r).map { Float(exp(-Double($0 * $0) / 2 / sigma / sigma)) }, sum = k.reduce(0, +)
-        var a = z, b = z
-        for (dx, dy) in [(1, 0), (0, 1)] {
-            a.withUnsafeBufferPointer { a in b.withUnsafeMutableBufferPointer { b in
-                DispatchQueue.concurrentPerform(iterations: h) { [k] y in
-                    for x in 0..<w {
-                        var v: Float = 0
-                        for n in -r...r { v += k[n + r] * a[min(h - 1, max(0, y + n * dy)) * w + min(w - 1, max(0, x + n * dx))] }
-                        b[y * w + x] = v / sum
-                    }
-                }
-            } }
-            a = b
+        let part = k.map { $0 / sum }
+        // Each line gets its ends repeated; a line of the turned picture is a column.
+        func lines(_ z: [Float], _ w: Int, _ h: Int) -> [Float] {
+            var out = [Float](repeating: 0, count: w * h)
+            for y in 0..<h {
+                let row = z[(y * w)..<(y * w + w)], long = [Float](repeating: row.first!, count: r) + row + [Float](repeating: row.last!, count: r)
+                out.withUnsafeMutableBufferPointer { vDSP_conv(long, 1, part, 1, $0.baseAddress! + y * w, 1, vDSP_Length(w), vDSP_Length(part.count)) }
+            }
+            return out
         }
-        return a
+        func turned(_ z: [Float], _ w: Int, _ h: Int) -> [Float] { var t = z; vDSP_mtrans(z, 1, &t, 1, vDSP_Length(w), vDSP_Length(h)); return t }
+        return turned(lines(turned(lines(z, w, h), w, h), h, w), h, w)
     }
 
-    /// A vertex is east, height in metres, south, and the slope packed beside the next: two vectors each.
-    nonisolated private static func build(_ g: HeightGrid, grain: Float, span: Double, place: CLLocationCoordinate2D, route: [Point]) -> (vertices: [SIMD4<Float>], indices: [UInt32], low: Float, high: Float) {
-        let w = g.width, h = g.height, sp = Float(g.spacing)
-        var v: [SIMD4<Float>] = []; v.reserveCapacity(w * h * 2)
-        g.values.withUnsafeBufferPointer { z in
-            func at(_ x: Int, _ y: Int) -> Float { z[min(h - 1, max(0, y)) * w + min(w - 1, max(0, x))] }
-            for y in 0..<h {
-                for x in 0..<w {
-                    v.append([(Float(x) - Float(w - 1) / 2) * sp / grain, at(x, y), (Float(y) - Float(h - 1) / 2) * sp / grain, 0])
-                    // Sobel: the slope over three cells, so one odd pixel does not glint.
-                    let dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1)) / (8 * sp)
-                    let dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1)) / (8 * sp)
-                    v.append([dx, dy, 0, 0])
+    /// A vertex is east and south in grains and the height in metres between them; then its slope both ways, and how far it
+    /// lies below the land around it, in metres.
+    nonisolated private static func build(_ g: LandGround, grain: Float, span: Float, place: CLLocationCoordinate2D, route: [Point]) -> (vertices: [SIMD4<Float>], indices: [UInt32], low: Float, high: Float) {
+        // Flat land everywhere is a missing tile.
+        guard g.wide.high - g.wide.low > 3 else { return ([], [], 0, 0) }
+        let here = Point(lat: place.latitude, lon: place.longitude), way = route.map { Self.metres($0, g.wide) } + [Self.metres(here, g.wide)]
+        let edge = LandGround.half(g.wide), far = Float(g.wide.spacing) * 1.3
+        func axis(_ v: [Float]) -> [Float] {
+            guard let f = g.fine else { return LandGround.lines(-span / 2, span / 2, step: Float(g.wide.spacing), wide: far, to: edge) }
+            let most = LandGround.half(f), a = max(-most, v.min()! - span * 0.35), b = min(most, v.max()! + span * 0.35)
+            return LandGround.lines(a, b, step: max(Float(f.spacing), (b - a) / 400), wide: far, to: edge)
+        }
+        let xs = axis(way.map(\.x)), zs = axis(way.map(\.y)), w = xs.count, h = zs.count
+        let around = HeightGrid(width: g.wide.width, height: g.wide.height, spacing: g.wide.spacing, values: soft(g.wide.values, width: g.wide.width, by: Double(grain) * 3.5 / g.wide.spacing), originX: 0, originY: 0, step: 1, zoom: 0)
+        let broad = LandGround(wide: around, fine: nil), near = Float((g.fine ?? g.wide).spacing), coarse = Float(g.wide.spacing)
+        var v = [SIMD4<Float>](repeating: .zero, count: w * h * 2)
+        v.withUnsafeMutableBufferPointer { v in
+            nonisolated(unsafe) let v = v
+            DispatchQueue.concurrentPerform(iterations: h) { j in
+                for i in 0..<w {
+                    let x = xs[i], z = zs[j], y = g.height(x, z), e = coarse + (near - coarse) * g.part(x, z)
+                    v[(j * w + i) * 2] = [x / grain, y, z / grain, 0]
+                    v[(j * w + i) * 2 + 1] = [(g.height(x + e, z) - g.height(x - e, z)) / (2 * e), (g.height(x, z + e) - g.height(x, z - e)) / (2 * e), broad.height(x, z) - y, 0]
                 }
             }
         }
         var i: [UInt32] = []; i.reserveCapacity((w - 1) * (h - 1) * 6)
-        for y in 0..<(h - 1) { for x in 0..<(w - 1) { let a = UInt32(y * w + x), b = a + 1, c = a + UInt32(w), d = c + 1; i += [a, c, b, b, c, d] } }
+        for y in 0..<(h - 1) { for x in 0..<(w - 1) { let a = UInt32(y * w + x), b = a + 1, c = a + UInt32(w), d = c + 1; i.append(contentsOf: [a, c, b, b, c, d]) } }
         // From the foot of the outing to its top; without a planned way, the ground nearby.
-        let along = route.map { let c = g.cell($0.coordinate); return g.sample(c.x, c.y) }, c = g.cell(place), top = g.sample(c.x, c.y)
-        let half = span / 2 / g.spacing
-        var near: [Float] = []
-        for y in stride(from: max(0, c.y - half), to: min(Double(h), c.y + half), by: 3) { for x in stride(from: max(0, c.x - half), to: min(Double(w), c.x + half), by: 3) { near.append(g.at(Int(x), Int(y))) } }
-        near.sort()
-        let foot = near.isEmpty ? g.low : near[near.count / 6], head = near.isEmpty ? g.high : near[near.count * 9 / 10]
-        let ends = along.isEmpty ? (min(foot, top), max(head, top)) : (min(along.min()!, top), max(along.max()!, top))
-        // Flat land everywhere is a missing tile.
-        guard g.high - g.low > 3 else { return ([], [], 0, 0) }
+        let along = way.dropLast().map { g.height($0.x, $0.y) }, top = g.height(way.last!.x, way.last!.y)
+        var by: [Float] = []
+        for z in stride(from: -span / 2, to: span / 2, by: coarse * 3) { for x in stride(from: -span / 2, to: span / 2, by: coarse * 3) { by.append(g.wide.sample(Double((x + edge) / coarse), Double((z + edge) / coarse))) } }
+        by.sort()
+        let ends = along.isEmpty ? (min(by[by.count / 6], top), max(by[by.count * 9 / 10], top)) : (min(along.min()!, top), max(along.max()!, top))
         return (v, i, ends.0, max(ends.1, ends.0 + 4))
+    }
+    /// East and south of the place, in metres, as the grid has it.
+    nonisolated private static func metres(_ p: Point, _ g: HeightGrid) -> SIMD2<Float> {
+        let c = g.cell(p.coordinate), m = Double(g.width - 1) / 2
+        return [Float((c.x - m) * g.spacing), Float((c.y - m) * g.spacing)]
     }
 
     /// The height of the ground at an x and a z of the camera's space; past the edge it is the edge's.
-    func ground(_ x: Float, _ z: Float) -> Float {
-        let s = grain / Float(grid.spacing), half = Float(grid.width - 1) / 2
-        return grid.sample(Double(min(max(x * s + half, 0), 2 * half)), Double(min(max(z * s + half, 0), 2 * half))) * Self.rise / grain
-    }
+    func height(_ x: Float, _ z: Float) -> Float { ground.height(x * grain, z * grain) * Self.rise / grain }
     /// A place on the ground, in the camera's space. Nil outside the land.
     func point(_ p: Point) -> SIMD3<Float>? {
-        let c = grid.cell(p.coordinate)
-        guard c.x >= 0, c.y >= 0, c.x <= Double(grid.width - 1), c.y <= Double(grid.height - 1) else { return nil }
-        let s = Float(grid.spacing) / grain
-        return [(Float(c.x) - Float(grid.width - 1) / 2) * s, grid.sample(c.x, c.y) * Self.rise / grain, (Float(c.y) - Float(grid.height - 1) / 2) * s]
+        let m = Self.metres(p, ground.wide), edge = LandGround.half(ground.wide)
+        guard abs(m.x) <= edge, abs(m.y) <= edge else { return nil }
+        return [m.x / grain, height(m.x / grain, m.y / grain), m.y / grain]
     }
 }
+
+/// The heights a shadow is worked out from. The same bytes as `Size` in the shader.
+struct LandSize { var wide: Int32, fine: Int32, wideStep: Float, fineStep: Float, grain: Float, span: Float, count: Int32 }
 
 /// What one picture of the land is drawn with. The same bytes as `Scene` in the shader.
 struct LandScene: Equatable {
@@ -217,10 +312,13 @@ struct LandScene: Equatable {
     var away: SIMD4<Float>
     /// Lowest, highest, height per metre, 1 when paused.
     var heights: SIMD4<Float>
+    /// Metres between contours, how much of the shadows is drawn, how far the day is gone, and how far the camera is.
+    var more: SIMD4<Float>
 
     @MainActor init(_ land: Land, _ c: LandCamera, _ light: LandLight, aspect: Float, edge: Float, quiet: Bool) {
         camera = c.matrix(aspect: aspect); sun = SIMD4(light.sun, light.warm); far = SIMD4(light.far, 0); rim = light.rim
         away = SIMD4(c.away, edge); heights = [land.low, land.high, Land.rise / land.grain, quiet ? 1 : 0]
+        more = [land.interval, light.shadow, light.dusk, c.distance]
     }
 }
 
@@ -228,7 +326,7 @@ struct LandScene: Equatable {
 @MainActor final class LandGPU {
     static let shared = LandGPU()
     let device: MTLDevice, queue: MTLCommandQueue
-    private let pipeline: MTLRenderPipelineState, depth: MTLDepthStencilState, trees: MTLTexture
+    private let pipeline: MTLRenderPipelineState, depth: MTLDepthStencilState, trees: MTLTexture, sky: MTLComputePipelineState, sun: MTLComputePipelineState
     static let samples = 4
 
     private init?() {
@@ -240,15 +338,47 @@ struct LandScene: Equatable {
         p.vertexFunction = library.makeFunction(name: "land_vertex"); p.fragmentFunction = library.makeFunction(name: "land_fragment")
         p.colorAttachments[0].pixelFormat = .bgra8Unorm; p.depthAttachmentPixelFormat = .depth32Float; p.rasterSampleCount = Self.samples
         let d = MTLDepthStencilDescriptor(); d.depthCompareFunction = .less; d.isDepthWriteEnabled = true
-        guard let pipeline = try? device.makeRenderPipelineState(descriptor: p), let depth = device.makeDepthStencilState(descriptor: d) else { return nil }
+        guard let pipeline = try? device.makeRenderPipelineState(descriptor: p), let depth = device.makeDepthStencilState(descriptor: d),
+              let sky = library.makeFunction(name: "land_open").flatMap({ try? device.makeComputePipelineState(function: $0) }),
+              let sun = library.makeFunction(name: "land_sunlit").flatMap({ try? device.makeComputePipelineState(function: $0) }) else { return nil }
+        self.sky = sky; self.sun = sun
         self.device = device; self.queue = queue; self.trees = trees; self.pipeline = pipeline; self.depth = depth
     }
 
-    func draw(_ land: Land, _ scene: LandScene, into pass: MTLRenderPassDescriptor, _ buffer: MTLCommandBuffer) {
+    /// The shadows of this sun, only when it has moved since the last picture.
+    private func shade(_ land: Land, _ cast: SIMD3<Float>, _ buffer: MTLCommandBuffer) {
+        let moved = land.cast.map { simd_distance($0, cast) > 0.0008 } ?? true
+        guard moved || !land.opened, let e = buffer.makeComputeCommandEncoder() else { return }
+        var size = land.size, cast = SIMD4(cast, 0)
+        e.setBuffer(land.vertices, offset: 0, index: 0); e.setBytes(&size, length: MemoryLayout<LandSize>.stride, index: 2)
+        e.setBuffer(land.heights[0], offset: 0, index: 3); e.setBuffer(land.heights[1], offset: 0, index: 4); e.setBytes(&cast, length: 16, index: 5)
+        func run(_ p: MTLComputePipelineState, _ out: MTLBuffer) {
+            e.setComputePipelineState(p); e.setBuffer(out, offset: 0, index: 1)
+            let w = p.maxTotalThreadsPerThreadgroup
+            e.dispatchThreadgroups(MTLSize(width: (land.points + w - 1) / w, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: w, height: 1, depth: 1))
+        }
+        if !land.opened { run(sky, land.open); land.opened = true }
+        if moved { run(sun, land.sunlit); land.cast = [cast.x, cast.y, cast.z] }
+        e.endEncoding()
+    }
+
+    #if DEBUG
+    /// Where on the ground, in metres, and how much sun reaches it.
+    func sunlit(_ land: Land, _ light: LandLight) async -> [(SIMD2<Float>, Float)]? {
+        guard let b = queue.makeCommandBuffer() else { return nil }
+        shade(land, light.cast, b)
+        await withCheckedContinuation { done in b.addCompletedHandler { _ in done.resume() }; b.commit() }
+        let v = land.vertices.contents().assumingMemoryBound(to: SIMD4<Float>.self), s = land.sunlit.contents().assumingMemoryBound(to: Float.self)
+        return (0..<land.points).map { ([v[$0 * 2].x * land.grain, v[$0 * 2].z * land.grain], s[$0]) }
+    }
+    #endif
+
+    func draw(_ land: Land, _ scene: LandScene, _ light: LandLight, into pass: MTLRenderPassDescriptor, _ buffer: MTLCommandBuffer) {
+        shade(land, light.cast, buffer)
         guard let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         var scene = scene
         e.setRenderPipelineState(pipeline); e.setDepthStencilState(depth)
-        e.setVertexBuffer(land.vertices, offset: 0, index: 0)
+        e.setVertexBuffer(land.vertices, offset: 0, index: 0); e.setVertexBuffer(land.open, offset: 0, index: 2); e.setVertexBuffer(land.sunlit, offset: 0, index: 3)
         e.setVertexBytes(&scene, length: MemoryLayout<LandScene>.stride, index: 1); e.setFragmentBytes(&scene, length: MemoryLayout<LandScene>.stride, index: 1)
         e.setFragmentTexture(trees, index: 0)
         e.drawIndexedPrimitives(type: .triangle, indexCount: land.count, indexType: .uint32, indexBuffer: land.indices, indexBufferOffset: 0)
@@ -256,44 +386,105 @@ struct LandScene: Equatable {
     }
 
     /// Compiled on the phone at first use, a few hundredths of a second.
-    /// The numbers are a19-mountain.js's; there the outing climbs from 614 m to 771 m, here `h` is 0 at the outing's foot
+    /// The colours are a19-mountain.js's; there the outing climbs from 614 m to 771 m, here `h` is 0 at the outing's foot
     /// and 1 at its top, and a light and dark of the picture's trees moves the lines between pine, stone and mist.
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Scene { float4x4 camera; float4 sun, far, rim, away, heights; };
-    struct Ground { float4 position [[position]]; float3 land; float2 slope; };
-    vertex Ground land_vertex(uint i [[vertex_id]], const device float4 *v [[buffer(0)]], constant Scene &s [[buffer(1)]]) {
+    struct Scene { float4x4 camera; float4 sun, far, rim, away, heights, more; };
+    struct Size { int wide, fine; float wideStep, fineStep, grain, span; int count; };
+
+    // The ground in metres, the same as `LandGround.height`.
+    static float sample(const device float *z, int n, float step, float2 p) {
+        float2 c = clamp(p / step + (n - 1) * .5, 0., n - 1.001);
+        int2 i = int2(c); float2 f = c - float2(i);
+        const device float *a = z + i.y * n + i.x;
+        return mix(mix(a[0], a[1], f.x), mix(a[n], a[n + 1], f.x), f.y);
+    }
+    static float ground(constant Size &s, const device float *wide, const device float *fine, float2 p) {
+        float k = 0;
+        if (s.fine > 0) { float h = (s.fine - 1) * .5 * s.fineStep; k = smoothstep(0., 1., (h - max(abs(p.x), abs(p.y))) / (h * .25)); }
+        float a = k < 1 ? sample(wide, s.wide, s.wideStep, p) : 0;
+        return k > 0 ? mix(a, sample(fine, s.fine, s.fineStep, p), k) : a;
+    }
+    // How much sky a place sees, from the real heights in twelve directions: a gully is darker than a ridge.
+    kernel void land_open(uint i [[thread_position_in_grid]], const device float4 *v [[buffer(0)]], device float *out [[buffer(1)]], constant Size &s [[buffer(2)]], const device float *wide [[buffer(3)]], const device float *fine [[buffer(4)]]) {
+        if (int(i) >= s.count) return;
+        float4 o = v[i * 2]; float2 p = o.xz * s.grain; float all = 0;
+        for (int k = 0; k < 12; k++) {
+            float a = k * M_PI_F / 6 + .2; float2 d = float2(cos(a), sin(a)); float high = 0, r = s.fineStep * 1.5;
+            for (int j = 0; j < 12; j++) { high = max(high, (ground(s, wide, fine, p + d * r) - o.y) / r); r *= 1.38; }
+            high *= 2; all += 1 - high / sqrt(1 + high * high);
+        }
+        out[i] = all / 12;
+    }
+    // Whether the sun reaches a place: the steepest ground toward it, in real metres, against the sun's real height.
+    kernel void land_sunlit(uint i [[thread_position_in_grid]], const device float4 *v [[buffer(0)]], device float *out [[buffer(1)]], constant Size &s [[buffer(2)]], const device float *wide [[buffer(3)]], const device float *fine [[buffer(4)]], constant float4 &sun [[buffer(5)]]) {
+        if (int(i) >= s.count) return;
+        float4 o = v[i * 2]; float2 p = o.xz * s.grain, d = sun.xz; float high = -1, r = s.fineStep * 1.6;
+        const float grow = pow(s.span * 2.8 / r, 1. / 63);
+        for (int j = 0; j < 64; j++) { high = max(high, (ground(s, wide, fine, p + d * r) - o.y) / r); r *= grow; }
+        // The edge is drawn a little softer than the half degree of the real sun.
+        out[i] = smoothstep(high - .014, high + .014, sun.y);
+    }
+
+    struct Ground { float4 position [[position]]; float3 land; float3 slope; float open, sunlit, depth; };
+    vertex Ground land_vertex(uint i [[vertex_id]], const device float4 *v [[buffer(0)]], constant Scene &s [[buffer(1)]], const device float *open [[buffer(2)]], const device float *sunlit [[buffer(3)]]) {
         float3 p = v[i * 2].xyz;
-        Ground o; o.land = p; o.slope = v[i * 2 + 1].xy;
-        o.position = s.camera * float4(p.x, p.y * s.heights.z, p.z, 1);
+        Ground o; o.land = p; o.slope = v[i * 2 + 1].xyz; o.open = open[i]; o.sunlit = sunlit[i];
+        o.position = s.camera * float4(p.x, p.y * s.heights.z, p.z, 1); o.depth = o.position.w;
         return o;
+    }
+    // Even noise, 0 to 1.
+    static float dice(int3 i) { uint n = uint(i.x) * 73856093u ^ uint(i.y) * 19349663u ^ uint(i.z) * 83492791u; n = (n ^ (n >> 13)) * 1274126177u; return float((n ^ (n >> 16)) & 0xffffu) / 65535.; }
+    static float grain(float3 p) {
+        int3 i = int3(floor(p)); float3 f = p - floor(p); f = f * f * (3 - 2 * f);
+        float4 v;
+        for (int k = 0; k < 4; k++) { int3 j = i + int3(0, k & 1, k >> 1); v[k] = mix(dice(j), dice(j + int3(1, 0, 0)), f.x); }
+        return mix(mix(v.x, v.y, f.y), mix(v.z, v.w, f.y), f.z);
+    }
+    // A contour line about `wide` pixels across, gone where the lines would run together.
+    static float contour(float m, float wide) {
+        float w = max(fwidth(m), 1e-4), d = abs(fract(m + .5) - .5) / w;
+        return (1 - smoothstep(wide * .5 - .4, wide * .5 + .6, d)) * (1 - smoothstep(.1, .28, w));
     }
     fragment float4 land_fragment(Ground in [[stage_in]], constant Scene &s [[buffer(1)]], texture2d<float> trees [[texture(0)]]) {
         constexpr sampler photo(filter::linear, mip_filter::linear, address::mirrored_repeat, max_anisotropy(4));
         const float3 light = float3(.24, .68, .08);
-        float2 p = in.land.xz;
+        float2 p = in.land.xz; float y = in.land.y * s.heights.z;
+        float3 normal = normalize(float3(-in.slope.x * 1.5, 1, -in.slope.y * 1.5));
         float a = dot(trees.sample(photo, p * .023).rgb, light);
         float b = dot(trees.sample(photo, float2x2(.8, .6, -.6, .8) * p * .081).rgb, light);
         float c = dot(trees.sample(photo, p * .236).rgb, light);
-        float fleck = (a - .4) * .38 + (b - .38) * .49 + (c - .42) * .52;
+        // The finest grain is in the ground itself, not laid over it from above: on a steep slope it is not pulled long.
+        float3 q = float3(p.x, y, p.y) * 3.1; float near = 1 - smoothstep(.25, .8, max(fwidth(q.x), max(fwidth(q.y), fwidth(q.z))));
+        float d = near > 0 ? (grain(q) * .65 + grain(q * 2.3 + 7) * .35 - .5) * near : 0;
+        float fleck = (a - .4) * .38 + (b - .38) * .49 + (c - .42) * .52 + d * .2;
         float h = (in.land.y - s.heights.x) / (s.heights.y - s.heights.x);
-        float3 normal = normalize(float3(-in.slope.x * 1.5, 1, -in.slope.y * 1.5));
-        float side = dot(normal, s.sun.xyz);
-        float rim = smoothstep(.23, .94, side + fleck * .28) * smoothstep(.29, 1.04, h + .11 * fleck);
+
+        // In shadow the slope is lit by the sky alone, a little from the north west, as maps are.
+        float lit = mix(1., in.sunlit, s.more.y);
+        float full = dot(normal, s.sun.xyz), sky = dot(normal, float3(-.42, .78, -.46)) - .74;
+        float side = mix(-.02 + sky * .75, full, lit);
+        float rim = smoothstep(.23, .94, full + fleck * .28) * smoothstep(.29, 1.04, h + .11 * fleck) * lit;
         float rock = smoothstep(.46, 1.15, h + fleck * .42 + .076 * side);
         float3 pine = mix(float3(.06, .145, .16), float3(.32, .435, .29), clamp(.38 + .61 * side + fleck * .68, 0., 1.));
         float3 stone = mix(float3(.24, .30, .356), float3(.68, .60, .51), clamp(.36 + .57 * side + fleck * .8, 0., 1.));
         float3 base = mix(pine, stone, rock) * (.94 + .54 * fleck);
-        base = mix(base, float3(.18, .285, .37), .19);
+        base = mix(base, float3(.18, .285, .37), .19 + .16 * (1 - lit));
         base = mix(base, s.rim.rgb + fleck * .24, rim * s.rim.a);
-        float line = h * 9;
-        float contour = abs(fract(line + .5) - .5) / max(fwidth(line), .001);
-        base *= 1 - .15 * (1 - smoothstep(.28, 1.25, contour));
-        float fog = (1 - smoothstep(-1.1, .3, h + .064 * fleck)) * .48;
+        base *= mix(.56, 1.1, smoothstep(.3, 1., in.open));
+        base *= 1 - .12 * contour(in.land.y / s.more.x, 1.2) - .1 * contour(in.land.y / s.more.x / 5, 1.6);
+        base = mix(base, base * float3(.62, .70, .80) + float3(.015, .025, .04), s.more.z * .85);
+
+        // Haze lies in the low ground, and there is more of it the farther one looks through it.
+        float through = in.depth / s.more.w - .72, hollow = smoothstep(0., 1., in.slope.z * s.heights.z / 7);
+        float low = 1 - smoothstep(-1.1, .3, h + .064 * fleck);
+        float fog = 1 - (1 - low * .46) * (1 - hollow * (1 - smoothstep(-.1, .8, h)) * .34) * exp(-max(0., through) * (low * .9 + hollow * .7));
         float behind = dot(in.land.xz, s.away.xz) - s.away.w;
         float dist = smoothstep(-4., 60., behind) * .92;
-        base = mix(base, float3(.76, .82, .84), fog);
+        float3 mist = mix(float3(.76, .82, .84), s.far.rgb, .25 * s.sun.w + .6 * s.more.z);
+        base = mix(base, mist, min(fog, .8));
         base = mix(base, s.far.rgb, dist);
         if (s.heights.w > .5) base = min(mix(float3(dot(base, float3(.213, .715, .072))), base, .22) * 1.14, 1.);
         // The last hills let the sky through, so the land has no edge.
@@ -331,7 +522,10 @@ struct LandSurface: UIViewRepresentable {
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { view.setNeedsDisplay() }
         func draw(in view: MTKView) {
             guard let s = surface, let gpu = LandGPU.shared, view.drawableSize.height > 0, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = gpu.queue.makeCommandBuffer() else { return }
-            gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet), into: pass, buffer)
+            gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet), s.light, into: pass, buffer)
+            #if DEBUG
+            if s.together { buffer.addCompletedHandler { b in let t = b.gpuEndTime - b.gpuStartTime; Pace.gpu.withLock { $0.append(t) } } }
+            #endif
             if s.together { buffer.commit(); buffer.waitUntilScheduled(); drawable.present() } else { buffer.present(drawable); buffer.commit() }
         }
     }

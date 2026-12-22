@@ -180,6 +180,22 @@ import XCTest
         var f = Self.flight(); f.still = true; f.play(); XCTAssertNil(f.clock, "nothing plays with Reduce Motion")
     }
 
+    /// Finer ground that comes later is slid under the way: no jump, and the same view.
+    func testFinerGroundComesInGently() {
+        for place in [299.0, 120] {
+            var f = Self.flight(); f.go(to: place); Self.settle(&f)
+            let was = f.camera!, way = Self.ways["hook"]!, better = way.map { $0 + [0, 0.8, 0] }
+            f.lay(better, place: better.last!) { Self.ground($0, $1) + 0.8 }
+            XCTAssertEqual(f.camera, was); XCTAssertEqual(f.way, way)
+            var before = was.position, line = f.way[60]
+            while f.step(1 / 60) {
+                XCTAssertLessThan(simd_distance(f.camera!.position, before), 0.4); XCTAssertLessThan(simd_distance(f.way[60], line), 0.1)
+                before = f.camera!.position; line = f.way[60]
+            }
+            XCTAssertEqual(f.way, better); XCTAssertEqual(f.goal, place)
+        }
+    }
+
     /// Reduce Motion: the place and its light at once, and the camera does not move.
     func testReduceMotion() {
         var f = Self.flight(); let c = f.camera!

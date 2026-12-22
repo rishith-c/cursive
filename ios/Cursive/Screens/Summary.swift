@@ -56,11 +56,10 @@ struct SummaryView: View {
     @ViewBuilder private var page: some View {
         if way.count > 1 {
             let at = way[min(picked ?? way.count - 1, way.count - 1)], there = Say.spot(run.spot(at), kind)
-            LandPage(back: !after) {
+            LandPage(back: !after, corner: still ? nil : AnyView(player)) {
                 ReplayLand(place: Point(lat: plan.lat, lon: plan.lon), mover: mover,
                            pins: photos.all.filter(\.pinned).map { .init(index: near($0.index), image: $0.image) },
-                           room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), words: there) { felt($0, $1) } step: { go(to: (picked ?? way.count - 1) + $0 * max(1, way.count / 20)) }
-                    .overlay(alignment: .bottomLeading) { if !still { player } }
+                           room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), clear: EdgeInsets(top: 54, leading: 0, bottom: still ? 0 : 58, trailing: 0), words: there) { felt($0, $1) } step: { go(to: (picked ?? way.count - 1) + $0 * max(1, way.count / 20)) }
             } content: {
                 VStack(alignment: .leading, spacing: 0) { words(at, there) }.contentShape(.rect)
                     // A touch anywhere takes over from the player; the land sees its own touches.
@@ -72,7 +71,7 @@ struct SummaryView: View {
     /// Below the way, where the camera leaves room for the haze.
     private var player: some View {
         Button { mover.change { mover.plays ? $0.pause() : $0.play() } } label: { Image(systemName: mover.plays ? "pause" : "play").contentTransition(.symbolEffect(.replace)) }
-            .buttonStyle(Circled()).accessibilityLabel(mover.plays ? "Pause" : "Play the outing").accessibilityIdentifier("play").padding(.leading, Kit.margin).padding(.bottom, Spacing.x12)
+            .buttonStyle(Circled()).accessibilityLabel(mover.plays ? "Pause" : "Play the outing").accessibilityIdentifier("play")
     }
     @ViewBuilder private func words(_ at: Int, _ there: String) -> some View {
         title

@@ -1,4 +1,5 @@
 import Observation
+import os
 import simd
 import SwiftUI
 
@@ -31,8 +32,19 @@ import SwiftUI
         link.add(to: .main, forMode: .common)
         self.link = link
     }
-    private func stop() { link?.invalidate(); link = nil }
-    private func tick(_ dt: Double) { if !flight.step(min(dt, 0.05)) { stop() }; tell() }
+    private func stop() {
+        link?.invalidate(); link = nil
+        #if DEBUG
+        Pace.tell()
+        #endif
+    }
+    private func tick(_ dt: Double) {
+        #if DEBUG
+        Pace.beat()
+        #endif
+        if !flight.step(min(dt, 0.05)) { stop() }
+        tell()
+    }
 
     /// A display link holds on to its target; this does not hold on to the mover.
     @MainActor private final class Beat: NSObject {
@@ -47,12 +59,31 @@ import SwiftUI
     }
 }
 
+#if DEBUG
+/// -flight: how long the pictures took while something moved, printed when it rests.
+enum Pace {
+    @MainActor private static var last: CFTimeInterval?, gaps: [Double] = []
+    /// Seconds on the GPU, from Metal's own thread.
+    nonisolated static let gpu = OSAllocatedUnfairLock(initialState: [Double]())
+    @MainActor static func beat() { let now = CACurrentMediaTime(); if let last { gaps.append(now - last) }; last = now }
+    @MainActor static func tell() {
+        defer { gaps = []; last = nil }
+        let g = gpu.withLock { v in defer { v = [] }; return v }
+        guard Dump.args.contains("-flight"), gaps.count > 20 else { return }
+        func say(_ v: [Double]) -> String { let s = v.sorted(); return s.isEmpty ? "none" : String(format: "middle %.1f, 95 in 100 under %.1f, longest %.1f ms", s[s.count / 2] * 1000, s[s.count * 95 / 100] * 1000, s.last! * 1000) }
+        print("pace: \(gaps.count) pictures; between two: \(say(gaps)); GPU: \(say(g))")
+    }
+}
+#endif
+
 /// A finished outing on its land, moved through by hand. Its numbers and words belong to the page.
 struct ReplayLand: View {
     var place: Point
     var mover: LandMover
     var pins: [LandView.Pin] = []
     var room = LandCamera.Room()
+    /// Kept free of photos: under the clock, and above the button.
+    var clear = EdgeInsets()
     /// For VoiceOver: what is at the marker.
     var words = ""
     /// The finger went along the line from one point to another. `step`: VoiceOver asks for one more or one less.
@@ -66,12 +97,12 @@ struct ReplayLand: View {
             let flight = mover.flight, camera = land == nil ? nil : flight.camera, line = points(g.size, camera)
             ZStack {
                 if let land, let camera {
-                    let light = LandLight(at: flight.light, lat: place.lat, lon: place.lon)
+                    let light = LandLight(at: flight.light, lat: place.lat, lon: place.lon, whole: true)
                     LinearGradient(stops: light.sky.map { .init(color: Color($0.colour), location: CGFloat($0.at)) }, startPoint: .top, endPoint: .bottom)
-                    LandSurface(land: land, camera: camera, light: light, edge: flight.edge(camera), quiet: false, together: true).allowsHitTesting(false)
+                    LandSurface(land: land, camera: camera, light: light, edge: flight.edge(camera), quiet: false, together: true).allowsHitTesting(false).id(ObjectIdentifier(land)).transition(.opacity)
                 } else { Kit.paper }
                 Canvas { c, size in
-                    let over = ReplayLine(points: line.way, top: line.top, s: flight.s.x, pins: pins.map { ($0.index, $0.image) })
+                    let over = ReplayLine(points: line.way, top: line.top, s: flight.s.x, pins: pins.map { ($0.index, $0.image) }, clear: clear.top...max(clear.top, size.height - clear.bottom))
                     c.withCGContext { over.draw($0, size) }
                 }
                 .allowsHitTesting(false)
@@ -83,14 +114,7 @@ struct ReplayLand: View {
         .clipped()
         .onChange(of: still, initial: true) { mover.change { $0.still = still } }
         .onAppear { mover.shown = true }.onDisappear { mover.shown = false }
-        .task {
-            let way = mover.flight.replay.points, span = Land.span(of: way + [place])
-            guard land == nil, let made = try? await Land.load(around: place.coordinate, span: span, route: way), let top = made.point(place) else { return }
-            let on = way.compactMap(made.point)
-            guard on.count == way.count else { return }
-            mover.change { $0.lay(on, place: top, ground: made.ground) }
-            withAnimation(still ? nil : .easeOut(duration: 0.35)) { land = made }
-        }
+        .task { await lay() }
         .accessibilityElement()
         .accessibilityLabel(land == nil ? "Your route" : "Your route on the land")
         .accessibilityValue(said)
@@ -98,6 +122,23 @@ struct ReplayLand: View {
         .accessibilityIdentifier("land")
     }
 
+    /// The land from the phone or the network; where its finer ground is not here yet, that follows and comes in gently.
+    private func lay() async {
+        guard land?.ground.fine == nil else { return }
+        let from = ContinuousClock.now, way = mover.flight.replay.points, span = Land.span(of: way + [place])
+        for patient in [false, true] {
+            guard let made = try? await Land.load(around: place.coordinate, span: span, route: way, patient: patient), !Task.isCancelled, let top = made.point(place) else { return }
+            if patient, made.ground.fine == nil { return }
+            let on = way.compactMap(made.point)
+            guard on.count == way.count else { return }
+            mover.change { $0.lay(on, place: top, ground: made.height) }
+            #if DEBUG
+            if Dump.args.contains("-flight") { print("the land after \(from.duration(to: .now)), fine: \(made.ground.fine != nil)") }
+            #endif
+            withAnimation(still ? nil : .easeOut(duration: 0.35)) { land = made }
+            if made.ground.fine != nil { return }
+        }
+    }
     private func touched(_ touch: TouchPad.Touch, _ way: [CGPoint?]) {
         switch touch {
         case .down: mover.change { $0.grab() }
@@ -186,6 +227,10 @@ struct ReplayLine {
     /// Where the marker is.
     var s: Double
     var pins: [(index: Int, image: UIImage?)] = []
+    /// Where photos and the flag may be, from top to bottom: not under the clock, nor under the button.
+    var clear: ClosedRange<CGFloat> = -99...9_999
+
+    private func seen(_ y: CGFloat) -> CGFloat { min(1, max(0, min(y - clear.lowerBound, clear.upperBound - y) / 14)) }
 
     func draw(_ c: CGContext, _ size: CGSize) {
         let dark = UIColor(Kit.accent).cgColor, orange = UIColor(LandView.route).cgColor, white = UIColor.white.cgColor
@@ -207,7 +252,8 @@ struct ReplayLine {
             stroke(Array(rest), dark.copy(alpha: 0.35)!, 5); stroke(Array(rest), orange.copy(alpha: 0.5)!, 2.5)
         }
         stroke(Array(done), dark, 6); stroke(Array(done), orange, 3.5)
-        if let top {
+        if let top, seen(top.y - 20) > 0 {
+            c.saveGState(); c.setAlpha(seen(top.y - 20)); defer { c.restoreGState() }
             c.move(to: top); c.addLine(to: CGPoint(x: top.x, y: top.y - 22)); c.addLine(to: CGPoint(x: top.x + 15, y: top.y - 16)); c.addLine(to: CGPoint(x: top.x, y: top.y - 10))
             c.setFillColor(white); c.setStrokeColor(dark); c.setLineWidth(2); c.drawPath(using: .fillStroke)
         }
@@ -215,11 +261,25 @@ struct ReplayLine {
         let up = CGFloat(min(1, max(0, (last - s) / last * 40)))
         var kept: [CGPoint] = []
         var large: (() -> Void)?
+        /// The photo at the marker, grown as far as there is room over it.
+        func box(_ p: CGPoint, _ k: CGFloat) -> CGRect {
+            let low = p.y - 10 - 32 * k, side = 28 + max(0, min(52, low - max(4, clear.lowerBound) - 28)) * k
+            return CGRect(x: min(max(p.x, side / 2 + 8), size.width - side / 2 - 8) - side / 2, y: low - side, width: side, height: side)
+        }
+        func grown(_ i: Int) -> CGFloat { let near = 1 - min(1, abs(s - Double(i)) / last / 0.035); return CGFloat(near * near * (3 - 2 * near)) * up }
+        let first = pins.filter { points.indices.contains($0.index) }.max { grown($0.index) < grown($1.index) }
+        let over = first.flatMap { f in grown(f.index) > 0 ? points[f.index].map { (f.index, box($0, grown(f.index))) } : nil }
         for pin in pins {
             guard points.indices.contains(pin.index), let p = points[pin.index] else { continue }
-            let near = 1 - min(1, abs(s - Double(pin.index)) / last / 0.035), k = CGFloat(near * near * (3 - 2 * near)) * up
+            let k = grown(pin.index), place = box(p, k)
             // Two photos at one place: the first, until the other has room.
-            let gap = kept.map { hypot($0.x - p.x, $0.y - p.y) }.min() ?? 99, seen = max(k, min(1, max(0, (gap - 26) / 10)))
+            let gap = kept.map { hypot($0.x - p.x, $0.y - p.y) }.min() ?? 99
+            var seen = max(k, min(1, max(0, (gap - 26) / 10)) * self.seen(place.minY + 4) * self.seen(p.y))
+            // Nothing looks out from behind the large one.
+            if let over, over.0 != pin.index {
+                let beside = max(abs(place.midX - over.1.midX) - over.1.width / 2, abs(place.midY - over.1.midY) - over.1.height / 2) - 14
+                seen *= min(1, max(0, beside / 6))
+            }
             guard seen > 0 else { continue }
             if seen > 0.5 { kept.append(p) }
             let draw = {
@@ -227,8 +287,7 @@ struct ReplayLine {
                 disc(p, 5, white, dark)
                 if let image = pin.image {
                     // Next to the marker it grows, over the marker.
-                    let side = 28 + 52 * k, x = min(max(p.x, side / 2 + 8), size.width - side / 2 - 8), low = p.y - 10 - 32 * k
-                    let box = CGRect(x: x - side / 2, y: max(4, low - side), width: side, height: side), round = UIBezierPath(roundedRect: box, cornerRadius: 8 + 6 * k)
+                    let box = place, side = box.width, round = UIBezierPath(roundedRect: box, cornerRadius: 8 + 6 * k)
                     c.saveGState(); c.addPath(round.cgPath); c.clip()
                     let wide = max(side / image.size.width, side / image.size.height), w = image.size.width * wide, h = image.size.height * wide
                     UIGraphicsPushContext(c); image.draw(in: CGRect(x: box.midX - w / 2, y: box.midY - h / 2, width: w, height: h)); UIGraphicsPopContext()
