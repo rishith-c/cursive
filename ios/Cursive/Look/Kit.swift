@@ -488,7 +488,8 @@ struct KitCard: View {
                 .padding(pad)
             }
             .clipShape(.rect(cornerRadius: radius))
-            .overlay { if reduce || shot == nil { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
+            // Without its picture yet, the words alone on the page: no empty outlined card (coordinator, 2026-12-21).
+            .overlay { if reduce, shot != nil { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
             .contentShape(.rect(cornerRadius: radius))
     }
 }

@@ -156,14 +156,18 @@ import SwiftUI
 
     /// A still of the model, for the place page when there is no great photo, cards and the film.
     /// Frame the ground for a card: steeply down from the south so the land fills the picture, with no sky in it.
+    /// A card's still: the whole block of land at an angle, lit from the north-west, on the page's paper, as the ticket
+    /// draws it (coordinator, 2026-12-21: Dallas's land was a grey flat map seen from above).
     func frameForCard() {
-        let d = radius * 2.3
-        camera.position = [0, d * 0.88, d * 0.47]
-        camera.look(at: [0, top.y * 0.3, 0], from: camera.position, relativeTo: pivot)
-        // Past the land's edge, if any shows: the low ground's own colour, never white.
-        let e = skin.ramp.first?.1 ?? [0.5, 0.5, 0.5]
-        sky.model?.materials = [UnlitMaterial(color: UIColor(red: CGFloat(e.x), green: CGFloat(e.y), blue: CGFloat(e.z), alpha: 1))]
+        pivot.orientation = simd_quatf(angle: 0.35, axis: [0, 1, 0])
+        camera.position = simd_normalize(SIMD3<Float>(0, 0.75, 1)) * radius * 3.6
+        camera.look(at: [0, top.y * 0.25, 0], from: camera.position, relativeTo: pivot)
+        sun.look(at: .zero, from: SIMD3<Float>(-1, 1.3, -0.7) * radius, relativeTo: nil)
+        sky.isEnabled = false
+        onPaper = true
     }
+    /// The still's background: the paper, not the low ground's colour.
+    private var onPaper = false
 
     func image(size: CGSize) async throws -> UIImage {
         let renderer = try RealityRenderer()
@@ -171,7 +175,8 @@ import SwiftUI
         renderer.activeCamera = camera
         renderer.lighting.resource = try? await EnvironmentResource(equirectangular: Self.gradient(skin.skyTones, size: CGSize(width: 64, height: 32))!.cgImage!)
         let edge = skin.ramp.first?.1 ?? [0.5, 0.5, 0.5]
-        renderer.cameraSettings.colorBackground = .color(UIColor(red: CGFloat(edge.x), green: CGFloat(edge.y), blue: CGFloat(edge.z), alpha: 1).cgColor)
+        renderer.cameraSettings.colorBackground = .color(onPaper ? UIColor(red: 1, green: 0.996, blue: 0.98, alpha: 1).cgColor
+                                                         : UIColor(red: CGFloat(edge.x), green: CGFloat(edge.y), blue: CGFloat(edge.z), alpha: 1).cgColor)
         renderer.cameraSettings.antialiasing = .multisample4X
         let device = MTLCreateSystemDefaultDevice()!
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: Int(size.width), height: Int(size.height), mipmapped: false)

@@ -17,8 +17,9 @@ struct CardPhoto: View {
     var body: some View {
         GeometryReader { g in
             let key = shot.flatMap { s in s.waiting ? nil : textTop.map { CardFrost.Key(file: s.file, size: g.size, textTop: $0.rounded(.down), scale: scale) } }
-            // The crop already made shows at once; while a new text size is made, the last one stays.
-            let image = key.flatMap(CardFrost.cached) ?? made
+            // The crop already made shows at once; while a new text size is made, the last one stays. The large card's
+            // photo kept on the phone is made right here, so a saved feed opens with it sharp (coordinator, 2026-12-21).
+            let image = key.flatMap(CardFrost.cached) ?? made ?? (g.size.height > 300 ? key.flatMap { k in shot.flatMap { CardFrost.loadNow($0, k) } } : nil)
             ZStack {
                 Kit.paper
                 // Until the sharp photo is made: its own tiny copy, strongly softened (A25), paling to paper under the words.
@@ -61,20 +62,38 @@ enum CardFrost {
     private static func name(_ k: Key) -> NSString { "\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
     static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
 
+    /// The same, at once, from the file on the phone: for the one large card on the first frames.
+    static func loadNow(_ shot: Shot, _ key: Key) -> UIImage? {
+        if let hit = cached(key) { return hit }
+        guard key.size.width >= 1, key.size.height >= 1, let photo = UIImage(contentsOfFile: shot.path)?.cgImage,
+              let made = bake(photo, key.size, textTop: key.textTop, scale: key.scale, focus: shot.focus).map({ UIImage(cgImage: $0, scale: key.scale, orientation: .up) }) else { return nil }
+        cache.setObject(made, forKey: name(key), cost: made.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
+        return made
+    }
+
     static func load(_ shot: Shot, _ key: Key) async -> UIImage? {
         if let hit = cached(key) { return hit }
         guard key.size.width >= 1, key.size.height >= 1, let photo = await Frost.load(shot)?.photo.cgImage else { return nil }
-        let made = await Task.detached(priority: .userInitiated) { bake(photo, key.size, textTop: key.textTop, scale: key.scale).map { UIImage(cgImage: $0, scale: key.scale, orientation: .up) } }.value
+        let made = await Task.detached(priority: .userInitiated) { bake(photo, key.size, textTop: key.textTop, scale: key.scale, focus: shot.focus).map { UIImage(cgImage: $0, scale: key.scale, orientation: .up) } }.value
         if let made { cache.setObject(made, forKey: name(key), cost: made.cgImage.map { $0.bytesPerRow * $0.height } ?? 0) }
         return made
     }
 
     /// The photo cropped to fill, with the frost in it.
-    static func bake(_ photo: CGImage, _ size: CGSize, textTop: CGFloat, scale: CGFloat) -> CGImage? {
+    /// `focus`: the subject's top and foot, 0 to 1 from the photo's top. Centred, unless that puts the foot into the
+    /// frost: then the crop moves up as far as the photo allows, keeping the subject's top (coordinator, 2026-12-21:
+    /// the lighthouse's lower half was lost in the fade).
+    static func bake(_ photo: CGImage, _ size: CGSize, textTop: CGFloat, scale: CGFloat, focus: [Double]? = nil) -> CGImage? {
         let w = Int((size.width * scale).rounded()), h = Int((size.height * scale).rounded()), (ramp, sigma) = style(size)
         let zoom = max(CGFloat(w) / CGFloat(photo.width), CGFloat(h) / CGFloat(photo.height))
         let dw = CGFloat(photo.width) * zoom, dh = CGFloat(photo.height) * zoom
-        guard var sharp = Pixels(w, h, { $0.draw(photo, in: CGRect(x: (CGFloat(w) - dw) / 2, y: (CGFloat(h) - dh) / 2, width: dw, height: dh)) }),
+        var top = (CGFloat(h) - dh) / 2
+        if let f = focus, f.count == 2 {
+            let line = (textTop - ramp * 0.5) * scale
+            if top + CGFloat(f[1]) * dh > line { top = max(line - CGFloat(f[1]) * dh, -CGFloat(f[0]) * dh) }
+            top = min(0, max(CGFloat(h) - dh, top))
+        }
+        guard var sharp = Pixels(w, h, { $0.draw(photo, in: CGRect(x: (CGFloat(w) - dw) / 2, y: CGFloat(h) - top - dh, width: dw, height: dh)) }),
               let crop = sharp.image else { return nil }
         let full = CGRect(x: 0, y: 0, width: w, height: h)
         // The crop's own edges carry on outwards, so nothing dark bleeds in along the card's sides.
