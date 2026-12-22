@@ -2,6 +2,7 @@ import CoreLocation
 import CryptoKit
 import Foundation
 import ImageIO
+import os
 import UIKit
 
 /// Discover's places, from our own database (docs/brief-v1.md 5A2, 5A6, 5A7).
@@ -113,21 +114,20 @@ extension Photos {
 
     /// Commons asks apps to go gently (it refused two of ours with 429 on 2026-12-21): a photo is asked for once per
     /// run, and after a second refusal nothing more is asked until the next day.
-    nonisolated(unsafe) private static var asked: Set<String> = []
-    nonisolated(unsafe) private static var refusals = 0
+    /// Read and written from many downloads at once, so behind a lock (two at once crashed the set, 2026-12-21).
+    private static let gate = OSAllocatedUnfairLock(initialState: (asked: Set<String>(), refusals: 0))
     private static let pausedKey = "commonsPausedUntil"
     static var paused: Bool { (UserDefaults.standard.object(forKey: pausedKey) as? Date).map { $0 > .now } ?? false }
 
     private static func download(_ file: String, width: Int, to name: String) async -> CGImage? {
-        guard !paused, asked.insert(name).inserted else { return nil }
+        guard !paused, gate.withLock({ $0.asked.insert(name).inserted }) else { return nil }
         for url in [thumb(file, width: width), filePath(file, width: width)] {
             var r = URLRequest(url: url, timeoutInterval: 15)
             r.setValue("Cursive/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
             guard let (bytes, response) = try? await URLSession.shared.data(for: r) else { continue }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 429 {
-                refusals += 1
-                if refusals >= 2 { UserDefaults.standard.set(Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400), forKey: pausedKey) }
+                if gate.withLock({ $0.refusals += 1; return $0.refusals }) >= 2 { UserDefaults.standard.set(Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400), forKey: pausedKey) }
                 return nil
             }
             guard status == 200, let cg = image(bytes) else { continue }
