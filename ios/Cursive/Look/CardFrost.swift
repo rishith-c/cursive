@@ -18,7 +18,8 @@ struct CardPhoto: View {
         GeometryReader { g in
             let key = shot.flatMap { s in s.waiting ? nil : textTop.map { CardFrost.Key(file: s.file, size: g.size, textTop: $0.rounded(.down), scale: scale) } }
             // The crop already made shows at once; while a new text size is made, the last one stays.
-            let image = key.flatMap(CardFrost.cached) ?? made
+            // The large card's crop made at the last start is read from the phone at once, so a saved feed opens sharp.
+            let image = key.flatMap(CardFrost.cached) ?? made ?? (g.size.height > 300 ? key.flatMap(CardFrost.kept) : nil)
             ZStack {
                 Kit.paper
                 // Until the sharp photo is made: its own tiny copy, strongly softened (A25), paling to paper under the words.
@@ -61,11 +62,36 @@ enum CardFrost {
     private static func name(_ k: Key) -> NSString { "\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
     static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
 
+    /// Crops already made, kept on the phone between starts (one JPEG each, made again if the Caches folder is cleared).
+    private static let folder: URL = {
+        let f = URL.cachesDirectory.appending(path: "cards", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+        return f
+    }()
+    private static func file(_ k: Key) -> URL {
+        // FNV-1a: the same name gives the same file at every start (Swift's own hash changes per start).
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in (name(k) as String).utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        return folder.appending(path: String(h, radix: 16) + ".jpg")
+    }
+    /// The crop made at an earlier start, decoded now and kept in memory.
+    static func kept(_ key: Key) -> UIImage? {
+        guard let data = try? Data(contentsOf: file(key)), let cg = UIImage(data: data)?.cgImage else { return nil }
+        let image = UIImage(cgImage: cg, scale: key.scale, orientation: .up).preparingForDisplay() ?? UIImage(cgImage: cg, scale: key.scale, orientation: .up)
+        cache.setObject(image, forKey: name(key), cost: cg.bytesPerRow * cg.height)
+        return image
+    }
+
     static func load(_ shot: Shot, _ key: Key) async -> UIImage? {
         if let hit = cached(key) { return hit }
+        if let hit = await Task.detached(priority: .userInitiated, operation: { kept(key) }).value { return hit }
         guard key.size.width >= 1, key.size.height >= 1, let photo = await Frost.load(shot)?.photo.cgImage else { return nil }
         let made = await Task.detached(priority: .userInitiated) { bake(photo, key.size, textTop: key.textTop, scale: key.scale, focus: shot.focus).map { UIImage(cgImage: $0, scale: key.scale, orientation: .up) } }.value
-        if let made { cache.setObject(made, forKey: name(key), cost: made.cgImage.map { $0.bytesPerRow * $0.height } ?? 0) }
+        if let made {
+            cache.setObject(made, forKey: name(key), cost: made.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
+            let to = file(key)
+            Task.detached(priority: .utility) { try? made.jpegData(compressionQuality: 0.85)?.write(to: to, options: .atomic) }
+        }
         return made
     }
 
