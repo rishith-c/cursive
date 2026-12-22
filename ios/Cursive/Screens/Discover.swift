@@ -65,8 +65,12 @@ import SwiftUI
 
     static let log = Logger(subsystem: "app.cursive.prototype", category: "feed")
 
+    /// A load is under way: coming back to this tab does not start a second one.
+    private var loading = false
+
     func loadFeed() async {
-        guard !fresh else { return }
+        guard !fresh, !loading else { return }
+        loading = true; defer { loading = false }
         status = nil
         let t0 = Date.now
         func mark(_ s: String) { Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
@@ -119,15 +123,18 @@ import SwiftUI
         let scale = UITraitCollection.current.displayScale
         func put(_ id: String, _ shot: Shot?) { if let shot, let j = feed.firstIndex(where: { $0.id == id }) { feed[j].shot = shot } }
         let pictured = feed.filter { $0.candidate.photoFile != nil }.map(\.candidate)
+        // Land stands in for a photo that did not come; the photo is asked for again at the next start.
+        func bare(_ s: Shot?) -> Bool { s == nil || s?.source == .terrain }
         await withTaskGroup(of: (String, Shot?).self) { g in
-            for c in pictured where feed.first(where: { $0.id == c.id })?.shot == nil { g.addTask { (c.id, await Photos.fetchTiny(c)) } }
+            for c in pictured where bare(feed.first { $0.id == c.id }?.shot) { g.addTask { (c.id, await Photos.fetchTiny(c)) } }
             for await (id, s) in g { put(id, s) }
         }
         func sharp(_ i: Int) async {
-            guard i < feed.count, feed[i].shot?.waiting ?? true else { return }
+            guard i < feed.count, feed[i].shot?.waiting ?? true || (feed[i].candidate.photoFile != nil && bare(feed[i].shot)) else { return }
             let gem = feed[i]
             var shot = gem.candidate.photoFile != nil ? await Photos.fetch(gem.candidate, width: Photos.width(for: i == 0 ? 393 : 200, scale: scale)) : nil
-            if shot == nil, gem.shot == nil { shot = await engine.shot(for: gem.candidate) }
+            // The photo did not come: the land, sharp, rather than a small copy left blurred.
+            if shot == nil, gem.shot?.waiting ?? true { shot = await engine.shot(for: gem.candidate) }
             put(gem.id, shot)
         }
         await sharp(0)
@@ -331,7 +338,8 @@ struct Discover: View {
                 // The paywall shot opens at once, without waiting for the feed.
                 if Dump.screen == "pro" { paywallShot = finder.feed.first?.shot; paywall = true }
                 #endif
-                await finder.loadFeed()
+                // Unstructured, so opening another tab while it loads does not stop it.
+                Task { await finder.loadFeed() }
             }
         }
     }

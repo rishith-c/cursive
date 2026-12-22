@@ -16,7 +16,8 @@ import XCTest
         }
     }
 
-    private func town(_ args: [String], then ready: (XCUIApplication) -> XCUIElement) {
+    private func town(_ args: [String], then ready: (XCUIApplication) -> XCUIElement) throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOWN"] == "1", "needs location refused: run by town.sh (TEST_RUNNER_TOWN=1)")
         let app = XCUIApplication()
         app.launchArguments = ["-fresh"] + args
         app.launch()
@@ -34,7 +35,8 @@ import XCTest
 
     /// Location allowed but silent: within about five seconds the last place known is used (the simulator keeps one),
     /// or, with none, the town line. Never "Looking..." on and on.
-    private func silent(_ args: [String], done: (XCUIApplication) -> XCUIElement) {
+    private func silent(_ args: [String], done: (XCUIApplication) -> XCUIElement) throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOWN"] == "1", "needs location silent: run by town.sh (TEST_RUNNER_TOWN=1)")
         let app = XCUIApplication()
         app.launchArguments = ["-fresh"] + args
         app.launch()
@@ -47,9 +49,9 @@ import XCTest
         XCTAssertTrue(line.exists || places.exists, "still waiting 15 s after launch")
     }
 
-    func testSilentDiscover() { silent([]) { $0.staticTexts["Today's gem"].firstMatch } }
-    func testSilentAsk() { silent(["-open", "A peak for sunset"]) { $0.buttons.matching(identifier: "resultRow").firstMatch } }
+    func testSilentDiscover() throws { try silent([]) { $0.staticTexts["Today's gem"].firstMatch } }
+    func testSilentAsk() throws { try silent(["-open", "A peak for sunset"]) { $0.buttons.matching(identifier: "resultRow").firstMatch } }
 
-    func testDiscoverAsksForATown() { town([]) { $0.staticTexts["Today's gem"].firstMatch } }
-    func testAskAsksForATown() { town(["-open", "A peak for sunset"]) { $0.buttons.matching(identifier: "resultRow").firstMatch } }
+    func testDiscoverAsksForATown() throws { try town([]) { $0.staticTexts["Today's gem"].firstMatch } }
+    func testAskAsksForATown() throws { try town(["-open", "A peak for sunset"]) { $0.buttons.matching(identifier: "resultRow").firstMatch } }
 }

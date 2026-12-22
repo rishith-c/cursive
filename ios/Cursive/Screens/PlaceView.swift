@@ -5,11 +5,12 @@ import SwiftUI
 struct PlaceView: View {
     @Environment(Store.self) private var store
     @Environment(SkyAlerts.self) private var alerts
+    @Environment(\.displayScale) private var scale
     @Environment(\.modelContext) private var context
     /// Read for the bookmark, so it fills when the sky switch saves the place.
     @Query(filter: #Predicate<Place> { $0.saved }) private var saved: [Place]
     var gem: Gem
-    /// The sharp photo, when the card was opened while only its tiny copy had come.
+    /// The photo at the width of the screen, once it is here.
     @State private var sharp: Shot?
     private var photo: Shot? { sharp ?? gem.shot }
     private var whole: Gem { var g = gem; g.shot = photo; return g }
@@ -74,7 +75,8 @@ struct PlaceView: View {
         }
         .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
-        .task { if gem.shot?.waiting ?? false { sharp = await Photos.fetch(gem.candidate, width: 960) } }
+        // The card's photo is as wide as the card: this page asks for one as wide as the screen.
+        .task { if let s = await Photos.fetch(gem.candidate, width: Photos.width(for: 393, scale: scale)) { sharp = s } }
         .kitSheet(isPresented: $paywall) { Paywall(shot: photo) }
         .task {
             if let here = await Here.now() {
