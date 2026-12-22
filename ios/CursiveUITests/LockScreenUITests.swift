@@ -32,7 +32,10 @@ import XCTest
     /// Pause, Resume and Finish on the Lock Screen act on the recording in the app.
     func testTheButtonsActOnTheRecording() {
         let app = open("live")
-        lock(); shot("lock-live")
+        lock()
+        // The Live Activity can take a few seconds to reach the lock screen on a busy Mac: wait for it, then tap.
+        XCTAssertTrue(home.buttons["Pause"].firstMatch.waitForExistence(timeout: wait), "no Live Activity on the lock screen")
+        shot("lock-live")
         home.buttons["Pause"].firstMatch.tap(); sleep(2); shot("lock-paused")
         XCTAssertTrue(home.buttons["Resume"].firstMatch.waitForExistence(timeout: wait), "Pause did nothing")
         home.buttons["Resume"].firstMatch.tap()
