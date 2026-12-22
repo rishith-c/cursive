@@ -6,6 +6,8 @@ struct PlaceView: View {
     @Environment(Store.self) private var store
     @Environment(SkyAlerts.self) private var alerts
     @Environment(\.modelContext) private var context
+    /// Read for the bookmark, so it fills when the sky switch saves the place.
+    @Query(filter: #Predicate<Place> { $0.saved }) private var saved: [Place]
     var gem: Gem
     var sky: SkyCall?
     var wish = Wish()
@@ -30,7 +32,7 @@ struct PlaceView: View {
                          p.saved.toggle(); p.savedAt = p.saved ? .now : nil
                          // A place that is not kept is not watched: its switch could not be found again.
                          if !p.saved { alerts.unwatch(gem.id, pro: store.pro) }
-                     } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
+                     } label: { Image(systemName: saved.contains { $0.id == gem.id } ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
                  })) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)

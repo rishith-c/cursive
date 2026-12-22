@@ -65,9 +65,11 @@ import UserNotifications
     /// True when it started a free trial.
     @discardableResult func buy(_ product: Product) async -> Bool {
         busy = true; defer { busy = false }
+        // Read before: the finished purchase does not always carry its offer yet.
+        let trial = trialAvailable && product.trial != nil
         do {
             switch try await product.purchase() {
-            case .success(.verified(let t)): await t.finish(); await refresh(); trialAvailable = false; return t.offer?.paymentMode == .freeTrial
+            case .success(.verified(let t)): await t.finish(); await refresh(); trialAvailable = false; return trial
             case .success(.unverified): problem = "The purchase could not be verified."
             case .pending: problem = "The purchase is waiting for approval."
             case .userCancelled: break

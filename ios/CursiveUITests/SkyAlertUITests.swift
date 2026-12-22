@@ -82,7 +82,7 @@ import XCTest
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'East Peak, Saturday'")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 60), "no weekend message"); print("message: \(note.label)"); shot("weekend message"); note.tap()
         XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 60)); sleep(2); shot("weekend")
-        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'East Peak'")).count, 1, "one place more than once")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fog below, clear above'")).count, 1, "one place more than once")
         XCTAssertTrue(app.staticTexts["Only one place has a good sky this weekend. Watch more places to get up to three."].exists, "nothing says what is missing")
         app.staticTexts["East Peak"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 20), "the pick has no plan")
@@ -154,7 +154,8 @@ import XCTest
         defer { session.clearTransactions() }
         let app = open(["-screen", "pro"])
         let start = app.buttons["Start 7 days free"].firstMatch, again = app.buttons["Try again"].firstMatch
-        if !start.waitForExistence(timeout: 25), again.exists { again.tap() }
+        // On a new install the test App Store answers only a later launch, as in ProPriceTests.
+        for _ in 0..<3 where !start.waitForExistence(timeout: 20) { if again.exists { again.tap() }; if start.waitForExistence(timeout: 10) { break }; app.terminate(); app.launch() }
         XCTAssertTrue(start.waitForExistence(timeout: 40), "no trial offered")
         XCTAssertFalse(home.alerts.firstMatch.exists, "iOS asked before the trial"); start.tap()
         let why = app.alerts["Allow notifications next, so we can remind you 2 days before you are charged."].firstMatch
