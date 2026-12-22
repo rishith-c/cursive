@@ -12,10 +12,10 @@ import SwiftData
     /// Overpass returns them, instead of the network.
     static func useFixtures() {
         guard args.contains("-osmfixture") else { return }
-        func row(_ id: String, _ kind: String, _ name: String, _ lat: Double, _ lon: Double, _ ele: Double?, _ photo: String?, _ author: String?, _ licence: String?) -> String {
+        func row(_ id: String, _ kind: String, _ name: String, _ lat: Double, _ lon: Double, _ ele: Double?, _ photo: String?, _ author: String?, _ licence: String?, quality: Double = 0.8) -> String {
             let here = CLLocation(latitude: 37.7749, longitude: -122.4194).distance(from: CLLocation(latitude: lat, longitude: lon)) / 1_000
             func q(_ s: String?) -> String { s.map { "\"\($0)\"" } ?? "null" }
-            return #"{"id":"\#(id)","kind":"\#(kind)","name":"\#(name)","lat":\#(lat),"lon":\#(lon),"ele_m":\#(ele.map { "\($0)" } ?? "null"),"region":"US-CA","quality":0.8,"known":false,"photo_file":\#(q(photo)),"photo_author":\#(q(author)),"photo_license":\#(q(licence)),"distance_km":\#(here)}"#
+            return #"{"id":"\#(id)","kind":"\#(kind)","name":"\#(name)","lat":\#(lat),"lon":\#(lon),"ele_m":\#(ele.map { "\($0)" } ?? "null"),"region":"US-CA","quality":\#(quality),"known":false,"photo_file":\#(q(photo)),"photo_author":\#(q(author)),"photo_license":\#(q(licence)),"distance_km":\#(here)}"#
         }
         // -peaks: three more, so the results show a full list.
         var rows = [row("osm:node/358772160", "peak", "East Peak", 37.9293, -122.5776, 784, "Gardner Lookout plaque, wide view (cropped).jpg", "Frank Schulenburg", "CC BY-SA 4.0"),
@@ -26,6 +26,12 @@ import SwiftData
             rows += [row("osm:node/358772163", "peak", "Mount Livermore", 37.8606, -122.4307, 240, nil, nil, nil),
                      row("osm:node/358772164", "peak", "San Bruno Mountain", 37.6930, -122.4390, 400, "San Bruno Mountain Park (4442600140).jpg", "Daniel Ramirez", "CC BY 2.0"),
                      row("osm:node/358772165", "peak", "Twin Peaks", 37.7544, -122.4477, 281, "View from Twin Peaks, San Francisco 2023-02-19 09.jpg", "The wub", "CC BY-SA 4.0")]
+        }
+        // -more: three places without a photo and below the card bar, for Discover's plain rows under the cards.
+        if args.contains("-more") {
+            rows += [row("osm:node/358772180", "view", "Lands End Lookout", 37.7799, -122.5110, nil, nil, nil, nil, quality: 0.4),
+                     row("osm:node/358772181", "waterfall", "Fern Creek Falls", 37.9010, -122.5900, nil, nil, nil, nil, quality: 0.4),
+                     row("osm:node/358772182", "peak", "Mount Sutro", 37.7580, -122.4570, 277, nil, nil, nil, quality: 0.3)]
         }
         PlacesAPI.fixture = Data(("[" + rows.joined(separator: ",") + "]").utf8)
     }

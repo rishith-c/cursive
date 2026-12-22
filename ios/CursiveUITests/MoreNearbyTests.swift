@@ -5,7 +5,8 @@ import XCTest
 @MainActor final class MoreNearbyTests: XCTestCase {
     func testPlainRowsUnderTheCards() {
         let app = XCUIApplication()
-        app.launchArguments = ["-osmfixture"]
+        // Our fixture, not the live server: three places without a photo that do not make the cards.
+        app.launchArguments = ["-osmfixture", "-more"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
         XCTAssertFalse(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS[c] 'scout' OR label CONTAINS 'with Pro'")).firstMatch.exists)
