@@ -235,12 +235,13 @@ struct Tint: Equatable {
 struct Photo: View {
     var shot: Shot?
     var body: some View {
+        let shot = shot.map(Photos.widest)
         if let shot, !shot.waiting, let image = UIImage(contentsOfFile: shot.path) {
             // Fill whatever frame it is given, without reporting the filled size back to the layout.
             Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
         } else if let shot, let tiny = Photos.tinyImage(shot) {
-            // Its own tiny copy, softened, until the sharp one comes (A25).
-            Color.clear.overlay { Image(uiImage: tiny).resizable().scaledToFill().blur(radius: 4) }.clipped()
+            // Its own small copy, softened, until the sharp one comes (A25).
+            Color.clear.overlay { Image(uiImage: tiny).resizable().scaledToFill().blur(radius: 2) }.clipped()
         } else {
             // No photo at all: paper and a hairline, never a made-up colour (brief 6).
             Kit.paper.overlay { Rectangle().strokeBorder(Kit.line) }

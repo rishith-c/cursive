@@ -6,9 +6,11 @@ import SwiftUI
 /// sharp at the top, blurs down to the first line of text, and under the text stays the same photo, strongly blurred and
 /// lifted so ink reads on it. Never one flat colour. One opaque picture per crop, made once off the main thread.
 struct CardPhoto: View {
-    var shot: Shot?
+    /// The sharpest copy of the photo on this phone, whichever screen asked for it.
+    private var shot: Shot?
     /// The top of the first line of text, from the card's top; nil until it is measured.
-    var textTop: CGFloat?
+    private var textTop: CGFloat?
+    init(shot: Shot?, textTop: CGFloat?) { self.shot = shot.map(Photos.widest); self.textTop = textTop }
     @State private var made: UIImage?
     @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceTransparency) private var reduce
@@ -22,10 +24,10 @@ struct CardPhoto: View {
             let image = key.flatMap(CardFrost.cached) ?? made ?? (g.size.height > 300 ? key.flatMap(CardFrost.kept) : nil)
             ZStack {
                 Kit.paper
-                // Until the sharp photo is made: its own tiny copy, strongly softened (A25), paling to paper under the words.
+                // Until the sharp photo is made: its own small copy, softened just enough to hide its pixels (A25), paling to paper under the words.
                 if let shot, image == nil || shot.waiting, let tiny = Photos.tinyImage(shot) {
                     Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height)
-                        .blur(radius: 9).scaleEffect(1.14).clipped()
+                        .blur(radius: 3).scaleEffect(1.05).clipped()
                         .overlay { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
                 }
                 if let image, !reduce, !(shot?.waiting ?? false) { Image(uiImage: image).resizable().transition(.opacity) }
@@ -49,8 +51,10 @@ struct CardPhoto: View {
 enum CardFrost {
     struct Key: Hashable, Sendable { var file: String; var size: CGSize; var textTop: CGFloat; var scale: CGFloat }
 
-    /// The ramp's length and the final blur, by the crop's size (points): a tile, a low row, the large card.
-    static func style(_ size: CGSize) -> (ramp: CGFloat, sigma: Double) { size.width < 240 ? (80, 10) : size.height < 200 ? (72, 12) : (110, 15) }
+    /// The ramp's length and the final blur, by the crop's size (points): a tile, a low row, the large card. Half of what
+    /// was first drawn: the frost took half the photo (Rishith, 2026-12-21: "make sure each image is not over blurred").
+    static func style(_ size: CGSize) -> (ramp: CGFloat, sigma: Double) { size.width < 240 ? (40, 10) : size.height < 200 ? (36, 12) : (large, 15) }
+    static let large: CGFloat = 56
     static let softSigma = 3.0
     static func smooth(_ t: Double) -> Double { let t = min(1, max(0, t)); return t * t * (3 - 2 * t) }
 
@@ -59,7 +63,7 @@ enum CardFrost {
     nonisolated(unsafe) private static let context = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
     nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 160 << 20; return c }()
 
-    private static func name(_ k: Key) -> NSString { "\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
+    private static func name(_ k: Key) -> NSString { "2|\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
     static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
 
     /// Crops already made, kept on the phone between starts (one JPEG each, made again if the Caches folder is cleared).

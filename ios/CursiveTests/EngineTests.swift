@@ -40,6 +40,37 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(GemFinder.kept(URL(filePath: file.path())), "older than 14 days")
     }
 
+    /// A failed photo is asked for again, and a refusal does not leave photos blurred until the next day.
+    func testAPhotoIsAskedForAgain() {
+        var g = Photos.Gate(); let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertTrue(g.ask("a", at: now)); XCTAssertTrue(g.ask("a", at: now)); XCTAssertTrue(g.ask("a", at: now))
+        XCTAssertFalse(g.ask("a", at: now), "gentle: three tries")
+        XCTAssertTrue(g.ask("b", at: now)); g.refused("b", after: 120, at: now)
+        XCTAssertFalse(g.ask("b", at: now + 119)); XCTAssertTrue(g.ask("b", at: now + 121))
+        g.refused("b", after: nil, at: now + 121)
+        XCTAssertFalse(g.ask("c", at: now + 700)); XCTAssertTrue(g.ask("c", at: now + 722), "ten minutes when Commons names no time")
+    }
+
+    /// The widest copy on the phone is the one drawn, whichever screen fetched it.
+    func testTheWidestCopyIsShown() throws {
+        let dir = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var s = Shot(file: "db-12ab-330.jpg", source: .commons, credit: nil, page: nil, colours: [], quality: 1); s.width = 330
+        XCTAssertEqual(Photos.widest(s, in: dir).file, "db-12ab-330.jpg")
+        try Data([1]).write(to: dir.appending(path: "db-12ab-1280.jpg"))
+        XCTAssertEqual(Photos.widest(s, in: dir).file, "db-12ab-1280.jpg")
+        s.file = "db-12ab-small.jpg"; s.tiny = s.file; s.width = nil
+        XCTAssertTrue(s.waiting); XCTAssertFalse(Photos.widest(s, in: dir).waiting)
+        XCTAssertEqual(Photos.base("sky-fog.jpg"), "sky-fog.jpg")
+    }
+
+    /// Most of every card is the sharp photo: the frost starts close above the words.
+    func testTheFrostLeavesThePhotoSharp() {
+        XCTAssertLessThanOrEqual(CardFrost.style(CGSize(width: 345, height: 360)).ramp, 56)
+        XCTAssertLessThanOrEqual(CardFrost.style(CGSize(width: 170, height: 200)).ramp, 40)
+    }
+
     func testVarietyBeatsFivePlacesOfOneKind() {
         let parks = (1...5).map { place("Park \($0)", .park, metres: Double($0) * 100, lat: 37 + Double($0) / 100) }
         let ranked = Hidden.rank(parks + [place("Bakery", .bakery, metres: 3_000), place("Beach", .beach, metres: 4_000)], radius: 5_000, count: 4)
