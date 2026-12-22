@@ -264,6 +264,8 @@ extension Kind {
     static let manager = CLLocationManager()
     static func now() async -> CLLocation? {
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        // A fix from the last ten minutes is where the phone still is; a new one can take seconds.
+        if let last = manager.location, last.timestamp > .now - 600, [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) { return last }
         do {
             for try await update in CLLocationUpdate.liveUpdates() {
                 if let location = update.location { return location }
