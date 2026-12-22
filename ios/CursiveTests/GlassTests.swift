@@ -4,7 +4,7 @@ import XCTest
 
 /// The photo header (A21, `HeaderPhoto`), measured on the picture the app draws, on made-up photos at the extremes and
 /// on the photos in the app, so it always runs: the title reads at 4.5:1 on every pixel behind it at every text size,
-/// at least 84 pt of the photo above it is sharp, and the foot is paper, with no line on the way there.
+/// at least 137 pt of the photo above it is sharp, and the foot is paper, with no line on the way there.
 @MainActor final class GlassTests: XCTestCase {
     static let ink = Frost.luminance(SIMD3(0x0B, 0x0C, 0x0E) / 255), muted = Frost.luminance(SIMD3(0x68, 0x6E, 0x65) / 255)
     static func contrast(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
@@ -19,7 +19,7 @@ import XCTest
             try await TestPhotos.with(photo) { shot in
                 for (header, drawn, width, text) in Self.headers {
                     let height = HeaderMath.height(drawn: drawn, width: width, text: text), top = HeaderMath.frosted(height: height, text: text)
-                    XCTAssertGreaterThanOrEqual(top - 110, 84, "\(header): too little sharp photo")
+                    XCTAssertGreaterThanOrEqual(top - CardFrost.large, 137, "\(header): too little sharp photo")
                     let made = await CardFrost.load(shot, .init(file: shot.file, size: CGSize(width: width, height: height), textTop: top.rounded(.down), scale: 1))
                     XCTAssertNotNil(made)
                     let r = ImageRenderer(content: HeaderPhoto(shot: shot, textTop: top).frame(width: width, height: height).environment(\.displayScale, 1))
@@ -48,6 +48,6 @@ import XCTest
     func testTheHeaderGrowsWithItsText() {
         XCTAssertEqual(HeaderMath.height(drawn: 288, width: 393, text: 68), 288)
         XCTAssertEqual(HeaderMath.height(drawn: 376, width: 440, text: 68), 421)
-        XCTAssertEqual(HeaderMath.height(drawn: 288, width: 393, text: 300), 84 + 110 + 6 + 300 + 12)
+        XCTAssertEqual(HeaderMath.height(drawn: 288, width: 393, text: 300), 138 + 56 + 6 + 300 + 12)
     }
 }

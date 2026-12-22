@@ -4,9 +4,10 @@ import SwiftUI
 /// One place: its photo fills the top and the page takes its colours.
 struct PlaceView: View {
     @Environment(Store.self) private var store
+    @Environment(\.displayScale) private var scale
     @Environment(\.modelContext) private var context
     var gem: Gem
-    /// The sharp photo, when the card was opened while only its tiny copy had come.
+    /// The photo at the width of the screen, once it is here.
     @State private var sharp: Shot?
     private var photo: Shot? { sharp ?? gem.shot }
     var sky: SkyCall?
@@ -64,7 +65,8 @@ struct PlaceView: View {
         }
         .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
-        .task { if gem.shot?.waiting ?? false { sharp = await Photos.fetch(gem.candidate, width: 960) } }
+        // The card's photo is as wide as the card: this page asks for one as wide as the screen.
+        .task { if let s = await Photos.fetch(gem.candidate, width: Photos.width(for: 393, scale: scale)) { sharp = s } }
         .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: photo) }
         .task {
             if let here = await Here.now() {

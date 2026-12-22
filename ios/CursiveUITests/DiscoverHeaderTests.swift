@@ -30,7 +30,9 @@ import XCTest
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
         func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
         let field = app.descendants(matching: .any)["field"].firstMatch
-        let chip = app.buttons["Above the clouds"].firstMatch
+        // The examples are the wishes the land around allows (c7bf710), so the first is any of them.
+        let wishes = ["Above the clouds", "A peak for sunset", "Sunset at a lookout", "A quiet beach", "Sunrise by the ocean", "A waterfall", "Somewhere nobody goes", "Easy and pretty"]
+        let chip = app.buttons.matching(NSPredicate(format: "label IN %@", wishes)).firstMatch
         for (label, e) in [("town", town), ("field", field), ("first example", chip)] {
             XCTAssertTrue(e.exists, "no \(label)")
             let f = e.frame

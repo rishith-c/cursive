@@ -181,22 +181,25 @@ extension Kind {
         let key = c.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
         // ".own": picked since a photo has to name its place; picks from before are made again.
         let meta = Photos.folder.appending(path: key + ".own.json")
-        if let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
-           Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta) {
-            let s = (try? JSONDecoder().decode(Shot?.self, from: data)) ?? nil
-            // Reliefs from before the angled view on paper in the land's own colours (no "-r4") are made again.
-            if s?.source != .terrain || s?.file.hasSuffix("-r4.jpg") == true {
-                shots[c.id] = s
-                return s
-            }
-        }
+        if let kept = Self.kept(meta) { shots[c.id] = kept; return kept }
         // The photo our database names; without one, outdoors the real place in 3D terrain, in town the street.
         var shot = await Photos.fetch(c, width: 500)
         if shot == nil { shot = Kind.outdoors.contains(c.kind) ? await terrain(c, key: key) : await lookAround(c, key: key) }
         try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
+        // Only a picture is kept: "none" may just mean the network was away, and must not hide the photo for two weeks.
+        guard let shot else { return nil }
         try? JSONEncoder().encode(shot).write(to: meta, options: .atomic)
         shots[c.id] = shot
         return shot
+    }
+
+    /// The picture kept for a place in the last 14 days. A "none" kept by an earlier version does not count, and reliefs
+    /// from before the angled view on paper in the land's own colours (no "-r4") are made again.
+    nonisolated static func kept(_ meta: URL) -> Shot? {
+        guard let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+              Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta),
+              let s = try? JSONDecoder().decode(Shot.self, from: data) else { return nil }
+        return s.source != .terrain || s.file.hasSuffix("-r4.jpg") ? s : nil
     }
 
     /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the colours the app's land has by default (sage).
