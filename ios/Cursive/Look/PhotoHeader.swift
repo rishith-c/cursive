@@ -47,7 +47,7 @@ struct HeaderPhoto: View {
     var body: some View {
         ZStack {
             Kit.paper
-            if let shot { CardPhoto(shot: shot, textTop: textTop).id(shot.file).transition(.opacity) }
+            if let shot { CardPhoto(shot: shot, textTop: textTop).id(Photos.base(shot.file)).transition(.opacity) }
             else if !sky.isEmpty { drawn.transition(.opacity) }
         }
             .animation(still ? nil : .easeOut(duration: 0.25), value: shot?.file)
@@ -72,15 +72,15 @@ struct HeaderPhoto: View {
 
     /// The darkest and the lightest of what is behind a line.
     private func grounds(_ line: CGRect, _ size: CGSize) -> [Double] {
-        if shot != nil { return frost?.extremes(line, in: size) ?? [] }
-        let end = max(1, (textTop ?? size.height) - 110)
+        if shot != nil { return frost?.extremes(line, in: CGSize(width: size.width, height: min(size.height, max(1, textTop ?? size.height)))) ?? [] }
+        let end = max(1, (textTop ?? size.height) - CardFrost.large)
         return sky.isEmpty ? [] : [line.minY, line.maxY].map { Frost.luminance(sky[Int(min(1, max(0, $0 / end)) * Double(sky.count - 1))]) }
     }
 
     /// The sky as a photo of it would look here: whole at the top, its horizon lifted like the frost under the text.
     private var drawn: some View {
         GeometryReader { g in
-            let h = max(1, g.size.height), text = textTop ?? h, end = max(1, text - 110)
+            let h = max(1, g.size.height), text = textTop ?? h, end = max(1, text - CardFrost.large)
             let foot = reduce ? Frost.paper : CardFrost.lifted(sky[sky.count - 1])
             LinearGradient(stops: sky.indices.map { .init(color: SkyScreen.colour(sky[$0]), location: end / h * Double($0) / Double(sky.count - 1)) }
                            + [.init(color: SkyScreen.colour(foot), location: text / h)], startPoint: .top, endPoint: .bottom)
@@ -91,7 +91,7 @@ struct HeaderPhoto: View {
 /// The header's measures, in points.
 enum HeaderMath {
     /// Sharp photo at the least; full frost above the first line; from the block to the photo's edge.
-    static let sharp: CGFloat = 84, lead: CGFloat = 6, foot: CGFloat = 12
+    static let sharp: CGFloat = 138, lead: CGFloat = 6, foot: CGFloat = 12
     /// The veil under the clock, and the foot's dissolve into paper.
     static let veil: CGFloat = 78, dissolve: CGFloat = 68
 

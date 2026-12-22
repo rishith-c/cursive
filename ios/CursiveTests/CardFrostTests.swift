@@ -30,6 +30,15 @@ import XCTest
         }
     }
 
+    /// The whole height of a wide photo is seen above the words: what is at 70% of it is at 70% of the way to them.
+    func testTheWholePhotoIsAboveTheWords() throws {
+        let c = try XCTUnwrap(CGContext(data: nil, width: 600, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        c.setFillColor(gray: 0, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: 600, height: 400))
+        c.setFillColor(gray: 1, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: 600, height: 120))
+        let made = try XCTUnwrap(CardFrost.bake(XCTUnwrap(c.makeImage()), CGSize(width: 166, height: 220), textTop: 156, scale: 1)), px = Frost.pixels(made)
+        XCTAssertLessThan(Frost.luminance(px[105 * 166 + 83]), 0.1); XCTAssertGreaterThan(Frost.luminance(px[113 * 166 + 83]), 0.9)
+    }
+
     /// The top of the card is the photo as it is.
     func testThePhotoStaysSharpAboveTheRamp() throws {
         let made = try XCTUnwrap(CardFrost.bake(TestPhotos.made("bright"), CGSize(width: 345, height: 337), textTop: 255, scale: 2))

@@ -9,7 +9,7 @@ struct Frost: Sendable {
     static let paper = SIMD3<Double>(1, 254.0 / 255, 250.0 / 255)
 
     /// The darkest and the lightest of the photo behind a rectangle of the header (5th and 95th percentile), where the
-    /// photo fills `size`, centred as `CardFrost` crops it: every wrapped line and any land under it included.
+    /// photo fills `size` (down to the words), centred as `CardFrost` crops it: every wrapped line and any land under it included.
     func extremes(_ rect: CGRect, in size: CGSize) -> [Double] {
         guard size.width > 0, size.height > 0, !rect.isEmpty, w > 0, h > 0 else { return [] }
         let k = max(size.width / CGFloat(w), size.height / CGFloat(h))

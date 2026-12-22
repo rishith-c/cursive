@@ -139,7 +139,7 @@ extension Photos {
         let k = key(file)
         if let data = try? Data(contentsOf: folder.appending(path: k + ".json")), let shot = try? JSONDecoder().decode(Shot.self, from: data),
            FileManager.default.fileExists(atPath: shot.path) { return shot }
-        return FileManager.default.fileExists(atPath: folder.appending(path: k + "-tiny.jpg").path) ? provisional(c, k) : nil
+        return FileManager.default.fileExists(atPath: folder.appending(path: k + "-small.jpg").path) ? provisional(c, k) : nil
     }
 
     private static func credit(_ c: Candidate) -> String { "Photo: " + [c.photoAuthor, c.photoLicense].compactMap { $0 }.joined(separator: ", ") + ", Wikimedia Commons" }
@@ -147,36 +147,68 @@ extension Photos {
         URL(string: "https://commons.wikimedia.org/wiki/File:" + file.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)
     }
     private static func provisional(_ c: Candidate, _ k: String) -> Shot {
-        var s = Shot(file: k + "-tiny.jpg", source: .commons, credit: credit(c), page: page(c.photoFile!), colours: [], quality: c.photo)
+        var s = Shot(file: k + "-small.jpg", source: .commons, credit: credit(c), page: page(c.photoFile!), colours: [], quality: c.photo)
         s.tiny = s.file
         return s
     }
 
-    /// Commons asks apps to go gently (it refused two of ours with 429 on 2026-12-21): a photo is asked for once per
-    /// run, and after a second refusal nothing more is asked until the next day.
-    /// Read and written from many downloads at once, so behind a lock (two at once crashed the set, 2026-12-21).
-    private static let gate = OSAllocatedUnfairLock(initialState: (asked: Set<String>(), refusals: 0))
-    private static let pausedKey = "commonsPausedUntil"
-    static var paused: Bool { (UserDefaults.standard.object(forKey: pausedKey) as? Date).map { $0 > .now } ?? false }
+    /// Commons asks apps to go gently (it refused two of ours with 429 on 2026-12-21). One download at a time per picture,
+    /// shared by every view that wants it; three tries a run; and after a refusal nothing is asked for as long as Commons
+    /// says, or ten minutes. Behind a lock: many downloads read and write it at once.
+    struct Gate {
+        var tries: [String: Int] = [:]
+        var running: [String: Task<CGImage?, Never>] = [:]
+        var until = Date.distantPast
+        /// Whether a picture may be asked for now. Counts the try.
+        mutating func ask(_ name: String, at now: Date = .now) -> Bool {
+            guard now >= until, tries[name, default: 0] < 3 else { return false }
+            tries[name, default: 0] += 1
+            return true
+        }
+        /// Commons said to wait: `after` is its Retry-After, in seconds. The refused try does not count.
+        mutating func refused(_ name: String, after: Double?, at now: Date = .now) {
+            until = max(until, now.addingTimeInterval(min(86_400, max(60, after ?? 600))))
+            tries[name, default: 1] -= 1
+        }
+    }
+    private static let gate = OSAllocatedUnfairLock(initialState: Gate())
+    static var paused: Bool { gate.withLock { $0.until > .now } }
 
     private static func download(_ file: String, width: Int, to name: String) async -> CGImage? {
-        guard !paused, gate.withLock({ $0.asked.insert(name).inserted }) else { return nil }
+        // Its own task: a view that goes away does not stop the photo others wait for.
+        let job = gate.withLock { g -> Task<CGImage?, Never> in
+            if let running = g.running[name] { return running }
+            let t = Task.detached(priority: .userInitiated) {
+                var cg = await get(file, width: width, to: name)
+                // A dropped connection is common outdoors: once more after a moment.
+                if cg == nil, !paused { try? await Task.sleep(for: .seconds(2)); cg = await get(file, width: width, to: name) }
+                gate.withLock { $0.running[name] = nil }
+                return cg
+            }
+            g.running[name] = t
+            return t
+        }
+        return await job.value
+    }
+
+    private static func get(_ file: String, width: Int, to name: String) async -> CGImage? {
+        guard gate.withLock({ $0.ask(name) }) else { return nil }
         #if DEBUG
-        // -photo slow: every photo waits (tiny 3 s, sharp 8 s), as on a slow network; -photo never: the sharp one never comes.
+        // -photo slow: every photo waits (small 3 s, sharp 8 s), as on a slow network; -photo never: the sharp one never comes.
         let a = ProcessInfo.processInfo.arguments, mode = a.firstIndex(of: "-photo").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
-        if mode == "slow" { try? await Task.sleep(for: .seconds(width > 40 ? 8 : 3)) }
-        if mode == "never", width > 40 { try? await Task.sleep(for: .seconds(3600)); return nil }
+        if mode == "slow" { try? await Task.sleep(for: .seconds(width > small ? 8 : 3)) }
+        if mode == "never", width > small { try? await Task.sleep(for: .seconds(3600)); return nil }
         #endif
         for url in [thumb(file, width: width), filePath(file, width: width)] {
             var r = URLRequest(url: url, timeoutInterval: 15)
             r.setValue("Cursive/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
             guard let (bytes, response) = try? await URLSession.shared.data(for: r) else { continue }
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 429 {
-                if gate.withLock({ $0.refusals += 1; return $0.refusals }) >= 2 { UserDefaults.standard.set(Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400), forKey: pausedKey) }
+            let http = response as? HTTPURLResponse
+            if http?.statusCode == 429 {
+                gate.withLock { $0.refused(name, after: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) }
                 return nil
             }
-            guard status == 200, let cg = image(bytes) else { continue }
+            guard http?.statusCode == 200, let cg = image(bytes) else { continue }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             guard (try? bytes.write(to: folder.appending(path: name), options: .atomic)) != nil else { return nil }
             return cg
@@ -184,12 +216,36 @@ extension Photos {
         return nil
     }
 
-    /// The tiny copy first (A25): about 40 px, a few hundred bytes, kept.
+    /// The width of the copy that comes first, one Commons keeps made: a few kilobytes, and the place can be told from it.
+    static let small = 120
+
+    /// A picture's name without its width: "db-1a2b-330.jpg" and "db-1a2b-1280.jpg" are one photo.
+    static func base(_ file: String) -> String {
+        guard file.hasPrefix("db-"), let dash = file.lastIndex(of: "-"), dash > file.index(file.startIndex, offsetBy: 3) else { return file }
+        return String(file[..<dash])
+    }
+    /// The same photo at the greatest width on this phone: a small row's copy is never stretched over a large card.
+    static func widest(_ shot: Shot) -> Shot {
+        #if DEBUG
+        // -photo plays a slow network: a sharp copy from an earlier run would hide it.
+        if ProcessInfo.processInfo.arguments.contains("-photo") { return shot }
+        #endif
+        return widest(shot, in: folder)
+    }
+    static func widest(_ shot: Shot, in folder: URL) -> Shot {
+        let b = base(shot.file)
+        guard b != shot.file, let w = widths.last(where: { $0 > (shot.waiting ? 0 : shot.width ?? 0) && FileManager.default.fileExists(atPath: folder.appending(path: "\(b)-\($0).jpg").path) }) else { return shot }
+        var s = shot
+        s.file = "\(b)-\(w).jpg"; s.width = w
+        return s
+    }
+
+    /// The small copy first (A25), kept.
     static func fetchTiny(_ c: Candidate) async -> Shot? {
         guard let file = c.photoFile else { return nil }
         if let s = cached(c) { return s }
         let k = key(file)
-        guard await download(file, width: 40, to: k + "-tiny.jpg") != nil else { return nil }
+        guard await download(file, width: small, to: k + "-small.jpg") != nil else { return nil }
         return provisional(c, k)
     }
 
@@ -200,7 +256,7 @@ extension Photos {
         let k = key(file), name = "\(k)-\(width).jpg"
         guard let cg = await download(file, width: width, to: name) else { return nil }
         var shot = Shot(file: name, source: .commons, credit: credit(c), page: page(file), colours: palette(pixels(cg, side: 48).rgb).map(hex), quality: c.photo)
-        shot.width = width; shot.tiny = k + "-tiny.jpg"; shot.focus = focus(cg)
+        shot.width = width; shot.tiny = k + "-small.jpg"; shot.focus = focus(cg)
         try? JSONEncoder().encode(shot).write(to: folder.appending(path: k + ".json"), options: .atomic)
         return shot
     }
@@ -217,12 +273,12 @@ extension Photos {
     nonisolated(unsafe) private static let tinies = NSCache<NSString, UIImage>()
     /// A shot's tiny copy, made from the sharp photo when there is none yet. Small enough to read on the first frame.
     static func tinyImage(_ shot: Shot) -> UIImage? {
-        let name = shot.tiny ?? "tiny-" + shot.file.replacingOccurrences(of: "/", with: "_")
+        let name = shot.tiny ?? "small-" + shot.file.replacingOccurrences(of: "/", with: "_")
         if let hit = tinies.object(forKey: name as NSString) { return hit }
         let path = folder.appending(path: name).path
         if !FileManager.default.fileExists(atPath: path) {
             guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: shot.path) as CFURL, nil),
-                  let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 40] as CFDictionary),
+                  let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: small] as CFDictionary),
                   let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.7) else { return nil }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
