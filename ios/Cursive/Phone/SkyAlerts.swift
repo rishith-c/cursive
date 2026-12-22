@@ -64,6 +64,9 @@ struct DiscoverPlaces: NearbyPlaces {
          home: @escaping @MainActor () async -> Home? = SkyAlerts.here, travel: @escaping @MainActor (Gem, Home) async -> Legs = SkyAlerts.drive) {
         url = file; self.messages = messages; self.sky = sky; self.nearby = nearby; findHome = home; self.travel = travel
         kept = file.flatMap { try? JSONDecoder().decode(Kept.self, from: Data(contentsOf: $0)) } ?? Kept()
+        #if DEBUG
+        tapped = Dump.weekend
+        #endif
     }
     private func save() {
         guard let url else { return }

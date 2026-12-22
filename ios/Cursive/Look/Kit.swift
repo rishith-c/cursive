@@ -582,6 +582,12 @@ struct HeroPage<Content: View>: View {
     var quoted = false
     /// No way back: the page after Finish, which must not reopen the finished recording.
     var back = true
+    /// The page's own name, in the bar from the start, when the title is what its photo shows (This weekend).
+    var name: String?
+    /// More lines under the title, on the photo.
+    var under: AnyView?
+    /// Opens what the photo shows: then the whole header is one button.
+    var open: (() -> Void)?
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
     /// 0 with the title in the page, 1 with it in the bar.
@@ -592,19 +598,26 @@ struct HeroPage<Content: View>: View {
     @State private var barHeight: CGFloat = 60
     /// The status bar's height; 0 in a sheet.
     @State private var top: CGFloat = 47
+    /// Where `name` stands, so the photo pales behind it no more than it must.
+    @State private var nameFrame: CGRect?
+
+    private var header: some View {
+        PhotoHeader(shot: shot, height: height, bare: top + barHeight + Spacing.x24, line: shot == nil ? nil : nameFrame) {
+            VStack(alignment: .leading, spacing: Spacing.x4) {
+                Group { if quoted { Text("“\(title)”").font(Kit.query).tracking(27 * TextStyle.title.tracking) } else { Text(title).kitTitle() } }
+                    .accessibilityIdentifier("frostCaption")
+                    .onGeometryChange(for: Double.self) { [bar] in min(1, max(0, (bar + Spacing.x24 - $0.frame(in: .global).minY) / Spacing.x24)) } action: { folded = $0 }
+                if !subtitle.isEmpty { Text(subtitle).kitType(.text, 480) }
+                if let under { under }
+            }
+            .foregroundStyle(Kit.ink).opacity(1 - folded)
+        }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PhotoHeader(shot: shot, height: height, bare: top + barHeight + Spacing.x24) {
-                    VStack(alignment: .leading, spacing: Spacing.x4) {
-                        Group { if quoted { Text("“\(title)”").font(Kit.query).tracking(27 * TextStyle.title.tracking) } else { Text(title).kitTitle() } }
-                            .accessibilityIdentifier("frostCaption")
-                            .onGeometryChange(for: Double.self) { [bar] in min(1, max(0, (bar + Spacing.x24 - $0.frame(in: .global).minY) / Spacing.x24)) } action: { folded = $0 }
-                        if !subtitle.isEmpty { Text(subtitle).kitType(.text, 480) }
-                    }
-                    .foregroundStyle(Kit.ink).opacity(1 - folded)
-                }
+                if let open { Button(action: open) { header.contentShape(.rect) }.buttonStyle(.plain) } else { header }
                 content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x24).padding(.bottom, Spacing.x48)
             }
         }
@@ -618,7 +631,8 @@ struct HeroPage<Content: View>: View {
                     Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: shot == nil ? 1 : folded)).accessibilityLabel(closes ? "Close" : "Back")
                 } else { Color.clear.frame(width: 44, height: 44) }
                 Spacer()
-                Text(title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.4).opacity(folded > 0.5 ? 1 : 0)
+                Text(name ?? title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.4).opacity(name != nil || folded > 0.5 ? 1 : 0)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if name != nil { nameFrame = $0 } }
                 Spacer()
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }

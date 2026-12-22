@@ -58,6 +58,8 @@ import UserNotifications
         #if DEBUG
         // -notpro: the paywall as a new customer sees it, whatever the simulator's StoreKit test account holds.
         if Dump.args.contains("-notpro") { pro = false }
+        // -pro: as a paying customer sees it.
+        if Dump.args.contains("-pro") { pro = true }
         #endif
         await TrialReminder.refresh(active)
     }

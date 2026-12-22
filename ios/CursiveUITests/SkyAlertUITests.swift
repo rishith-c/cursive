@@ -89,10 +89,41 @@ import XCTest
         XCTAssertTrue(note.waitForExistence(timeout: 60), "no weekend message"); print("message: \(note.label)"); shot("weekend message"); note.tap()
         XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 60)); sleep(2); shot("weekend")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fog below, clear above'")).count, 1, "one place more than once")
-        XCTAssertTrue(app.staticTexts["Only two places have a good sky this weekend. Watch more places to get up to three."].exists, "nothing says what is missing")
-        XCTAssertTrue(app.buttons["1 more with Pro"].exists, "the nearby pick is not offered")
-        app.staticTexts["East Peak"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["One more this weekend"].exists, "the nearby pick is not offered")
+        XCTAssertTrue(app.staticTexts["Your first pick is free. See the other one with Cursive Pro."].exists); XCTAssertTrue(app.buttons["See Pro options"].exists)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'East Peak'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 20), "the pick has no plan")
+    }
+
+    /// The weekend page as Pro and as free sees it, with one to three places and a Friday before them, at the normal and
+    /// the largest text: nothing cut or covered, the lines count right, and every pick opens its plan.
+    func testTheWeekendPage() {
+        continueAfterFailure = true
+        for (name, args, lines) in [("three", ["-weekend", "3", "-pro"], []), ("friday", ["-weekend", "4", "-pro"], ["Mount Diablo"]),
+                                    ("two", ["-weekend", "2", "-pro"], ["Just two this weekend", "Only East Peak and Muir Beach look good nearby. Check back Thursday for next weekend."]),
+                                    ("free", ["-weekend", "3", "-notpro"], ["Two more this weekend", "Your first pick is free. See the other two with Cursive Pro."]),
+                                    ("one", ["-weekend", "1", "-notpro"], ["Just one this weekend", "Only East Peak looks good nearby. Check back Thursday for next weekend."])] {
+            for (size, extra) in [("normal", [String]()), ("largest", LargestTextTests.largest)] where size == "normal" || ["three", "free"].contains(name) {
+                let app = open(["-osmfixture"] + args + extra)
+                XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 240), "no weekend page"); sleep(3)
+                for l in lines { XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", l)).firstMatch.exists, "\(name): no '\(l)'") }
+                let last = name == "three" || name == "friday" || name == "two" ? app.links.allElementsBoundByIndex.last! : name == "free" ? app.buttons["See Pro options"].firstMatch : app.staticTexts[lines[1]].firstMatch
+                var problems: [String] = []
+                for step in 0..<14 {
+                    let picture = XCUIScreen.main.screenshot()
+                    shot("weekend \(name) \(size) \(step)"); problems += LargestTextTests.problems(app, picture, step: step)
+                    if last.exists, last.frame.maxY <= app.windows.firstMatch.frame.maxY - 24 { break }
+                    let start = app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+                    start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300))); sleep(1)
+                }
+                XCTAssertEqual(problems, [], "\(name) \(size)")
+                if name == "three", size == "normal" {
+                    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Muir Beach'")).firstMatch.tap()
+                    XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 20), "the second pick has no plan")
+                }
+                app.terminate()
+            }
+        }
     }
 
     /// The place page with its switch at the normal and the largest text: nothing cut or covered, the last row clear of the bar.

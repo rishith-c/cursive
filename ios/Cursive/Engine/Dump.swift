@@ -44,6 +44,18 @@ import SwiftData
         }
     }
 
+    /// -weekend N: the weekend's message opens with N made-up places (4: a Friday before three), to look at its page.
+    static var weekend: SkyAlert? {
+        guard let i = args.firstIndex(of: "-weekend"), i + 1 < args.count, let n = Int(args[i + 1]) else { return nil }
+        let cal = Calendar.current, saturday = cal.nextDate(after: .now, matching: DateComponents(hour: 7, minute: 24, weekday: 7), matchingPolicy: .nextTime)!
+        func pick(_ name: String, _ hours: Int, _ shot: Shot?, _ drive: Int?, _ event: SkyEvent) -> SkyPick {
+            SkyPick(event: event, words: event == .aboveClouds ? "Fog below, clear above" : "Some cloud to catch the light, clear horizon", score: 1,
+                    plan: Plan(placeID: name, placeName: name, kind: .peak, lat: 37.93, lon: -122.58, shot: shot, moment: cal.date(byAdding: .hour, value: hours, to: saturday)!, momentName: "Sunrise", driveMinutes: drive))
+        }
+        let three = [pick("East Peak", 0, SkyPhotos.aboveCloud, 68, .aboveClouds), pick("Muir Beach", 9, SkyPhotos.overcast, 42, .sunset), pick("Battery Spencer", 24, nil, nil, .sunrise)]
+        return SkyAlert(id: "weekend-look", send: .now, title: "", body: "", picks: n > 3 ? [pick("Mount Diablo", -24, SkyPhotos.message, 55, .aboveClouds)] + three : Array(three.prefix(n)))
+    }
+
     /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
     /// -skyfixture good|overcast|clear|jumpy: four whole days of made-up hours for the Sky screen's states (A14).
     static var sky: SkySource {
