@@ -12,6 +12,8 @@ struct CardPhoto: View {
     private var textTop: CGFloat?
     init(shot: Shot?, textTop: CGFloat?) { self.shot = shot.map(Photos.widest); self.textTop = textTop }
     @State private var made: UIImage?
+    /// The sharp photo without its frost, shown for the moment the frost takes to make.
+    @State private var plain: (file: String, photo: UIImage)?
     @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceTransparency) private var reduce
     @Environment(\.accessibilityReduceMotion) private var still
@@ -25,7 +27,8 @@ struct CardPhoto: View {
             ZStack {
                 Kit.paper
                 // Until the sharp photo is made: its own small copy, softened just enough to hide its pixels (A25), paling to paper under the words.
-                if let shot, image == nil || shot.waiting, let tiny = Photos.tinyImage(shot) {
+                let sharp = shot.flatMap { s in s.waiting ? nil : Frost.cached(s)?.photo ?? (plain?.file == s.file ? plain?.photo : nil) }
+                if let shot, image == nil || shot.waiting, let tiny = sharp ?? Photos.tinyImage(shot) {
                     // Placed as the sharp one will be, so nothing jumps when it comes.
                     let words = min(g.size.height, max(1, textTop ?? g.size.height * 0.7)), ramp = min(words, CardFrost.style(g.size).ramp)
                     Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height)
@@ -33,7 +36,7 @@ struct CardPhoto: View {
                             Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: words).clipped()
                                 .mask(LinearGradient(stops: [.init(color: .black, location: 1 - ramp / words), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
                         }
-                        .blur(radius: 3).scaleEffect(1.05).clipped()
+                        .blur(radius: sharp == nil ? 3 : 0).scaleEffect(sharp == nil ? 1.05 : 1).clipped()
                         .overlay {
                             // Light enough under the words for ink, whatever the photo.
                             let h = max(1, g.size.height)
@@ -52,6 +55,7 @@ struct CardPhoto: View {
             .animation(still ? nil : .easeOut(duration: 0.3), value: image != nil)
             .task(id: key) {
                 guard let key, let shot else { return }
+                if CardFrost.cached(key) == nil, let photo = await Frost.load(shot)?.photo { plain = (shot.file, photo) }
                 if let image = await CardFrost.load(shot, key), !Task.isCancelled { made = image }
             }
         }
