@@ -349,6 +349,27 @@ struct KitButton: View {
     }
 }
 
+/// The filled action while an answer is on its way: its shape with a quiet line moving across, and after 4 seconds words
+/// that say what is happening. Reduce Motion: the line stands still.
+struct KitWaiting: View {
+    var text: String
+    @State private var long = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        // Unseen until then, the words keep the button's height at every text size.
+        Text(text).opacity(long ? 1 : 0).modifier(PillLook())
+            .overlay(alignment: long ? .bottom : .center) {
+                TimelineView(.animation(paused: still)) { t in
+                    let x = still ? 0 : sin(t.date.timeIntervalSinceReferenceDate * 1.8)
+                    Capsule().fill(.white.opacity(0.7)).frame(width: 32, height: 2).offset(x: x * 32)
+                }
+                .frame(height: 2).padding(.bottom, long ? Spacing.x8 : 0)
+            }
+            .task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { long = true } } }
+            .accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityIdentifier("actionMain")
+    }
+}
+
 /// Paper behind the action bar to the screen's foot, rising from clear over the 32 pt above it.
 private struct PaperUnderBar: View {
     var body: some View {

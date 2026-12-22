@@ -8,6 +8,8 @@ import StoreKit
     var trialAvailable = false
     var busy = false
     var problem: String?
+    /// The purchases have been read, so `pro` is known.
+    private(set) var checked = false
     @ObservationIgnored private var updates: Task<Void, Never>?
 
     init() {
@@ -20,7 +22,7 @@ import StoreKit
     }
 
     /// Products, at most `limit` seconds of waiting: with none by then (no network, or none sold here) a plain problem
-    /// line, so the paywall never stays on "Loading…".
+    /// line, so the paywall never waits for ever.
     func load(limit: Double = 8) async {
         busy = true; defer { busy = false }
         let found = await withTaskGroup(of: [Product]?.self) { group in
@@ -41,7 +43,7 @@ import StoreKit
         for await entitlement in Transaction.currentEntitlements {
             if case .verified(let t) = entitlement, [Self.monthly, Self.yearly].contains(t.productID), t.revocationDate == nil { active = t }
         }
-        pro = active != nil
+        pro = active != nil; checked = true
         #if DEBUG
         // -notpro: the paywall as a new customer sees it, whatever the simulator's StoreKit test account holds.
         if Dump.args.contains("-notpro") { pro = false }
@@ -73,9 +75,15 @@ import StoreKit
 extension Product {
     /// "$29.99 a year".
     var perPeriod: String {
-        guard let p = subscription?.subscriptionPeriod else { return displayPrice }
-        let unit = switch p.unit { case .day: "day"; case .week: "week"; case .month: "month"; case .year: "year"; @unknown default: "period" }
-        return p.value == 1 ? "\(displayPrice) a \(unit)" : "\(displayPrice) every \(p.value) \(unit)s"
+        subscription == nil ? displayPrice : "\(displayPrice) \(period)"
+    }
+    /// "a year".
+    var period: String {
+        guard let p = subscription?.subscriptionPeriod else { return "" }
+        return p.value == 1 ? "a \(unit(p))" : "every \(p.value) \(unit(p))s"
+    }
+    private func unit(_ p: SubscriptionPeriod) -> String {
+        switch p.unit { case .day: "day"; case .week: "week"; case .month: "month"; case .year: "year"; @unknown default: "period" }
     }
     /// "7 days", for a free trial.
     var trial: String? {

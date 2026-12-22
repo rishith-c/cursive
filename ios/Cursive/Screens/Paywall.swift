@@ -1,8 +1,9 @@
 import StoreKit
 import SwiftUI
 
-/// Screen 32, Cursive Pro. Shown once after the first "Plan it". The trial, the price and how to cancel are said
-/// plainly before anyone pays (Apple guideline 3.1.2).
+/// Screen 32, Cursive Pro. Shown at the second watched place, at the second plan in a week, and from You. The trial, the
+/// price and how to cancel are said plainly before anyone pays (Apple guideline 3.1.2), in the App Store's own numbers;
+/// the page can be read before they arrive.
 struct Paywall: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +22,9 @@ struct Paywall: View {
                 if !store.pro { prices }
                 if let problem = store.problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("storeProblem") }
                 VStack(alignment: .leading, spacing: 8) {
-                    // Only what Pro does today, from the one list in docs/pricing.md.
+                    // Only what Pro does today, in the order of docs/brief-v1.md 5B.
+                    KitFact(icon: "bell", title: "Sky alerts for all your places", detail: "The evening before, where to go and when to leave. Free is \(FreeTier.watchedPlaces) place.")
+                    KitFact(icon: "sun.horizon", title: "Weekend picks", detail: "On Thursday, your three best places and hours. Free is the first.")
                     KitFact(icon: "ticket", title: "Unlimited plans", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week.")
                     KitFact(icon: "mountain.2", title: "Every terrain style", detail: "\(styles) for the 3D land. Free has Sage.")
                 }
@@ -37,7 +40,8 @@ struct Paywall: View {
                 KitButton(text: store.pro ? "" : "Not now", style: .quiet) { dismiss() }.opacity(store.pro ? 0 : 1)
         } main: {
                 if store.pro { KitButton(text: "Done") { dismiss() } }
-                else { KitButton(text: mainText, busy: store.busy) { Task { if let p = chosen { await store.buy(p) } else { await store.load() } } } }
+                else if waiting { KitWaiting(text: store.products.isEmpty ? "Getting the prices" : "Asking the App Store") }
+                else { KitButton(text: mainText) { Task { if let p = chosen { await store.buy(p) } else { await store.load() } } } }
         }
         // An old error (a failed Restore last time) is not this opening's; prices are fetched again if missing.
         .task { store.problem = nil; if store.products.isEmpty { await store.load() } }
@@ -50,19 +54,22 @@ struct Paywall: View {
     private var subtitle: String {
         if store.pro { return "On. Thank you." }
         if store.trialAvailable, let trial = chosen?.trial { return "\(trial.prefix(1).uppercased() + trial.dropFirst()) free" }
-        return "Unlimited plans, every terrain style"
+        return "The mornings worth waking up for"
     }
     /// "Clay, Snow, Night and Blueprint".
     private var styles: String { Skin.allCases.filter { $0.pro && $0 != .navy }.map(\.name).formatted(.list(type: .and)) }
     private var mainText: String {
-        guard let p = chosen else { return store.problem == nil || store.busy ? "Loading…" : "Try again" }
-        return store.trialAvailable && p.trial != nil ? "Start 7 days free" : "Subscribe"
+        guard let p = chosen else { return "Try again" }
+        guard store.trialAvailable, let trial = p.trial else { return "Subscribe" }
+        return "Start \(trial) free"
     }
+    /// The App Store has not answered yet.
+    private var waiting: Bool { store.busy || (chosen == nil && store.problem == nil) }
 
     @ViewBuilder private var prices: some View {
         VStack(alignment: .leading, spacing: 12) {
             // Both as tall as the taller.
-            HStack(spacing: 12) {
+            (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))) {
                 ForEach([Store.yearly, Store.monthly], id: \.self) { id in tile(id) }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -80,9 +87,10 @@ struct Paywall: View {
                     Spacer()
                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .light)).foregroundStyle(on ? Kit.ink : Kit.line)
                 }
-                Text(p.map { $0.displayPrice } ?? "—").font(Kit.manrope(24, 700)).contentTransition(.numericText())
-                Text(p.map { id == Store.yearly ? "a year, about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : "a month" } ?? (store.problem == nil ? "Loading prices" : "Not loaded"))
-                    .kitType(.fine).foregroundStyle(Kit.muted).lineLimit(2)
+                // Until the App Store answers the price is left out, its room kept so nothing jumps.
+                Text(p?.displayPrice ?? " ").font(Kit.manrope(24, 700)).contentTransition(.numericText())
+                Text(p.map { id == Store.yearly ? "\($0.period), about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : $0.period } ?? (waiting ? " \n " : "No price yet"))
+                    .kitType(.fine).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).accessibilityHidden(p == nil && waiting)
             }
             .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall))
@@ -96,20 +104,22 @@ struct Paywall: View {
     private func terms(_ p: Product) -> String {
         let renew = "Cursive Pro renews automatically at \(p.perPeriod) until you cancel. Cancel any time in Settings > Apple Account > Subscriptions, at least 24 hours before the end of the current period. Payment is charged to your Apple Account."
         guard store.trialAvailable, let trial = p.trial else { return renew }
-        return "Free for \(trial), then \(p.perPeriod). We remind you two days before it ends. If you cancel at least 24 hours before the trial ends, you pay nothing. " + renew
+        return "Free for \(trial), then \(p.perPeriod). If notifications are on, we remind you \(TrialReminder.daysBefore) days before it ends. If you cancel at least 24 hours before the trial ends, you pay nothing. " + renew
     }
 }
 
 /// What Cursive keeps and where, in plain words.
 struct PrivacyNote: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
-            Text("Cursive keeps your saved places, plans and trips on this phone. Your location is used on this phone to search Apple Maps, OpenStreetMap and Wikimedia Commons, and is not stored by Cursive.")
-                .kitType(.text).foregroundStyle(Kit.muted)
-            Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
+                Text("Cursive keeps your saved places, plans and trips on this phone. Your location is used on this phone to search Apple Maps, OpenStreetMap and Wikimedia Commons, and is not kept. The one exception: while you have sky alerts on, the place you last opened Cursive is kept on this phone, to within about 100 m, to work out when to leave.")
+                    .kitType(.text).foregroundStyle(Kit.muted)
+            }
+            .padding(Kit.margin).padding(.top, 24)
         }
-        .padding(Kit.margin).padding(.top, 24)
-        .presentationDetents([.medium])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large])
     }
 }

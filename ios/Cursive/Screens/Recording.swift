@@ -5,7 +5,10 @@ import SwiftUI
 struct KeepsRecording: ViewModifier {
     @Environment(Tracker.self) private var tracker
     @Environment(\.goHome) private var goHome
+    @Environment(SkyAlerts.self) private var alerts
     @State private var open: Plan?
+    /// A tapped sky message.
+    @State private var message: SkyAlert?
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
@@ -20,6 +23,15 @@ struct KeepsRecording: ViewModifier {
         }
             .fullScreenCover(item: $open) { plan in
                 NavigationStack { TrackingView(plan: plan) }.environment(\.goHome) { open = nil; goHome($0) }
+            }
+            .fullScreenCover(item: $message) { m in
+                NavigationStack { SkyMessage(alert: m) }.environment(\.goHome) { message = nil; goHome($0) }
+            }
+            // Also when the tap started the app. Whatever page or sheet was open closes first, so nothing holds it back.
+            .task(id: alerts.tapped?.id) {
+                guard let m = alerts.tapped else { return }
+                if !m.weekend, let plan = m.picks.first?.plan { PlanStore.save(plan) }
+                message = nil; goHome(.plans); message = m; alerts.tapped = nil
             }
             // A tap on the Lock Screen card.
             .onOpenURL { _ in if let live = tracker.live, !tracker.watched { open = live.plan } }

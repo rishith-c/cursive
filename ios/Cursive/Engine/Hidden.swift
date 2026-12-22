@@ -135,14 +135,23 @@ enum Hidden {
 /// What a free account can do.
 /// The free limits, all in one place (docs/pricing.md). Joining a plan is always free, and any plan can have any
 /// number of guests: the invite is how Cursive spreads. Discover, asking,
-/// place pages and saving are free without a limit; free is limited on making plans and on the terrain styles.
+/// place pages and saving are free without a limit; free is limited on making plans, on the places whose sky is watched,
+/// on the weekend picks and on the terrain styles.
 enum FreeTier {
     static let plansPerWeek = 1
+    static let watchedPlaces = 1
+    static let weekendPicks = 1
     /// Guests a plan can have: no limit, free or Pro.
     static let guestsPerPlan: Int? = nil
 
     /// Free users can make one plan a week.
     static func canPlan(pro: Bool, plansThisWeek: Int) -> Bool { pro || plansThisWeek < plansPerWeek }
+    /// The watched places that send alerts: all with Pro, else the first watched. When Pro ends the others are kept and
+    /// wait; nothing is deleted.
+    static func active(_ watched: [Watched], pro: Bool) -> [Watched] { pro ? watched : Array(watched.prefix(watchedPlaces)) }
+    static func canWatch(pro: Bool, watching: Int) -> Bool { pro || watching < watchedPlaces }
+    /// The weekend picks this account sees.
+    static func picks(_ all: [SkyPick], pro: Bool) -> [SkyPick] { pro ? all : Array(all.prefix(weekendPicks)) }
     /// How many people, you included, a plan can have; nil is no limit.
     static func people(pro: Bool) -> Int? { guestsPerPlan.map { $0 + 1 } }
     static func week(_ date: Date, calendar: Calendar = .current) -> String {

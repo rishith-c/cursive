@@ -36,7 +36,8 @@ struct Plan: Codable, Sendable, Identifiable, Hashable {
     /// The sky chance at the chosen hour, from the Sky Dial.
     var chance: SkyCall.Chance?
     var notes: [String] = []
-    var leave: Date? { steps.first?.time }
+    /// nil when the drive is not known: the first step is then the arrival.
+    var leave: Date? { steps.first.flatMap { $0.title == "Leave" ? $0.time : nil } }
 
     /// "In 2 days, 4 hr", "In 17 min"; seconds only in the last minute, "In 51 sec".
     static func countdown(to moment: Date, now: Date = .now) -> String {
@@ -47,7 +48,7 @@ struct Plan: Codable, Sendable, Identifiable, Hashable {
 }
 
 /// What the plan needs to know about getting there, from Apple Maps.
-struct Legs: Sendable {
+struct Legs: Codable, Equatable, Sendable {
     var driveSeconds: Double?, driveMetres: Double?
     var walkSeconds: Double?, walkMetres: Double?
     var parkingName: String?
@@ -179,6 +180,10 @@ enum PlanMath {
         return Sky.chance(h, relief: sky.relief ?? ele ?? 0)
     }
 
+    static func weather(_ hour: SkyHour) -> String {
+        "Rain \(Int((hour.rain * 100).rounded()))%, wind " + Measurement(value: hour.wind, unit: UnitSpeed.metersPerSecond).converted(to: Locale.current.measurementSystem == .us ? .milesPerHour : .kilometersPerHour).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))) + (hour.low > 0.6 ? ", low cloud" : "")
+    }
+
     static func make(place: Gem, wish: Wish, moment: Date, momentName: String, legs: Legs, sky: SkyCall?, hours: [SkyHour]) -> Plan {
         var plan = Plan(placeID: place.id, placeName: place.name, kind: place.kind, lat: place.candidate.latitude, lon: place.candidate.longitude,
                         ele: place.candidate.ele, shot: place.shot, moment: moment, momentName: momentName, sky: sky, people: wish.people)
@@ -208,7 +213,7 @@ enum PlanMath {
         let sunNow = Sun.altitude(at: moment, lat: plan.lat, lon: plan.lon)
         let darkWalk = Sun.altitude(at: walkStart, lat: plan.lat, lon: plan.lon) < -4 || (momentName == "Sunset" || momentName == "Golden hour") && Sun.altitude(at: moment + 3600, lat: plan.lat, lon: plan.lon) < -4
         let hour = hours.min { abs($0.date.timeIntervalSince(moment)) < abs($1.date.timeIntervalSince(moment)) }.flatMap { abs($0.date.timeIntervalSince(moment)) < 5400 ? $0 : nil }
-        if let hour { plan.weather = "Rain \(Int((hour.rain * 100).rounded()))%, wind " + Measurement(value: hour.wind, unit: UnitSpeed.metersPerSecond).converted(to: Locale.current.measurementSystem == .us ? .milesPerHour : .kilometersPerHour).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))) + (hour.low > 0.6 ? ", low cloud" : "") }
+        if let hour { plan.weather = weather(hour) }
         else { plan.notes.append("The weather for that hour could not be checked.") }
         plan.bring = bring(kind: place.kind, ele: place.candidate.ele, sunAtMoment: sunNow, darkWalk: darkWalk, rain: hour?.rain, mood: wish.mood, effort: wish.effort)
         if (place.candidate.ele ?? 0) > 1_500 || wish.effort == .hard { plan.notes.append("This one can be steep or far from help. Tell someone where you are going.") }

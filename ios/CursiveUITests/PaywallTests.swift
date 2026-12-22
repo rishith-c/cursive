@@ -2,8 +2,8 @@ import XCTest
 
 /// Audit findings 3 and 16 on the paywall (`-screen pro`, default text).
 /// 3: at rest the price tiles end at least 16 pt above the action bar.
-/// 16: an old problem line is gone when the sheet opens; within 10 s the main button reads something other than
-/// "Loading…", and with no products it is a retry beside a plain line; the trial is named only from a loaded product.
+/// 16: an old problem line is gone when the sheet opens; nothing ever says "Loading" or shows a dash as a price; within 10 s the main button has
+/// an answer, and with no products it is a retry beside a plain line; the trial is named only from a loaded product.
 @MainActor final class PaywallTests: XCTestCase {
     func testLoadsOrSaysSoAndTilesClearTheBar() {
         let app = XCUIApplication()
@@ -13,9 +13,12 @@ import XCTest
         XCTAssertFalse(app.staticTexts["storeProblem"].exists, "a problem line is showing as the sheet opens")
         let main = app.buttons["actionMain"].firstMatch
         let deadline = Date().addingTimeInterval(10)
-        while Date() < deadline && main.label.contains("Loading") { usleep(250_000) }
+        while Date() < deadline && main.label == "Getting the prices" {
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Loading' OR label == '—'")).firstMatch.exists, "a dash or Loading while the prices are fetched")
+            usleep(250_000)
+        }
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "paywall after 10 s"; shot.lifetime = .keepAlways; add(shot)
-        XCTAssertFalse(main.label.contains("Loading"), "still Loading… after 10 s")
+        XCTAssertNotEqual(main.label, "Getting the prices", "no answer after 10 s")
         let loaded = app.staticTexts["a month"].exists
         if loaded {
             XCTAssertTrue(["Start 7 days free", "Subscribe"].contains(main.label), "main button '\(main.label)'")

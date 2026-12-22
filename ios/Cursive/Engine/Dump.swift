@@ -35,7 +35,13 @@ import SwiftData
     /// -skyfixture good|overcast|clear|jumpy: four whole days of made-up hours for the Sky screen's states (A14).
     static var sky: SkySource {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
-        if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) { return FixedSky(list: skyFixture(kind)) }
+        if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) {
+            // With -alertsoon the same sky is there for the next ten minutes, for the launch by the tapped message,
+            // which has no arguments.
+            if args.contains("-alertsoon") { UserDefaults.standard.set(["kind": kind, "until": Date.now + 600], forKey: "debug sky") }
+            return FixedSky(list: skyFixture(kind))
+        }
+        if let d = UserDefaults.standard.dictionary(forKey: "debug sky"), let kind = d["kind"] as? String, let until = d["until"] as? Date, until > .now, args.count == 1 { return FixedSky(list: skyFixture(kind)) }
         return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : OpenMeteoSky()
     }
 

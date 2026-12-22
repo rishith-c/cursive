@@ -1,0 +1,92 @@
+import XCTest
+
+/// docs/brief-v1.md 5B on the simulator: the switch, iOS's question, a real message on the Lock Screen, and the plan it
+/// opens in an app that is not running. Needs notifications not yet asked: uninstall the app before the run.
+@MainActor final class SkyAlertUITests: XCTestCase {
+    private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    private let place = ["-open", "A peak above the clouds", "-osmfixture", "-peaks", "-skyfixture", "good", "-drive", "68", "-notpro", "-nowatched"]
+    override func setUp() async throws { continueAfterFailure = false }
+
+    private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    /// Answers iOS's own questions; true when one about notifications was answered.
+    @discardableResult private func answer(_ notifications: String, wait: Double = 5) -> Bool {
+        let ask = home.alerts.containing(NSPredicate(format: "label CONTAINS 'Notifications'")).firstMatch
+        guard ask.waitForExistence(timeout: wait) else { return false }
+        shot("asked"); ask.buttons[notifications].firstMatch.tap(); return true
+    }
+    private func open(_ args: [String]) -> XCUIApplication {
+        let app = XCUIApplication(); app.launchArguments = args; app.launch()
+        let location = home.buttons["Allow While Using App"].firstMatch
+        if location.waitForExistence(timeout: 6) { location.tap() }
+        return app
+    }
+    private func theSwitch(_ app: XCUIApplication) -> XCUIElement {
+        let s = app.switches["skySwitch"].firstMatch
+        XCTAssertTrue(s.waitForExistence(timeout: 240), "no switch on the place page")
+        let bar = app.otherElements["actionBar"].firstMatch.frame
+        for _ in 0..<4 where s.frame.maxY > bar.minY - 40 { app.swipeUp(velocity: .slow); sleep(1) }
+        return s
+    }
+
+    func testTheMessageComesAndOpensItsPlan() {
+        let app = open(place + ["-screen", "place", "-alertsoon", "30"])
+        let s = theSwitch(app)
+        XCTAssertFalse(home.alerts.firstMatch.exists, "iOS asked before the tap")
+        XCTAssertEqual(s.value as? String, "0"); s.tap()
+        answer("Allow")
+        sleep(3); shot("switch on")
+        XCTAssertEqual(theSwitch(app).value as? String, "1")
+        app.terminate()
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'East Peak, tomorrow'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 90), "no message came")
+        sleep(2); shot("lock screen as it came")
+        // Once the screen has rested iOS folds messages into "1 Notification" at its foot.
+        if !note.isHittable { XCUIDevice.shared.press(.home); sleep(1); home.staticTexts["1 Notification"].firstMatch.tap(); sleep(2) }
+        shot("lock screen")
+        let said = note.label; print("message: \(said)")
+        XCTAssertTrue(said.contains("Fog below, clear above. Leave by "), said)
+        XCTAssertEqual(app.state, .notRunning, "the app was still running")
+        note.tap()
+        let open = home.buttons["Open"].firstMatch; if open.waitForExistence(timeout: 2) { open.tap() }
+        XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 60), "the tap did not open a plan")
+        sleep(3); shot("plan")
+        XCTAssertEqual(app.staticTexts["frostCaption"].firstMatch.label, "East Peak")
+        // The ticket gives the message's own times.
+        let words = said.replacingOccurrences(of: "\u{202F}", with: " ")
+        for (before, line) in [("Leave by ", "Leave at "), ("tomorrow ", "Sunrise at ")] {
+            let t = String(words.components(separatedBy: before)[1].prefix { $0 != "." && $0 != "," }).trimmingCharacters(in: .whitespaces)
+            let shown = app.staticTexts.allElementsBoundByIndex.map { $0.label.replacingOccurrences(of: "\u{202F}", with: " ") }
+            XCTAssertTrue(shown.contains { $0.contains(line + t) }, "'\(line)\(t)' is not on the ticket: \(shown)")
+        }
+        // The plan is kept, and closing it shows it on Plans.
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["countdown"].firstMatch.waitForExistence(timeout: 10), "the plan is not on Plans"); shot("plans")
+    }
+
+    /// Free watches one place: the second one shows Pro, and its switch stays off.
+    func testTheSecondPlaceShowsPro() {
+        let app = open(place + ["-screen", "results"])
+        let rows = app.buttons.matching(identifier: "resultRow")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 180)); sleep(2)
+        rows.element(boundBy: 0).tap(); theSwitch(app).tap(); answer("Allow"); sleep(1)
+        XCTAssertEqual(theSwitch(app).value as? String, "1")
+        app.buttons["Back"].firstMatch.tap(); sleep(1)
+        rows.element(boundBy: 1).tap(); theSwitch(app).tap()
+        XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "the second place did not show Pro")
+        shot("second place"); app.buttons["Not now"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(theSwitch(app).value as? String, "0")
+    }
+
+    /// Set TEST_RUNNER_REFUSE=1 and uninstall the app first: iOS asks only once.
+    func testRefused() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["REFUSE"] == "1", "set TEST_RUNNER_REFUSE=1")
+        let app = open(place + ["-screen", "place"])
+        theSwitch(app).tap()
+        XCTAssertTrue(answer("Don’t Allow"), "iOS did not ask")
+        XCTAssertTrue(app.staticTexts["skyRefused"].waitForExistence(timeout: 5), "nothing says notifications are off")
+        app.swipeUp(velocity: .slow); sleep(1); shot("refused")
+        XCTAssertEqual(app.switches["skySwitch"].firstMatch.value as? String, "0")
+        XCTAssertTrue(app.buttons["Open Settings"].exists)
+    }
+}

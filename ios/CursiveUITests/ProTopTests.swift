@@ -15,8 +15,8 @@ import XCTest
         let close = app.buttons["Close"].firstMatch.frame
         let title = app.descendants(matching: .any)["frostCaption"].firstMatch.frame
         let yearly = app.staticTexts["Yearly"].firstMatch.frame
-        let first = app.staticTexts["Unlimited plans"].firstMatch.frame
-        let second = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Clay, Snow")).firstMatch.frame
+        let first = app.staticTexts["Sky alerts for all your places"].firstMatch.frame
+        let second = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "On Thursday, your three")).firstMatch.frame
         print("pro: close \(close.integral) title \(title.integral) yearly \(yearly.integral) facts \(first.integral) \(second.integral) not now \(notNow.frame.integral)")
         XCTAssertGreaterThanOrEqual(title.minY, close.maxY, "the title is under the close button")
         XCTAssertLessThanOrEqual(title.minY, close.maxY + 32, "the title starts \(Int(title.minY - close.maxY)) pt under the close button")

@@ -4,6 +4,7 @@ import SwiftUI
 /// One place: its photo fills the top and the page takes its colours.
 struct PlaceView: View {
     @Environment(Store.self) private var store
+    @Environment(SkyAlerts.self) private var alerts
     @Environment(\.modelContext) private var context
     var gem: Gem
     var sky: SkyCall?
@@ -12,11 +13,11 @@ struct PlaceView: View {
     @State private var paywall = false
     @State private var building = false
     @State private var exploring = false
-    @State private var buildAfterPro = false
+    /// The paywall was opened by the sky switch: buying turns it on.
+    @State private var watchAfterPro = false
     /// The drive there and the car park, once Apple Maps has answered; `asked` when it has, with or without them.
     @State private var legs: Legs?
     @State private var asked = false
-    @AppStorage("pro shown after first plan") private var proShown = false
 
     var body: some View {
         let place = context.existing(gem)
@@ -29,6 +30,8 @@ struct PlaceView: View {
                      Button {
                          let p = context.place(for: gem)
                          p.saved.toggle(); p.savedAt = p.saved ? .now : nil
+                         // A place that is not kept is not watched: its switch could not be found again.
+                         if !p.saved { alerts.unwatch(gem.id, pro: store.pro) }
                      } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
                  })) {
             VStack(alignment: .leading, spacing: 0) {
@@ -44,6 +47,7 @@ struct PlaceView: View {
                     }
                 }
                 .padding(.top, 24)
+                SkySwitch(gem: gem) { watchAfterPro = true; paywall = true }.padding(.top, Spacing.x16)
                 // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
                 // tap target.
                 ViewThatFits(in: .horizontal) {
@@ -61,7 +65,7 @@ struct PlaceView: View {
         }
         .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
-        .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: gem.shot) }
+        .kitSheet(isPresented: $paywall, onDismiss: { if watchAfterPro, store.pro { Task { _ = await alerts.watch(gem, pro: true) } }; watchAfterPro = false }) { Paywall(shot: gem.shot) }
         .task {
             if let here = await Here.now() {
                 var found = await Planner.travel(to: gem, from: here)
@@ -87,10 +91,10 @@ struct PlaceView: View {
         if gem.candidate.osm { if dots { Text("·") }; Text(OSM.credit) }
     }
 
-    /// The first plan is free each week. Pro is shown once, right after the first "Plan it", the moment it is most wanted.
+    /// The first plan is free each week; the second shows Pro.
     private func planIt() {
         guard FreeTier.canPlan(pro: store.pro, plansThisWeek: Planned.thisWeek()) else { paywall = true; return }
-        if !store.pro, !proShown { proShown = true; buildAfterPro = true; paywall = true } else { building = true }
+        building = true
     }
 
     /// What the page leads with: the reason to go, from facts only.

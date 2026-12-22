@@ -27,6 +27,11 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>app.cursive.sky</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

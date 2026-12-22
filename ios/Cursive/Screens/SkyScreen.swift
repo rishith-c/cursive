@@ -78,8 +78,8 @@ struct SkyScreen: View {
                 .coordinateSpace(.named("sky"))
                 VStack(alignment: .leading, spacing: 0) {
                     dayRow
-                    SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: span(of: days[day]), earliest: earliest(day), elevation: { Sun.altitude(at: days[day].addingTimeInterval($0 * 60), lat: lat, lon: lon) },
-                            cover: { [covers = covers(day)] in SunPanel.spread(covers, at: $0) }, snaps: snaps, window: overcastAllDay ? nil : window(day)?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
+                    SunPath(minute: Binding(get: { minute }, set: { minute = $0; own = true }), span: sky(on: day).span, earliest: earliest(day), elevation: { Sun.altitude(at: days[day].addingTimeInterval($0 * 60), lat: lat, lon: lon) },
+                            cover: { [covers = covers(day)] in SunPanel.spread(covers, at: $0) }, snaps: snaps, window: overcastAllDay ? nil : sky(on: day).window?.minutes, spoken: "\(time.formatted(date: .omitted, time: .shortened)), \(verdict(m))", held: held)
                         .padding(.top, Spacing.x16)
                     Text(late && own ? PlanMath.lateLine(time, next: next, legs: legs, now: now) : windowLine).kitType(.secondary, 550).foregroundStyle(Kit.ink)
                         .multilineTextAlignment(.center)
@@ -106,7 +106,7 @@ struct SkyScreen: View {
             if late { KitButton(text: "Change to \(PlanMath.say(next, now: now))") { own = false; go(to: next) } }
             else { KitButton(text: e >= -6 ? "Use this time" : minute < 720 ? "Before first light" : "After last light", enabled: e >= -6) { chosen = true } }
         }
-        .onChange(of: day) { _, d in minute = opening ?? best(in: d); opening = nil }
+        .onChange(of: day) { _, d in minute = opening ?? sky(on: d).best; opening = nil }
         .navigationDestination(isPresented: $chosen) {
             PlanBuilder(gem: gem, sky: sky, wish: wish, finder: finder, moment: time, chance: m.verdict, chose: own, legs: legs, hours: hours)
         }
@@ -127,13 +127,13 @@ struct SkyScreen: View {
         if own, !fresh.contains(cal.startOfDay(for: old)) { fresh.insert(cal.startOfDay(for: old), at: 0) }
         if fresh.isEmpty { return }
         if days != Array(fresh.prefix(3)) { days = Array(fresh.prefix(3)); day = min(day, days.count - 1); go(to: old) }
-        if late, !own { opening = nil; if day == 0 { minute = best(in: 0) } else { day = 0 } }
+        if late, !own { opening = nil; if day == 0 { minute = sky(on: 0).best } else { day = 0 } }
     }
 
     /// Shows a time, on the first day when its own day is no longer offered.
     private func go(to t: Date) {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: t), m = c.hour! * 60 + c.minute!
-        guard let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: t) }) else { day = 0; minute = best(in: 0); return }
+        guard let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: t) }) else { day = 0; minute = sky(on: 0).best; return }
+        let m = sky(on: i).minute(t)
         if day != i { opening = m; day = i }
         minute = m
     }
@@ -195,20 +195,9 @@ struct SkyScreen: View {
         }
     }
 
-    /// The minutes on the panel: from an hour before civil dawn to an hour after civil dusk.
-    private func span(of d: Date) -> ClosedRange<Int> {
-        let civil = Sun.crossings(-6, on: d, lat: lat, lon: lon)
-        let dawn = civil.rise.map { Int($0.timeIntervalSince(d) / 60) - 60 } ?? 360, dusk = civil.set.map { Int($0.timeIntervalSince(d) / 60) + 60 } ?? 1080
-        return max(0, dawn)...min(1440, max(dusk, dawn + 1))
-    }
-    /// The first minute that may be chosen: the first you can be there and set up, on the day that falls on.
-    private func earliest(_ i: Int) -> Int {
-        let s = span(of: days[i]), f = first
-        guard f > days[i] else { return s.lowerBound }
-        guard Calendar.current.isDate(f, inSameDayAs: days[i]) else { return s.upperBound }
-        let c = Calendar.current.dateComponents([.hour, .minute], from: f)
-        return min(s.upperBound, max(s.lowerBound, c.hour! * 60 + c.minute!))
-    }
+    /// A day of this place's forecast, judged by the one rule (Engine/SkyDay.swift).
+    private func sky(on i: Int) -> SkyDay { SkyDay(start: days[i], lat: lat, lon: lon, relief: relief, hours: hours, first: first) }
+    private func earliest(_ i: Int) -> Int { sky(on: i).earliest }
 
     private var snaps: [Int] {
         [Sun.rise(on: days[day], lat: lat, lon: lon), Sun.set(on: days[day], lat: lat, lon: lon)].compactMap { $0 }.map {
@@ -234,24 +223,6 @@ struct SkyScreen: View {
         return hours.map { ($0.date.timeIntervalSince(days[i]) / 60, $0.cover) }.filter { (-240...1680).contains($0.0) }
     }
 
-    /// The best-rated run of hours on a day, as minutes, cut to daylight (a summit needs light) and to what is ahead.
-    private func window(_ i: Int) -> (word: String, minutes: ClosedRange<Int>)? {
-        let c = chances(for: i), s = span(of: days[i])
-        let shown = c.filter { s.contains($0.key * 60) }
-        guard let topRank = shown.values.map(rank).max(), topRank > 0 else { return nil }
-        let good = shown.filter { rank($0.value) == topRank }.map(\.key).sorted()
-        var runs: [[Int]] = []
-        for h in good { if let l = runs.last?.last, l == h - 1 { runs[runs.count - 1].append(h) } else { runs.append([h]) } }
-        let around = best(in: i) / 60
-        guard let run = runs.first(where: { $0.contains(around) }) ?? runs.first else { return nil }
-        let civil = Sun.crossings(-6, on: days[i], lat: lat, lon: lon)
-        let light = (civil.rise.map { Int($0.timeIntervalSince(days[i]) / 60) } ?? 0)...(civil.set.map { Int($0.timeIntervalSince(days[i]) / 60) } ?? 1440)
-        // Every kind needs light to see by: a window never runs into the dark.
-        let lo = max(run.first! * 60, earliest(i), light.lowerBound), hi = min((run.last! + 1) * 60, s.upperBound, light.upperBound)
-        guard lo < hi else { return nil }
-        return (topRank == 2 ? "Good" : "Fair", lo...hi)
-    }
-
     /// Thick cloud over the summit in every daylight hour of the day.
     private var overcastAllDay: Bool {
         let light = hours.filter { Calendar.current.isDate($0.date, inSameDayAs: days[day]) && $0.daylight }
@@ -261,7 +232,7 @@ struct SkyScreen: View {
     private var windowLine: String {
         guard weather == .ready else { return weather == .loading ? " " : "No forecast for these days" }
         if overcastAllDay { return "Cloud cover all day" }
-        guard let w = window(day) else {
+        guard let w = sky(on: day).window else {
             let cal = Calendar.current, d = days[day]
             return "No good window " + (cal.isDateInToday(d) ? "today" : cal.isDateInTomorrow(d) ? "tomorrow" : "on \(d.formatted(.dateTime.weekday(.wide)))")
         }
@@ -277,70 +248,13 @@ struct SkyScreen: View {
         guard weather == .ready else { return weather == .loading ? "Reading the forecast…" : "No forecast right now" }
         if m.sunAltitude < -6 { return "Too dark to see the view" }
         guard let v = m.verdict, let h = Sky.hour(near: time, in: hours) else { return "No forecast for this hour" }
-        guard relief != nil else { return Self.openVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, place: gem.name) }
-        return Self.summitVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, window: window(day) != nil, place: gem.name)
+        guard relief != nil else { return Sky.openVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, place: gem.name) }
+        return Sky.summitVerdict(v, h, sunAltitude: m.sunAltitude, morning: minute < 720, window: sky(on: day).window != nil, place: gem.name)
     }
 
-    /// A summit's: the chance of standing above the clouds, and why when it is poor. `window`: the day has a good one.
-    static func summitVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, window: Bool, place: String) -> String {
-        if v != .poor { return "\(v == .good ? "Good" : "Fair") chance above the clouds" }
-        if h.cover > SkyColour.overcast { return "Overcast at the summit" }
-        if h.low < 0.3, h.cover < 0.5 {
-            if abs(sunAltitude) < 6 { return morning ? "Clear skies at sunrise" : "Clear skies at sunset" }
-            return window ? "Mostly clear over \(place)" : "Clear, with no fog below the peak"
-        }
-        return "Poor chance above the clouds"
-    }
-
-    /// A place without a summit, in the peaks' voice: what you will see, from the same hour and verdict.
-    static func openVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, place: String) -> String {
-        let cover = h.cover
-        let at = morning ? "at sunrise" : "at sunset"
-        if h.rain >= 0.4 { return "Rain likely over \(place)" }
-        if abs(sunAltitude) < 6 {
-            // Poor may only mean that the hour itself falls just into the night: that is not cloud.
-            if Sky.light(h, elevation: 0, summit: false) == .overcast { return cover > SkyColour.overcast ? "Overcast \(at)" : "Cloudy \(at)" }
-            if h.low >= 0.3 { return "Low cloud on the horizon" }
-            return v == .good || max(h.low, h.mid, h.high) < 0.4 ? "Clear \(at)" : "Some cloud \(at)"
-        }
-        switch v {
-        case .good: return "Mostly clear over \(place)"
-        case .fair: return "Some cloud over \(place)"
-        case .poor: return cover > SkyColour.overcast ? "Overcast over \(place)" : "Cloudy over \(place)"
-        }
-    }
-
-    private func rank(_ c: SkyCall.Chance) -> Int { c == .good ? 2 : c == .fair ? 1 : 0 }
     private func dayWord(_ i: Int) -> String {
         guard weather == .ready else { return " " }
-        return chances(for: i).values.map(rank).max().map { ["Poor", "Fair", "Good"][$0] } ?? "No data"
-    }
-
-    func chances(for i: Int) -> [Int: SkyCall.Chance] {
-        var out: [Int: SkyCall.Chance] = [:]
-        let first = earliest(i) / 60
-        for h in hours where Calendar.current.isDate(h.date, inSameDayAs: days[i]) {
-            let hour = Calendar.current.component(.hour, from: h.date)
-            guard hour >= first else { continue }
-            out[hour] = relief.map { Sky.chance(h, relief: $0) } ?? Sky.open(h, lat: lat, lon: lon)
-        }
-        return out
-    }
-
-    /// The best time of a day, in minutes: the best-rated hour nearest sunrise (summits) or the evening golden hour;
-    /// sunrise itself when it falls in that hour. Never before `earliest`.
-    private func best(in i: Int) -> Int {
-        let c = chances(for: i)
-        let rise = Sun.rise(on: days[i], lat: lat, lon: lon), golden = Sun.golden(on: days[i], lat: lat, lon: lon).evening?.lowerBound
-        let anchor = (relief != nil ? rise : golden) ?? rise
-        let a = anchor.map { Calendar.current.dateComponents([.hour, .minute], from: $0) }
-        let prefer = a?.hour ?? 7
-        let s = span(of: days[i]), shown = c.filter { s.contains($0.key * 60) }
-        let topRank = shown.values.map(rank).max() ?? 0
-        let candidates = topRank > 0 ? shown.filter { rank($0.value) == topRank }.map(\.key) : [prefer]
-        let h = candidates.min { abs($0 - prefer) < abs($1 - prefer) } ?? prefer
-        let m = a?.hour == h ? h * 60 + a!.minute! : h * 60
-        return min(s.upperBound, max(earliest(i), m))
+        return sky(on: i).chances.values.max().map { $0.rawValue.capitalized } ?? "No data"
     }
 
     private func load() async {
@@ -351,19 +265,19 @@ struct SkyScreen: View {
         do { hours = try await Sky.live.hours(at: gem.coordinate); weather = .ready } catch { weather = .unavailable }
         if let h = sky?.hour, let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: h) }) {
             // Open on the answer's own hour, so its verdict is the one shown here.
-            let m = Calendar.current.component(.hour, from: h) * 60 + Calendar.current.component(.minute, from: h)
-            let at = min(span(of: days[i]).upperBound, max(earliest(i), m))
+            let m = sky(on: i).minute(h)
+            let at = min(sky(on: i).span.upperBound, max(earliest(i), m))
             if day != i { opening = at }
             day = i; minute = at
         } else {
-            let ranks = days.indices.map { i in chances(for: i).values.map(rank).max() ?? 0 }
+            let ranks = days.indices.map { i in sky(on: i).chances.values.max()?.rank ?? -1 }
             day = days.indices.max { ranks[$0] < ranks[$1] || (ranks[$0] == ranks[$1] && $0 > $1) } ?? 0
-            minute = best(in: day)
+            minute = sky(on: day).best
         }
         #if DEBUG
         // After the day's onChange has set its best time.
         // A fixed minute is shown on tomorrow, so every hour of the panel can be chosen.
-        if let m = Dump.minute { day = min(1, days.count - 1); try? await Task.sleep(for: .milliseconds(300)); minute = min(max(m, earliest(day)), span(of: days[day]).upperBound) }
+        if let m = Dump.minute { day = min(1, days.count - 1); try? await Task.sleep(for: .milliseconds(300)); minute = min(max(m, earliest(day)), sky(on: day).span.upperBound) }
         if ["builder", "ticket", "invite"].contains(Dump.screen) { chosen = true }
         #endif
     }
