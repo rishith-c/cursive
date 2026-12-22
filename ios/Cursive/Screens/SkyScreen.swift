@@ -306,4 +306,6 @@ enum SkyPhotos {
     static let overcast = shot("walk", "Kevin Wolf", "x-2VGzBYL74")
     static let night = shot("mist", "Karthik Sreenivas", "yClh_CmtLNg")
     static let all = [aboveCloud, sunset, overcast, night]
+    /// The same photo's whole frame, behind the message on the Pro page.
+    static let message = shot("message", "Karthik Sreenivas", "yClh_CmtLNg")
 }

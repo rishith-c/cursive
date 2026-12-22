@@ -20,7 +20,7 @@ import XCTest
                 XCTAssertFalse(app.staticTexts.allElementsBoundByIndex.contains { $0.label.localizedCaseInsensitiveContains("dial") })
                 app.buttons["Clay"].firstMatch.tap()
                 XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "a Pro style did not open the paywall")
-                app.buttons["Not now"].firstMatch.tap(); sleep(1)
+                app.buttons["Close"].firstMatch.tap(); sleep(1)
             }
             app.buttons["Back"].firstMatch.tap()
         }

@@ -129,7 +129,7 @@ import XCTest
         app.buttons["Back"].firstMatch.tap(); sleep(1)
         rows.element(boundBy: 1).tap(); theSwitch(app).tap()
         XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "the second place did not show Pro")
-        shot("second place"); app.buttons["Not now"].firstMatch.tap(); sleep(1)
+        shot("second place"); app.buttons["Close"].firstMatch.tap(); sleep(1)
         XCTAssertEqual(theSwitch(app).value as? String, "0")
     }
 
@@ -147,7 +147,7 @@ import XCTest
             XCTAssertEqual(all.element(boundBy: 0).value as? String, "1"); shot("saved \(size)")
             all.element(boundBy: 1).tap()
             XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "the second place did not show Pro")
-            app.buttons["Not now"].firstMatch.tap(); sleep(1)
+            app.buttons["Close"].firstMatch.tap(); sleep(1)
             XCTAssertEqual(all.element(boundBy: 1).value as? String, "0")
             app.terminate()
         }

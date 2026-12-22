@@ -12,7 +12,6 @@ import XCTest
     func testBuilder() { check(Self.peak + ["-screen", "builder"], ready: "Make the plan", photo: true) }
     func testTicket() { check(Self.peak + ["-screen", "ticket"], ready: "Invite friends", photo: true) }
     func testInvite() { check(Self.peak + ["-screen", "invite"], ready: "Send", photo: true) }
-    func testProWithoutAPhoto() { check(["-screen", "pro", "-notpro"], ready: "Cursive Pro", photo: false) }
 
     private func check(_ args: [String], ready: String, photo: Bool) {
         let app = XCUIApplication()

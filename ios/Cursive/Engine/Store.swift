@@ -92,6 +92,11 @@ extension Product {
     var perPeriod: String {
         subscription == nil ? displayPrice : "\(displayPrice) \(period)"
     }
+    /// "$29.99 / year".
+    var priceAndPeriod: String {
+        guard let p = subscription?.subscriptionPeriod else { return displayPrice }
+        return p.value == 1 ? "\(displayPrice) / \(unit(p))" : perPeriod
+    }
     /// "a year".
     var period: String {
         guard let p = subscription?.subscriptionPeriod else { return "" }

@@ -352,7 +352,8 @@ struct KitButton: View {
     }
 }
 
-/// The filled action while an answer is on its way: its shape with a quiet line moving across. VoiceOver says what is
+/// The filled action while an answer is on its way: its shape with a light moving along a quiet line (the line shows, so
+/// a still picture does not read as a dash). VoiceOver says what is
 /// happening. Reduce Motion: the line stands still.
 struct KitWaiting: View {
     var text: String
@@ -363,7 +364,8 @@ struct KitWaiting: View {
             .overlay {
                 TimelineView(.animation(paused: still)) { t in
                     let x = still ? 0 : sin(t.date.timeIntervalSinceReferenceDate * 1.8)
-                    Capsule().fill(.white.opacity(0.7)).frame(width: 32, height: 2).offset(x: x * 32)
+                    Capsule().fill(.white.opacity(0.25)).frame(width: 96, height: 2)
+                        .overlay { Capsule().fill(.white).frame(width: 32, height: 2).offset(x: x * 32) }
                 }
                 .frame(height: 2)
             }

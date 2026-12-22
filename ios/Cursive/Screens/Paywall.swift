@@ -2,49 +2,59 @@ import StoreKit
 import SwiftUI
 import UserNotifications
 
-/// Screen 32, Cursive Pro. Shown at the second watched place, at the second plan in a week, and from You. The trial, the
-/// price and how to cancel are said plainly before anyone pays (Apple guideline 3.1.2), in the App Store's own numbers;
-/// the page can be read before they arrive.
+/// Screen 32, Cursive Pro (A24, the second look, with the first one's explanations). Shown at the second watched place,
+/// at the second plan in a week, and from You. It opens on what is sold: the message itself. The price, the trial and how
+/// it renews stand by the button (Apple guideline 3.1.2), in the App Store's own numbers; before they arrive the page
+/// reads whole without them.
 struct Paywall: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
+    /// Not in this look, which has its own photo; the callers keep giving it while the look is unconfirmed.
     var shot: Shot?
     @State private var choice = Store.yearly
     @State private var manage = false
     @State private var privacy = false
     @State private var reminding = false
+    /// The smallest phones: a lower photo.
+    @State private var small = false
 
     var body: some View {
-        // With no photo the page starts at the top, the title just under the close button, so the title, the prices and
-        // the first facts are in the first view on the smallest phone.
-        HeroPage(shot: shot, title: "Cursive Pro", subtitle: subtitle, height: 280, closes: true) {
-            VStack(alignment: .leading, spacing: 24) {
-                // The prices first, so at rest they end above the bar (audit 3).
-                if !store.pro { prices }
-                if let problem = store.problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("storeProblem") }
-                VStack(alignment: .leading, spacing: 8) {
-                    // Only what Pro does today, in the order of docs/brief-v1.md 5B.
-                    KitFact(icon: "bell", title: "Sky alerts for all your places", detail: "The evening before, where to go and when to leave. Free is \(FreeTier.watchedPlaces) place.")
-                    KitFact(icon: "sun.horizon", title: "Weekend picks", detail: "On Thursday, your three best places and hours. Free is the first.")
-                    KitFact(icon: "ticket", title: "Unlimited plans", detail: "Make as many plans as you like. Free is \(FreeTier.plansPerWeek) plan a week.")
-                    KitFact(icon: "mountain.2", title: "Every terrain style", detail: "\(styles) for the 3D land. Free has Sage.")
+        let large = type.isAccessibilitySize
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if store.pro { Text("On. Thank you.").kitType(.text).foregroundStyle(Kit.ink).padding(.bottom, Spacing.x16) }
+                message
+                Text("Karthik Sreenivas · Unsplash").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x8)
+                // Only what Pro does today, in the order of docs/brief-v1.md 5B.
+                VStack(alignment: .leading, spacing: 0) {
+                    perk("Alerts for every place", "Free watches one place. Pro watches them all.")
+                    Hairline()
+                    perk("Weekend picks", "Get three ideas every Thursday evening.")
+                    Hairline()
+                    perk("Unlimited plans", "Make more than one plan a week.")
+                    Hairline()
+                    perk("All land styles", "See the terrain in Clay, Snow and more.")
                 }
-                // Stacked at the accessibility sizes, where "Terms" was cut to "T...".
-                (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.x24))) {
-                    if store.pro { KitButton(text: "Manage", style: .quiet) { manage = true } } else { KitButton(text: "Restore", style: .quiet) { Task { await store.restore() } } }
-                    Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) { Text("Terms").modifier(PillLook(main: false)) }
-                    KitButton(text: "Privacy", style: .quiet) { privacy = true }
-                }
+                .padding(.top, Spacing.x16)
+                // At the accessibility sizes the foot has room for the button alone.
+                if large { VStack(alignment: .leading, spacing: Spacing.x16) { payment; links }.padding(.top, Spacing.x24) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Kit.margin).padding(.top, Spacing.x16)
         }
+        .scrollEdgeEffectHidden(true, for: .top)
+        .safeAreaInset(edge: .top, spacing: 0) { top }
         .actionBar {
-                KitButton(text: store.pro ? "" : "Not now", style: .quiet) { dismiss() }.opacity(store.pro ? 0 : 1)
+            if !large { payment.padding(.bottom, Spacing.x16) }
         } main: {
-                if store.pro { KitButton(text: "Done") { dismiss() } }
-                else if waiting { KitWaiting(text: store.products.isEmpty ? "Getting the prices" : "Asking the App Store") }
-                else { KitButton(text: mainText) { Task { if let p = chosen { await buy(p) } else { await store.load() } } } }
+            if store.pro { KitButton(text: "Done") { dismiss() } }
+            else if waiting { KitWaiting(text: store.products.isEmpty ? "Getting the prices" : "Asking the App Store") }
+            else { KitButton(text: mainText) { Task { if let p = chosen { await buy(p) } else { await store.load() } } } }
+            if !large { links }
         }
+        .background(Kit.paper)
+        .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { small = $0 }
         // An old error (a failed Restore last time) is not this opening's; prices are fetched again if missing.
         .task { store.problem = nil; if store.products.isEmpty { await store.load() } }
         // Said first, since iOS's own question cannot say why.
@@ -55,6 +65,107 @@ struct Paywall: View {
         .kitSheet(isPresented: $privacy) { PrivacyNote() }
     }
 
+    private var top: some View {
+        HStack(spacing: Spacing.x16) {
+            Text("Cursive Pro").kitTitle().lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(Kit.ink).accessibilityIdentifier("frostCaption").accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(Circled(folded: 1)).accessibilityLabel("Close")
+        }
+        .padding(.horizontal, Kit.margin).padding(.top, Spacing.x16)
+        // As in HeroPage's bar: the page fades out under it, never cut by a line.
+        .background {
+            VStack(spacing: 0) {
+                Kit.paper
+                LinearGradient(colors: [Kit.paper, Kit.paper.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x16)
+            }
+            .padding(.bottom, -Spacing.x16).ignoresSafeArea(edges: .top).allowsHitTesting(false)
+        }
+    }
+
+    /// The message as it comes, on the sky it is about. At the accessibility sizes it stands under the photo.
+    @ViewBuilder private var message: some View {
+        let words = VStack(alignment: .leading, spacing: Spacing.x4) {
+            (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())) {
+                Text("Cursive").kitType(.secondary, 600)
+                if !type.isAccessibilitySize { Spacer() }
+                Text("7:00 PM").kitType(.secondary)
+            }
+            Text("Mount Tam, tomorrow 7:05").kitType(.text, 600)
+            Text("Fog below, clear above. Leave by 5:50.").kitType(.text)
+        }
+        .foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("A message, for example: Mount Tam, tomorrow 7:05. Fog below, clear above. Leave by 5:50.")
+        let photo = RoundedRectangle(cornerRadius: Kit.radiusSmall, style: .continuous)
+        if type.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Spacing.x16) {
+                Photo(shot: SkyPhotos.message).frame(height: 204).clipShape(photo).accessibilityHidden(true)
+                words
+            }
+        } else {
+            words.padding(Spacing.x16)
+                .background(Kit.paper.opacity(0.7), in: photo).background(.ultraThinMaterial, in: photo)
+                .padding(Spacing.x12)
+                .frame(minHeight: small ? 156 : 204, alignment: .bottom)
+                .background { Photo(shot: SkyPhotos.message).clipShape(photo).accessibilityHidden(true) }
+        }
+    }
+
+    private func perk(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).kitType(.text, 600).foregroundStyle(Kit.ink)
+            Text(detail).kitType(.secondary).foregroundStyle(Kit.muted)
+        }
+        .fixedSize(horizontal: false, vertical: true).padding(.vertical, Spacing.x8)
+    }
+
+    /// The two prices, then how the chosen one is paid; or, without prices, what went wrong.
+    @ViewBuilder private var payment: some View {
+        if !store.pro {
+            VStack(alignment: .leading, spacing: 0) {
+                row(Store.yearly, "Yearly")
+                row(Store.monthly, "Monthly")
+                VStack(alignment: .leading, spacing: Spacing.x4) {
+                    if let problem = store.problem { Text(problem).foregroundStyle(Kit.ink).accessibilityIdentifier("storeProblem") }
+                    if chosen != nil || store.problem == nil { Text(terms).foregroundStyle(Kit.muted) }
+                }
+                // Two lines from the start, so nothing moves when the prices come.
+                .kitType(.secondary).lineLimit(2...).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x8)
+            }
+        }
+    }
+
+    /// Without a price the row is only its name: never a dash or a made-up number.
+    private func row(_ id: String, _ name: String) -> some View {
+        let on = choice == id
+        return Button { choice = id } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.x12) {
+                Image(systemName: on ? "circle.inset.filled" : "circle").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())) {
+                    Text(name)
+                    if !type.isAccessibilitySize { Spacer() }
+                    if let p = store.products.first(where: { $0.id == id }) { Text(p.priceAndPeriod).lineLimit(1).minimumScaleFactor(0.8) }
+                }
+            }
+            .kitType(.text, 550).foregroundStyle(Kit.ink).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        }
+        .buttonStyle(Pressed())
+        .sensoryFeedback(.selection, trigger: choice)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var links: some View {
+        (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: Spacing.x24))) {
+            if store.pro { Button { manage = true } label: { link("Manage") } } else { Button { Task { await store.restore() } } label: { link("Restore") } }
+            Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) { link("Terms") }
+            Button { privacy = true } label: { link("Privacy") }
+        }
+        .buttonStyle(Pressed())
+    }
+    private func link(_ text: String) -> some View {
+        Text(text).kitType(.secondary, 550).foregroundStyle(Kit.ink).frame(minWidth: 44, minHeight: 44).contentShape([.interaction, .accessibility], .rect)
+    }
+
     /// A trial just started is the moment to ask about its reminder, once: iOS asks only the first time.
     private func buy(_ p: Product) async {
         guard await store.buy(p) else { return }
@@ -62,14 +173,6 @@ struct Paywall: View {
     }
 
     private var chosen: Product? { store.products.first { $0.id == choice } }
-    /// The trial only once a loaded product offers it, and this account can still take it.
-    private var subtitle: String {
-        if store.pro { return "On. Thank you." }
-        if store.trialAvailable, let trial = chosen?.trial { return "\(trial.prefix(1).uppercased() + trial.dropFirst()) free" }
-        return "The mornings worth waking up for"
-    }
-    /// "Clay, Snow, Night and Blueprint".
-    private var styles: String { Skin.allCases.filter { $0.pro && $0 != .navy }.map(\.name).formatted(.list(type: .and)) }
     private var mainText: String {
         guard let p = chosen else { return "Try again" }
         guard store.trialAvailable, let trial = p.trial else { return "Subscribe" }
@@ -78,45 +181,12 @@ struct Paywall: View {
     /// The App Store has not answered yet.
     private var waiting: Bool { store.busy || (chosen == nil && store.problem == nil) }
 
-    @ViewBuilder private var prices: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Both as tall as the taller.
-            (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))) {
-                ForEach([Store.yearly, Store.monthly], id: \.self) { id in tile(id) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            if let p = chosen { Text(terms(p)).kitType(.fine).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
-        }
-    }
-
-    private func tile(_ id: String) -> some View {
-        let p = store.products.first { $0.id == id }
-        let on = choice == id
-        return Button { choice = id } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(id == Store.yearly ? "Yearly" : "Monthly").font(Kit.inter(15, 600))
-                    Spacer()
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .light)).foregroundStyle(on ? Kit.ink : Kit.line)
-                }
-                // Until the App Store answers the price is left out, its room kept so nothing jumps.
-                Text(p?.displayPrice ?? " ").font(Kit.manrope(24, 700)).contentTransition(.numericText())
-                Text(p.map { id == Store.yearly ? "\($0.period), about \(($0.price / 12).formatted($0.priceFormatStyle)) a month" : $0.period } ?? (waiting ? " \n " : "No price yet"))
-                    .kitType(.fine).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).accessibilityHidden(p == nil && waiting)
-            }
-            .foregroundStyle(Kit.ink).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Kit.surface, in: .rect(cornerRadius: Kit.radiusSmall))
-            .overlay(RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(on ? Kit.ink : Kit.line, lineWidth: on ? 2 : 1))
-        }
-        .buttonStyle(Pressed())
-        .sensoryFeedback(.selection, trigger: choice)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func terms(_ p: Product) -> String {
-        let renew = "Cursive Pro renews automatically at \(p.perPeriod) until you cancel. Cancel any time in Settings > Apple Account > Subscriptions, at least 24 hours before the end of the current period. Payment is charged to your Apple Account."
-        guard store.trialAvailable, let trial = p.trial else { return renew }
-        return "Free for \(trial), then \(p.perPeriod). If notifications are on, we remind you \(TrialReminder.daysBefore) days before it ends. If you cancel at least 24 hours before the trial ends, you pay nothing. " + renew
+    /// The trial only once a loaded product offers it, and this account can still take it.
+    private var terms: String {
+        guard let p = chosen else { return "Subscriptions renew automatically. Cancel anytime." }
+        let renews = "Renews automatically unless you cancel 24 hours before."
+        guard store.trialAvailable, let trial = p.trial else { return "\(p.perPeriod). \(renews)" }
+        return "\(trial) free, then \(p.perPeriod). \(renews)"
     }
 }
 
