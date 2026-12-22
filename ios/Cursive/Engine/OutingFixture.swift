@@ -7,6 +7,9 @@ import SwiftUI
 /// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
+    /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
+    /// arguments, finds it: for the tests of a killed app.
+    static var real: Bool { ProcessInfo.processInfo.arguments.contains("-real") }
     static var name: String? { let a = ProcessInfo.processInfo.arguments; return a.firstIndex(of: "-outing").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil } }
     /// `sea` is out on the open sea, where there is no land to draw.
     static var top: Point { name == "sea" ? Point(lat: 36.2, lon: -125.4) : Point(lat: 37.9235, lon: -122.5965) }

@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Observation
 import SwiftData
@@ -49,8 +50,20 @@ struct Unfinished: Codable, Sendable {
     @ObservationIgnored private let lockScreen: LockScreen?
     /// Finish was tapped once on the Lock Screen, and until when a second tap counts.
     @ObservationIgnored private var armed: Date?
+    /// When Finish was first tapped on the card, and how long after it "Tap again" still counts.
+    @ObservationIgnored private var firstFinish: Date?
+    static let sureFor: TimeInterval = 15
     /// Finished from the Lock Screen while the tracking screen was open: that screen goes on to the summary.
     var elsewhere: (over: LiveRun, run: Run)?
+    /// Resumed from the Lock Screen after the app was closed: the tracking screen opens for it.
+    var resumed: Plan?
+    /// The GPS can be started now: the app is on screen, or location is allowed always. Otherwise iOS does not start it.
+    @ObservationIgnored var canStartLocation: () -> Bool = {
+        UIApplication.shared.applicationState == .active || CLLocationManager().authorizationStatus == .authorizedAlways
+    }
+    /// Resume was tapped while it could not start: it does as soon as the app is on screen, and the offer to resume or
+    /// save is not shown meanwhile.
+    private(set) var resumeWhenOpen = false
     @ObservationIgnored private let file: URL
     static var units: Units { Locale.current.measurementSystem == .metric ? .kilometres : .miles }
     static var file: URL { URL.applicationSupportDirectory.appending(path: "outing-in-progress") }
@@ -62,9 +75,11 @@ struct Unfinished: Codable, Sendable {
         // Killed between saving and tidying up: it is already kept.
         if let u = unfinished, outings.one(u.id) != nil { forget() }
         location = asking.location; motion = asking.motion
-        if lockScreen != nil {
-            OutingControl.pause = { [weak self] in self?.pauseFromLockScreen($0) }
-            OutingControl.finish = { [weak self] in self?.finishFromLockScreen(sure: $0) }
+        if let lockScreen {
+            lockScreen.launch(keeping: unfinished)
+            OutingControl.pause = { [weak self] in self?.pauseFromLockScreen($0) ?? false }
+            OutingControl.finish = { [weak self] in self?.finishFromLockScreen(sure: $0) ?? false }
+            OutingControl.calm = { [weak self] in self?.calmUnfinished() }
         }
         asking.changed = { [weak self] in
             guard let self else { return }
@@ -73,6 +88,13 @@ struct Unfinished: Codable, Sendable {
         }
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.live?.tick(); self?.checkpoint() } }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.resumeWhenOpen == true { self?.pauseFromLockScreen(false) } }
+        }
+        // Swiped away while recording: from now on nothing records, so the card stands paused with Resume and Finish.
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { if let u = self?.live?.unfinished { self?.lockScreen?.stopped(u, wait: true) } }
         }
     }
 
@@ -141,21 +163,47 @@ struct Unfinished: Codable, Sendable {
 
     // MARK: From the Lock Screen
 
-    /// Without a recording the card is left over from one: it goes.
-    func pauseFromLockScreen(_ on: Bool) {
-        guard let live else { LockScreen.clear(); return }
+    /// After the app was closed the outing is on disk: Pause leaves it paused there, Resume goes on with it, and the time
+    /// in between is not counted. True when Resume needs the app on screen first, to start the GPS. Without either the
+    /// card is left over: it goes.
+    @discardableResult func pauseFromLockScreen(_ on: Bool) -> Bool {
         armed = nil
-        if live.paused != on { live.toggle() } else { live.changed() }
+        if on { resumeWhenOpen = false }
+        if let live {
+            if live.paused != on { live.toggle() } else { live.changed() }
+        } else if let u = unfinished {
+            if on { lockScreen?.stopped(u) }
+            else if canStartLocation() { resumeWhenOpen = false; resumeUnfinished(); resumed = live?.plan }
+            else { resumeWhenOpen = true; return true }
+        } else { LockScreen.clear() }
+        return false
     }
     /// A pocket can touch a Lock Screen. So Finish is there only once the outing is paused or at the place, the first tap
-    /// asks, and only a second one within five seconds finishes.
-    func finishFromLockScreen(sure: Bool, at now: Date = Clock.now) {
-        guard let live else { LockScreen.clear(); return }
-        guard live.paused || live.ahead == .here else { return }
-        if sure, let until = armed, now <= until {
-            let run = finish()
-            if watched, let run { elsewhere = (live, run) }
-        } else { armed = now + 5; live.changed() }
+    /// asks, and only a second one finishes. "Tap again" shows for five seconds; a tap on it counts if it reaches the app
+    /// within `sureFor` of the first, since iOS can take several seconds to bring each tap to the app.
+    /// After the app was closed it saves the outing as it was on disk.
+    @discardableResult func finishFromLockScreen(sure: Bool, at now: Date = Clock.now) -> Bool {
+        if let live {
+            let twice = sure && firstFinish.map { now <= $0 + Self.sureFor } == true
+            guard live.paused || live.ahead == .here else { return false }
+            if twice {
+                let run = finish()
+                if watched, let run { elsewhere = (live, run) }
+            } else { armed = now + 5; firstFinish = now; live.changed() }
+        } else if let u = unfinished {
+            // iOS may start the app afresh for each tap on the card of a closed app, so the first tap is kept on disk.
+            let key = "finish tapped " + u.id.uuidString, first = UserDefaults.standard.object(forKey: key) as? Date
+            if sure, let first, now <= first + Self.sureFor {
+                UserDefaults.standard.removeObject(forKey: key); saveUnfinished()
+            } else { UserDefaults.standard.set(now, forKey: key); lockScreen?.stopped(u, sure: true); return true }
+        } else { LockScreen.clear() }
+        return false
+    }
+    /// Five seconds after the first Finish tap on the card of an outing on disk, "Tap again" goes back to Finish.
+    func calmUnfinished(at now: Date = Clock.now) {
+        guard let u = unfinished, let first = UserDefaults.standard.object(forKey: "finish tapped " + u.id.uuidString) as? Date,
+              now >= first + 5 else { return }
+        lockScreen?.stopped(u)
     }
 
     /// Goes on with the outing the app was closed in the middle of.
@@ -165,8 +213,12 @@ struct Unfinished: Codable, Sendable {
         resume(u)
     }
     func resume(_ u: Unfinished) { if live == nil { record(LiveRun(u, units: Self.units)) } }
-    /// Keeps it as it was when the app was closed.
-    func saveUnfinished() { if let u = unfinished { keep(u.run, u.plan) } }
+    /// Keeps it as it was when the app was closed. Its card goes with it.
+    func saveUnfinished() {
+        guard let u = unfinished else { return }
+        keep(u.run, u.plan)
+        if unfinished == nil { lockScreen?.end() }
+    }
 
     /// Writes what Health does not have yet: after Finish, and at launch for one that did not get there. The mark on the
     /// outing, one writer at a time and Health's own copy each keep an outing from being written twice.

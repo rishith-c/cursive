@@ -52,13 +52,14 @@ import UserNotifications
         demoRun = demo?.run
     }
 
-    /// The same outing, picked up again.
-    init(_ u: Unfinished, units: Units) {
+    /// The same outing, picked up again: the time the app was closed counts as a pause. Not reopened, it stands paused
+    /// where it was saved, as the card shows it while nothing records it.
+    init(_ u: Unfinished, units: Units, reopen: Bool = true) {
         id = u.id; plan = u.plan; kind = u.kind; name = u.plan.placeName; target = (u.plan.walkMetres ?? 0) * 2
         self.units = units; start = u.recorder.start; demo = nil; checkpointed = start
         trip = u.trip; recorder = u.recorder
         super.init()
-        recorder.reopen(at: Clock.now, stopped: u.saved)
+        if reopen { recorder.reopen(at: Clock.now, stopped: u.saved) } else { recorder.pause(at: u.saved); now = u.saved }
     }
     /// What goes on disk while recording.
     var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, trip: trip, saved: now) } }
@@ -145,15 +146,15 @@ import UserNotifications
         }
         tune()
     }
-    /// Asks the GPS for less while paused. It never stops: iOS would then stop the app in the background.
+    /// Asks the GPS for less while paused. It never stops, and it is never given a distance filter: either can let iOS
+    /// suspend the app in the background (developer.apple.com/forums/thread/726945), and a long pause would end it.
     private func tune() {
         let need = !recorder.paused || recorder.leaving != nil ? kCLLocationAccuracyBest : recorder.resting ? kCLLocationAccuracyNearestTenMeters : kCLLocationAccuracyHundredMeters
-        guard location.desiredAccuracy != need else { return }
-        location.desiredAccuracy = need
-        location.distanceFilter = need == kCLLocationAccuracyHundredMeters ? 50 : kCLDistanceFilterNone
+        if location.desiredAccuracy != need { location.desiredAccuracy = need }
     }
-    /// What the GPS is asked for now, in metres.
+    /// What the GPS is asked for now, in metres, and how far the phone must move before it reports.
     var asked: Double { location.desiredAccuracy }
+    var filter: Double { location.distanceFilter }
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
     // MARK: Pause, home, finish
@@ -162,8 +163,8 @@ import UserNotifications
     var paused: Bool { demo == nil ? recorder.paused : demoPaused }
     /// Paused because the person stands still; it goes on by itself.
     var resting: Bool { demo == nil && recorder.resting }
-    func toggle() {
-        now = Clock.now
+    func toggle(at time: Date = Clock.now) {
+        now = time
         if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
         // The wait for a reading starts again: there may have been none in a long pause.
         if fixed != nil { fixed = now }
@@ -198,6 +199,9 @@ import UserNotifications
     var current: Sample { demo == nil ? recorder.samples.last! : demoRun!.samples[demoIndex] }
     /// Moving seconds: pauses are left out.
     var seconds: Double { demo == nil ? recorder.moving(at: now) : demoTime }
+    /// The moving time the app and the card show. While the GPS is lost both stand at the last reading and say so; when
+    /// readings come back the gap is counted once, by the recorder's own rule.
+    var shownSeconds: Double { lost ? lastHeard : seconds }
     /// Seconds since Start, pauses included.
     var elapsed: Double { demo == nil ? recorder.elapsed(at: now) : demoTime }
     var distance: Double { current.d }
@@ -241,7 +245,7 @@ import UserNotifications
         switch m {
         case .distance: return (hasDistance ? u.distance(distance) : nil, hasDistance ? "Distance · \(u.short)" : "No GPS yet")
         case .pace: return (pace.map(u.pace), "Pace · /\(u.short)")
-        case .time: return (clock(seconds), "Time")
+        case .time: return (clock(shownSeconds), lost ? "Time at last GPS" : "Time")
         case .heart:
             let h = demo == nil ? recorder.heart : current.heart
             return (h.map { String(Int($0.rounded())) }, h == nil ? "No heart rate yet" : "Heart rate · bpm")

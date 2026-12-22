@@ -1,0 +1,96 @@
+# Cursive on the App Store: the listing (draft, 2026-12-21)
+
+Written from what the app does today on branch `tracking` (gems merged at a97094c). Nothing here promises a feature
+that is not built. Where slice B (sky alerts, Weekend picks) lands and passes its proof, the lines marked "after slice
+B" go in; until then they stay out. Limits are Apple's: name and subtitle 30 characters, keywords 100, description 4,000.
+
+## Name
+**Cursive**
+
+The name must be free on the App Store. If it is taken, "Cursive: Views at Sunrise" (25) is the fallback. Only the
+owner can reserve it in App Store Connect.
+
+## Subtitle (27 of 30)
+**The view, at the right hour**
+
+## Promotional text (170 at most; can change without a review)
+Find the places near you worth the trip, see where the sun will be, and leave at the right time. Then record the walk,
+run or ride, all on your phone.
+
+## Description
+Know which morning the view is worth waking up for.
+
+Cursive finds places near you with a view: peaks, lookouts, beaches and quiet spots most people drive past. Each one
+comes with a real photo and the hour it looks best.
+
+FIND A PLACE
+- Places near you, with real photos and their authors.
+- Ask in your own words: "above the clouds", "a peak for sunset", "somewhere to swim".
+- Each place shows where the sun rises and sets over it. Drag along the sun path to see any hour of the day.
+- The sky for that hour, from Apple Weather: low cloud, high cloud, rain and wind.
+
+PLAN IT
+- Pick the hour. Cursive works out when to leave and how long the walk in takes.
+- Add it to your calendar, or send it to the friends who are coming as a message.
+
+GO
+- Start the outing when you get there. Cursive records the distance, time, pace, climb and your route, with the screen
+  off.
+- The Lock Screen and the Dynamic Island show the distance and time. Pause, resume and finish from there.
+- If you stop to look at the view, it pauses by itself and goes on when you walk on.
+- Heart rate from your Apple Watch, if you allow it. Finished outings can go to Apple Health as workouts.
+
+REMEMBER IT
+- Every outing on the land you crossed, in 3D, with the photos you took on the way.
+- Splits, climbs, and how this time compares with the last time you went there.
+- A patch for each place you reach, and a card to share.
+
+YOUR DATA STAYS ON YOUR PHONE
+No account. Your outings, routes, heart rate and photos are kept on your phone and are not sent to us.
+
+CURSIVE PRO
+Free: one plan a week and the Sage terrain style. Pro: unlimited plans and every terrain style. 7 days free, then
+monthly or yearly. Cancel any time in Settings at least a day before the trial ends.
+
+After slice B: one more section, "THE SKY, THE EVENING BEFORE", saying what the alert does, in the words of its
+notification.
+
+## Keywords (95 of 100)
+sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,run,ride,lookout
+
+Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), and words already in the name or subtitle.
+
+## Review notes (for App Review)
+- No account and no sign-in. Everything can be tried at once.
+- Location is asked by iOS the first time Discover looks for places near you, and precise location again when an
+  outing starts, each with its reason.
+- To see recording: open any place, tap "Plan it", then "Start" on the plan. Walk a few steps outside, or use a
+  simulated location. Lock the phone to see the Live Activity with Pause, Resume and Finish. Finish needs a pause and two
+  taps, so a pocket cannot end it.
+- Background location is used only while an outing is being recorded, to keep recording with the screen off. The blue
+  location indicator shows the whole time. It stops when the outing is finished.
+- HealthKit: reads heart rate during an outing; writes finished outings as workouts with their route. Only after the
+  person allows it. Nothing from Health leaves the phone.
+- Photos: read only, to show the photos taken during an outing on its route.
+- Motion: steps and the barometer, for cadence and climb.
+- Subscriptions: "Cursive Pro" monthly and yearly with a 7-day free trial. The price, the trial and how to cancel are on
+  the purchase screen, with links to the Terms (Apple's standard licence) and Privacy.
+- Weather data: Apple Weather (WeatherKit). Its attribution is on You > About.
+- Place data: OpenStreetMap and Apple Maps; photos: Wikimedia Commons, each with its author and licence on screen.
+
+## The six screenshots
+Made from the real app on the largest iPhone (6.9 inch, 1320 x 2868), with photos whose licence allows commercial use
+and that are listed in `docs/media.md`. One short line of text above each, in Manrope, ink on paper. No device frame,
+no invented numbers: each screen shows what the app showed for that place on that day.
+
+| # | Line above it | What the screen shows |
+|---|---|---|
+| 1 | Know which morning is worth it | Discover: a real place near San Francisco, its photo melting into its colours, its next good hour |
+| 2 | Ask for the view you want | "Above the clouds" asked in words, and the one place and hour it gives, with the reason |
+| 3 | See where the sun will be | A place page with the sun path under a finger, the hour and the sky for that hour |
+| 4 | Leave at the right time | The plan: when to leave, the walk in, the moment, and "Add to calendar" |
+| 5 | Your walk, with the screen off | The Lock Screen card during an outing: distance, time, the land with the route, Pause |
+| 6 | Every outing on the land you crossed | A finished outing: the route on 3D land, the numbers, the patch |
+
+Screenshot 5 must come from a real phone or the simulator's real Lock Screen, not a drawing. Screenshots 1 to 4 depend
+on the places database (slice A); they are made after it ships.
