@@ -28,7 +28,12 @@ struct CardPhoto: View {
                 if let shot, image == nil || shot.waiting, let tiny = Photos.tinyImage(shot) {
                     Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height)
                         .blur(radius: 3).scaleEffect(1.05).clipped()
-                        .overlay { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
+                        .overlay {
+                            // Light enough under the words for ink, whatever the photo.
+                            let h = max(1, g.size.height), words = min(h, max(1, textTop ?? h * 0.7)), ramp = CardFrost.style(g.size).ramp
+                            LinearGradient(stops: [.init(color: Kit.paper.opacity(0), location: max(0, words - ramp) / h), .init(color: Kit.paper.opacity(0.74), location: words / h),
+                                                   .init(color: Kit.paper.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
+                        }
                 }
                 if let image, !reduce, !(shot?.waiting ?? false) { Image(uiImage: image).resizable().transition(.opacity) }
                 else if reduce, let photo = Frost.cached(shot)?.photo ?? made, let textTop {

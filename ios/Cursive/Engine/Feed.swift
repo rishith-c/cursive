@@ -225,7 +225,13 @@ extension Photos {
         return String(file[..<dash])
     }
     /// The same photo at the greatest width on this phone: a small row's copy is never stretched over a large card.
-    static func widest(_ shot: Shot) -> Shot { widest(shot, in: folder) }
+    static func widest(_ shot: Shot) -> Shot {
+        #if DEBUG
+        // -photo plays a slow network: a sharp copy from an earlier run would hide it.
+        if ProcessInfo.processInfo.arguments.contains("-photo") { return shot }
+        #endif
+        return widest(shot, in: folder)
+    }
     static func widest(_ shot: Shot, in folder: URL) -> Shot {
         let b = base(shot.file)
         guard b != shot.file, let w = widths.last(where: { $0 > (shot.waiting ? 0 : shot.width ?? 0) && FileManager.default.fileExists(atPath: folder.appending(path: "\(b)-\($0).jpg").path) }) else { return shot }
