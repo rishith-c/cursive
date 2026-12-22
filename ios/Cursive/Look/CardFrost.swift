@@ -26,11 +26,17 @@ struct CardPhoto: View {
                 Kit.paper
                 // Until the sharp photo is made: its own small copy, softened just enough to hide its pixels (A25), paling to paper under the words.
                 if let shot, image == nil || shot.waiting, let tiny = Photos.tinyImage(shot) {
+                    // Placed as the sharp one will be, so nothing jumps when it comes.
+                    let words = min(g.size.height, max(1, textTop ?? g.size.height * 0.7)), ramp = min(words, CardFrost.style(g.size).ramp)
                     Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height)
+                        .overlay(alignment: .top) {
+                            Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: words).clipped()
+                                .mask(LinearGradient(stops: [.init(color: .black, location: 1 - ramp / words), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                        }
                         .blur(radius: 3).scaleEffect(1.05).clipped()
                         .overlay {
                             // Light enough under the words for ink, whatever the photo.
-                            let h = max(1, g.size.height), words = min(h, max(1, textTop ?? h * 0.7)), ramp = CardFrost.style(g.size).ramp
+                            let h = max(1, g.size.height)
                             LinearGradient(stops: [.init(color: Kit.paper.opacity(0), location: max(0, words - ramp) / h), .init(color: Kit.paper.opacity(0.74), location: words / h),
                                                    .init(color: Kit.paper.opacity(0.8), location: 1)], startPoint: .top, endPoint: .bottom)
                         }
@@ -68,7 +74,7 @@ enum CardFrost {
     nonisolated(unsafe) private static let context = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
     nonisolated(unsafe) private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 160 << 20; return c }()
 
-    private static func name(_ k: Key) -> NSString { "2|\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
+    private static func name(_ k: Key) -> NSString { "3|\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
     static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
 
     /// Crops already made, kept on the phone between starts (one JPEG each, made again if the Caches folder is cleared).
@@ -104,21 +110,34 @@ enum CardFrost {
         return made
     }
 
-    /// The photo cropped to fill, with the frost in it.
+    /// The photo fills the card down to the words, not down to its foot: filled to the foot, half of a small card's photo
+    /// lay under the frost and only its sky was seen (Rishith, 2026-12-21). Under the words the photo goes on where it is
+    /// taller, and is mirrored below its own foot, so the frost keeps its colours.
     /// `focus`: the subject's top and foot, 0 to 1 from the photo's top. Centred, unless that puts the foot into the
-    /// frost: then the crop moves up as far as the photo allows, keeping the subject's top (coordinator, 2026-12-21:
-    /// the lighthouse's lower half was lost in the fade).
+    /// frost: then the crop moves up as far as the photo allows, keeping the subject's top.
     static func bake(_ photo: CGImage, _ size: CGSize, textTop: CGFloat, scale: CGFloat, focus: [Double]? = nil) -> CGImage? {
         let w = Int((size.width * scale).rounded()), h = Int((size.height * scale).rounded()), (ramp, sigma) = style(size)
-        let zoom = max(CGFloat(w) / CGFloat(photo.width), CGFloat(h) / CGFloat(photo.height))
+        let seen = min(CGFloat(h), max(1, textTop * scale))
+        let zoom = max(CGFloat(w) / CGFloat(photo.width), seen / CGFloat(photo.height))
         let dw = CGFloat(photo.width) * zoom, dh = CGFloat(photo.height) * zoom
-        var top = (CGFloat(h) - dh) / 2
+        var top = (seen - dh) / 2
         if let f = focus, f.count == 2 {
             let line = (textTop - ramp * 0.5) * scale
             if top + CGFloat(f[1]) * dh > line { top = max(line - CGFloat(f[1]) * dh, -CGFloat(f[0]) * dh) }
-            top = min(0, max(CGFloat(h) - dh, top))
+            top = min(0, max(seen - dh, top))
         }
-        guard var sharp = Pixels(w, h, { $0.draw(photo, in: CGRect(x: (CGFloat(w) - dw) / 2, y: CGFloat(h) - top - dh, width: dw, height: dh)) }),
+        guard var sharp = Pixels(w, h, { c in
+            var y = CGFloat(h) - top - dh, turned = false
+            while true {
+                let r = CGRect(x: (CGFloat(w) - dw) / 2, y: y, width: dw, height: dh)
+                c.saveGState()
+                if turned { c.translateBy(x: 0, y: 2 * r.midY); c.scaleBy(x: 1, y: -1) }
+                c.draw(photo, in: r)
+                c.restoreGState()
+                if y <= 0 { break }
+                y -= dh; turned.toggle()
+            }
+        }),
               let crop = sharp.image else { return nil }
         let full = CGRect(x: 0, y: 0, width: w, height: h)
         // The crop's own edges carry on outwards, so nothing dark bleeds in along the card's sides.

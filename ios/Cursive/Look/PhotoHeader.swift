@@ -72,7 +72,7 @@ struct HeaderPhoto: View {
 
     /// The darkest and the lightest of what is behind a line.
     private func grounds(_ line: CGRect, _ size: CGSize) -> [Double] {
-        if shot != nil { return frost?.extremes(line, in: size) ?? [] }
+        if shot != nil { return frost?.extremes(line, in: CGSize(width: size.width, height: min(size.height, max(1, textTop ?? size.height)))) ?? [] }
         let end = max(1, (textTop ?? size.height) - CardFrost.large)
         return sky.isEmpty ? [] : [line.minY, line.maxY].map { Frost.luminance(sky[Int(min(1, max(0, $0 / end)) * Double(sky.count - 1))]) }
     }
