@@ -3,7 +3,7 @@ import SwiftData
 import SwiftUI
 
 /// Screen 7 (A21): on plain paper your sentence and where and when, then the places as a compact list (photo, name,
-/// facts, its forecast on a line of its own), Filters and Open top pick.
+/// facts, its forecast on a line of its own), and Filters.
 /// "None fit" offers to look farther.
 struct AskResults: View {
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +14,7 @@ struct AskResults: View {
     @State private var dealt = 0
     @State private var filtering = false
     @State private var widenNote: String?
+    @State private var town = ""
     /// The same kinds switch as Discover's Filters.
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
@@ -28,8 +29,14 @@ struct AskResults: View {
                     Text(q.text).font(Kit.headline).foregroundStyle(Kit.ink)
                     HStack(spacing: 8) { ForEach(q.options, id: \.self) { o in KitChip(text: o) { Task { await finder.reply(o) } } } }
                 } else if finder.busy {
-                    ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: Kit.radiusSmall, style: .continuous).fill(Kit.warm).frame(height: 120)
+                    // The page's real words at once; a quiet line only after 4 s; no grey or beige boxes (brief 6).
+                    Slow(text: "Looking for places near you")
+                } else if finder.answer == nil, finder.needTown {
+                    // The phone's place never came and none is known: one line, and the field ready for a town.
+                    Text(Finder.townLine).kitType(.text).foregroundStyle(Kit.ink)
+                    KitField(text: $town, prompt: "Your town", ready: true) {
+                        let t = town.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !t.isEmpty { Task { await finder.choose(t) } }
                     }
                 } else if finder.answer == nil {
                     // Location off, offline or something else stopped the ask: say what; the bar tries again.
@@ -56,10 +63,11 @@ struct AskResults: View {
         .actionBar {
             if !three.isEmpty { KitButton(text: Filters.word(hiddenKinds), style: .quiet) { filtering = true } }
         } main: {
-            if let top = shown.first { KitButton(text: "Open top pick") { open = top } }
+            // With places, the rows are the action: no button repeats a tap on the first (coordinator, a97094c).
+            if !shown.isEmpty { EmptyView() }
             else if !three.isEmpty { KitButton(text: "Show every kind") { hiddenKinds = "" } }
             else if finder.answer != nil, finder.followUp == nil { KitButton(text: "Look farther") { farther() } }
-            else if finder.answer == nil, !finder.busy, finder.followUp == nil {
+            else if finder.answer == nil, !finder.busy, finder.followUp == nil, !finder.needTown {
                 KitButton(text: "Try again") { Task { await finder.ask(finder.sentence) } }
             }
         }
@@ -72,7 +80,7 @@ struct AskResults: View {
         .task {
             #if DEBUG
             guard ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) else { return }
-            for _ in 0..<300 where finder.answer == nil { try? await Task.sleep(for: .milliseconds(200)) }
+            for _ in 0..<300 where finder.answer == nil || finder.filling { try? await Task.sleep(for: .milliseconds(200)) }
             if ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) { open = finder.answer?.pick }
             #endif
         }
@@ -92,12 +100,11 @@ struct AskResults: View {
 
     /// Where and when: "Near San Francisco · Saturday morning".
     private var subline: String {
-        if finder.busy { return "Looking…" }
         let near = finder.city.map { "Near \($0)" } ?? "Near you"
-        guard let a = finder.answer else { return near }
-        if let hour = a.sky?.hour { return "\(near) · \(Self.moment(hour))" }
+        if let hour = finder.answer?.sky?.hour, !finder.busy { return "\(near) · \(Self.moment(hour))" }
+        guard let wish = finder.answer?.wish ?? (finder.sentence.isEmpty ? nil : Wish.template(finder.sentence)) else { return near }
         let when: [Wish.When: String] = [.today: "Today", .tomorrow: "Tomorrow", .weekend: "This weekend", .week: "This week"]
-        return "\(near) · \(when[a.wish.when] ?? "This week")"
+        return "\(near) · \(when[wish.when] ?? "This week")"
     }
 
     /// "This morning", "Tomorrow evening", "Saturday afternoon".
@@ -282,3 +289,14 @@ struct Countdown: TimelineSchedule {
     }
 }
 extension TimelineSchedule where Self == Countdown { static func countdown(to moment: Date) -> Countdown { Countdown(moment: moment) } }
+
+/// Words that appear only when a wait has run past 4 seconds; before that, nothing.
+struct Slow: View {
+    var text: String
+    @State private var shown = false
+    var body: some View {
+        Text(text).kitType(.text).foregroundStyle(Kit.muted).opacity(shown ? 1 : 0)
+            .accessibilityHidden(!shown)
+            .task { try? await Task.sleep(for: .seconds(4)); withAnimation(.easeOut(duration: 0.3)) { shown = true } }
+    }
+}

@@ -235,12 +235,15 @@ struct Tint: Equatable {
 struct Photo: View {
     var shot: Shot?
     var body: some View {
-        if let shot, let image = UIImage(contentsOfFile: shot.path) {
+        if let shot, !shot.waiting, let image = UIImage(contentsOfFile: shot.path) {
             // Fill whatever frame it is given, without reporting the filled size back to the layout.
             Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
+        } else if let shot, let tiny = Photos.tinyImage(shot) {
+            // Its own tiny copy, softened, until the sharp one comes (A25).
+            Color.clear.overlay { Image(uiImage: tiny).resizable().scaledToFill().blur(radius: 4) }.clipped()
         } else {
-            // Until there is a photo: the quiet ground of a card still loading, never a made-up colour.
-            Kit.warm
+            // No photo at all: paper and a hairline, never a made-up colour (brief 6).
+            Kit.paper.overlay { Rectangle().strokeBorder(Kit.line) }
         }
     }
 }
@@ -400,6 +403,8 @@ struct ActionBar<Quiet: View, Main: View>: View {
 struct KitField: View {
     @Binding var text: String
     var prompt: String
+    /// The keyboard up and the cursor in the field, as when the screen asks for something it needs.
+    var ready = false
     var submit: () -> Void
     @FocusState private var focused: Bool
     var body: some View {
@@ -436,6 +441,7 @@ struct KitField: View {
         // The whole capsule is the target: a tap anywhere on it starts typing.
         .contentShape(.capsule)
         .onTapGesture { focused = true }
+        .onChange(of: ready, initial: true) { _, r in if r { focused = true } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("field")
     }
@@ -504,7 +510,8 @@ struct KitCard: View {
                 .padding(pad)
             }
             .clipShape(.rect(cornerRadius: radius))
-            .overlay { if reduce { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
+            // Without its picture yet, the words alone on the page: no empty outlined card (coordinator, 2026-12-21).
+            .overlay { if reduce, shot != nil { RoundedRectangle(cornerRadius: radius).strokeBorder(Kit.line) } }
             .contentShape(.rect(cornerRadius: radius))
     }
 }
@@ -714,5 +721,12 @@ struct HoldButton: View {
             .accessibilityHint("Press and hold")
             .accessibilityAction { action() }
             .accessibilityIdentifier("actionMain")
+    }
+}
+
+extension View {
+    /// Moves with its twin in `space` when given one; nil (Reduce Motion) leaves a plain cross-fade.
+    @ViewBuilder func matched(_ id: String, _ space: Namespace.ID?) -> some View {
+        if let space { matchedGeometryEffect(id: id, in: space) } else { self }
     }
 }

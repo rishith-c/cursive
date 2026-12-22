@@ -17,20 +17,19 @@ import UniformTypeIdentifiers
     static let every = 15.0
     nonisolated static let size = CGSize(width: 226, height: 142)
 
-    /// A card from before the app was closed shows an outing nobody records any more.
-    init() {
-        Self.clear()
-        // Swiped away while recording: the last moment to take the card down. Killed without this moment, the card says
-        // so itself after a minute, and goes at the next launch.
-        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { _ in
-            let ids = Self.ids, done = DispatchSemaphore(value: 0)
-            Task.detached { await Self.end(ids); done.signal() }
-            _ = done.wait(timeout: .now() + 1)
-        }
+    /// A card from before the app was closed belongs to the unfinished outing on disk, if there is one: it is kept, so its
+    /// buttons can go on with that outing or save it. Otherwise nobody records what it shows, and it goes.
+    func launch(keeping u: Unfinished?) {
+        let ids = Self.ids
+        guard let u, let first = ids.first else { Task { await Self.end(ids) }; return }
+        Task { await Self.end(Array(ids.dropFirst())) }
+        activity = first
+        stopped(u)
     }
     /// The cards up now, and not one put up a moment later.
     static func clear() { let ids = ids; Task { await end(ids) } }
-    private nonisolated static var ids: [String] { Activity<OutingActivity>.activities.map(\.id) }
+    /// The cards still up: one iOS ended, at a reinstall for one, cannot be shown again.
+    private nonisolated static var ids: [String] { Activity<OutingActivity>.activities.filter { [.active, .stale].contains($0.activityState) }.map(\.id) }
     private nonisolated static func end(_ ids: [String]) async { for a in Activity<OutingActivity>.activities where ids.contains(a.id) { await a.end(nil, dismissalPolicy: .immediate) } }
     private nonisolated static func update(_ id: String, _ content: ActivityContent<State>) async { await Activity<OutingActivity>.activities.first { $0.id == id }?.update(content) }
 
@@ -41,13 +40,33 @@ import UniformTypeIdentifiers
         if activity != nil, let shown, shown.mode == mode(live), shown.sure == sure, shown.land == picture?.data, Date.now.timeIntervalSince(shown.read) < Self.every { return }
         let front = UIApplication.shared.applicationState == .active
         if front { draw(live) }
+        if let a = activity, !Self.ids.contains(a) { activity = nil }
         // iOS lets an app put a card up only while it is on screen; until then this is tried again.
         guard activity != nil || front && ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let new = state(live, sure: sure), content = ActivityContent(state: new, staleDate: Date.now + OutingActivity.silence)
+        let new = state(live, sure: sure), content = ActivityContent(state: new, staleDate: Self.stale(new.mode))
         shown = new
         if let activity { Task { await Self.update(activity, content) } }
         else { activity = try? Activity.request(attributes: OutingActivity(place: String(live.name.prefix(40)), kind: live.kind.rawValue.capitalized), content: content).id }
     }
+    /// When the card says the app has stopped, if no news came. Never while paused: that card keeps Resume and Finish for
+    /// as long as iOS shows it, and nothing is counted meanwhile.
+    static func stale(_ mode: State.Mode, from now: Date = .now) -> Date? { mode == .paused ? nil : now + OutingActivity.silence }
+
+    /// Nothing records the outing: it is on disk only. The card stands paused where it was saved, with the picture it had.
+    /// Waits for iOS when the app is about to end.
+    func stopped(_ u: Unfinished, sure: Bool = false, wait: Bool = false) {
+        guard let activity else { return }
+        var new = state(LiveRun(u, units: Tracker.units, reopen: false), sure: sure)
+        if picture == nil, let old = Self.content(activity), old.land != nil { new.land = old.land; new.way = old.way; new.planned = old.planned }
+        shown = new
+        let content = ActivityContent(state: new, staleDate: nil)
+        guard wait else { Task { await Self.update(activity, content) }; return }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { await Self.update(activity, content); done.signal() }
+        _ = done.wait(timeout: .now() + 1)
+    }
+    private nonisolated static func content(_ id: String) -> State? { Activity<OutingActivity>.activities.first { $0.id == id }?.content.state }
+
     private func mode(_ live: LiveRun) -> State.Mode { live.resting ? .resting : live.paused ? .paused : live.lost ? .lost : live.ahead == .here ? .arrived : .going }
 
     func end() {
@@ -108,7 +127,8 @@ import UniformTypeIdentifiers
     }
     /// The recording on the card, so a picture that comes late is not put on the next outing.
     private weak var of: LiveRun?
-    func begin(_ live: LiveRun) { end(); of = live; show(live) }
+    /// A card kept from before the app was closed stays, and shows the same outing going on.
+    func begin(_ live: LiveRun) { of = live; shown = nil; picture = nil; show(live) }
 
     /// The best quality that fits beside the rest in iOS's 4 KB.
     static func small(_ image: UIImage, most: Int = 2200) -> Data? {

@@ -5,7 +5,7 @@ enum Line {
     /// "Peak · 13 mi · 2,572 ft high".
     static func facts(_ gem: Gem) -> String {
         let noun = gem.kind.noun
-        return [noun.prefix(1).uppercased() + noun.dropFirst(), gem.distance, gem.height.map { "\($0) high" }].compactMap { $0 }.joined(separator: " · ")
+        return [noun.prefix(1).uppercased() + noun.dropFirst(), gem.reach, gem.height.map { "\($0) high" }].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The place page's line, from facts only: how high, and which way to face when the hour offered is within an hour

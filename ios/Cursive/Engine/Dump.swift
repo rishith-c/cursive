@@ -12,9 +12,22 @@ import SwiftData
     /// Overpass returns them, instead of the network.
     static func useFixtures() {
         guard args.contains("-osmfixture") else { return }
+        func row(_ id: String, _ kind: String, _ name: String, _ lat: Double, _ lon: Double, _ ele: Double?, _ photo: String?, _ author: String?, _ licence: String?) -> String {
+            let here = CLLocation(latitude: 37.7749, longitude: -122.4194).distance(from: CLLocation(latitude: lat, longitude: lon)) / 1_000
+            func q(_ s: String?) -> String { s.map { "\"\($0)\"" } ?? "null" }
+            return #"{"id":"\#(id)","kind":"\#(kind)","name":"\#(name)","lat":\#(lat),"lon":\#(lon),"ele_m":\#(ele.map { "\($0)" } ?? "null"),"region":"US-CA","quality":0.8,"known":false,"photo_file":\#(q(photo)),"photo_author":\#(q(author)),"photo_license":\#(q(licence)),"distance_km":\#(here)}"#
+        }
         // -peaks: three more, so the results show a full list.
-        let more = args.contains("-peaks") ? #"{"type":"node","id":358772163,"lat":37.8606,"lon":-122.4307,"tags":{"natural":"peak","name":"Mount Livermore","ele":"240"}},{"type":"node","id":358772164,"lat":37.6930,"lon":-122.4390,"tags":{"natural":"peak","name":"San Bruno Mountain","ele":"400"}},{"type":"node","id":358772165,"lat":37.7544,"lon":-122.4477,"tags":{"natural":"peak","name":"Twin Peaks","ele":"281"}},"# : ""
-        OSM.fixture = Data((#"{"elements":["# + more + #"{"type":"node","id":358772160,"lat":37.9293,"lon":-122.5776,"tags":{"natural":"peak","name":"East Peak","ele":"784"}},{"type":"node","id":358772161,"lat":37.7383,"lon":-122.4536,"tags":{"natural":"peak","name":"Mount Davidson","ele":"282"}},{"type":"node","id":358772162,"lat":37.8813,"lon":-121.9142,"tags":{"natural":"peak","name":"Mount Diablo","ele":"1173","wikipedia":"en:Mount Diablo"}},{"type":"node","id":358772170,"lat":37.8320,"lon":-122.5390,"tags":{"natural":"beach","name":"Rodeo Beach"}}]}"#).utf8)
+        var rows = [row("osm:node/358772160", "peak", "East Peak", 37.9293, -122.5776, 784, "Gardner Lookout plaque, wide view (cropped).jpg", "Frank Schulenburg", "CC BY-SA 4.0"),
+                    row("osm:node/358772161", "peak", "Mount Davidson", 37.7383, -122.4536, 282, "View from Mount Davidson (4426561600).jpg", "Daniel Ramirez", "CC BY 2.0"),
+                    row("osm:node/358772162", "peak", "Mount Diablo", 37.8813, -121.9142, 1173, nil, nil, nil),
+                    row("osm:node/358772170", "beach", "Rodeo Beach", 37.8320, -122.5390, nil, "Rodeo Beach, Marin Headlands (October 2026).jpg", "Ben1152000", "CC BY-SA 4.0")]
+        if args.contains("-peaks") {
+            rows += [row("osm:node/358772163", "peak", "Mount Livermore", 37.8606, -122.4307, 240, nil, nil, nil),
+                     row("osm:node/358772164", "peak", "San Bruno Mountain", 37.6930, -122.4390, 400, "San Bruno Mountain Park (4442600140).jpg", "Daniel Ramirez", "CC BY 2.0"),
+                     row("osm:node/358772165", "peak", "Twin Peaks", 37.7544, -122.4477, 281, "View from Twin Peaks, San Francisco 2023-02-19 09.jpg", "The wub", "CC BY-SA 4.0")]
+        }
+        PlacesAPI.fixture = Data(("[" + rows.joined(separator: ",") + "]").utf8)
     }
 
     /// -places N: N places saved and visited, in memory only, for the You pages.
@@ -39,10 +52,15 @@ import SwiftData
             // With -alertsoon the same sky is there for the next ten minutes, for the launch by the tapped message,
             // which has no arguments.
             if args.contains("-alertsoon") { UserDefaults.standard.set(["kind": kind, "until": Date.now + 600], forKey: "debug sky") }
-            return FixedSky(list: skyFixture(kind))
+            return FixedSky(list: skyFixture(kind), delay: slow)
         }
         if let d = UserDefaults.standard.dictionary(forKey: "debug sky"), let kind = d["kind"] as? String, let until = d["until"] as? Date, until > .now, args.count == 1 { return FixedSky(list: skyFixture(kind)) }
-        return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)]) : OpenMeteoSky()
+        return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)], delay: slow) : OpenMeteoSky()
+    }
+
+    /// -slow 5: the fixed forecast and drive arrive after that many seconds, like a slow network.
+    static var slow: Double {
+        args.firstIndex(of: "-slow").flatMap { $0 + 1 < args.count ? Double(args[$0 + 1]) : nil } ?? 0
     }
 
     /// good: the Sky screen's second day has fog below the summit from 7 to 9 am, clear after, thin high cloud at
@@ -93,7 +111,7 @@ import SwiftData
         let sky = Dump.sky
         do { _ = try await AppleSky().hours(at: here.coordinate) } catch { out["weatherKitError"] = "\(error)" }
         let a = await Asker.answer(w, byModel: byModel, here: here, finder: finder, sky: sky)
-        out["osmError"] = finder.osmError ?? NSNull()
+        out["placesProblem"] = finder.problem.map { "\($0)" } ?? NSNull()
         out["found"] = finder.foundCount
         out["photoLog"] = finder.photoLog
         out["searchErrors"] = finder.searchErrors
@@ -103,7 +121,7 @@ import SwiftData
              "famous": g.candidate.famous, "photo": g.shot?.source.rawValue ?? NSNull(), "credit": g.shot?.credit ?? NSNull(),
              "colours": g.shot?.colours ?? [], "line": Line.facts(g)]
         }
-        out["osmSource"] = args.contains("-osmfixture") ? "fixture (debug)" : "Overpass"
+        out["placesSource"] = args.contains("-osmfixture") ? "fixture (debug)" : "our database"
         out["skySource"] = args.contains("-skyfixed") ? "fixed (debug)" : "Open-Meteo (debug, prototype only)"
         out["pick"] = a.pick != nil ? row(a.pick!) : NSNull()
         out["sky"] = a.sky.map { ["chance": $0.chance.rawValue, "reason": $0.reason] } ?? NSNull()

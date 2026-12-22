@@ -62,9 +62,19 @@ import SwiftUI
         root.addChild(sun)
 
         // The route: one warm line lifted just above the ground.
-        let cells = route.map { grid.cell($0) }.filter { $0.x >= 0 && $0.y >= 0 && $0.x < Double(grid.width - 1) && $0.y < Double(grid.height - 1) }
-        let step = max(1, cells.count / 140)
-        let pts = stride(from: 0, to: cells.count, by: step).map { point(cells[$0].x, cells[$0].y, lift: 0.12) }
+        // One connected line: only the last run of the route that stays on the model (the road can leave the tile and
+        // come back), drawn in short pieces that follow the ground instead of cutting under it.
+        let all = route.map { grid.cell($0) }
+        let inside = { (c: (x: Double, y: Double)) in c.x >= 0 && c.y >= 0 && c.x < Double(grid.width - 1) && c.y < Double(grid.height - 1) }
+        var cells: [(x: Double, y: Double)] = []
+        for c in all.reversed() { if inside(c) { cells.insert(c, at: 0) } else if !cells.isEmpty { break } }
+        var pts: [SIMD3<Float>] = []
+        for (a, b) in zip(cells, cells.dropFirst()) {
+            let n = max(1, Int((hypot(b.x - a.x, b.y - a.y) / 0.5).rounded(.up)))
+            for k in 0..<n { let t = Double(k) / Double(n); pts.append(point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, lift: 0.12)) }
+        }
+        if let last = cells.last { pts.append(point(last.x, last.y, lift: 0.12)) }
+        if pts.count > 600 { let step = (pts.count + 599) / 600; pts = stride(from: 0, to: pts.count, by: step).map { pts[$0] } + [pts.last!] }
         let warm = UnlitMaterial(color: UIColor(red: 1, green: 0.561, blue: 0.302, alpha: 1)) // sunrise orange #FF8F4D
         for (a, b) in zip(pts, pts.dropFirst()) {
             let v = b - a, len = simd_length(v)
@@ -134,25 +144,30 @@ import SwiftUI
     /// One frame of the slow orbit: a full turn in two minutes.
     func orbit(_ dt: Double) { pivot.orientation = simd_quatf(angle: Float(dt) * 2 * .pi / 120, axis: [0, 1, 0]) * pivot.orientation }
 
-    /// The route flight: the camera turns and closes in on the top over six seconds, easing out.
+    /// The route flight: the camera turns and comes a little closer over six seconds, easing out, and always keeps the
+    /// whole block of land in the card, centred, so no edge is cut and no sky is left over (coordinator, a97094c).
     func fly(at t: Double, from start: Transform) {
         let u = Float(min(1, t / 6)), e = 1 - pow(1 - u, 3)
         pivot.orientation = simd_quatf(angle: -0.9 + 1.25 * e, axis: [0, 1, 0])
-        var c = start; c.translation = start.translation * (1.15 - 0.4 * e)
+        var c = start; c.translation = simd_normalize(SIMD3<Float>(0, 0.75, 1)) * radius * (4.5 - 0.3 * e)
         camera.transform = c
-        camera.look(at: [0, top.y * (0.2 + 0.4 * e), 0], from: c.translation, relativeTo: pivot)
+        camera.look(at: [0, top.y * 0.25, 0], from: c.translation, relativeTo: pivot)
     }
 
     /// A still of the model, for the place page when there is no great photo, cards and the film.
     /// Frame the ground for a card: steeply down from the south so the land fills the picture, with no sky in it.
+    /// A card's still: the whole block of land at an angle, lit from the north-west, on the page's paper, as the ticket
+    /// draws it (coordinator, 2026-12-21: Dallas's land was a grey flat map seen from above).
     func frameForCard() {
-        let d = radius * 2.3
-        camera.position = [0, d * 0.88, d * 0.47]
-        camera.look(at: [0, top.y * 0.3, 0], from: camera.position, relativeTo: pivot)
-        // Past the land's edge, if any shows: the low ground's own colour, never white.
-        let e = skin.ramp.first?.1 ?? [0.5, 0.5, 0.5]
-        sky.model?.materials = [UnlitMaterial(color: UIColor(red: CGFloat(e.x), green: CGFloat(e.y), blue: CGFloat(e.z), alpha: 1))]
+        pivot.orientation = simd_quatf(angle: 0.35, axis: [0, 1, 0])
+        camera.position = simd_normalize(SIMD3<Float>(0, 0.75, 1)) * radius * 3.6
+        camera.look(at: [0, top.y * 0.25, 0], from: camera.position, relativeTo: pivot)
+        sun.look(at: .zero, from: SIMD3<Float>(-1, 1.3, -0.7) * radius, relativeTo: nil)
+        sky.isEnabled = false
+        onPaper = true
     }
+    /// The still's background: the paper, not the low ground's colour.
+    private var onPaper = false
 
     func image(size: CGSize) async throws -> UIImage {
         let renderer = try RealityRenderer()
@@ -160,7 +175,8 @@ import SwiftUI
         renderer.activeCamera = camera
         renderer.lighting.resource = try? await EnvironmentResource(equirectangular: Self.gradient(skin.skyTones, size: CGSize(width: 64, height: 32))!.cgImage!)
         let edge = skin.ramp.first?.1 ?? [0.5, 0.5, 0.5]
-        renderer.cameraSettings.colorBackground = .color(UIColor(red: CGFloat(edge.x), green: CGFloat(edge.y), blue: CGFloat(edge.z), alpha: 1).cgColor)
+        renderer.cameraSettings.colorBackground = .color(onPaper ? UIColor(red: 1, green: 0.996, blue: 0.98, alpha: 1).cgColor
+                                                         : UIColor(red: CGFloat(edge.x), green: CGFloat(edge.y), blue: CGFloat(edge.z), alpha: 1).cgColor)
         renderer.cameraSettings.antialiasing = .multisample4X
         let device = MTLCreateSystemDefaultDevice()!
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm_srgb, width: Int(size.width), height: Int(size.height), mipmapped: false)

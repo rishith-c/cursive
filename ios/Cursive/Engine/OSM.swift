@@ -1,3 +1,5 @@
+#if DEBUG
+// Debug and tests only: the app reads places from our own database (docs/brief-v1.md 5A2).
 import CoreLocation
 import Foundation
 
@@ -112,3 +114,4 @@ enum OSM {
         return found
     }
 }
+#endif

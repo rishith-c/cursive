@@ -146,7 +146,8 @@ struct RouteFlight: View {
         TerrainView(summit: .init(latitude: plan.lat, longitude: plan.lon), route: route, faces: plan.crew.map(\.initials), mode: .flight, moment: moment, skin: .navy, paperSky: true, replay: fly)
             // On the model only: on the whole card it hid the turn and fly buttons from VoiceOver.
             .accessibilityLabel("Route to \(plan.placeName) on a 3D model")
-            .overlay(alignment: .bottomTrailing) {
+            // At the top: the bar's fade at the foot of the page never reaches them (coordinator, a97094c).
+            .overlay(alignment: .topTrailing) {
                 HStack(spacing: Spacing.x8) {
                     Button { exploring = true } label: { Image(systemName: "rotate.3d") }.buttonStyle(Circled()).accessibilityLabel("Turn the 3D model")
                     Button { fly += 1 } label: { Image(systemName: "play.fill") }.buttonStyle(Circled()).accessibilityLabel("Fly the route again")

@@ -1,0 +1,234 @@
+import CoreLocation
+import CryptoKit
+import Foundation
+import ImageIO
+import os
+import UIKit
+import Vision
+
+/// Discover's places, from our own database (docs/brief-v1.md 5A2, 5A6, 5A7).
+enum Feed {
+    /// Photo places within 150 km, hidden ones first; then within 400 km; then the best without a photo.
+    static let near = 150.0, far = 400.0
+    /// Enough photo cards that the second step is not needed.
+    static let enough = 8
+
+    struct Found: Equatable { var cards: [Gem]; var rows: [Gem] }
+
+    /// Near places without a photo come before far ones only when they are worth seeing.
+    static let worth = 0.6
+
+    /// The ladder: near photo places (hidden first), then near places worth seeing without a photo, then far photo
+    /// places, a weekend trip away. The first two asks go together; the far one only when the near ones are short.
+    static func find(_ here: CLLocation, api: PlacesAPI) async throws -> Found {
+        func ask(_ km: Double, photo: Bool) async throws -> [PlaceRow] {
+            try await api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: km,
+                                       hidden_first: true, photo_only: photo, lim: 30))
+        }
+        async let pictured = ask(near, photo: true)
+        async let any = ask(near, photo: false)
+        let t0 = Date.now, log = Logger(subsystem: "app.cursive.prototype", category: "feed")
+        let photos = try await pictured
+        log.debug("find near photos \(photos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
+        var plain = ((try? await any) ?? []).filter { $0.photo_file == nil }
+        log.debug("find near any \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
+        let good = plain.filter { ($0.quality ?? 0) >= worth }
+        var farPhotos: [PlaceRow] = []
+        if photos.count + good.count < enough {
+            farPhotos = ((try? await ask(far, photo: true)) ?? []).filter { r in !photos.contains { $0.id == r.id } }
+            log.debug("find far photos \(farPhotos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
+        }
+        if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
+        var found = split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
+        found.cards = order(found.cards, here: here)
+        return found
+    }
+
+    /// Outdoors with a wide view: the lead and the second card are these when any is there (coordinator, 2026-12-21:
+    /// bushes on Jayne's Hill, a dark creek in Chicago and a hotel bar led).
+    static let wide: Set<Kind> = [.peak, .view, .volcano, .lighthouse, .beach, .arch, .waterfall, .canyon]
+
+    /// A bar, a terrace or a private room, even when the map calls it a view: never a card.
+    static func indoors(_ name: String) -> Bool {
+        let n = " " + name.lowercased() + " "
+        return [" bar ", " bar,", " lounge", " terrace", " room ", " restaurant", " hotel", " club ", " suite", " rooftop", " cafe", " café"].contains { n.contains($0) }
+    }
+
+    /// Discover's order: the places chosen by eye for this area first (picks.json), then two wide views, then the rest.
+    static func order(_ cards: [Gem], here: CLLocation) -> [Gem] {
+        var rest = lead(cards.filter { !indoors($0.name) }), top: [Gem] = []
+        for id in Picks.ids(near: here) { if let i = rest.firstIndex(where: { $0.id == id }) { top.append(rest.remove(at: i)) } }
+        while top.count < 2, let i = rest.firstIndex(where: { wide.contains($0.kind) }) { top.append(rest.remove(at: i)) }
+        return top + rest
+    }
+
+    static func gem(_ r: PlaceRow) -> Gem { Gem(candidate: Candidate(r), area: nil, shot: Photos.cached(Candidate(r))) }
+
+    /// Cards in that order; with none of those, the best places without a photo become cards that show their land.
+    static func split(_ photos: [Gem], _ good: [Gem], _ far: [Gem], _ plain: [Gem]) -> Found {
+        var cards = Array((photos + good + far).prefix(12))
+        if cards.isEmpty { cards = Array(plain.prefix(6)) }
+        let rows = plain.filter { p in !cards.contains { $0.id == p.id } }
+        return Found(cards: lead(cards), rows: Array(rows.prefix(8)))
+    }
+
+    /// A town park or garden is not a gem: it never leads while any other kind is there (5A7).
+    static func lead(_ cards: [Gem]) -> [Gem] {
+        guard let first = cards.first, [.park, .garden, .place].contains(first.kind),
+              let i = cards.firstIndex(where: { ![.park, .garden, .place].contains($0.kind) }) else { return cards }
+        var c = cards; c.insert(c.remove(at: i), at: 0); return c
+    }
+
+    /// Fresh places after a saved feed: what is on screen stays where it is, new places come in below (5A6).
+    static func merge(shown: [Gem], fresh: [Gem]) -> [Gem] {
+        let kept = shown.compactMap { s in fresh.first { $0.id == s.id }.map { f in var f = f; f.shot = f.shot ?? s.shot; f.area = f.area ?? s.area; return f } }
+        return kept + fresh.filter { f in !kept.contains { $0.id == f.id } }
+    }
+
+    // MARK: The last good feed, drawn at once next time
+
+    struct Saved: Codable { var cards: [Gem]; var rows: [Gem]; var city: String?; var lat: Double; var lon: Double }
+    static let file = URL.applicationSupportDirectory.appending(path: "feed.json")
+    static func load() -> Saved? { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } }
+    static func save(_ s: Saved) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(s).write(to: file, options: .atomic)
+    }
+    /// A saved feed far from here is someone else's town: it is replaced, not merged.
+    static func sameTown(_ s: Saved, _ here: CLLocation) -> Bool { here.distance(from: CLLocation(latitude: s.lat, longitude: s.lon)) < 30_000 }
+}
+
+/// Places chosen by eye for an area, in order, used before any ranking (Resources/picks.json, ids from our database).
+enum Picks {
+    struct Area: Decodable, Sendable { var area: String; var lat: Double; var lon: Double; var km: Double; var ids: [String] }
+    static let areas: [Area] = Bundle.main.url(forResource: "picks", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Area].self, from: $0) } ?? []
+    /// The nearest area that holds this point; none, none.
+    static func ids(near here: CLLocation, in areas: [Area] = areas) -> [String] {
+        func d(_ a: Area) -> Double { here.distance(from: CLLocation(latitude: a.lat, longitude: a.lon)) }
+        return areas.filter { d($0) <= $0.km * 1_000 }.min { d($0) < d($1) }?.ids ?? []
+    }
+}
+
+extension Photos {
+    /// Commons' own thumbnail widths, which it keeps made.
+    static let widths = [330, 500, 960, 1280]
+    /// The smallest kept width that fills `points` on this screen.
+    static func width(for points: CGFloat, scale: CGFloat) -> Int { widths.first { CGFloat($0) >= points * scale * 0.85 } ?? widths.last! }
+
+    /// A Commons file's thumbnail at a width, by the file name alone.
+    static func thumb(_ file: String, width: Int) -> URL {
+        let name = file.replacingOccurrences(of: " ", with: "_")
+        let hash = Insecure.MD5.hash(data: Data(name.utf8)).map { String(format: "%02x", $0) }.joined()
+        let enc = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.()~,!*'")))!
+        let ext = (name as NSString).pathExtension.lowercased(), suffix = ["svg", "tif", "tiff"].contains(ext) ? ".png" : ""
+        return URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/\(hash.prefix(1))/\(hash.prefix(2))/\(enc)/\(width)px-\(enc)\(suffix)")!
+    }
+    /// When the original is narrower than the width asked, Commons sends the original this way.
+    static func filePath(_ file: String, width: Int) -> URL {
+        URL(string: "https://commons.wikimedia.org/wiki/Special:FilePath/\(file.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.()")))!)?width=\(width)")!
+    }
+    static func key(_ file: String) -> String { "db-" + Insecure.MD5.hash(data: Data(file.utf8)).map { String(format: "%02x", $0) }.joined().prefix(16) }
+
+    /// The photo already kept on this phone for a place: the sharp one, else its tiny copy.
+    static func cached(_ c: Candidate) -> Shot? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { return nil }
+        #endif
+        guard let file = c.photoFile else { return nil }
+        let k = key(file)
+        if let data = try? Data(contentsOf: folder.appending(path: k + ".json")), let shot = try? JSONDecoder().decode(Shot.self, from: data),
+           FileManager.default.fileExists(atPath: shot.path) { return shot }
+        return FileManager.default.fileExists(atPath: folder.appending(path: k + "-tiny.jpg").path) ? provisional(c, k) : nil
+    }
+
+    private static func credit(_ c: Candidate) -> String { "Photo: " + [c.photoAuthor, c.photoLicense].compactMap { $0 }.joined(separator: ", ") + ", Wikimedia Commons" }
+    private static func page(_ file: String) -> URL? {
+        URL(string: "https://commons.wikimedia.org/wiki/File:" + file.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)
+    }
+    private static func provisional(_ c: Candidate, _ k: String) -> Shot {
+        var s = Shot(file: k + "-tiny.jpg", source: .commons, credit: credit(c), page: page(c.photoFile!), colours: [], quality: c.photo)
+        s.tiny = s.file
+        return s
+    }
+
+    /// Commons asks apps to go gently (it refused two of ours with 429 on 2026-12-21): a photo is asked for once per
+    /// run, and after a second refusal nothing more is asked until the next day.
+    /// Read and written from many downloads at once, so behind a lock (two at once crashed the set, 2026-12-21).
+    private static let gate = OSAllocatedUnfairLock(initialState: (asked: Set<String>(), refusals: 0))
+    private static let pausedKey = "commonsPausedUntil"
+    static var paused: Bool { (UserDefaults.standard.object(forKey: pausedKey) as? Date).map { $0 > .now } ?? false }
+
+    private static func download(_ file: String, width: Int, to name: String) async -> CGImage? {
+        guard !paused, gate.withLock({ $0.asked.insert(name).inserted }) else { return nil }
+        #if DEBUG
+        // -photo slow: every photo waits (tiny 3 s, sharp 8 s), as on a slow network; -photo never: the sharp one never comes.
+        let a = ProcessInfo.processInfo.arguments, mode = a.firstIndex(of: "-photo").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+        if mode == "slow" { try? await Task.sleep(for: .seconds(width > 40 ? 8 : 3)) }
+        if mode == "never", width > 40 { try? await Task.sleep(for: .seconds(3600)); return nil }
+        #endif
+        for url in [thumb(file, width: width), filePath(file, width: width)] {
+            var r = URLRequest(url: url, timeoutInterval: 15)
+            r.setValue("Cursive/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
+            guard let (bytes, response) = try? await URLSession.shared.data(for: r) else { continue }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 429 {
+                if gate.withLock({ $0.refusals += 1; return $0.refusals }) >= 2 { UserDefaults.standard.set(Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400), forKey: pausedKey) }
+                return nil
+            }
+            guard status == 200, let cg = image(bytes) else { continue }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard (try? bytes.write(to: folder.appending(path: name), options: .atomic)) != nil else { return nil }
+            return cg
+        }
+        return nil
+    }
+
+    /// The tiny copy first (A25): about 40 px, a few hundred bytes, kept.
+    static func fetchTiny(_ c: Candidate) async -> Shot? {
+        guard let file = c.photoFile else { return nil }
+        if let s = cached(c) { return s }
+        let k = key(file)
+        guard await download(file, width: 40, to: k + "-tiny.jpg") != nil else { return nil }
+        return provisional(c, k)
+    }
+
+    /// The place's own photo from our database, fetched at `width` and kept, with its author and licence.
+    static func fetch(_ c: Candidate, width: Int) async -> Shot? {
+        guard let file = c.photoFile else { return nil }
+        if let s = cached(c), !s.waiting, let w = s.width, w >= width { return s }
+        let k = key(file), name = "\(k)-\(width).jpg"
+        guard let cg = await download(file, width: width, to: name) else { return nil }
+        var shot = Shot(file: name, source: .commons, credit: credit(c), page: page(file), colours: palette(pixels(cg, side: 48).rgb).map(hex), quality: c.photo)
+        shot.width = width; shot.tiny = k + "-tiny.jpg"; shot.focus = focus(cg)
+        try? JSONEncoder().encode(shot).write(to: folder.appending(path: k + ".json"), options: .atomic)
+        return shot
+    }
+
+    /// Where the eye goes in a photo: the union of Vision's salient objects, as top and foot from the top.
+    static func focus(_ cg: CGImage) -> [Double]? {
+        let r = VNGenerateAttentionBasedSaliencyImageRequest()
+        try? VNImageRequestHandler(cgImage: cg).perform([r])
+        guard let boxes = r.results?.first?.salientObjects, !boxes.isEmpty else { return nil }
+        let u = boxes.map(\.boundingBox).reduce(CGRect.null) { $0.union($1) }
+        return [1 - u.maxY, 1 - u.minY]
+    }
+
+    nonisolated(unsafe) private static let tinies = NSCache<NSString, UIImage>()
+    /// A shot's tiny copy, made from the sharp photo when there is none yet. Small enough to read on the first frame.
+    static func tinyImage(_ shot: Shot) -> UIImage? {
+        let name = shot.tiny ?? "tiny-" + shot.file.replacingOccurrences(of: "/", with: "_")
+        if let hit = tinies.object(forKey: name as NSString) { return hit }
+        let path = folder.appending(path: name).path
+        if !FileManager.default.fileExists(atPath: path) {
+            guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: shot.path) as CFURL, nil),
+                  let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 40] as CFDictionary),
+                  let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.7) else { return nil }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        }
+        guard let image = UIImage(contentsOfFile: path) else { return nil }
+        tinies.setObject(image, forKey: name as NSString)
+        return image
+    }
+}

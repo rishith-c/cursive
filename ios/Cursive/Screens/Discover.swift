@@ -1,4 +1,5 @@
 import MapKit
+import os
 import SwiftData
 import SwiftUI
 
@@ -20,17 +21,135 @@ import SwiftUI
     var header: Shot?
     /// Today's gem: how open its sky is in the next daylight hours, and when.
     var todaySky: (chance: SkyCall.Chance, when: String)?
+    /// True while an answer's rows are shown and their pictures, towns and sky are still coming.
+    var filling = false
+    /// The phone's place is not known and none was before: the screen asks for a town, its field ready.
+    var needTown = false
+    static let townLine = "Where are you? Type a town to see places near it."
+
+    /// A typed town in place of the phone's: kept, then the feed (and the ask waiting, if any) for it.
+    func choose(_ town: String) async {
+        guard let (_, name) = await Here.choose(town) else { status = "\(town) was not found. Try another town."; return }
+        city = name; needTown = false; status = nil; fresh = false
+        if !sentence.isEmpty, answer == nil { await ask(sentence) }
+        await loadFeed()
+    }
+
+    /// Wishes the land here allows, from the kinds within an hour or so (coordinator, 2026-12-21: above the clouds was
+    /// offered in Chicago, Houston and Dallas). Above the clouds needs a peak at least 1,000 ft (305 m) over the town.
+    static func wishes(_ places: [Gem], ground: Double = 0) -> [String] {
+        let near = places.filter { $0.candidate.metres <= Wish.farthest }, kinds = Set(near.map(\.kind))
+        var w: [String] = []
+        if near.contains(where: { [.peak, .volcano].contains($0.kind) && ($0.candidate.ele ?? 0) - ground >= 305 }) { w.append("Above the clouds") }
+        if kinds.contains(.peak) { w.append("A peak for sunset") } else if kinds.contains(.view) { w.append("Sunset at a lookout") }
+        if kinds.contains(.beach) { w.append("A quiet beach") }
+        if kinds.contains(.beach) || kinds.contains(.lighthouse) { w.append("Sunrise by the ocean") }
+        if kinds.contains(.waterfall) { w.append("A waterfall") }
+        return w + ["Somewhere nobody goes", "Easy and pretty"]
+    }
+
+    /// The last good feed, drawn before anything is asked (docs/brief-v1.md 5A6).
+    private var saved = Feed.load()
+    /// True once this start has its own places (or knows it cannot have them).
+    var fresh = false
+
+    init() {
+        #if DEBUG
+        // The paywall's shots open before any feed, as a first start does.
+        if Dump.screen == "pro" || ProcessInfo.processInfo.arguments.contains("-fresh") { saved = nil }
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { Here.chosen = nil }
+        #endif
+        if let saved { feed = saved.cards; more = saved.rows; city = saved.city }
+        Finder.log.debug("feed saved \(self.feed.count) cards, first photo \(self.feed.first?.shot.map { $0.waiting ? "tiny" : "sharp" } ?? "none", privacy: .public)")
+    }
+
+    static let log = Logger(subsystem: "app.cursive.prototype", category: "feed")
 
     func loadFeed() async {
-        guard feed.isEmpty else { return }
-        status = "Finding places near you…"
-        guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
-        if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName }
-        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8, pictured: true)
-        more = engine.unpictured
-        status = feed.isEmpty ? "Nothing with a good photo was found within \(Gem.distance(10_000))." : nil
-        if let first = feed.first, let hours = try? await Sky.live.hours(at: first.coordinate) { todaySky = Finder.best(hours) }
+        guard !fresh else { return }
+        status = nil
+        let t0 = Date.now
+        func mark(_ s: String) { Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
+        guard let here = await Here.now() else { needTown = true; status = Finder.townLine; return }
+        needTown = false
+        Task { if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName } }
+        let found: Feed.Found
+        mark("here")
+        do { found = try await Feed.find(here, api: PlacesAPI.live) }
+        catch {
+            // With a saved feed nothing is said; on a first start, one sentence and Try again.
+            if feed.isEmpty { status = error as? PlacesError == .offline ? "You are offline. Places show here once you are connected." : "Places could not be reached just now." }
+            return
+        }
+        fresh = true
+        if let saved, Feed.sameTown(saved, here) {
+            feed = Feed.merge(shown: feed, fresh: found.cards); more = Feed.merge(shown: more, fresh: found.rows)
+        } else { feed = found.cards; more = found.rows }
+        status = feed.isEmpty ? "No places are known near here yet." : nil
+        mark("cards \(feed.count)")
+        let place = Feed.Saved(cards: feed, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
+        Feed.save(place)
+        await photos { [self] in
+            mark("first photo")
+            // Saved as soon as the first card has its photo, so the next start draws it from the first frame.
+            Feed.save(.init(cards: feed, rows: more, city: city, lat: place.lat, lon: place.lon))
+        }
+        mark("photos")
+        // Today's gem speaks of its sky only when it is good soon (coordinator, a97094c: "Poor sky tomorrow" led). The
+        // card on screen does not move; a later card with a good sky leads from the next start.
+        var order = feed
+        for (i, g) in feed.prefix(4).enumerated() {
+            guard let hours = try? await Sky.live.hours(at: g.coordinate), let b = Finder.best(hours), b.chance == .good else { continue }
+            if i == 0 { todaySky = b } else if Feed.wide.contains(g.kind), !Picks.ids(near: here).contains(feed[0].id) { order.insert(order.remove(at: i), at: 0) }
+            break
+        }
+        Feed.save(.init(cards: order, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude))
+        saved = Feed.load()
+        await areas()
+        // A far place says its drive, measured once.
+        for i in feed.indices where feed[i].far && feed[i].drive == nil {
+            let id = feed[i].id, drive = await Planner.travel(to: feed[i], from: here).driveSeconds
+            if let j = feed.firstIndex(where: { $0.id == id }) { feed[j].drive = drive }
+        }
     }
+
+    /// Every card's tiny photo first (A25), then the first card's sharp one, then the others side by side; a card
+    /// without a photo, or whose photo never comes, shows its land.
+    private func photos(first: () -> Void = {}) async {
+        let scale = UITraitCollection.current.displayScale
+        func put(_ id: String, _ shot: Shot?) { if let shot, let j = feed.firstIndex(where: { $0.id == id }) { feed[j].shot = shot } }
+        let pictured = feed.filter { $0.candidate.photoFile != nil }.map(\.candidate)
+        await withTaskGroup(of: (String, Shot?).self) { g in
+            for c in pictured where feed.first(where: { $0.id == c.id })?.shot == nil { g.addTask { (c.id, await Photos.fetchTiny(c)) } }
+            for await (id, s) in g { put(id, s) }
+        }
+        func sharp(_ i: Int) async {
+            guard i < feed.count, feed[i].shot?.waiting ?? true else { return }
+            let gem = feed[i]
+            var shot = gem.candidate.photoFile != nil ? await Photos.fetch(gem.candidate, width: Photos.width(for: i == 0 ? 393 : 200, scale: scale)) : nil
+            if shot == nil, gem.shot == nil { shot = await engine.shot(for: gem.candidate) }
+            put(gem.id, shot)
+        }
+        await sharp(0)
+        first()
+        await withTaskGroup(of: Void.self) { g in for i in feed.indices.dropFirst() where feed[i].candidate.photoFile != nil { g.addTask { await sharp(i) } } }
+        for i in feed.indices where feed[i].candidate.photoFile == nil { await sharp(i) }
+    }
+
+    /// The town each place is in, from Apple Maps, once the cards are up.
+    private func areas() async {
+        for i in feed.indices + more.indices.map({ $0 + 10_000 }) {
+            let gem = i < 10_000 ? feed[i] : more[i - 10_000]
+            guard gem.area == nil, let r = MKReverseGeocodingRequest(location: CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)),
+                  let item = try? await r.mapItems.first else { continue }
+            let area = item.addressRepresentations?.cityWithContext ?? item.addressRepresentations?.regionName
+            if i < 10_000, i < feed.count, feed[i].id == gem.id { feed[i].area = area }
+            else if i >= 10_000, i - 10_000 < more.count, more[i - 10_000].id == gem.id { more[i - 10_000].area = area }
+        }
+    }
+
+    /// Try again, after a first start that could not reach places.
+    func retry() async { fresh = false; await loadFeed() }
 
     func ask(_ sentence: String) async {
         self.sentence = sentence
@@ -68,8 +187,22 @@ import SwiftUI
     }
 
     private func run(_ wish: Wish) async {
-        guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
-        answer = await Asker.answer(wish, byModel: false, here: here, finder: engine)
+        guard let here = await Here.now() else { needTown = true; status = Finder.townLine; return }
+        // The rows first (busy ends with them), then their pictures and towns, then the sky, each in place.
+        let t0 = Date.now
+        func mark(_ s: String) { Finder.log.debug("ask \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
+        let shown = await Asker.rows(wish, byModel: false, here: here, finder: engine)
+        answer = shown; busy = false; filling = true
+        defer { filling = false }
+        mark("rows \(shown.gems.count)")
+        let dressed = await engine.dress(shown.gems)
+        mark("dressed")
+        guard answer?.wish == wish, answer?.pick?.id == shown.pick?.id else { return }
+        answer?.dress(dressed)
+        guard var a = answer else { return }
+        await Asker.sky(&a, here: here, source: Sky.live)
+        if answer?.pick?.id == a.pick?.id { answer?.sky = a.sky; answer?.notes = a.notes }
+        mark("sky")
     }
 }
 
@@ -102,10 +235,18 @@ extension EnvironmentValues {
 /// Screen 6, Discover: the ask, friends' rings, today's gem full width, then a feed with rhythm.
 struct Discover: View {
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
     var finder: Finder
     @Binding var tab: Tab
+    /// A25 option 2: with no place yet, the ask large in the middle; it moves up into its place when the first card comes,
+    /// but never under a finger that is typing.
+    @State private var settled = false
+    @Namespace private var askSpace
+    private var centered: Bool { !settled && finder.feed.isEmpty }
     @State private var text = ""
     @State private var paywall = false
+    /// The photo the paywall opened with: it does not change under it when the feed comes.
+    @State private var paywallShot: Shot?
     @State private var open: Gem?
     @State private var asking = false
     @State private var filtering = false
@@ -120,15 +261,12 @@ struct Discover: View {
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
-    private let examples = ["Above the clouds", "A peak for sunset", "Swimming hole", "Hidden beach", "Snowy trail", "Easy and pretty", "Somewhere nobody goes"]
-    /// The warm-clouds header fits the hour only while the sun is low: from civil dawn to 12° up, and back.
-    static func warmHeader(at date: Date, lat: Double, lon: Double) -> Bool {
-        (-6.0...12.0).contains(Sun.altitude(at: date, lat: lat, lon: lon))
-    }
+    private var examples: [String] { Finder.wishes(finder.feed + finder.more) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
+                if centered { intro } else {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         header.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { asksTop = $0 }
@@ -145,8 +283,12 @@ struct Discover: View {
                     .padding(.horizontal, Kit.margin)
                 }
                 .padding(.bottom, 24)
+                .transition(.opacity)
+                }
             }
             .ignoresSafeArea(edges: .top)
+            .onChange(of: finder.feed.isEmpty, initial: true) { settle() }
+            .onChange(of: text) { settle() }
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
                 topInset = $0.width; screen = $0.height
             }
@@ -165,11 +307,6 @@ struct Discover: View {
                 if Dump.args.contains("-noheader") { return }
                 if Dump.args.contains("-header") { finder.header = await finder.engine.header() ?? SkyPhotos.aboveCloud; return }
                 #endif
-                // The header photo fits the moment (docs/gems.md): its warm clouds only near sunrise and sunset;
-                // at other hours the top is paper.
-                if finder.header == nil, let here = await Here.now(), Self.warmHeader(at: .now, lat: here.coordinate.latitude, lon: here.coordinate.longitude) {
-                    finder.header = await finder.engine.header()
-                }
             }
             .scrollDismissesKeyboard(.interactively)
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
@@ -179,7 +316,7 @@ struct Discover: View {
                 PlaceView(gem: gem, sky: nil, wish: Wish(), finder: finder)
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
             }
-            .kitSheet(isPresented: $paywall) { Paywall(shot: finder.feed.first?.shot) }
+            .kitSheet(isPresented: $paywall) { Paywall(shot: paywallShot) }
             .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
             .task {
                 #if DEBUG
@@ -192,16 +329,40 @@ struct Discover: View {
                     return
                 }
                 // The paywall shot opens at once, without waiting for the feed.
-                if Dump.screen == "pro" { paywall = true }
+                if Dump.screen == "pro" { paywallShot = finder.feed.first?.shot; paywall = true }
                 #endif
                 await finder.loadFeed()
             }
         }
     }
 
+    private func settle() {
+        guard !settled, !finder.feed.isEmpty, text.isEmpty else { return }
+        withAnimation(still ? .easeOut(duration: 0.3) : .spring(duration: 0.5, bounce: 0)) { settled = true }
+    }
+
+    /// No place yet: "What do you want to see?" and the ask, large and centred (A25 option 2). A problem is said under it.
+    private var intro: some View {
+        VStack(spacing: Spacing.x24) {
+            Text("What do you want to see?").kitTitle(34).foregroundStyle(Kit.ink).multilineTextAlignment(.center)
+            KitField(text: $text, prompt: finder.needTown ? "Your town" : "Ask for a view", ready: finder.needTown) { submit() }.matched("ask", still ? nil : askSpace)
+            VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
+            if let s = finder.status {
+                Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
+                if finder.needTown { EmptyView() }
+                else if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
+                else if !finder.fresh { KitButton(text: "Try again", style: .quiet) { Task { await finder.retry() } } }
+            }
+        }
+        .padding(.horizontal, Kit.margin)
+        .frame(maxWidth: .infinity, minHeight: screen - 160)
+        .transition(.opacity)
+    }
+
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { return }
+        if finder.needTown { text = ""; Task { await finder.choose(sentence) }; return }
         Task { await finder.ask(sentence); if finder.followUp == nil { asking = true } }
         if Wish.template(sentence).followUp == nil { asking = true }
     }
@@ -212,7 +373,7 @@ struct Discover: View {
             Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(minHeight: 44)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("top")) } action: { town = $0 }
                 .accessibilityIdentifier("town")
-            KitField(text: $text, prompt: "What do you want to see?") { submit() }
+            KitField(text: $text, prompt: finder.needTown ? "Your town" : "What do you want to see?", ready: finder.needTown) { submit() }.matched("ask", still ? nil : askSpace)
         }
         .padding(.horizontal, Kit.margin).padding(.top, topInset + Spacing.x16).padding(.bottom, Spacing.x24)
     }
@@ -220,14 +381,15 @@ struct Discover: View {
     /// The examples and any follow-up question, on the frosted foot of the header.
     private var asks: some View {
         VStack(alignment: .leading, spacing: Spacing.x12) {
-            HRow {
-                HStack(spacing: Spacing.x16) { ForEach(examples, id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
-            }
-            // The row ends in a 32 pt fade to the sky, so no word is ever cut at the edge.
-            .mask {
-                GeometryReader { g in
-                    LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: max(0, 1 - Spacing.x32 / max(1, g.size.width))),
-                                           .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+            // As many whole examples as fit, spread to both edges: no word is ever cut or faded (coordinator, a97094c).
+            ViewThatFits(in: .horizontal) {
+                ForEach([4, 3, 2, 1], id: \.self) { n in
+                    HStack(spacing: Spacing.x16) {
+                        ForEach(Array(examples.prefix(n).enumerated()), id: \.offset) { i, e in
+                            if i > 0 { Spacer(minLength: 0) }
+                            KitChip(text: e, plain: true) { text = e; submit() }.fixedSize()
+                        }
+                    }
                 }
             }
             if let q = finder.followUp {
@@ -282,24 +444,15 @@ struct Discover: View {
     private var shown: [Gem] {
         var seen: Set<String> = finder.header.map { [$0.page?.absoluteString ?? $0.file] } ?? []
         return finder.feed.filter { g in
-            guard let s = g.shot, s.source != .terrain, !hiddenKinds.split(separator: ",").contains(Substring(g.kind.rawValue)) else { return false }
+            guard !hiddenKinds.split(separator: ",").contains(Substring(g.kind.rawValue)) else { return false }
+            guard let s = g.shot else { return true }
             return seen.insert(s.page?.absoluteString ?? s.file).inserted
         }
     }
 
     @ViewBuilder private var feed: some View {
         if finder.feed.isEmpty {
-            if let s = finder.status, !s.hasPrefix("Finding") {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text(s).kitType(.text).foregroundStyle(Kit.muted)
-                    if s.contains("Location") { KitButton(text: "Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
-                }
-            } else {
-                // Loading: the shapes of the feed in the page's warm tone.
-                RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: 290)
-                    .overlay(alignment: .bottomLeading) { Text("Finding places near you…").font(Kit.inter(15, 500)).foregroundStyle(Kit.muted).padding(Kit.margin) }
-                HStack(spacing: 12) { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: 240) } }
-            }
+            if let s = finder.status { Text(s).kitType(.text).foregroundStyle(Kit.muted) }
         } else {
             let shown = self.shown
             let rest = Array(shown.dropFirst())
@@ -322,11 +475,18 @@ struct Discover: View {
             }
             ForEach(Array(stride(from: 0, to: rest.count, by: 6)), id: \.self) { i in
                 if i < rest.count { card(rest[i], height: 360) }
-                if i + 2 < rest.count { HStack(spacing: 12) { card(rest[i + 1], height: 250, small: true); card(rest[i + 2], height: 250, small: true) } }
+                if i + 2 < rest.count {
+                    // One a row at the largest sizes, so a long name is never cut ("Memoria...").
+                    (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))) {
+                        card(rest[i + 1], height: 250, small: true); card(rest[i + 2], height: 250, small: true)
+                    }
+                }
                 if i + 3 < rest.count {
                     let tiles = rest[(i + 3)..<min(rest.count, i + 6)]
                     // Three scroll sideways; one or two share the page's width.
-                    if tiles.count == 3 {
+                    if type.isAccessibilitySize {
+                        VStack(spacing: 12) { ForEach(tiles) { card($0, height: 250, small: true) } }
+                    } else if tiles.count == 3 {
                         HRow { HStack(spacing: 12) { ForEach(tiles) { card($0, height: 200, small: true).frame(width: 170) } } }
                     } else {
                         HStack(spacing: 12) { ForEach(tiles) { card($0, height: 200, small: true) } }
@@ -348,7 +508,7 @@ struct Discover: View {
 
     private func card(_ gem: Gem, height: CGFloat, small: Bool = false, titleSize: CGFloat? = nil, subtitle: String? = nil) -> some View {
         Button { open = gem } label: {
-            KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.distance : Line.facts(gem)),
+            KitCard(shot: gem.shot, title: gem.name, subtitle: subtitle ?? (small ? gem.reach : Line.facts(gem)),
                     height: height, titleSize: titleSize ?? (small ? 20 : 28))
         }
         .buttonStyle(Pressed())
@@ -357,7 +517,7 @@ struct Discover: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if finder.feed.contains(where: \.candidate.osm) { Text("Places: Apple Maps and \(OSM.credit)") }
+            if finder.feed.contains(where: \.candidate.osm) { Text("Places: \(PlacesAPI.credit), Wikidata") }
             if finder.feed.contains(where: { $0.shot?.source == .commons }) { Text("Photos: Wikimedia Commons; each photo is credited on its page.") }
             if let sky = finder.header?.shortCredit { Text("Sky: " + sky) }
         }

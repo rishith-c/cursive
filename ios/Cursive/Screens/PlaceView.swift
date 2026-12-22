@@ -9,6 +9,10 @@ struct PlaceView: View {
     /// Read for the bookmark, so it fills when the sky switch saves the place.
     @Query(filter: #Predicate<Place> { $0.saved }) private var saved: [Place]
     var gem: Gem
+    /// The sharp photo, when the card was opened while only its tiny copy had come.
+    @State private var sharp: Shot?
+    private var photo: Shot? { sharp ?? gem.shot }
+    private var whole: Gem { var g = gem; g.shot = photo; return g }
     var sky: SkyCall?
     var wish = Wish()
     var finder: Finder
@@ -21,7 +25,7 @@ struct PlaceView: View {
 
     var body: some View {
         let place = context.existing(gem)
-        HeroPage(shot: gem.shot, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
+        HeroPage(shot: photo, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
                  trailing: AnyView(HStack(spacing: Spacing.x8) {
                      // The relief is the photo here; this opens it in 3D to turn.
                      if gem.shot?.source == .terrain {
@@ -38,7 +42,7 @@ struct PlaceView: View {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
                 if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, 8) }
                 if let sky { KitFact(icon: "cloud", title: sky.chance.cloudsBelow, detail: sky.reason).padding(.top, 24) }
-                SkySwitch(gem: gem).padding(.top, Spacing.x16)
+                SkySwitch(gem: whole).padding(.top, Spacing.x16)
                 VStack(alignment: .leading, spacing: 4) {
                     KitFact(icon: "car", title: "\(gem.distance) away", detail: drive)
                     if let park = legs?.parkingName { KitFact(icon: "parkingsign", title: "Parking nearby", detail: park) }
@@ -65,7 +69,8 @@ struct PlaceView: View {
         }
         .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
-        .kitSheet(isPresented: $paywall) { Paywall(shot: gem.shot) }
+        .task { if gem.shot?.waiting ?? false { sharp = await Photos.fetch(gem.candidate, width: 960) } }
+        .kitSheet(isPresented: $paywall) { Paywall(shot: photo) }
         .task {
             if let here = await Here.now() {
                 var found = await Planner.travel(to: gem, from: here)
@@ -83,12 +88,12 @@ struct PlaceView: View {
     }
 
     @ViewBuilder private func credits(dots: Bool) -> some View {
-        if let credit = gem.shot?.shortCredit {
-            if let page = gem.shot?.page { Link(destination: page) { Text(credit).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
+        if let credit = photo?.shortCredit {
+            if let page = photo?.page { Link(destination: page) { Text(credit).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) } } else { Text(credit) }
             if dots { Text("·") }
         }
         Link(destination: report) { Text("Report a problem").frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
-        if gem.candidate.osm { if dots { Text("·") }; Text(OSM.credit) }
+        if gem.candidate.osm { if dots { Text("·") }; Text(PlacesAPI.credit) }
     }
 
     /// The first plan is free each week; the second shows Pro.

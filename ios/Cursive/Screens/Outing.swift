@@ -154,7 +154,7 @@ struct TrackingView: View {
         let leads = !live.paused && kind != .hike && pace != nil
         facts([
             live.paused || leads ? ("Distance", Say.distance(live.distance)) : nil,
-            live.paused ? ("Elapsed", clock(live.elapsed)) : kind == .run && live.recorder.heart != nil ? nil : ("Moving time", clock(live.seconds)),
+            live.paused ? ("Elapsed", clock(live.elapsed)) : kind == .run && live.recorder.heart != nil ? nil : (live.lost ? "Moving at last GPS" : "Moving time", clock(live.shownSeconds)),
             live.paused ? nil : live.recorder.heart.map { ("Heart rate", "\(Int($0.rounded())) bpm") },
             live.paused || kind != .hike ? nil : live.recorder.climb.map { ("Climb", Say.height($0)) },
         ])

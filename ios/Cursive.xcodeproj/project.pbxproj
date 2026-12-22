@@ -33,6 +33,7 @@
 				C50000000000000000000020 /* Info.plist */,
 				C5000000000000000000005F /* Widgets-Info.plist */,
 				C50000000000000000000021 /* Cursive.entitlements */,
+				C500000000000000000000A1 /* App.xcconfig */,
 				C50000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -55,6 +56,12 @@
 			includeInIndex = 0;
 			path = Cursive.app;
 			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		C500000000000000000000A1 /* App.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			path = Config/App.xcconfig;
+			sourceTree = "<group>";
 		};
 		C50000000000000000000020 /* Info.plist */ = {
 			isa = PBXFileReference;
@@ -156,6 +163,7 @@
 		};
 		C50000000000000000000014 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C500000000000000000000A1 /* App.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Cursive.entitlements;
@@ -176,6 +184,7 @@
 		};
 		C50000000000000000000015 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = C500000000000000000000A1 /* App.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Cursive.entitlements;
