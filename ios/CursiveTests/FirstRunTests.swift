@@ -20,7 +20,10 @@ import XCTest
         XCTAssertTrue(FirstRun.when(later).hasPrefix(later.formatted(.dateTime.weekday(.wide)) + " at "))
     }
 
+    /// About a minute of windows and live sky; run alone with TEST_RUNNER_SIZES=1 (in the full suite it made the
+    /// StoreKit tests' test App Store time out).
     func testDrawnOnSmallestAndLargestPhone() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIZES"] == "1", "set TEST_RUNNER_SIZES=1")
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { throw XCTSkip("no scene") }
         let finder = Finder()
         finder.feed = [Gem(candidate: Candidate(id: "t1", name: "East Peak", kind: .peak, metres: 22_000, latitude: 37.9293, longitude: -122.5776),
