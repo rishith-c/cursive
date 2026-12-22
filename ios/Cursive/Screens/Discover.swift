@@ -23,6 +23,17 @@ import SwiftUI
     var todaySky: (chance: SkyCall.Chance, when: String)?
     /// True while an answer's rows are shown and their pictures, towns and sky are still coming.
     var filling = false
+    /// The phone's place is not known and none was before: the screen asks for a town, its field ready.
+    var needTown = false
+    static let townLine = "Where are you? Type a town to see places near it."
+
+    /// A typed town in place of the phone's: kept, then the feed (and the ask waiting, if any) for it.
+    func choose(_ town: String) async {
+        guard let (_, name) = await Here.choose(town) else { status = "\(town) was not found. Try another town."; return }
+        city = name; needTown = false; status = nil; fresh = false
+        if !sentence.isEmpty, answer == nil { await ask(sentence) }
+        await loadFeed()
+    }
 
     /// Wishes the land here allows, from the kinds within an hour or so (coordinator, 2026-12-21: above the clouds was
     /// offered in Chicago, Houston and Dallas). Above the clouds needs a peak at least 1,000 ft (305 m) over the town.
@@ -46,6 +57,7 @@ import SwiftUI
         #if DEBUG
         // The paywall's shots open before any feed, as a first start does.
         if Dump.screen == "pro" || ProcessInfo.processInfo.arguments.contains("-fresh") { saved = nil }
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { Here.chosen = nil }
         #endif
         if let saved { feed = saved.cards; more = saved.rows; city = saved.city }
         Finder.log.debug("feed saved \(self.feed.count) cards, first photo \(self.feed.first?.shot.map { $0.waiting ? "tiny" : "sharp" } ?? "none", privacy: .public)")
@@ -58,7 +70,8 @@ import SwiftUI
         status = nil
         let t0 = Date.now
         func mark(_ s: String) { Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
-        guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
+        guard let here = await Here.now() else { needTown = true; status = Finder.townLine; return }
+        needTown = false
         Task { if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName } }
         let found: Feed.Found
         mark("here")
@@ -174,7 +187,7 @@ import SwiftUI
     }
 
     private func run(_ wish: Wish) async {
-        guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
+        guard let here = await Here.now() else { needTown = true; status = Finder.townLine; return }
         // The rows first (busy ends with them), then their pictures and towns, then the sky, each in place.
         let t0 = Date.now
         func mark(_ s: String) { Finder.log.debug("ask \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
@@ -332,11 +345,12 @@ struct Discover: View {
     private var intro: some View {
         VStack(spacing: Spacing.x24) {
             Text("What do you want to see?").kitTitle(34).foregroundStyle(Kit.ink).multilineTextAlignment(.center)
-            KitField(text: $text, prompt: "Ask for a view") { submit() }.matched("ask", still ? nil : askSpace)
+            KitField(text: $text, prompt: finder.needTown ? "Your town" : "Ask for a view", ready: finder.needTown) { submit() }.matched("ask", still ? nil : askSpace)
             VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
             if let s = finder.status {
                 Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
-                if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
+                if finder.needTown { EmptyView() }
+                else if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
                 else if !finder.fresh { KitButton(text: "Try again", style: .quiet) { Task { await finder.retry() } } }
             }
         }
@@ -348,6 +362,7 @@ struct Discover: View {
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { return }
+        if finder.needTown { text = ""; Task { await finder.choose(sentence) }; return }
         Task { await finder.ask(sentence); if finder.followUp == nil { asking = true } }
         if Wish.template(sentence).followUp == nil { asking = true }
     }
@@ -358,7 +373,7 @@ struct Discover: View {
             Label(finder.city ?? "Near you", systemImage: "location").font(Kit.inter(15, 600)).foregroundStyle(Kit.ink).frame(minHeight: 44)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("top")) } action: { town = $0 }
                 .accessibilityIdentifier("town")
-            KitField(text: $text, prompt: "What do you want to see?") { submit() }.matched("ask", still ? nil : askSpace)
+            KitField(text: $text, prompt: finder.needTown ? "Your town" : "What do you want to see?", ready: finder.needTown) { submit() }.matched("ask", still ? nil : askSpace)
         }
         .padding(.horizontal, Kit.margin).padding(.top, topInset + Spacing.x16).padding(.bottom, Spacing.x24)
     }

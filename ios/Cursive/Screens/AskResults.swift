@@ -14,6 +14,7 @@ struct AskResults: View {
     @State private var dealt = 0
     @State private var filtering = false
     @State private var widenNote: String?
+    @State private var town = ""
     /// The same kinds switch as Discover's Filters.
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
@@ -30,6 +31,13 @@ struct AskResults: View {
                 } else if finder.busy {
                     // The page's real words at once; a quiet line only after 4 s; no grey or beige boxes (brief 6).
                     Slow(text: "Looking for places near you")
+                } else if finder.answer == nil, finder.needTown {
+                    // The phone's place never came and none is known: one line, and the field ready for a town.
+                    Text(Finder.townLine).kitType(.text).foregroundStyle(Kit.ink)
+                    KitField(text: $town, prompt: "Your town", ready: true) {
+                        let t = town.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !t.isEmpty { Task { await finder.choose(t) } }
+                    }
                 } else if finder.answer == nil {
                     // Location off, offline or something else stopped the ask: say what; the bar tries again.
                     Text(finder.status ?? "Something went wrong before any places came back.").kitType(.text).foregroundStyle(Kit.muted)
@@ -59,7 +67,7 @@ struct AskResults: View {
             if !shown.isEmpty { EmptyView() }
             else if !three.isEmpty { KitButton(text: "Show every kind") { hiddenKinds = "" } }
             else if finder.answer != nil, finder.followUp == nil { KitButton(text: "Look farther") { farther() } }
-            else if finder.answer == nil, !finder.busy, finder.followUp == nil {
+            else if finder.answer == nil, !finder.busy, finder.followUp == nil, !finder.needTown {
                 KitButton(text: "Try again") { Task { await finder.ask(finder.sentence) } }
             }
         }

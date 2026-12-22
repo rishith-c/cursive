@@ -17,9 +17,8 @@ struct CardPhoto: View {
     var body: some View {
         GeometryReader { g in
             let key = shot.flatMap { s in s.waiting ? nil : textTop.map { CardFrost.Key(file: s.file, size: g.size, textTop: $0.rounded(.down), scale: scale) } }
-            // The crop already made shows at once; while a new text size is made, the last one stays. The large card's
-            // photo kept on the phone is made right here, so a saved feed opens with it sharp (coordinator, 2026-12-21).
-            let image = key.flatMap(CardFrost.cached) ?? made ?? (g.size.height > 300 ? key.flatMap { k in shot.flatMap { CardFrost.loadNow($0, k) } } : nil)
+            // The crop already made shows at once; while a new text size is made, the last one stays.
+            let image = key.flatMap(CardFrost.cached) ?? made
             ZStack {
                 Kit.paper
                 // Until the sharp photo is made: its own tiny copy, strongly softened (A25), paling to paper under the words.
@@ -61,15 +60,6 @@ enum CardFrost {
 
     private static func name(_ k: Key) -> NSString { "\(k.file)|\(k.size.width)x\(k.size.height)|\(k.textTop)|\(k.scale)" as NSString }
     static func cached(_ key: Key) -> UIImage? { cache.object(forKey: name(key)) }
-
-    /// The same, at once, from the file on the phone: for the one large card on the first frames.
-    static func loadNow(_ shot: Shot, _ key: Key) -> UIImage? {
-        if let hit = cached(key) { return hit }
-        guard key.size.width >= 1, key.size.height >= 1, let photo = UIImage(contentsOfFile: shot.path)?.cgImage,
-              let made = bake(photo, key.size, textTop: key.textTop, scale: key.scale, focus: shot.focus).map({ UIImage(cgImage: $0, scale: key.scale, orientation: .up) }) else { return nil }
-        cache.setObject(made, forKey: name(key), cost: made.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
-        return made
-    }
 
     static func load(_ shot: Shot, _ key: Key) async -> UIImage? {
         if let hit = cached(key) { return hit }

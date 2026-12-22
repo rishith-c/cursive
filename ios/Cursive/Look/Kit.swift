@@ -384,6 +384,8 @@ struct ActionBar<Quiet: View, Main: View>: View {
 struct KitField: View {
     @Binding var text: String
     var prompt: String
+    /// The keyboard up and the cursor in the field, as when the screen asks for something it needs.
+    var ready = false
     var submit: () -> Void
     @FocusState private var focused: Bool
     var body: some View {
@@ -420,6 +422,7 @@ struct KitField: View {
         // The whole capsule is the target: a tap anywhere on it starts typing.
         .contentShape(.capsule)
         .onTapGesture { focused = true }
+        .onChange(of: ready, initial: true) { _, r in if r { focused = true } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("field")
     }

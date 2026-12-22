@@ -276,17 +276,62 @@ extension Kind {
 /// Where the phone is, once.
 @MainActor enum Here {
     static let manager = CLLocationManager()
-    static func now() async -> CLLocation? {
+    /// Where the phone is: a fix from the last ten minutes at once, else a new one. When none comes within `wait`
+    /// seconds of location being allowed (coordinator, 2026-12-21: results said "Looking..." for four minutes), or
+    /// location is refused: the last place known (the phone's, the last feed's, or a town typed). None: nil, and the
+    /// screen asks for a town.
+    static func now(wait: Double = 5) async -> CLLocation? {
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
-        // A fix from the last ten minutes is where the phone still is; a new one can take seconds.
-        if let last = manager.location, last.timestamp > .now - 600, [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) { return last }
-        do {
-            for try await update in CLLocationUpdate.liveUpdates() {
-                if let location = update.location { return location }
-                if update.authorizationDenied || update.authorizationRestricted { return nil }
+        let allowed = { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
+        if let last = manager.location, last.timestamp > .now - 600, allowed() { return last }
+        if [.denied, .restricted].contains(manager.authorizationStatus) { return known }
+        enum Got: Sendable { case fix(CLLocation?), late }
+        let got = await withTaskGroup(of: Got.self) { g in
+            g.addTask {
+                do {
+                    for try await update in CLLocationUpdate.liveUpdates() {
+                        if let location = update.location { return .fix(location) }
+                        if update.authorizationDenied || update.authorizationRestricted { return .fix(nil) }
+                    }
+                } catch {}
+                return .fix(nil)
             }
-        } catch {}
-        return nil
+            g.addTask {
+                // The clock starts once the person has answered the location question.
+                while await undecided { try? await Task.sleep(for: .milliseconds(250)) }
+                try? await Task.sleep(for: .seconds(wait))
+                return .late
+            }
+            let first = await g.next() ?? .late
+            g.cancelAll()
+            return first
+        }
+        if case .fix(let l?) = got { return l }
+        return known
+    }
+    private static var undecided: Bool { manager.authorizationStatus == .notDetermined }
+
+    /// The last place known without a new fix: the phone's own, the last feed's, or the town typed.
+    static var known: CLLocation? {
+        if [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus), let l = manager.location { return l }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { return chosen }
+        #endif
+        if let s = Feed.load() { return CLLocation(latitude: s.lat, longitude: s.lon) }
+        return chosen
+    }
+
+    /// A town typed in when the phone's place is not known.
+    static var chosen: CLLocation? {
+        get { (UserDefaults.standard.array(forKey: "chosenTown") as? [Double]).flatMap { $0.count == 2 ? CLLocation(latitude: $0[0], longitude: $0[1]) : nil } }
+        set { UserDefaults.standard.set(newValue.map { [$0.coordinate.latitude, $0.coordinate.longitude] }, forKey: "chosenTown") }
+    }
+
+    /// Finds a typed town with Apple Maps and keeps it; its name as Maps says it.
+    static func choose(_ town: String) async -> (CLLocation, String)? {
+        guard let request = MKGeocodingRequest(addressString: town), let item = try? await request.mapItems.first else { return nil }
+        chosen = item.location
+        return (item.location, item.addressRepresentations?.cityName ?? item.name ?? town)
     }
     /// The street address of a point, in Apple Maps' short form.
     static func address(_ l: CLLocation) async -> String? {
