@@ -13,17 +13,21 @@ import SwiftUI
     var pending: Wish?
     var status: String?
     var busy = false
+    /// The feed is being looked for; `status` says which step it is on.
+    private(set) var loading = false
     /// The town you are in, for the header.
     var city: String?
     /// Today's gem: how open its sky is in the next daylight hours, and when.
     var todaySky: (chance: SkyCall.Chance, when: String)?
 
     func loadFeed(pro: Bool) async {
-        guard feed.isEmpty else { return }
-        status = "Finding places near you…"
+        guard feed.isEmpty, !loading else { return }
+        loading = true; defer { loading = false }
+        status = "Waiting for your location…"
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
-        if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName }
-        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8)
+        status = "Finding places near you…"
+        Task { if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName } }
+        feed = await engine.find(around: here, radius: 10_000, kinds: [.view, .peak, .beach, .trail, .park], count: 8) { self.feed = $0 }
         status = feed.isEmpty ? "Nothing with a good photo was found within \(Gem.distance(10_000))." : nil
         if let first = feed.first, let hours = try? await Sky.live.hours(at: first.coordinate) { todaySky = Finder.best(hours) }
         await write(feed)
@@ -185,10 +189,13 @@ struct Discover: View {
                 // The paywall shot opens at once, without waiting for the feed.
                 if Dump.screen == "pro" { paywall = true }
                 #endif
-                await finder.loadFeed(pro: store.pro)
+                load()
             }
         }
     }
+
+    /// Unstructured, so opening another tab while it loads does not stop it.
+    private func load() { Task { await finder.loadFeed(pro: store.pro) } }
 
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -267,15 +274,16 @@ struct Discover: View {
 
     @ViewBuilder private var feed: some View {
         if finder.feed.isEmpty {
-            if let s = finder.status, !s.hasPrefix("Finding") {
+            if !finder.loading, let s = finder.status {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(s).font(Kit.body).foregroundStyle(Kit.muted)
                     if s.contains("Location") { KitButton(text: "Open Settings") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
+                    KitButton(text: "Try again", style: .quiet) { load() }
                 }
             } else {
                 // Loading: the shapes of the feed in the page's warm tone.
                 RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: 290)
-                    .overlay(alignment: .bottomLeading) { Text("Finding places near you…").font(Kit.inter(15, 500)).foregroundStyle(Kit.muted).padding(Kit.margin) }
+                    .overlay(alignment: .bottomLeading) { Text(finder.status ?? "Finding places near you…").font(Kit.inter(15, 500)).foregroundStyle(Kit.muted).padding(Kit.margin) }
                 HStack(spacing: 12) { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: Kit.radius).fill(Kit.warm).frame(height: 240) } }
             }
         } else {
