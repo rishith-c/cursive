@@ -69,6 +69,27 @@ import XCTest
         }
     }
 
+    /// Plays through, stops for the finger and the button, goes on from there, and comes to rest at the whole view.
+    func testPlay() {
+        open("day", ["-flight"])
+        let first = flight, play = app.buttons["play"].firstMatch
+        XCTAssertEqual(play.label, "Play the outing"); XCTAssertGreaterThanOrEqual(play.frame.width, 44)
+        play.tap(); sleep(3)
+        XCTAssertEqual(play.label, "Pause"); shot("playing")
+        at(0.85, 0.85).press(forDuration: 0.05, thenDragTo: at(0.6, 0.85)); sleep(2)
+        let there = flight
+        XCTAssertEqual(play.label, "Play the outing", "a touch did not take over"); XCTAssertTrue(there.s > 5 && there.s < 290, "\(there.s)"); XCTAssertEqual(there.moves, 0)
+        shot("taken over"); XCTAssertFalse(play.frame.intersects(app.staticTexts["East Peak"].firstMatch.frame))
+        play.tap(); sleep(2); play.tap(); sleep(2)
+        let on = flight
+        XCTAssertGreaterThan(on.s, there.s, "it did not go on from the place"); XCTAssertEqual(play.label, "Play the outing")
+        play.tap(); slide(to: 0.2); sleep(2)
+        XCTAssertEqual(play.label, "Play the outing"); XCTAssertEqual(flight.s, 60, accuracy: 15)
+        play.tap()
+        XCTAssertTrue(app.buttons["Play the outing"].firstMatch.waitForExistence(timeout: 20), "it never ends"); sleep(3)
+        XCTAssertEqual(flight.s, first.s, accuracy: 0.01); XCTAssertEqual(flight.far, first.far, accuracy: 1); XCTAssertEqual(flight.moves, 0)
+    }
+
     /// The page scrolls under the land, also from a finger that starts on the height line and goes up; neither moves the
     /// marker. A slide to the right does not leave the page.
     func testThePageStillScrolls() {

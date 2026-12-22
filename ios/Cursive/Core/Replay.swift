@@ -33,6 +33,44 @@ struct Replay: Sendable {
     }
 }
 
+/// The whole outing in twelve seconds, however long it was: as fast as the person went, pauses left out, with a short rest
+/// at each photo.
+struct Reel: Sendable {
+    static let seconds = 12.0
+    private let replay: Replay, stops: [(clock: Double, s: Double)], rest: Double, travel: Double
+    init(_ r: Replay) {
+        replay = r
+        // Photos taken almost at one place share a rest.
+        var at: [Double] = []
+        for p in Set(r.photos).sorted().map(Double.init) where p > 0 && p < r.last && p - (at.last ?? -.infinity) > r.last * 0.03 { at.append(p) }
+        rest = at.isEmpty ? 0 : min(0.9, 3.6 / Double(at.count))
+        travel = Self.seconds - rest * Double(at.count)
+        var all: [(Double, Double)] = []
+        for (k, s) in at.enumerated() { all.append((r.gone(s) * travel + rest * Double(k), s)) }
+        stops = all
+    }
+    /// Where the marker is after so many seconds.
+    func place(_ clock: Double) -> Double {
+        let before = stops.filter { $0.clock <= clock }
+        if let now = before.last, clock < now.clock + rest { return now.s }
+        return replay.place((clock - rest * Double(before.count)) / travel)
+    }
+    /// The second at which it goes on from a place.
+    func clock(_ s: Double) -> Double { replay.gone(s) * travel + rest * Double(stops.count { $0.s <= s + 0.01 }) }
+}
+
+extension Replay {
+    /// The part of the moving time behind a place, 0 to 1, and the place where a part of it is over.
+    func gone(_ s: Double) -> Double { let all = moving.last ?? 0; return all > 0 ? value(moving, at: s) / all : s / max(1, last) }
+    func place(_ part: Double) -> Double {
+        guard let all = moving.last, all > 0 else { return min(max(part, 0), 1) * last }
+        let t = part * all
+        guard let j = moving.firstIndex(where: { $0 > t }) else { return last }
+        guard j > 0 else { return 0 }
+        return Double(j - 1) + (t - moving[j - 1]) / (moving[j] - moving[j - 1])
+    }
+}
+
 /// A value that goes to where it is wanted without a jump, from wherever it is and however fast it moves: a critically
 /// damped spring, worked out exactly, so it is the same at 60 and at 120 pictures a second.
 struct Glide: Equatable, Sendable {

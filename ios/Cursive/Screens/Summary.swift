@@ -10,11 +10,11 @@ struct SummaryView: View {
     var after = true
     private let way: [Int], profile: [(index: Int, x: Double, y: Double)], splits: [Split]
     private let kind: OutingKind
-    /// A place on `way` looked at. Nil is the end.
-    @State private var picked: Int?
     @State private var mover: LandMover
+    /// A place on `way` looked at. Nil is the end.
+    private var picked: Int? { mover.place }
     /// Where a split ends or a photo was taken is felt, and not twice in the same moment.
-    @State private var felt = Date.distantPast
+    @State private var last = Date.distantPast
     @State private var photos = OutingPhotos()
     @State private var land: UIImage?
     @State private var patch = false
@@ -25,6 +25,8 @@ struct SummaryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.scenePhase) private var phase
 
     init(run: Run, plan: Plan, after: Bool = true) {
         self.run = run; self.plan = plan; self.after = after
@@ -57,20 +59,32 @@ struct SummaryView: View {
             LandPage(back: !after) {
                 ReplayLand(place: Point(lat: plan.lat, lon: plan.lon), mover: mover,
                            pins: photos.all.filter(\.pinned).map { .init(index: near($0.index), image: $0.image) },
-                           room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), words: there) { slid(to: Int($0.rounded())) } step: { go(to: (picked ?? way.count - 1) + $0 * max(1, way.count / 20)) }
+                           room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), words: there) { felt($0, $1) } step: { go(to: (picked ?? way.count - 1) + $0 * max(1, way.count / 20)) }
+                    .overlay(alignment: .bottomLeading) { if !still { player } }
             } content: {
-                title
-                Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
-                if !reached { notReached }
-                if profile.count > 2 {
-                    HeightLine(points: profile, at: Binding { at } set: { i in if let i { slid(to: near(i)); go(to: near(i)) } }, words: there).padding(.top, Spacing.x16)
-                }
-                Text(there).kitType(.secondary, 550).monospacedDigit().padding(.top, Spacing.x4).accessibilityIdentifier("spot")
-                gallery(at).padding(.top, Spacing.x12)
-                if !splits.isEmpty { SplitRows(splits: splits).padding(.top, Spacing.x8) }
-                more
+                VStack(alignment: .leading, spacing: 0) { words(at, there) }.contentShape(.rect)
+                    // A touch anywhere takes over from the player; the land sees its own touches.
+                    .gesture(TouchDown { if mover.plays { mover.change { $0.pause() } } })
             }
+            .onChange(of: phase) { if phase != .active, mover.plays { mover.change { $0.pause() } } }
         } else { timeOnly }
+    }
+    /// Below the way, where the camera leaves room for the haze.
+    private var player: some View {
+        Button { mover.change { mover.plays ? $0.pause() : $0.play() } } label: { Image(systemName: mover.plays ? "pause" : "play").contentTransition(.symbolEffect(.replace)) }
+            .buttonStyle(Circled()).accessibilityLabel(mover.plays ? "Pause" : "Play the outing").accessibilityIdentifier("play").padding(.leading, Kit.margin).padding(.bottom, Spacing.x12)
+    }
+    @ViewBuilder private func words(_ at: Int, _ there: String) -> some View {
+        title
+        Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
+        if !reached { notReached }
+        if profile.count > 2 {
+            HeightLine(points: profile, at: Binding { at } set: { i in if let i { felt(at, near(i)); go(to: near(i)) } }, words: there).padding(.top, Spacing.x16)
+        }
+        Text(there).kitType(.secondary, 550).monospacedDigit().padding(.top, Spacing.x4).accessibilityIdentifier("spot")
+        gallery(at).padding(.top, Spacing.x12)
+        if !splits.isEmpty { SplitRows(splits: splits).padding(.top, Spacing.x8) }
+        more
     }
 
     // MARK: Without a track
@@ -131,16 +145,11 @@ struct SummaryView: View {
     }
     /// Goes to a place on `way`; the far end is the whole outing again.
     private func go(to i: Int) {
-        let i = min(max(i, 0), way.count - 1)
-        picked = i == way.count - 1 ? nil : i
-        mover.change { $0.go(to: Double(i)) }
+        mover.change { $0.go(to: Double(min(max(i, 0), way.count - 1))) }
     }
-    /// A finger is at a place on `way`, on the land or on the height line.
-    private func slid(to i: Int) {
-        let from = picked ?? way.count - 1
-        guard i != from else { return }
-        if mover.flight.replay.passes(from: from, to: i), Date.now.timeIntervalSince(felt) > 0.06 { Haptics.play(.tick); felt = .now }
-        picked = i == way.count - 1 ? nil : i
+    /// A finger went from one place on `way` to another, on the land or on the height line.
+    private func felt(_ from: Int, _ i: Int) {
+        if mover.flight.replay.passes(from: from, to: i), Date.now.timeIntervalSince(last) > 0.06 { Haptics.play(.tick); last = .now }
     }
     /// The place on `way` nearest to a sample.
     private func near(_ sample: Int) -> Int { way.indices.min { abs(way[$0] - sample) < abs(way[$1] - sample) } ?? 0 }

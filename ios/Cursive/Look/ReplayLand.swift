@@ -5,15 +5,24 @@ import SwiftUI
 /// Moves a `LandFlight` on, picture by picture, while something in it moves. At rest, or off the screen, nothing runs.
 @MainActor @Observable final class LandMover {
     private(set) var flight: LandFlight
+    /// What the page shows of it, changed only when it changes: the page is not drawn again for every picture. The point of
+    /// the way the marker goes to; nil is the end.
+    private(set) var place: Int?
+    private(set) var plays = false
     @ObservationIgnored private var link: CADisplayLink?
     /// The page is on the screen.
-    @ObservationIgnored var shown = false { didSet { if shown { run() } else { stop() } } }
+    @ObservationIgnored var shown = false { didSet { if shown { run() } else { flight.pause(); tell(); stop() } } }
     var moves: Bool { link != nil }
 
     init(_ replay: Replay) { flight = LandFlight(replay) }
 
     /// Changes something and lets it move there.
-    func change(_ how: (inout LandFlight) -> Void) { how(&flight); run() }
+    func change(_ how: (inout LandFlight) -> Void) { how(&flight); tell(); run() }
+    private func tell() {
+        let i = Int(flight.goal.rounded()), p = i >= Int(flight.replay.last) ? nil : i
+        if p != place { place = p }
+        if plays != (flight.clock != nil) { plays.toggle() }
+    }
 
     private func run() {
         guard link == nil, flight.step(0), shown else { return }
@@ -23,7 +32,7 @@ import SwiftUI
         self.link = link
     }
     private func stop() { link?.invalidate(); link = nil }
-    private func tick(_ dt: Double) { if !flight.step(min(dt, 0.05)) { stop() } }
+    private func tick(_ dt: Double) { if !flight.step(min(dt, 0.05)) { stop() }; tell() }
 
     /// A display link holds on to its target; this does not hold on to the mover.
     @MainActor private final class Beat: NSObject {
@@ -46,8 +55,8 @@ struct ReplayLand: View {
     var room = LandCamera.Room()
     /// For VoiceOver: what is at the marker.
     var words = ""
-    /// The finger is at a place on the line. `step`: VoiceOver asks for one more or one less.
-    var slide: (Double) -> Void
+    /// The finger went along the line from one point to another. `step`: VoiceOver asks for one more or one less.
+    var slide: (Int, Int) -> Void
     var step: (Int) -> Void
     @State private var land: Land?
     @Environment(\.accessibilityReduceMotion) private var still
@@ -67,17 +76,7 @@ struct ReplayLand: View {
                 }
                 .allowsHitTesting(false)
                 // Without land there is nothing to turn: any finger draws along the way.
-                TouchPad(draws: { camera == nil || LandTouch.onLine($0, line.way, at: mover.flight.s.x) }) { touch in
-                    switch touch {
-                    case .down: mover.change { $0.grab() }
-                    case .draw(let p): if let s = LandTouch.place(p, on: line.way, from: mover.flight.goal) { mover.change { $0.trace(to: s) }; slide(s) }
-                    case .drawn: mover.change { $0.lift() }
-                    case .turn(let d): mover.change { $0.turn(by: -d.x * 0.006, tilt: d.y * 0.004) }
-                    case .pinch(let k): mover.change { $0.pinch(to: k) }
-                    case .leave(let v): mover.change { $0.leave(turning: -v * 0.006) }
-                    case .twice: mover.change { $0.reset() }
-                    }
-                } reach: { mover.flight.held.reach }
+                TouchPad(draws: { camera == nil || LandTouch.onLine($0, line.way, at: mover.flight.s.x) }, on: { touched($0, line.way) }, reach: { mover.flight.held.reach })
             }
             .onChange(of: g.size, initial: true) { _, size in mover.change { $0.frame(aspect: Float(size.width / max(1, size.height)), room: room) } }
         }
@@ -99,6 +98,21 @@ struct ReplayLand: View {
         .accessibilityIdentifier("land")
     }
 
+    private func touched(_ touch: TouchPad.Touch, _ way: [CGPoint?]) {
+        switch touch {
+        case .down: mover.change { $0.grab() }
+        case .draw(let p):
+            guard let s = LandTouch.place(p, on: way, from: mover.flight.goal) else { return }
+            let from = Int(mover.flight.goal.rounded()), to = Int(s.rounded())
+            mover.change { $0.trace(to: s) }
+            if from != to { slide(from, to) }
+        case .drawn: mover.change { $0.lift() }
+        case .turn(let d): mover.change { $0.turn(by: -d.x * 0.006, tilt: d.y * 0.004) }
+        case .pinch(let k): mover.change { $0.pinch(to: k) }
+        case .leave(let v): mover.change { $0.leave(turning: -v * 0.006) }
+        case .twice: mover.change { $0.reset() }
+        }
+    }
     private var said: String {
         #if DEBUG
         // -flight: where the camera and the marker are, for the UI tests.
@@ -114,6 +128,17 @@ struct ReplayLand: View {
         }
         let on = { (p: SIMD3<Float>) in camera.on(p, size) }
         return (mover.flight.way.map(on), land.point(place).flatMap(on))
+    }
+}
+
+/// Any finger that comes down on the page, whatever it then does: it takes nothing away from the page.
+struct TouchDown: UIGestureRecognizerRepresentable {
+    var on: () -> Void
+    func makeUIGestureRecognizer(context: Context) -> Watch { Watch(target: nil, action: nil) }
+    func updateUIGestureRecognizer(_ w: Watch, context: Context) { w.on = on }
+    final class Watch: UIGestureRecognizer {
+        var on: () -> Void = {}
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { on(); state = .failed }
     }
 }
 

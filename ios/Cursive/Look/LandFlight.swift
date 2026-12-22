@@ -94,6 +94,9 @@ struct LandFlight {
     private var spin = 0.0
     /// The camera answers the hand at once, not in its own time.
     private var close = false
+    /// It plays by itself: the second it is at. Any touch ends that, and the place stays.
+    private(set) var clock: Double?
+    private var reel: Reel?
     /// Reduce Motion: nothing glides, the land is always looked at whole.
     var still = false
 
@@ -135,13 +138,14 @@ struct LandFlight {
     // MARK: What the person does
 
     /// Goes to a place; the far end is the whole view again.
-    mutating func go(to place: Double) {
+    mutating func go(to place: Double) { pause(); aim(place) }
+    private mutating func aim(_ place: Double) {
         goal = min(max(place, 0), replay.last); whole = goal >= replay.last; release()
     }
     /// The finger is on the line: the place under it, with the land where it is.
     mutating func trace(to place: Double) {
         let c = camera
-        goal = min(max(place, 0), replay.last); whole = false; traced = true; release()
+        goal = min(max(place, 0), replay.last); whole = false; traced = true; pause(); release()
         guard let c, !still else { return }
         hold(ground(goal), as: c)
     }
@@ -151,7 +155,7 @@ struct LandFlight {
     private mutating func release() { held.turn = 0; held.tilt = 0; spin = 0; close = false }
 
     /// A hand on the land stops it where it is.
-    mutating func grab() { spin = 0 }
+    mutating func grab() { spin = 0; pause() }
     mutating func turn(by x: Double, tilt y: Double) {
         close = true; held.turn += x
         held.tilt = min(max(held.tilt + y, Self.tilts.lowerBound), Self.tilts.upperBound)
@@ -167,6 +171,14 @@ struct LandFlight {
         spin = still ? 0 : min(max(v, -6), 6)
         held.reach = min(max(held.reach, Self.reaches.lowerBound), Self.reaches.upperBound)
     }
+    /// Plays on from the marker, or from the start when it is at the end.
+    mutating func play() {
+        guard !still, replay.last > 0 else { return }
+        let r = Reel(replay), from = goal >= replay.last ? 0 : goal
+        reel = r; aim(from); clock = from == 0 ? 0 : r.clock(from)
+    }
+    mutating func pause() { clock = nil }
+
     /// The whole way again, as the page opened; the marker stays where it is.
     mutating func reset() { whole = true; held = Hold(); spin = 0; close = false }
     static let reaches = 0.4...1.5, tilts = -0.2...0.75
@@ -214,6 +226,11 @@ struct LandFlight {
 
     /// Moves on by `dt` seconds. False once nothing moves any more.
     mutating func step(_ dt: Double) -> Bool {
+        // It starts once the marker is back at the beginning.
+        if let c = clock, let reel, abs(s.x - goal) < 8 || c > 0 {
+            clock = c + dt
+            if c + dt >= Reel.seconds { clock = nil; aim(replay.last) } else { aim(reel.place(c + dt)) }
+        }
         let light = replay.value(replay.wall, at: goal)
         if still {
             s.set(goal); hour.set(light)
@@ -223,7 +240,7 @@ struct LandFlight {
             // A long rest on the way is one step of the marker and an hour of the sun.
             hour.go(to: replay.value(replay.wall, at: s.x), in: 0.5, dt)
         }
-        let there = s.rests(at: goal, within: 0.02) && hour.rests(at: light, within: 2)
+        let there = clock == nil && s.rests(at: goal, within: 0.02) && hour.rests(at: light, within: 2)
         if there { s.set(goal); hour.set(light) }
         guard placed, let path else { return !there }
 

@@ -145,6 +145,41 @@ import XCTest
         XCTAssertLessThan(most, 260, "the light jumps")
     }
 
+    /// Twelve seconds for a stroll and for a day, with a rest at each photo; it never goes back, and starts from anywhere.
+    func testTwelveSeconds() {
+        for (name, r, photos) in [("hour", Self.run(), [75, 150, 225]), ("day", Self.run(rest: 7200, seconds: 43_200), []), ("many", Self.run(), Array(stride(from: 1, to: 299, by: 5)))] {
+            var replay = Self.replay(r); replay.photos = photos
+            let reel = Reel(replay); var before = 0.0, still = 0
+            for k in 0...1200 {
+                let s = reel.place(Double(k) / 100)
+                XCTAssertGreaterThanOrEqual(s, before - 1e-9, name); XCTAssertLessThan(s - before, 3, "\(name): a jump at \(k)")
+                if k > 0, s == before { still += 1 }
+                before = s
+            }
+            XCTAssertEqual(before, 299, accuracy: 0.01, name)
+            if photos.count == 3 { XCTAssertEqual(still, 270, accuracy: 12) } else if photos.isEmpty { XCTAssertEqual(still, 0) } else { XCTAssertLessThan(still, 380, "sixty photos do not make it a slide show") }
+            for s in [0.0, 40, 149.5, 298] { XCTAssertEqual(reel.place(reel.clock(s)), s, accuracy: 0.05, name) }
+
+            var f = LandFlight(replay); f.frame(aspect: 1.15, room: .init(y: 0.34...0.74)); f.lay(Self.ways["hook"]!, place: Self.ways["hook"]!.last!, ground: Self.ground)
+            f.play(); var time = 0.0; while f.clock != nil, time < 30 { _ = f.step(1 / 60); time += 1 / 60 }
+            print("\(name) plays in \(time) s")
+            XCTAssertEqual(time, 12, accuracy: 1.2, name); XCTAssertTrue(f.whole); Self.settle(&f); XCTAssertEqual(f.s.x, 299)
+        }
+    }
+
+    /// A touch takes over at once and keeps the place; play goes on from there.
+    func testATouchEndsThePlayingNotTheReplay() {
+        let touches: [(inout LandFlight) -> Void] = [{ $0.grab() }, { $0.go(to: 60) }, { $0.trace(to: 60) }, { $0.grab(); $0.turn(by: 0.1, tilt: 0) }]
+        for touch in touches {
+            var f = Self.flight(); f.play(); for _ in 0..<300 { _ = f.step(1 / 60) }
+            let s = f.s.x; XCTAssertTrue(s > 20 && s < 280)
+            touch(&f); XCTAssertNil(f.clock); let goal = f.goal; f.lift(); Self.settle(&f)
+            XCTAssertEqual(f.goal, goal); XCTAssertFalse(f.whole)
+            f.play(); _ = f.step(1 / 60); XCTAssertEqual(f.goal, goal, accuracy: 2, "goes on from here")
+        }
+        var f = Self.flight(); f.still = true; f.play(); XCTAssertNil(f.clock, "nothing plays with Reduce Motion")
+    }
+
     /// Reduce Motion: the place and its light at once, and the camera does not move.
     func testReduceMotion() {
         var f = Self.flight(); let c = f.camera!
