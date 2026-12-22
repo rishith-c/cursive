@@ -267,8 +267,8 @@ import XCTest
         let start = Calendar.current.startOfDay(for: .now)
         return (0..<96).map { hour(start + Double($0) * 3600, $0 >= 48 && $0 < 72 ? .fog : .grey) }
     }
-    func alerts(_ m: FakeMessages, _ sky: SkySource, file: URL? = nil) -> SkyAlerts {
-        SkyAlerts(file: file, messages: m, sky: sky, home: { [home] in home }, travel: { _, _ in Legs(driveSeconds: 3600) })
+    func alerts(_ m: FakeMessages, _ sky: SkySource, file: URL? = nil, nearby: NearbyPlaces? = nil) -> SkyAlerts {
+        SkyAlerts(file: file, messages: m, sky: sky, nearby: nearby, home: { [home] in home }, travel: { _, _ in Legs(driveSeconds: 3600) })
     }
     func gem(_ id: String) -> Gem { Gem(candidate: Candidate(id: id, name: id, kind: .peak, metres: 0, latitude: 37.929, longitude: -122.578, ele: 784)) }
 
@@ -286,6 +286,45 @@ import XCTest
         await b.refresh(pro: false)
         let after = await sky.calls
         XCTAssertEqual(after, calls); XCTAssertTrue(n.waiting.isEmpty); XCTAssertTrue(b.refused)
+    }
+
+    /// Discover's kept feed gives the weekend more places: wide views, within reach, of this town, and few.
+    func testNearbyPlacesComeFromDiscover() async {
+        func card(_ id: String, _ kind: Kind = .peak, lat: Double = 37.9) -> Gem { Gem(candidate: Candidate(id: id, name: id, kind: kind, metres: 0, latitude: lat, longitude: -122.5, ele: 800)) }
+        func feed(_ cards: [Gem], lat: Double) -> DiscoverPlaces { let s = Feed.Saved(cards: cards, rows: [], city: nil, lat: lat, lon: home.lon); return DiscoverPlaces { s } }
+        let cards = [card("park", .park), card("far", lat: 40.5)] + (0..<9).map { card("p\($0)") }
+        let here = await feed(cards, lat: home.lat).places(near: home), away = await feed(cards, lat: home.lat + 1).places(near: home)
+        let none = await DiscoverPlaces { nil }.places(near: home)
+        XCTAssertEqual(here.map(\.id), (0..<6).map { "p\($0)" }); XCTAssertEqual(away, []); XCTAssertEqual(none, [])
+    }
+
+    /// A nearby pick is in the weekend's message with its drive measured once, stays when another place is switched off,
+    /// and nothing nearby is looked at once nothing is watched.
+    func testNearbyPicksInTheWeekend() async throws {
+        actor Near: NearbyPlaces {
+            var calls = 0; let list: [Watched]
+            init(_ l: [Watched]) { list = l }
+            func places(near home: Home) async -> [Watched] { calls += 1; return list }
+        }
+        // Fog every morning for ten days, so the coming weekend is always good.
+        let start = Calendar.current.startOfDay(for: .now)
+        let sky = CountingSky((0..<240).map { hour(start + Double($0) * 3600, .fog) })
+        let near = Near(["N1", "N2"].map { Watched(gem($0)) }), m = FakeMessages(true); var drives: [String] = []
+        let a = SkyAlerts(file: nil, messages: m, sky: sky, nearby: near, home: { [home] in home }, travel: { g, _ in drives.append(g.id); return Legs(driveSeconds: 3600) })
+        _ = await a.watch(gem("A"), pro: true); _ = await a.watch(gem("B"), pro: true); await a.refresh(pro: true)
+        a.unwatch("B", pro: true)
+        // Before the next check, and after it.
+        for _ in 0..<2 {
+            let w = try XCTUnwrap(a.alerts.first(where: \.weekend))
+            XCTAssertEqual(Set(w.picks.filter { !$0.friday }.map(\.plan.placeID)).subtracting(["A"]), w.picks.contains { $0.plan.placeID == "N2" } ? ["N1", "N2"] : ["N1"])
+            await a.refresh(pro: true)
+        }
+        let w = try XCTUnwrap(a.alerts.first(where: \.weekend))
+        XCTAssertEqual(Set(w.picks.map(\.plan.placeID)), ["A", "N1", "N2"]); XCTAssertTrue(w.picks.allSatisfy { $0.plan.leave != nil }, "a pick does not say when to leave")
+        XCTAssertEqual(drives.filter { $0 == "N1" }.count, 1); XCTAssertFalse(a.alerts.filter { !$0.weekend }.flatMap(\.picks).contains { $0.plan.placeID != "A" })
+        a.unwatch("A", pro: true); let calls = await near.calls
+        await a.refresh(pro: true); let after = await near.calls
+        XCTAssertEqual(after, calls); XCTAssertTrue(m.waiting.isEmpty)
     }
 
     func testNothingWatchedDoesNoWork() async {

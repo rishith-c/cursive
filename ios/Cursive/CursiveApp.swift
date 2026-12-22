@@ -32,7 +32,7 @@ import UserNotifications
             UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         }
         #endif
-        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file)
+        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces())
         _alerts = State(initialValue: alerts)
         // Before launch ends, or the tap that starts the app is lost.
         taps = AlertTaps { alerts.tap($0) }

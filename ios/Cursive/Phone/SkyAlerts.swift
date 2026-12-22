@@ -3,9 +3,20 @@ import CoreLocation
 import Observation
 import UserNotifications
 
-/// More places for the weekend picks, near where the person is. The place finder can conform; until then only watched
-/// places are picked from.
+/// More places for the weekend picks, near where the person is.
 protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched] }
+
+/// The places Discover last found here and kept on the phone: the ones the person has seen, with nothing asked of the
+/// network. Only those with a wide view and within Discover's near step, and few, since each needs a forecast.
+struct DiscoverPlaces: NearbyPlaces {
+    static let most = 6
+    var feed: @Sendable () -> Feed.Saved? = { Feed.load() }
+    func places(near home: Home) async -> [Watched] {
+        guard let feed = feed(), Feed.sameTown(feed, CLLocation(latitude: home.lat, longitude: home.lon)) else { return [] }
+        return feed.cards.filter { Feed.wide.contains($0.kind) && home.metres(lat: $0.candidate.latitude, lon: $0.candidate.longitude) <= Feed.near * 1_000 }
+            .prefix(Self.most).map(Watched.init)
+    }
+}
 
 /// The phone's notifications. A protocol, so tests can refuse them.
 @MainActor protocol Messages: AnyObject {
@@ -28,7 +39,7 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
     nonisolated static let task = "app.cursive.sky"
     static var file: URL { URL.applicationSupportDirectory.appending(path: "sky-alerts.json") }
 
-    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]? }
+    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]?, near: [Watched]? }
     private var kept: Kept { didSet { save() } }
     /// Every watched place, the first watched first, also those waiting for Pro.
     var watched: [Watched] { kept.watched }
@@ -86,8 +97,8 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         self.pro = pro
         kept.watched.removeAll { $0.id == id }
         // At once, also with no network: what was scheduled for it goes; the rest is worked out by the next check.
-        settle([:], nearby: [])
-        if watched.isEmpty { kept.home = nil; Self.cancelRefresh() } else { start(pro: pro) }
+        settle([:])
+        if watched.isEmpty { kept.home = nil; kept.near = nil; Self.cancelRefresh() } else { start(pro: pro) }
     }
 
     // MARK: The check.
@@ -129,7 +140,7 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         let allowed = await messages.allowed()
         refused = allowed == false
         // Refused: nothing could be shown, so no forecast is fetched.
-        guard allowed == true else { settle([:], nearby: []); return }
+        guard allowed == true else { settle([:]); return }
         // In the background the position is the one the app was last open at.
         if !background, let home = await findHome() { kept.home = home }
         if !background, let home = kept.home {
@@ -138,9 +149,12 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
                 if legs.driveSeconds != nil, let i = watched.firstIndex(where: { $0.id == p.id }) { kept.watched[i].legs = legs; kept.watched[i].from = home }
             }
         }
-        let near = if let nearby, let home = kept.home { await nearby.places(near: home) } else { [Watched]() }
+        if let nearby, let home = kept.home {
+            let found = await nearby.places(near: home), before = kept.near ?? []
+            kept.near = found.map { p in var p = p; if let b = before.first(where: { $0.id == p.id }) { p.legs = b.legs; p.from = b.from }; return p }
+        }
         let source = sky ?? Sky.live
-        let places = FreeTier.active(watched, pro: pro) + near
+        let places = FreeTier.active(watched, pro: pro) + (kept.near ?? [])
         let forecasts = await withTaskGroup(of: (String, [SkyHour]?).self) { group in
             for p in places { group.addTask { (p.id, try? await source.hours(at: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon))) } }
             var out: [String: [SkyHour]] = [:]
@@ -150,15 +164,24 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         // What iOS no longer holds (removed with the app's data, or never accepted) is scheduled again.
         let present = await messages.present()
         kept.alerts.removeAll { $0.send > Clock.now && !present.contains($0.id) }
-        settle(forecasts, nearby: near)
+        settle(forecasts)
+        // A nearby place's drive is measured only once it is a pick, so its message can say when to leave.
+        if !background, let home = kept.home {
+            for id in alerts.filter(\.weekend).flatMap(\.picks).map(\.plan.placeID) {
+                guard let p = kept.near?.first(where: { $0.id == id }), p.legs(from: home) == nil else { continue }
+                let legs = await travel(p.gem(from: home), home)
+                if legs.driveSeconds != nil, let i = kept.near?.firstIndex(where: { $0.id == id }) { kept.near?[i].legs = legs; kept.near?[i].from = home }
+            }
+            settle(forecasts)
+        }
         if !forecasts.isEmpty { checked = Clock.now }
     }
 
     /// No waiting in here: the places are the ones watched at this moment, whatever was switched while forecasts loaded.
-    private func settle(_ forecasts: [String: [SkyHour]], nearby: [Watched]) {
+    private func settle(_ forecasts: [String: [SkyHour]]) {
         let zone = TimeZone.current, sent = AlertPlanner.sent(kept.sent ?? [], alerts, now: Clock.now)
         if sent != kept.sent ?? [] { kept.sent = sent }
-        let c = AlertPlanner.changes(watched: refused ? [] : FreeTier.active(watched, pro: pro), nearby: refused ? [] : nearby, forecasts: forecasts,
+        let c = AlertPlanner.changes(watched: refused ? [] : FreeTier.active(watched, pro: pro), nearby: refused || watched.isEmpty ? [] : kept.near ?? [], forecasts: forecasts,
                                      now: Clock.now, zone: zone, home: kept.home, scheduled: alerts, sent: sent)
         guard c != .init() else { return }
         messages.remove(c.remove)
@@ -219,7 +242,7 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
 @MainActor final class PhoneMessages: Messages {
     private let center = UNUserNotificationCenter.current()
     #if DEBUG
-    private var soon = false
+    private var soon: String?
     #endif
 
     func allowed() async -> Bool? {
@@ -243,7 +266,7 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         if alert.send <= Clock.now + 1 { trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false) }
         #if DEBUG
         // -alertsoon 40: the first message is delivered that many seconds from now instead of at 7 pm, to photograph a real one.
-        if !soon, let i = Dump.args.firstIndex(of: "-alertsoon"), i + 1 < Dump.args.count, let s = Double(Dump.args[i + 1]) { trigger = UNTimeIntervalNotificationTrigger(timeInterval: s, repeats: false); soon = true }
+        if soon ?? alert.id == alert.id, let i = Dump.args.firstIndex(of: "-alertsoon"), i + 1 < Dump.args.count, let s = Double(Dump.args[i + 1]) { trigger = UNTimeIntervalNotificationTrigger(timeInterval: s, repeats: false); soon = alert.id }
         #endif
         center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
     }

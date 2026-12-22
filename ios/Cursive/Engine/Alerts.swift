@@ -155,7 +155,7 @@ enum AlertPlanner {
                 // Already sent: it stays in Notification Centre while a pick of it is ahead and still good.
                 if !old.picks.contains(where: { $0.plan.moment > now && good($0) }) { out.remove.append(old.id) }
             } else if let new = wanted[old.id] {
-                if new.title != old.title || new.body != old.body || new.send != old.send || !zip(new.picks, old.picks).allSatisfy({ $0.same($1) }) || new.picks.count != old.picks.count { out.replace.append(new) }
+                if new.title != old.title || new.body != old.body || new.send != old.send || !zip(new.picks, old.picks).allSatisfy({ $0.same($1) && $0.plan.leave == $1.plan.leave }) || new.picks.count != old.picks.count { out.replace.append(new) }
             } else { out.remove.append(old.id) }
         }
         out.add = wanted.values.filter { w in !scheduled.contains { $0.id == w.id } }.sorted { $0.send < $1.send }
