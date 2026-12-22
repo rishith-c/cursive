@@ -8,7 +8,8 @@ import XCTest
 /// inside the screen and inside the card it is part of.
 @MainActor final class LargestTextTests: XCTestCase {
     static let peak = ["-open", "A peak above the clouds", "-osmfixture"]
-    static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    /// TEST_RUNNER_NORMAL=1 runs the same screens and checks at the normal text size (the brief 6 look at both sizes).
+    static let largest = ProcessInfo.processInfo.environment["NORMAL"] == "1" ? [] : ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
     override func setUp() async throws { continueAfterFailure = true }
 
