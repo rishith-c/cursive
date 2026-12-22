@@ -281,7 +281,10 @@ extension Kind {
     /// location is refused: the last place known (the phone's, the last feed's, or a town typed). None: nil, and the
     /// screen asks for a town.
     static func now(wait: Double = 5) async -> CLLocation? {
-        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        if manager.authorizationStatus == .notDetermined {
+            guard explained else { return known }
+            manager.requestWhenInUseAuthorization()
+        }
         let allowed = { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
         if let last = manager.location, last.timestamp > .now - 600, allowed() { return last }
         if [.denied, .restricted].contains(manager.authorizationStatus) { return known }
@@ -308,6 +311,13 @@ extension Kind {
         }
         if case .fix(let l?) = got { return l }
         return known
+    }
+    static let explainedKey = "locationExplained"
+    /// False when the first run was skipped before it said why location is wanted: then nothing asks for it on its own,
+    /// and the screens ask for a town. True (or never set, as for everyone before the first run) once it has been said.
+    static var explained: Bool {
+        get { UserDefaults.standard.object(forKey: explainedKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: explainedKey) }
     }
     private static var undecided: Bool { manager.authorizationStatus == .notDetermined }
 

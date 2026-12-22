@@ -212,7 +212,12 @@ struct Root: View {
     @State private var finder = Finder()
     /// Bumped by `goHome`, so the tab's stack starts again at its root.
     @State private var fresh = 0
+    /// A fresh install starts with the first run (A23), never shown again once finished or skipped.
+    @State private var firstRun = FirstRunGate.now
     var body: some View {
+        if firstRun { FirstRun(finder: finder) { firstRun = false } } else { app }
+    }
+    private var app: some View {
         Group {
             switch tab {
             case .discover: Discover(finder: finder, tab: $tab)
