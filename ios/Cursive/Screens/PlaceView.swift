@@ -13,8 +13,6 @@ struct PlaceView: View {
     @State private var paywall = false
     @State private var building = false
     @State private var exploring = false
-    /// The paywall was opened by the sky switch: buying turns it on.
-    @State private var watchAfterPro = false
     /// The drive there and the car park, once Apple Maps has answered; `asked` when it has, with or without them.
     @State private var legs: Legs?
     @State private var asked = false
@@ -37,8 +35,9 @@ struct PlaceView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
                 if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, 8) }
+                if let sky { KitFact(icon: "cloud", title: sky.chance.cloudsBelow, detail: sky.reason).padding(.top, 24) }
+                SkySwitch(gem: gem).padding(.top, Spacing.x16)
                 VStack(alignment: .leading, spacing: 4) {
-                    if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
                     KitFact(icon: "car", title: "\(gem.distance) away", detail: drive)
                     if let park = legs?.parkingName { KitFact(icon: "parkingsign", title: "Parking nearby", detail: park) }
                     if let place, let last = place.lastVisit {
@@ -47,7 +46,6 @@ struct PlaceView: View {
                     }
                 }
                 .padding(.top, 24)
-                SkySwitch(gem: gem) { watchAfterPro = true; paywall = true }.padding(.top, Spacing.x16)
                 // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
                 // tap target.
                 ViewThatFits(in: .horizontal) {
@@ -65,7 +63,7 @@ struct PlaceView: View {
         }
         .fullScreenCover(isPresented: $exploring) { TerrainExplorer(title: gem.name, summit: gem.coordinate, moment: sky.map { SkyMoment.judged($0, lat: gem.candidate.latitude, lon: gem.candidate.longitude) }) }
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
-        .kitSheet(isPresented: $paywall, onDismiss: { if watchAfterPro, store.pro { Task { _ = await alerts.watch(gem, pro: true) } }; watchAfterPro = false }) { Paywall(shot: gem.shot) }
+        .kitSheet(isPresented: $paywall) { Paywall(shot: gem.shot) }
         .task {
             if let here = await Here.now() {
                 var found = await Planner.travel(to: gem, from: here)

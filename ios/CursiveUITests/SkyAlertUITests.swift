@@ -70,7 +70,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["countdown"].firstMatch.waitForExistence(timeout: 10), "the plan is not on Plans"); shot("plans")
     }
 
-    /// Thursday's message opens the weekend: free sees the first of its three, the rest are Pro.
+    /// Thursday's message opens the weekend: one good place is one pick, never the same place again, and a line says so.
     func testTheWeekend() throws {
         // A purchase left by another test would make this phone Pro.
         let shop = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "CursiveTests/Cursive.storekit")
@@ -82,7 +82,8 @@ import XCTest
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'East Peak, Saturday'")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 60), "no weekend message"); print("message: \(note.label)"); shot("weekend message"); note.tap()
         XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 60)); sleep(2); shot("weekend")
-        XCTAssertTrue(app.staticTexts["2 more with Pro"].exists, "free does not see that there are more")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'East Peak'")).count, 1, "one place more than once")
+        XCTAssertTrue(app.staticTexts["Only one place has a good sky this weekend. Watch more places to get up to three."].exists, "nothing says what is missing")
         app.staticTexts["East Peak"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 20), "the pick has no plan")
     }
@@ -116,11 +117,51 @@ import XCTest
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 180)); sleep(2)
         rows.element(boundBy: 0).tap(); theSwitch(app).tap(); answer("Allow"); sleep(1)
         XCTAssertEqual(theSwitch(app).value as? String, "1")
+        // The switch is above the drive.
+        XCTAssertLessThan(theSwitch(app).frame.minY, app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' away'")).firstMatch.frame.minY)
         app.buttons["Back"].firstMatch.tap(); sleep(1)
         rows.element(boundBy: 1).tap(); theSwitch(app).tap()
         XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "the second place did not show Pro")
         shot("second place"); app.buttons["Not now"].firstMatch.tap(); sleep(1)
         XCTAssertEqual(theSwitch(app).value as? String, "0")
+    }
+
+    /// Saved has the same switch for each place: free turns one on, the second shows Pro. At the normal and the largest text.
+    func testSaved() {
+        continueAfterFailure = true
+        for (size, extra) in [("normal", [String]()), ("largest", LargestTextTests.largest)] {
+            let app = open(["-places", "2", "-notpro", "-nowatched", "-skyfixture", "tomorrow"] + extra)
+            app.buttons["You"].firstMatch.tap(); app.buttons["Saved"].firstMatch.tap()
+            let all = app.switches.matching(identifier: "skySwitch")
+            XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "no switch on Saved"); sleep(1); shot("saved \(size) top")
+            for _ in 0..<8 where !(all.element(boundBy: 1).exists && all.element(boundBy: 1).isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+            XCTAssertEqual(all.count, 2)
+            all.element(boundBy: 0).tap(); answer("Allow"); sleep(1)
+            XCTAssertEqual(all.element(boundBy: 0).value as? String, "1"); shot("saved \(size)")
+            all.element(boundBy: 1).tap()
+            XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "the second place did not show Pro")
+            app.buttons["Not now"].firstMatch.tap(); sleep(1)
+            XCTAssertEqual(all.element(boundBy: 1).value as? String, "0")
+            app.terminate()
+        }
+    }
+
+    /// Starting a trial says why, then iOS asks. Set TEST_RUNNER_TRIAL=1 and uninstall the app first: iOS asks only once.
+    func testTheTrialAsksToRemind() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TRIAL"] == "1", "set TEST_RUNNER_TRIAL=1")
+        let shop = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "CursiveTests/Cursive.storekit")
+        let session = try SKTestSession(contentsOf: shop); session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
+        defer { session.clearTransactions() }
+        let app = open(["-screen", "pro"])
+        let start = app.buttons["Start 7 days free"].firstMatch, again = app.buttons["Try again"].firstMatch
+        if !start.waitForExistence(timeout: 25), again.exists { again.tap() }
+        XCTAssertTrue(start.waitForExistence(timeout: 40), "no trial offered")
+        XCTAssertFalse(home.alerts.firstMatch.exists, "iOS asked before the trial"); start.tap()
+        let why = app.alerts["Allow notifications next, so we can remind you 2 days before you are charged."].firstMatch
+        XCTAssertTrue(why.waitForExistence(timeout: 20), "nothing says why"); shot("trial why"); why.buttons["Continue"].firstMatch.tap()
+        XCTAssertTrue(answer("Allow", wait: 10), "iOS did not ask"); sleep(2); shot("trial started")
+        app.terminate(); app.launch(); sleep(5)
+        XCTAssertFalse(home.alerts.firstMatch.exists, "asked again at the next launch")
     }
 
     /// Set TEST_RUNNER_REFUSE=1 and uninstall the app first: iOS asks only once.

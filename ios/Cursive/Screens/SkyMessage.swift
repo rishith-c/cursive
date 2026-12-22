@@ -1,7 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// The switch on a place page, and what stands in its way when notifications are off.
+/// The switch for one place's sky, and what stands in its way: notifications off, or a second place without Pro. On the
+/// place page with its line; on Saved, one of a list, named by its place.
 struct SkySwitch: View {
     @Environment(SkyAlerts.self) private var alerts
     @Environment(Store.self) private var store
@@ -9,7 +10,8 @@ struct SkySwitch: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     var gem: Gem
-    var needsPro: () -> Void
+    var listed = false
+    @State private var paywall = false
     /// Shown on at the tap, while iOS asks.
     @State private var turning = false
     /// This page's tap was refused: said once, here, until the page is left.
@@ -18,16 +20,19 @@ struct SkySwitch: View {
     var body: some View {
         let on = alerts.isOn(gem.id, pro: store.pro)
         VStack(alignment: .leading, spacing: 0) {
-            Toggle("Tell me when the sky is good", isOn: Binding(get: { on || turning }, set: { set($0) }))
+            Toggle(listed ? gem.name : "Tell me when the sky is good", isOn: Binding(get: { on || turning }, set: { set($0) }))
                 .toggleStyle(KitSwitch()).kitType(.text).foregroundStyle(Kit.ink).frame(minHeight: Spacing.rowHeight)
                 .accessibilityIdentifier("skySwitch")
-            Text("A message the evening before, with when to leave.").kitType(.secondary).foregroundStyle(Kit.muted)
-            if refused || (on && alerts.refused) {
+            if !listed { Text("A message the evening before, with when to leave.").kitType(.secondary).foregroundStyle(Kit.muted) }
+            // In a list, once: under the first place watched.
+            if refused || (on && alerts.refused && (!listed || alerts.watched.first?.id == gem.id)) {
                 Text("Notifications are off for Cursive, so no message can reach you.").kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12)
                     .accessibilityIdentifier("skyRefused")
                 KitButton(text: "Open Settings", style: .quiet) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
             }
         }
+        // Buying Pro there turns on what was tapped.
+        .kitSheet(isPresented: $paywall, onDismiss: { if store.pro { set(true) } }) { Paywall(shot: gem.shot) }
         // Back from Settings with notifications on: the switch does what it was tapped for.
         .onChange(of: phase) { _, now in if now == .active, refused { Task { if await alerts.isAllowed() { set(true) } } } }
     }
@@ -41,7 +46,7 @@ struct SkySwitch: View {
             switch answer {
             // Saved too, so the place and its switch can be found again.
             case .on: let p = context.place(for: gem); if !p.saved { p.saved = true; p.savedAt = .now }
-            case .needsPro: needsPro()
+            case .needsPro: paywall = true
             case .refused: break
             }
         }
@@ -86,6 +91,12 @@ private struct WeekendPage: View {
                 }
                 if mine.count < picks.count {
                     Button { paywall = true } label: { YouRow("\(picks.count - mine.count) more with Pro") }
+                }
+                // Three different places or fewer: never one twice to fill the list.
+                let places = picks.filter { !$0.friday }.count
+                if places < 3 {
+                    Text("Only \(places == 1 ? "one place has" : "two places have") a good sky this weekend. Watch more places to get up to three.")
+                        .kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x16)
                 }
             }
             .buttonStyle(Pressed())
