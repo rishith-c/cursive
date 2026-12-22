@@ -473,7 +473,7 @@ struct KitCard: View {
     @Environment(\.accessibilityReduceTransparency) private var reduce
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        let pad = titleSize < 26 ? Spacing.x16 : Kit.margin
+        let tile = titleSize < 26, pad = tile ? Spacing.x16 : Kit.margin
         // At the accessibility sizes the card grows to its text, with 160 pt of photo kept above it, instead of cutting
         // the text to "...".
         let height = type.isAccessibilitySize ? max(self.height, (text ?? 72) + pad * 2 + 160) : self.height
@@ -482,8 +482,10 @@ struct KitCard: View {
         CardPhoto(shot: shot, textTop: text.map { max(1, height - pad - $0) })
             .frame(maxWidth: .infinity).frame(height: height)
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(title).kitTitle(titleSize).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.5 : 0.8)
+                VStack(alignment: .leading, spacing: tile ? Spacing.x4 : Spacing.x8) {
+                    // A tile's name is reading size: at the heading's size two lines of it hid half the photo.
+                    Group { if tile { Text(title).kitType(.text, 600) } else { Text(title).kitTitle(titleSize) } }
+                        .foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.5 : 0.9)
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }
