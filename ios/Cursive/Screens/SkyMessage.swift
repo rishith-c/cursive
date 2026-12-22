@@ -2,13 +2,16 @@ import SwiftData
 import SwiftUI
 
 /// The switch for one place's sky, and what stands in its way: notifications off, or a second place without Pro. On the
-/// place page with its line; on Saved, one of a list, named by its place.
+/// place page as large as its name (A27, the third look), and what it says changes in place: what you would get, then
+/// that the place is watched, then what happens next. On Saved, one of a list, named by its place.
 struct SkySwitch: View {
     @Environment(SkyAlerts.self) private var alerts
     @Environment(Store.self) private var store
     @Environment(\.modelContext) private var context
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
     var gem: Gem
     var listed = false
     @State private var paywall = false
@@ -16,16 +19,35 @@ struct SkySwitch: View {
     @State private var turning = false
     /// This page's tap was refused: said once, here, until the page is left.
     @State private var refused = false
+    /// Just turned on: "Watching East Peak", for a second.
+    @State private var new = false
 
     var body: some View {
         let on = alerts.isOn(gem.id, pro: store.pro)
         VStack(alignment: .leading, spacing: 0) {
-            Toggle(listed ? gem.name : "Tell me when the sky is good", isOn: Binding(get: { on || turning }, set: { set($0) }))
-                .toggleStyle(KitSwitch()).kitType(.text).foregroundStyle(Kit.ink).frame(minHeight: Spacing.rowHeight)
-                .accessibilityIdentifier("skySwitch")
-            if !listed { Text("A message the evening before, with when to leave.").kitType(.secondary).foregroundStyle(Kit.muted) }
+            let large = type.isAccessibilitySize
+            Toggle(isOn: Binding(get: { on || turning }, set: { set($0) })) {
+                if listed { Text(gem.name).kitType(.text) }
+                // Broken as drawn, where it fits so.
+                else if large { Text("Tell me when the sky is good").kitType(.text, 650) }
+                else { Text("Tell me when\nthe sky is good").kitTitle().lineHeight(.multiple(factor: 1.12)).accessibilityLabel("Tell me when the sky is good") }
+            }
+            .toggleStyle(KitSwitch(turning: turning && !on, alignment: large && !listed ? .top : .center)).foregroundStyle(Kit.ink).frame(minHeight: Spacing.rowHeight)
+            .accessibilityIdentifier("skySwitch")
             // In a list, once: under the first place watched.
-            if refused || (on && alerts.refused && (!listed || alerts.watched.first?.id == gem.id)) {
+            let off = refused || (on && alerts.refused && (!listed || alerts.watched.first?.id == gem.id))
+            if !listed, !off {
+                // One room for all three, so nothing under them moves.
+                ZStack(alignment: .topLeading) {
+                    line("The night before, get a message with the best hour and when to leave.", shown: !on)
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x8) { Image(systemName: "checkmark"); Text("Watching \(gem.name)") }
+                        .kitType(.secondary, 600).foregroundStyle(Kit.ink).opacity(on && new ? 1 : 0).accessibilityHidden(!(on && new))
+                    line("We’ll watch the forecast here. If it looks good, we’ll tell you at 7 PM the night before.", shown: on && !new)
+                }
+                .fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x12)
+                .animation(still ? nil : .easeOut(duration: 0.18), value: on).animation(still ? nil : .easeOut(duration: 0.18), value: new)
+            }
+            if off {
                 Text("Notifications are off for Cursive, so no message can reach you.").kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12)
                     .accessibilityIdentifier("skyRefused")
                 KitButton(text: "Open Settings", style: .quiet) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
@@ -37,11 +59,18 @@ struct SkySwitch: View {
         .onChange(of: phase) { _, now in if now == .active, refused { Task { if await alerts.isAllowed() { set(true) } } } }
     }
 
+    private func line(_ text: String, shown: Bool) -> some View {
+        Text(text).kitType(.secondary).foregroundStyle(Kit.muted).opacity(shown ? 1 : 0).accessibilityHidden(!shown)
+    }
+
     private func set(_ on: Bool) {
         guard on else { alerts.unwatch(gem.id, pro: store.pro); return }
         turning = true
         Task {
+            // Long enough to see the knob give, even when iOS has nothing to ask.
+            if !still { try? await Task.sleep(for: .milliseconds(130)) }
             let answer = await alerts.watch(gem, pro: store.pro)
+            new = answer == .on && !still
             turning = false; refused = answer == .refused
             switch answer {
             // Saved too, so the place and its switch can be found again.
@@ -49,6 +78,7 @@ struct SkySwitch: View {
             case .needsPro: paywall = true
             case .refused: break
             }
+            if new { try? await Task.sleep(for: .seconds(1.06)); new = false }
         }
     }
 }

@@ -273,18 +273,22 @@ struct KitChip: View {
 }
 
 /// Cursive's switch: on is an ink track, off a 20 % ink track; the knob is white either way, so off reads as off and
-/// never as disabled. The whole row is a 44 pt target.
+/// never as disabled. The whole row is a 44 pt target. While `turning` the knob waits, wide, in the middle (A27).
 struct KitSwitch: ToggleStyle {
+    var turning = false
+    /// Beside a label of several lines at the largest text: at its first line.
+    var alignment = VerticalAlignment.center
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle(); Haptics.play(.click) } label: {
-            HStack(spacing: Spacing.x16) {
+            HStack(alignment: alignment, spacing: Spacing.x16) {
                 configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-                Capsule().fill(configuration.isOn ? Kit.ink : Kit.ink.opacity(0.2))
+                Capsule().fill(turning ? Color(hex: "#424246") : configuration.isOn ? Kit.ink : Kit.ink.opacity(0.2))
                     .frame(width: 51, height: 31)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle().fill(.white).frame(width: 27, height: 27).frame(width: 31, height: 31).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                    .overlay(alignment: turning ? .center : configuration.isOn ? .trailing : .leading) {
+                        Capsule().fill(.white).frame(width: turning ? 35 : 27, height: 27).frame(width: turning ? 39 : 31, height: 31).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                     }
                     .animation(.spring(response: 0.3, dampingFraction: 0.85), value: configuration.isOn)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: turning)
             }
             .frame(minHeight: 44)
         }

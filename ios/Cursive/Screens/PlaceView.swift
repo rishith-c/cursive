@@ -19,13 +19,12 @@ struct PlaceView: View {
     @State private var paywall = false
     @State private var building = false
     @State private var exploring = false
-    /// The drive there and the car park, once Apple Maps has answered; `asked` when it has, with or without them.
+    /// The drive there and the car park, once Apple Maps has answered.
     @State private var legs: Legs?
-    @State private var asked = false
 
     var body: some View {
         let place = context.existing(gem)
-        HeroPage(shot: photo, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
+        HeroPage(shot: photo, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "), height: 316,
                  trailing: AnyView(HStack(spacing: Spacing.x8) {
                      // The relief is the photo here; this opens it in 3D to turn.
                      if gem.shot?.source == .terrain {
@@ -39,19 +38,25 @@ struct PlaceView: View {
                      } label: { Image(systemName: saved.contains { $0.id == gem.id } ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
                  })) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
-                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, 8) }
-                if let sky { KitFact(icon: "cloud", title: sky.chance.cloudsBelow, detail: sky.reason).padding(.top, 24) }
-                SkySwitch(gem: whole).padding(.top, Spacing.x16)
+                // The sky first, in the words the plan uses; then the switch; then the way there (A27).
+                if let sky {
+                    VStack(alignment: .leading, spacing: Spacing.x4) {
+                        if sky.chance != .poor, let hour = sky.hour { Text(hour.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text, 600) }
+                        Text(sky.chance.cloudsBelow + ".").kitType(.text)
+                    }
+                    .foregroundStyle(Kit.ink).padding(.bottom, Spacing.x24)
+                }
+                SkySwitch(gem: whole)
+                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, Spacing.x24) }
                 VStack(alignment: .leading, spacing: 4) {
-                    KitFact(icon: "car", title: "\(gem.distance) away", detail: drive)
+                    Text(["\(gem.distance) away", drive].compactMap { $0 }.joined(separator: " · ")).kitType(.text, 600).foregroundStyle(Kit.ink)
                     if let park = legs?.parkingName { KitFact(icon: "parkingsign", title: "Parking nearby", detail: park) }
                     if let place, let last = place.lastVisit {
                         KitFact(icon: "checkmark.circle", title: "Been here \(place.visits.count) time\(place.visits.count == 1 ? "" : "s")",
                                 detail: "Last \(last.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
-                .padding(.top, 24)
+                .padding(.top, Spacing.x16)
                 // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
                 // tap target.
                 ViewThatFits(in: .horizontal) {
@@ -59,7 +64,7 @@ struct PlaceView: View {
                     VStack(alignment: .leading, spacing: 0) { credits(dots: false) }
                 }
                 .kitType(.fine).foregroundStyle(Kit.muted)
-                .padding(.top, 32)
+                .padding(.top, Spacing.x16)
             }
         }
         .actionBar {
@@ -78,7 +83,6 @@ struct PlaceView: View {
                 found.parkingName = await Planner.parking(for: gem, found)
                 legs = found
             }
-            asked = true
         }
         .task {
             #if DEBUG
@@ -102,18 +106,8 @@ struct PlaceView: View {
         building = true
     }
 
-    /// What the page leads with: the reason to go, from facts only.
-    private var heading: String {
-        if let sky, sky.chance != .poor { return "Above the clouds" }
-        if let height = gem.height { return "The view from \(height)" }
-        return gem.area.map { "\(gem.kind.noun.capitalized) in \($0)" } ?? gem.kind.noun.capitalized
-    }
-
-    /// "53 min drive", or nothing when Apple Maps has no way there.
-    private var drive: String? {
-        if let s = legs?.driveSeconds { return "\(Int((s / 60).rounded(.up))) min drive" }
-        return asked || legs != nil ? nil : "Checking the drive…"
-    }
+    /// "53 min drive"; nothing until Apple Maps answers, or when it has no way there. Never broken in two at the largest text.
+    private var drive: String? { legs?.driveSeconds.map { "\(Int(($0 / 60).rounded(.up)))\u{00A0}min\u{00A0}drive" } }
 
     private var report: URL {
         gem.candidate.osm ? URL(string: "https://www.openstreetmap.org/note/new#map=17/\(gem.candidate.latitude)/\(gem.candidate.longitude)")! : gem.mapsLink
