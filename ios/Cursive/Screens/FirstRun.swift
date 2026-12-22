@@ -78,7 +78,8 @@ struct FirstRun: View {
     private func promise(_ screen: CGFloat, _ width: CGFloat) -> some View {
         page(screen, id: "firstRun.promise") {
             PhotoHeader(shot: SkyPhotos.aboveCloud, height: drawn(screen, width, small: 0.55, normal: 0.70)) {
-                Text("Know which morning the view is worth waking up for.").kitTitle().foregroundStyle(Kit.ink)
+                // "up for." stays together: no word alone on the last line (it was "for." on the Pro Max).
+                Text("Know which morning the view is worth waking up\u{00A0}for.").kitTitle().foregroundStyle(Kit.ink)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             }
             credit(SkyPhotos.aboveCloud).padding(.bottom, Spacing.x32)
