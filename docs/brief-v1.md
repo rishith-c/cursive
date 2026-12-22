@@ -34,12 +34,37 @@ this week. We could not see it from outside; the test in section 7 answers it wi
 | Discover from our own database, no account | Accounts, friends list, chat, votes: need sign-in, moderation, block and report before Apple allows them |
 | Ask for a view | Live location of friends: same, plus the highest privacy risk |
 | Place page with the sun path | Save from a Reel: needs tests on a real phone and is not why people pay |
-| Plan, ticket, share as a message | Trip film, friends map, secret spots, offline packs |
+| Plan, ticket, share as a message | Friends map, secret spots, offline packs |
+| **The land you can touch, and its film** (section 3D below; moved into 1.0 on 2026-12-21) | Music in the film: needs licensed recordings |
 | Track the outing, Lock Screen, history, patch | Beating Strava. Tracking is there so an outing is remembered |
 | Sky alerts, Weekend picks, Pro | More countries: needs a bigger database plan |
 
 No account in 1.0 removes a sign-up wall, a class of rejections and most of the server work. Nothing already built is
 deleted: what waits is hidden, not shown as "coming soon".
+
+## 3D. The land you can touch (2026-12-21, Rishith: "3D insane beautiful ... people will want to pay for this")
+| App | What the evidence says | What we do |
+|---|---|---|
+| Relive | 4.8 from 70K ratings, Plus $6.99 a month or $38.99 a year. Outside estimates of revenue disagree: $100K to $300K a month. Complaints seen (few reviews readable): slow video making, paywall on once-free numbers, recordings that drop | A replay with your photos sells. Ours is live at once, and recorded numbers stay free for ever |
+| Strava Flyover, at launch in 2023 | Touching it ended it; no photos; no save; a 12-hour hike took 6 minutes. Sharing came later. Subscribers only | Touch is the point. About 12 seconds at any length. Photos and saving from day one |
+| TravelBoast | 4.5 from 2.2K; $29.99 a year and $1.99 packs. Estimates $30K to $40K a month. Complaints: crashes, cut-off video | One tested 9:16 film, no editor |
+| Slopes | Founder: $1M a year by 2022, after nine years; word of mouth, share cards; trip passes for people who go rarely. $5,000 of Instagram ads did little | Each film carries the name. Consider a trip pass after launch |
+| Apple Design Awards 2026 | Tide Guide won for a palette that follows the sky through the day; Moonlitt for touch and a clear sky tool | Real sun, real hour, your hand on it |
+
+Not found: a new outdoor app that went viral in 2026, or proof of a route-video trend. 3D previews alone are common
+(AllTrails Plus, HiiKER, PeakVisor), so 3D is not the reason to pay by itself. **The reason is the hour:** see the mountain
+in the light of the morning you are about to go, then replay the morning you had.
+
+1. **Before:** on a place, slide through tomorrow and see the real sun move over the real land. It opens at the best hour.
+   Cloud is drawn only when the forecast says so, and is called a forecast.
+2. **After:** slide, turn, play (branch `replay`).
+3. **Film:** a 9:16 film of about 12 seconds made on the phone: the replay, your photos, place, date and distance.
+   The first and last stretch of the route are left out unless you choose to show them, so a film never gives away a home.
+
+Free: all touching, playing, every recorded number, and a film with a small "Cursive" at the end. Pro: tomorrow's light for
+every place (free: one place), films without the mark in the highest quality, every land style. Prices stay the same.
+**Proof:** first picture of the land within 1 s from cache; film ready in under 15 s on a real iPhone (a simulator figure
+does not count); no crash or cut-off film on the smallest and largest phone.
 
 ## 4. The five moments that decide it
 1. **First 60 seconds.** Open, one sentence and one photo, "Where are you?" (location, asked only after saying why),
