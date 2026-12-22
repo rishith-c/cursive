@@ -53,7 +53,10 @@ import XCTest
         // Below the subtitle under the title (its glyph edges read as a step), where only the frost lies behind.
         let subtitle = app.staticTexts.allElementsBoundByIndex.map(\.frame)
             .filter { $0.minY >= title.frame.maxY - 2 && $0.minY <= title.frame.maxY + 24 && abs($0.minX - title.frame.minX) < 2 }
-        let top = (subtitle.map(\.maxY).max() ?? title.frame.maxY) + 8, rows = Int(min(screen.height - 160, title.frame.maxY + 160) - top)
+        let top = (subtitle.map(\.maxY).max() ?? title.frame.maxY) + 8
+        // Only the frost: the band ends above the page's first words under it (the ticket's perforation below them is drawn).
+        let next = app.staticTexts.allElementsBoundByIndex.map(\.frame.minY).filter { $0 > top + 8 }.min() ?? .infinity
+        let rows = Int(min(screen.height - 160, title.frame.maxY + 160, next - 4) - top)
         let means: [[Double?]] = columns.map { x in (0..<rows).map { r in
             let y = top + CGFloat(r)
             return things.contains { $0.intersects(CGRect(x: x, y: y, width: 6, height: 1)) } ? nil : patch(x, y)
