@@ -3,9 +3,9 @@ import XCTest
 /// Every time offered can be reached, with the clock fixed at 8:53 and a 68 min drive (88 min with parking and set-up):
 /// the sky screen, the builder and the ticket; a page left open; and late evening.
 @MainActor final class PlanTimeTests: XCTestCase {
-    private func launch(_ screen: String, clock: String = "8:53", _ more: [String] = []) -> XCUIApplication {
+    private func launch(_ screen: String, clock: String = "8:53", wish: String = "A peak above the clouds", _ more: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-skyfixture", "clear", "-drive", "68", "-clock", clock, "-screen", screen] + more
+        app.launchArguments = ["-open", wish, "-osmfixture", "-skyfixture", "clear", "-drive", "68", "-clock", clock, "-screen", screen] + more
         app.launch()
         return app
     }
@@ -23,12 +23,16 @@ import XCTest
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 120), "no ticket")
         let leave = text(app, "Leave ")
         XCTAssertTrue(leave.waitForExistence(timeout: 10)); shoot("ticket at 8:53")
-        XCTAssertGreaterThanOrEqual(minutes(leave.label) ?? 0, 8 * 60 + 53, leave.label)
+        // A plan for today leaves after 8:53; one for a later day (the wish's own morning) may leave earlier in the day.
+        if app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", Date.now.formatted(.dateTime.weekday(.wide)))).firstMatch.exists {
+            XCTAssertGreaterThanOrEqual(minutes(leave.label) ?? 0, 8 * 60 + 53, leave.label)
+        }
     }
 
-    /// A minute a second: the best time moves forward by itself, and says so.
+    /// A minute a second: a default whose wish runs out today (sunset today, 88 min away at 15:20) moves forward by
+    /// itself, and says so. (A wish for tomorrow keeps tomorrow: WishTimeTests.)
     func testDefaultMovesOn() {
-        let app = launch("builder", ["-clockspeed", "60"])
+        let app = launch("builder", clock: "15:20", wish: "A peak for sunset today", ["-clockspeed", "60"])
         XCTAssertTrue(app.descendants(matching: .any)["Make the plan"].firstMatch.waitForExistence(timeout: 120), "no builder")
         XCTAssertTrue(app.staticTexts["moved"].firstMatch.waitForExistence(timeout: 30), "the time never moved on")
         shoot("moved on")

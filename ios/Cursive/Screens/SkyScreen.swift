@@ -49,6 +49,9 @@ struct SkyScreen: View {
     private var first: Date { PlanMath.earliest(now: now, lead: lead) }
     private var next: Date { PlanMath.reachable(now: now, lead: lead, lat: lat, lon: lon) }
     private var late: Bool { time < first }
+    /// Where the page's own time goes when it can no longer be made, and where it opens before the forecast: the best
+    /// time that still fits the wish.
+    private var fitting: Date { PlanMath.fitting(wish, sky: sky, hours: weather == .ready ? hours : [], lat: lat, lon: lon, now: now, lead: lead) }
     private func date(_ m: Int, _ i: Int) -> Date { Calendar.current.date(byAdding: .minute, value: m, to: days[i])! }
     private var time: Date { date(minute, day) }
     private var moment: SkyMoment { SkyMoment.at(time, lat: lat, lon: lon, hours: weather == .ready ? hours : [], relief: relief) }
@@ -127,7 +130,7 @@ struct SkyScreen: View {
         if own, !fresh.contains(cal.startOfDay(for: old)) { fresh.insert(cal.startOfDay(for: old), at: 0) }
         if fresh.isEmpty { return }
         if days != Array(fresh.prefix(3)) { days = Array(fresh.prefix(3)); day = min(day, days.count - 1); go(to: old) }
-        if late, !own { opening = nil; if day == 0 { minute = best(in: 0) } else { day = 0 } }
+        if late, !own { go(to: fitting) }
     }
 
     /// Shows a time, on the first day when its own day is no longer offered.
@@ -180,7 +183,7 @@ struct SkyScreen: View {
 
     @ViewBuilder private var dayButtons: some View {
         ForEach(days.indices, id: \.self) { i in
-            Button { own = false; day = i } label: {
+            Button { own = true; day = i } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(days[i].formatted(.dateTime.weekday(.abbreviated))).font(Kit.inter(17, i == day ? 700 : 400))
                     Text(dayWord(i)).font(Kit.inter(13, i == day ? 600 : 400))
@@ -348,6 +351,8 @@ struct SkyScreen: View {
         guard weather != .ready else { return }
         Task { if legs == nil, let here = await Here.now() { legs = await Planner.travel(to: gem, from: here); tick() } }
         tick()
+        // Before the forecast: the wish's own time, so a tap now still plans for it.
+        if !own { go(to: fitting) }
         do { hours = try await Sky.live.hours(at: gem.coordinate); weather = .ready } catch { weather = .unavailable }
         if let h = sky?.hour, let i = days.firstIndex(where: { Calendar.current.isDate($0, inSameDayAs: h) }) {
             // Open on the answer's own hour, so its verdict is the one shown here.

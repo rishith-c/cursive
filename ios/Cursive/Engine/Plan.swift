@@ -101,6 +101,12 @@ enum PlanMath {
         return first
     }
 
+    /// Where a default time goes: the best moment that still fits the wish and can be reached, as `moment(for:)` picks
+    /// it; only when none is left, the first time you can be there with light.
+    static func fitting(_ wish: Wish, sky: SkyCall?, hours: [SkyHour], lat: Double, lon: Double, now: Date, lead: TimeInterval) -> Date {
+        moment(for: wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, ready: lead)?.0 ?? reachable(now: now, lead: lead, lat: lat, lon: lon)
+    }
+
     /// "10:25 AM", with the weekday when it is not today.
     static func say(_ t: Date, now: Date, calendar: Calendar = .current) -> String {
         let clock = t.formatted(date: .omitted, time: .shortened)

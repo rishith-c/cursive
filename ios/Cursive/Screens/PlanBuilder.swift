@@ -40,6 +40,8 @@ struct PlanBuilder: View {
     private var lead: TimeInterval { PlanMath.lead(measured ?? legs, metres: gem.candidate.metres) }
     private var next: Date { PlanMath.reachable(now: now, lead: lead, lat: lat, lon: lon) }
     private var late: Bool { when < PlanMath.earliest(now: now, lead: lead) }
+    /// Where a default goes when it can no longer be made: the best time that still fits the wish.
+    private var fitting: Date { PlanMath.fitting(wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, lead: lead) }
     /// The verdict for the hour shown: the sky screen's, or the same judgement at the time moved to.
     private var verdict: SkyCall.Chance? {
         moved == nil ? chance : SkyMoment.at(when, lat: lat, lon: lon, hours: hours, relief: sky.map { $0.relief ?? gem.candidate.ele ?? 0 }).verdict
@@ -61,7 +63,7 @@ struct PlanBuilder: View {
                     if late {
                         Text(PlanMath.lateLine(when, next: next, legs: measured ?? legs, now: now)).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("late")
                     } else if moved != nil, !accepted {
-                        Text("Moved to the first time you can get there.").kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("moved")
+                        Text("Moved to the best time you can still get there.").kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("moved")
                     }
                 }
                 section("Who's coming") {
@@ -136,7 +138,7 @@ struct PlanBuilder: View {
     private func tick() {
         let minute = Date(timeIntervalSinceReferenceDate: (Clock.now.timeIntervalSinceReferenceDate / 60).rounded(.up) * 60)
         if now != minute { now = minute }
-        if late, !chose || accepted { moved = next; accepted = false }
+        if late, !chose || accepted { moved = fitting; accepted = false }
     }
 
     private func make() async {
