@@ -32,7 +32,8 @@ struct FirstRun: View {
     var finder: Finder
     var done: () -> Void
     /// Filled where watching exists (the `pro` branch): watch this place and say the evening before. Nil here, so the
-    /// place step offers Discover instead of a promise it cannot keep.
+    /// place step offers Discover instead of a promise it cannot keep. pro's `SkyAlerts.watch` asks iOS about
+    /// notifications when that is undecided, which the first run must not do: fill it only with a watch that does not ask.
     @MainActor static var watch: ((Gem) async -> Bool)?
 
     @State private var step: Step

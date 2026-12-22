@@ -19,14 +19,16 @@ import XCTest
         continueAfterFailure = false
     }
 
-    /// Leaves the simulator as the other tests expect it: the first run not finished, Skip's hold on location gone.
-    /// It opens on the first run itself, so nothing asks for location and no question is left over for the next test.
+    /// Leaves the simulator as the other tests expect it: location allowed, the first run not finished, Skip's hold on
+    /// location gone, and no question left over.
     override func tearDown() {
         guard ProcessInfo.processInfo.environment["PERMISSIONS"] == "1" else { return }
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
-        app.launchArguments = ["-firstrun", "-firstrunreset", "-fresh", "-osmfixture"]
+        app.launchArguments = ["-firstrunreset", "-osmfixture"]
         app.launch()
+        let ask = system.alerts.firstMatch
+        if ask.waitForExistence(timeout: 10) { ask.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow While'")).firstMatch.tap() }
         app.terminate()
     }
 
@@ -132,15 +134,18 @@ import XCTest
         }
     }
 
-    /// No places to be had (this build has no backend, as when offline): one sentence and Try again, and Skip still
-    /// goes on into the app.
-    func testNoPlaces() {
+    /// No places to be had (a build without Backend.xcconfig; offline takes the same path but is not run here): one
+    /// sentence and Try again, and Skip still goes on into the app. Skipped where the build has a backend.
+    func testNoBackend() throws {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
         let app = start(FirstRunTests.fresh.filter { $0 != "-osmfixture" })
         toLocation(app, "noplaces")
         answer("Allow While")
-        let line = app.descendants(matching: .any)["firstRun.line"]
-        XCTAssertTrue(line.waitForExistence(timeout: 30), "no word when no places came")
+        let line = app.descendants(matching: .any)["firstRun.line"], name = app.descendants(matching: .any)["firstRun.placeName"]
+        let deadline = Date.now + 30
+        while !line.exists, !name.exists, Date.now < deadline { usleep(200_000) }
+        if name.exists { throw XCTSkip("this build has a backend: real places came") }
+        XCTAssertTrue(line.exists, "no word when no places came")
         print("FIRSTRUN noplaces: \(line.label)")
         shoot("noplaces-3-place")
         app.buttons["Try again"].tap()
