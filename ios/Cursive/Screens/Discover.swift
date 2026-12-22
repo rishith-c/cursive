@@ -399,6 +399,9 @@ struct Discover: View {
                         }
                     }
                 }
+                // At the largest sizes even one example can be wider than the page: then it wraps, by the word, instead
+                // of widening the whole page past the screen (every card and row sat 10 pt off the margin at AX5).
+                if let e = examples.first { KitChip(text: e, plain: true) { text = e; submit() }.fixedSize(horizontal: false, vertical: true) }
             }
             if let q = finder.followUp {
                 HStack(spacing: Spacing.x8) {
