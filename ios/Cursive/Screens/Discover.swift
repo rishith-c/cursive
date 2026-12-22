@@ -65,8 +65,12 @@ import SwiftUI
 
     static let log = Logger(subsystem: "app.cursive.prototype", category: "feed")
 
+    /// A load is under way: coming back to this tab does not start a second one.
+    private var loading = false
+
     func loadFeed() async {
-        guard !fresh else { return }
+        guard !fresh, !loading else { return }
+        loading = true; defer { loading = false }
         status = nil
         let t0 = Date.now
         func mark(_ s: String) { Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
@@ -331,7 +335,8 @@ struct Discover: View {
                 // The paywall shot opens at once, without waiting for the feed.
                 if Dump.screen == "pro" { paywallShot = finder.feed.first?.shot; paywall = true }
                 #endif
-                await finder.loadFeed()
+                // Unstructured, so opening another tab while it loads does not stop it.
+                Task { await finder.loadFeed() }
             }
         }
     }
