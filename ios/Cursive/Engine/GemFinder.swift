@@ -32,8 +32,9 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
     /// "2,572 ft": said only of tops and viewpoints, where it is the height you stand at (a lighthouse's ground is not
     /// its height).
     var height: String? {
-        guard [.peak, .volcano, .view].contains(kind) else { return nil }
-        return candidate.ele.map { m in
+        // A height under 30 m says nothing about the view ("Mesquite Knoll · 0 ft high", Houston, 2026-12-21).
+        guard [.peak, .volcano, .view].contains(kind), let ele = candidate.ele, ele >= 30 else { return nil }
+        return Optional(ele).map { m in
             let feet = Locale.current.measurementSystem == .us
             return Measurement(value: feet ? m / 0.3048 : m, unit: feet ? UnitLength.feet : UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))

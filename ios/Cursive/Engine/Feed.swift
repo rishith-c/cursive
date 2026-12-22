@@ -26,12 +26,16 @@ enum Feed {
         }
         async let pictured = ask(near, photo: true)
         async let any = ask(near, photo: false)
+        let t0 = Date.now, log = Logger(subsystem: "app.cursive.prototype", category: "feed")
         let photos = try await pictured
+        log.debug("find near photos \(photos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         var plain = ((try? await any) ?? []).filter { $0.photo_file == nil }
+        log.debug("find near any \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         let good = plain.filter { ($0.quality ?? 0) >= worth }
         var farPhotos: [PlaceRow] = []
         if photos.count + good.count < enough {
             farPhotos = ((try? await ask(far, photo: true)) ?? []).filter { r in !photos.contains { $0.id == r.id } }
+            log.debug("find far photos \(farPhotos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         }
         if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
         return split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
@@ -95,6 +99,9 @@ extension Photos {
 
     /// The photo already kept on this phone for a place: the sharp one, else its tiny copy.
     static func cached(_ c: Candidate) -> Shot? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { return nil }
+        #endif
         guard let file = c.photoFile else { return nil }
         let k = key(file)
         if let data = try? Data(contentsOf: folder.appending(path: k + ".json")), let shot = try? JSONDecoder().decode(Shot.self, from: data),
@@ -121,6 +128,12 @@ extension Photos {
 
     private static func download(_ file: String, width: Int, to name: String) async -> CGImage? {
         guard !paused, gate.withLock({ $0.asked.insert(name).inserted }) else { return nil }
+        #if DEBUG
+        // -photo slow: every photo waits (tiny 3 s, sharp 8 s), as on a slow network; -photo never: the sharp one never comes.
+        let a = ProcessInfo.processInfo.arguments, mode = a.firstIndex(of: "-photo").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
+        if mode == "slow" { try? await Task.sleep(for: .seconds(width > 40 ? 8 : 3)) }
+        if mode == "never", width > 40 { try? await Task.sleep(for: .seconds(3600)); return nil }
+        #endif
         for url in [thumb(file, width: width), filePath(file, width: width)] {
             var r = URLRequest(url: url, timeoutInterval: 15)
             r.setValue("Cursive/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")

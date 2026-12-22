@@ -79,6 +79,13 @@ final class FeedTests: XCTestCase {
         XCTAssertEqual(Feed.lead([g("plaza", .park)]).map(\.id), ["plaza"], "with nothing else it may")
     }
 
+    /// A peak's height is said only when it tells something: not "0 ft high" or "10 ft high".
+    func testLowHeightIsNotSaid() {
+        func g(_ ele: Double?) -> Gem { var c = Candidate(id: "p", name: "p", kind: .peak, metres: 0, latitude: 0, longitude: 0); c.ele = ele; return Gem(candidate: c) }
+        XCTAssertNil(g(0).height); XCTAssertNil(g(10).height); XCTAssertNil(g(nil).height)
+        XCTAssertNotNil(g(784).height)
+    }
+
     func testFreshComeInBelow() {
         func g(_ id: String) -> Gem { Gem(candidate: Candidate(id: id, name: id, kind: .peak, metres: 0, latitude: 0, longitude: 0)) }
         XCTAssertEqual(Feed.merge(shown: [g("a"), g("b"), g("gone")], fresh: [g("new"), g("b"), g("a")]).map(\.id), ["a", "b", "new"])

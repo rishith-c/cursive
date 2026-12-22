@@ -1,4 +1,5 @@
 import MapKit
+import os
 import SwiftData
 import SwiftUI
 
@@ -29,17 +30,23 @@ import SwiftUI
     init() {
         #if DEBUG
         // The paywall's shots open before any feed, as a first start does.
-        if Dump.screen == "pro" { saved = nil }
+        if Dump.screen == "pro" || ProcessInfo.processInfo.arguments.contains("-fresh") { saved = nil }
         #endif
         if let saved { feed = saved.cards; more = saved.rows; city = saved.city }
+        Finder.log.debug("feed saved \(self.feed.count) cards, first photo \(self.feed.first?.shot.map { $0.waiting ? "tiny" : "sharp" } ?? "none", privacy: .public)")
     }
+
+    static let log = Logger(subsystem: "app.cursive.prototype", category: "feed")
 
     func loadFeed() async {
         guard !fresh else { return }
         status = nil
+        let t0 = Date.now
+        func mark(_ s: String) { Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
         Task { if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first { city = item.addressRepresentations?.cityName } }
         let found: Feed.Found
+        mark("here")
         do { found = try await Feed.find(here, api: PlacesAPI.live) }
         catch {
             // With a saved feed nothing is said; on a first start, one sentence and Try again.
@@ -51,7 +58,15 @@ import SwiftUI
             feed = Feed.merge(shown: feed, fresh: found.cards); more = Feed.merge(shown: more, fresh: found.rows)
         } else { feed = found.cards; more = found.rows }
         status = feed.isEmpty ? "No places are known near here yet." : nil
-        await photos()
+        mark("cards \(feed.count)")
+        let place = Feed.Saved(cards: feed, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
+        Feed.save(place)
+        await photos { [self] in
+            mark("first photo")
+            // Saved as soon as the first card has its photo, so the next start draws it from the first frame.
+            Feed.save(.init(cards: feed, rows: more, city: city, lat: place.lat, lon: place.lon))
+        }
+        mark("photos")
         // Today's gem speaks of its sky only when it is good soon (coordinator, a97094c: "Poor sky tomorrow" led). The
         // card on screen does not move; a later card with a good sky leads from the next start.
         var order = feed
@@ -72,7 +87,7 @@ import SwiftUI
 
     /// Every card's tiny photo first (A25), then the first card's sharp one, then the others side by side; a card
     /// without a photo, or whose photo never comes, shows its land.
-    private func photos() async {
+    private func photos(first: () -> Void = {}) async {
         let scale = UITraitCollection.current.displayScale
         func put(_ id: String, _ shot: Shot?) { if let shot, let j = feed.firstIndex(where: { $0.id == id }) { feed[j].shot = shot } }
         let pictured = feed.filter { $0.candidate.photoFile != nil }.map(\.candidate)
@@ -88,6 +103,7 @@ import SwiftUI
             put(gem.id, shot)
         }
         await sharp(0)
+        first()
         await withTaskGroup(of: Void.self) { g in for i in feed.indices.dropFirst() where feed[i].candidate.photoFile != nil { g.addTask { await sharp(i) } } }
         for i in feed.indices where feed[i].candidate.photoFile == nil { await sharp(i) }
     }
