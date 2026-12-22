@@ -46,18 +46,19 @@ import SwiftData
     }
 
     /// good: the Sky screen's second day has fog below the summit from 7 to 9 am, clear after, thin high cloud at
-    /// sunset; the other days are poor. overcast: thick middle and high cloud all day. clear: no fog, so no window.
+    /// sunset; the other days are poor. weekend: a week with that fog, and a clear evening, on Saturday and Sunday only. overcast: thick middle and high cloud all day. clear: no fog, so no window.
     static func skyFixture(_ kind: String) -> [SkyHour] {
         let cal = Calendar.current, today = cal.startOfDay(for: Clock.now)
         let now = cal.dateComponents([.hour], from: Clock.now).hour ?? 0
         let goodDay = now < 18 ? 1 : 2
-        return (0..<4).flatMap { d in (0..<24).map { h -> SkyHour in
+        return (0..<(kind == "weekend" ? 7 : 4)).flatMap { d in (0..<24).map { h -> SkyHour in
             let date = cal.date(byAdding: .hour, value: d * 24 + h, to: today)!
             let light = Sun.altitude(at: date + 1800, lat: 37.93, lon: -122.58) > -3
             let (low, mid, high): (Double, Double, Double) = switch kind {
             case "overcast": (0.5, 0.95, 0.9)
             case "clear": (0.05, 0.05, 0.1)
             case "jumpy": ([0, 0.9, 0.1, 0.8][h % 4], [0, 0.9, 0.1, 0.8][h % 4], 0)
+            case "weekend": !cal.isDateInWeekend(date) ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : (0.1, 0.1, 0.1)
             default: d != goodDay ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : h >= 15 ? (0.1, 0.1, 0.3) : (0.15, 0.1, 0.1)
             }
             return SkyHour(date: date, low: low, mid: mid, high: high, rain: 0, wind: 4, daylight: light)

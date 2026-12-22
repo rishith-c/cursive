@@ -25,6 +25,10 @@ import StoreKit
     /// line, so the paywall never waits for ever.
     func load(limit: Double = 8) async {
         busy = true; defer { busy = false }
+        #if DEBUG
+        // -slowstore: the App Store takes twelve seconds, to see the paywall wait.
+        if Dump.args.contains("-slowstore") { try? await Task.sleep(for: .seconds(12)) }
+        #endif
         let found = await withTaskGroup(of: [Product]?.self) { group in
             group.addTask { try? await Product.products(for: [Self.yearly, Self.monthly]) }
             group.addTask { try? await Task.sleep(for: .seconds(limit)); return nil }

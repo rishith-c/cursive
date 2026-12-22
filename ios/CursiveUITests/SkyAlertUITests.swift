@@ -64,6 +64,42 @@ import XCTest
         XCTAssertTrue(app.staticTexts["countdown"].firstMatch.waitForExistence(timeout: 10), "the plan is not on Plans"); shot("plans")
     }
 
+    /// Thursday's message opens the weekend: free sees the first of its three, the rest are Pro.
+    func testTheWeekend() {
+        var args = place; args[args.firstIndex(of: "good")!] = "weekend"
+        let app = open(args + ["-screen", "place", "-alertsoon", "15"])
+        theSwitch(app).tap(); answer("Allow"); sleep(3)
+        app.terminate()
+        let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'East Peak, Saturday'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 60), "no weekend message"); print("message: \(note.label)"); shot("weekend message"); note.tap()
+        XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 60)); sleep(2); shot("weekend")
+        XCTAssertTrue(app.staticTexts["2 more with Pro"].exists, "free does not see that there are more")
+        app.staticTexts["East Peak"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 20), "the pick has no plan")
+    }
+
+    /// The place page with its switch at the normal and the largest text: nothing cut or covered, the last row clear of the bar.
+    func testThePlacePage() {
+        continueAfterFailure = true
+        for (size, extra) in [("normal", [String]()), ("largest", LargestTextTests.largest)] {
+            let app = open(place + ["-screen", "place"] + extra)
+            XCTAssertTrue(app.switches["skySwitch"].firstMatch.waitForExistence(timeout: 240), "no switch")
+            sleep(3)
+            let scroll = app.scrollViews.firstMatch, last = app.staticTexts["© OpenStreetMap contributors"].firstMatch
+            let bar = app.otherElements["actionBar"].firstMatch.frame.minY
+            var problems: [String] = []
+            for step in 0..<14 {
+                let picture = XCUIScreen.main.screenshot()
+                shot("place \(size) \(step)"); problems += LargestTextTests.problems(app, picture, step: step)
+                if last.exists, last.frame.maxY <= bar - 24 { break }
+                let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+                start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300))); sleep(1)
+            }
+            XCTAssertEqual(problems, [], size)
+            app.terminate()
+        }
+    }
+
     /// Free watches one place: the second one shows Pro, and its switch stays off.
     func testTheSecondPlaceShowsPro() {
         let app = open(place + ["-screen", "results"])

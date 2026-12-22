@@ -363,7 +363,7 @@ struct KitWaiting: View {
                     let x = still ? 0 : sin(t.date.timeIntervalSinceReferenceDate * 1.8)
                     Capsule().fill(.white.opacity(0.7)).frame(width: 32, height: 2).offset(x: x * 32)
                 }
-                .frame(height: 2).padding(.bottom, long ? Spacing.x8 : 0)
+                .frame(height: 2).padding(.bottom, long ? Spacing.x4 : 0)
             }
             .task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { long = true } } }
             .accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityIdentifier("actionMain")
@@ -581,13 +581,15 @@ struct HeroPage<Content: View>: View {
     @State private var folded = 0.0
     /// The bar's foot, in global points.
     @State private var bar: CGFloat = 114
+    /// Taller at the largest text: with no photo the title starts below it, not half folded.
+    @State private var barHeight: CGFloat = 60
     /// The status bar's height; 0 in a sheet.
     @State private var top: CGFloat = 47
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PhotoHeader(shot: shot, height: height, bare: top + 60 + Spacing.x24) {
+                PhotoHeader(shot: shot, height: height, bare: top + barHeight + Spacing.x24) {
                     VStack(alignment: .leading, spacing: Spacing.x4) {
                         Group { if quoted { Text("“\(title)”").font(Kit.query).tracking(27 * TextStyle.title.tracking) } else { Text(title).kitTitle() } }
                             .accessibilityIdentifier("frostCaption")
@@ -615,6 +617,7 @@ struct HeroPage<Content: View>: View {
             }
             .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bar = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             // Once the title folds into the bar, paper behind it: nothing in the page is seen under it.
             .background {
                 VStack(spacing: 0) {

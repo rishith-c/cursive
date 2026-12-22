@@ -217,6 +217,9 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
 /// iOS's own notifications.
 @MainActor final class PhoneMessages: Messages {
     private let center = UNUserNotificationCenter.current()
+    #if DEBUG
+    private var soon = false
+    #endif
 
     func allowed() async -> Bool? {
         switch await center.notificationSettings().authorizationStatus {
@@ -236,8 +239,8 @@ protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
         var trigger: UNNotificationTrigger = UNCalendarNotificationTrigger(dateMatching: cal.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second], from: alert.send), repeats: false)
         #if DEBUG
-        // -alertsoon 40: delivered that many seconds from now instead of at 7 pm, to photograph a real one.
-        if let i = Dump.args.firstIndex(of: "-alertsoon"), i + 1 < Dump.args.count, let s = Double(Dump.args[i + 1]) { trigger = UNTimeIntervalNotificationTrigger(timeInterval: s, repeats: false) }
+        // -alertsoon 40: the first message is delivered that many seconds from now instead of at 7 pm, to photograph a real one.
+        if !soon, let i = Dump.args.firstIndex(of: "-alertsoon"), i + 1 < Dump.args.count, let s = Double(Dump.args[i + 1]) { trigger = UNTimeIntervalNotificationTrigger(timeInterval: s, repeats: false); soon = true }
         #endif
         center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: trigger))
     }
