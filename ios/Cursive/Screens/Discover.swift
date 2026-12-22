@@ -21,6 +21,21 @@ import SwiftUI
     var header: Shot?
     /// Today's gem: how open its sky is in the next daylight hours, and when.
     var todaySky: (chance: SkyCall.Chance, when: String)?
+    /// True while an answer's rows are shown and their pictures, towns and sky are still coming.
+    var filling = false
+
+    /// Wishes the land here allows, from the kinds within an hour or so (coordinator, 2026-12-21: above the clouds was
+    /// offered in Chicago, Houston and Dallas). Above the clouds needs a peak at least 1,000 ft (305 m) over the town.
+    static func wishes(_ places: [Gem], ground: Double = 0) -> [String] {
+        let near = places.filter { $0.candidate.metres <= Wish.farthest }, kinds = Set(near.map(\.kind))
+        var w: [String] = []
+        if near.contains(where: { [.peak, .volcano].contains($0.kind) && ($0.candidate.ele ?? 0) - ground >= 305 }) { w.append("Above the clouds") }
+        if kinds.contains(.peak) { w.append("A peak for sunset") } else if kinds.contains(.view) { w.append("Sunset at a lookout") }
+        if kinds.contains(.beach) { w.append("A quiet beach") }
+        if kinds.contains(.beach) || kinds.contains(.lighthouse) { w.append("Sunrise by the ocean") }
+        if kinds.contains(.waterfall) { w.append("A waterfall") }
+        return w + ["Somewhere nobody goes", "Easy and pretty"]
+    }
 
     /// The last good feed, drawn before anything is asked (docs/brief-v1.md 5A6).
     private var saved = Feed.load()
@@ -72,7 +87,7 @@ import SwiftUI
         var order = feed
         for (i, g) in feed.prefix(4).enumerated() {
             guard let hours = try? await Sky.live.hours(at: g.coordinate), let b = Finder.best(hours), b.chance == .good else { continue }
-            if i == 0 { todaySky = b } else if ![.park, .garden, .place].contains(g.kind) { order.insert(order.remove(at: i), at: 0) }
+            if i == 0 { todaySky = b } else if Feed.wide.contains(g.kind), !Picks.ids(near: here).contains(feed[0].id) { order.insert(order.remove(at: i), at: 0) }
             break
         }
         Feed.save(.init(cards: order, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude))
@@ -160,7 +175,21 @@ import SwiftUI
 
     private func run(_ wish: Wish) async {
         guard let here = await Here.now() else { status = "Location is off. Turn it on in Settings to find places near you."; return }
-        answer = await Asker.answer(wish, byModel: false, here: here, finder: engine)
+        // The rows first (busy ends with them), then their pictures and towns, then the sky, each in place.
+        let t0 = Date.now
+        func mark(_ s: String) { Finder.log.debug("ask \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
+        let shown = await Asker.rows(wish, byModel: false, here: here, finder: engine)
+        answer = shown; busy = false; filling = true
+        defer { filling = false }
+        mark("rows \(shown.gems.count)")
+        let dressed = await engine.dress(shown.gems)
+        mark("dressed")
+        guard answer?.wish == wish, answer?.pick?.id == shown.pick?.id else { return }
+        answer?.dress(dressed)
+        guard var a = answer else { return }
+        await Asker.sky(&a, here: here, source: Sky.live)
+        if answer?.pick?.id == a.pick?.id { answer?.sky = a.sky; answer?.notes = a.notes }
+        mark("sky")
     }
 }
 
@@ -219,7 +248,7 @@ struct Discover: View {
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
-    private let examples = ["Above the clouds", "A peak for sunset", "Swimming hole", "Hidden beach", "Snowy trail", "Easy and pretty", "Somewhere nobody goes"]
+    private var examples: [String] { Finder.wishes(finder.feed + finder.more) }
 
     var body: some View {
         NavigationStack {

@@ -17,6 +17,9 @@ struct Shot: Codable, Hashable, Sendable {
     /// sharp photo has not come yet.
     var tiny: String? = nil
     var waiting: Bool { tiny == file }
+    /// The subject's top and foot, 0 to 1 from the photo's top (Vision's attention), so a card's crop keeps it clear of
+    /// the frost.
+    var focus: [Double]? = nil
     /// The Sky screen's own sky photos are in the app; every other photo is in the photo cache.
     var path: String { source == .bundled ? Bundle.main.path(forResource: file, ofType: nil) ?? "" : Photos.folder.appending(path: file).path }
     /// The credit as a page shows it; the link goes to the file on Commons.

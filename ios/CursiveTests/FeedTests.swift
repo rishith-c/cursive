@@ -105,3 +105,29 @@ final class FeedTests: XCTestCase {
         XCTAssertEqual(Photos.width(for: 393, scale: 3), 1280); XCTAssertEqual(Photos.width(for: 170, scale: 3), 500)
     }
 }
+
+/// Wishes only where the land allows them (coordinator, 2026-12-21).
+final class WishOfferTests: XCTestCase {
+    private func g(_ k: Kind, ele: Double? = nil, km: Double = 20) -> Gem {
+        var c = Candidate(id: "\(k)\(ele ?? 0)", name: "x", kind: k, metres: km * 1_000, latitude: 0, longitude: 0); c.ele = ele; return Gem(candidate: c)
+    }
+    @MainActor func testAboveTheCloudsNeedsAHighPeak() {
+        XCTAssertEqual(Finder.wishes([g(.peak, ele: 784)]).first, "Above the clouds")
+        XCTAssertFalse(Finder.wishes([g(.peak, ele: 214), g(.beach)]).contains("Above the clouds"), "Chicago's 702 ft hill")
+        XCTAssertFalse(Finder.wishes([g(.peak, ele: 900, km: 300)]).contains("Above the clouds"), "too far")
+        XCTAssertEqual(Finder.wishes([g(.beach), g(.lighthouse)]).prefix(2), ["A quiet beach", "Sunrise by the ocean"])
+        XCTAssertEqual(Finder.wishes([]), ["Somewhere nobody goes", "Easy and pretty"])
+    }
+    func testIndoorsIsNotACard() {
+        XCTAssertTrue(Feed.indoors("Lookout Bar")); XCTAssertTrue(Feed.indoors("Starlight Room")); XCTAssertFalse(Feed.indoors("Bernal Heights Summit"))
+        XCTAssertFalse(Feed.indoors("Barnabe Peak"))
+    }
+    func testWideViewsLeadAndPicksComeFirst() {
+        func c(_ id: String, _ k: Kind) -> Gem { Gem(candidate: Candidate(id: id, name: id, kind: k, metres: 0, latitude: 0, longitude: 0)) }
+        let here = CLLocation(latitude: 0, longitude: 0)
+        XCTAssertEqual(Feed.order([c("creek", .river), c("hill", .historicSite), c("top", .peak), c("light", .lighthouse)], here: here).map(\.id).prefix(2), ["top", "light"])
+        let areas = [Picks.Area(area: "x", lat: 0, lon: 0, km: 10, ids: ["b", "a"])]
+        XCTAssertEqual(Picks.ids(near: here, in: areas), ["b", "a"])
+        XCTAssertEqual(Picks.ids(near: CLLocation(latitude: 5, longitude: 5), in: areas), [])
+    }
+}

@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import os
 import UIKit
+import Vision
 
 /// Discover's places, from our own database (docs/brief-v1.md 5A2, 5A6, 5A7).
 enum Feed {
@@ -38,7 +39,27 @@ enum Feed {
             log.debug("find far photos \(farPhotos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         }
         if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
-        return split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
+        var found = split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
+        found.cards = order(found.cards, here: here)
+        return found
+    }
+
+    /// Outdoors with a wide view: the lead and the second card are these when any is there (coordinator, 2026-12-21:
+    /// bushes on Jayne's Hill, a dark creek in Chicago and a hotel bar led).
+    static let wide: Set<Kind> = [.peak, .view, .volcano, .lighthouse, .beach, .arch, .waterfall, .canyon]
+
+    /// A bar, a terrace or a private room, even when the map calls it a view: never a card.
+    static func indoors(_ name: String) -> Bool {
+        let n = " " + name.lowercased() + " "
+        return [" bar ", " bar,", " lounge", " terrace", " room ", " restaurant", " hotel", " club ", " suite", " rooftop", " cafe", " café"].contains { n.contains($0) }
+    }
+
+    /// Discover's order: the places chosen by eye for this area first (picks.json), then two wide views, then the rest.
+    static func order(_ cards: [Gem], here: CLLocation) -> [Gem] {
+        var rest = lead(cards.filter { !indoors($0.name) }), top: [Gem] = []
+        for id in Picks.ids(near: here) { if let i = rest.firstIndex(where: { $0.id == id }) { top.append(rest.remove(at: i)) } }
+        while top.count < 2, let i = rest.firstIndex(where: { wide.contains($0.kind) }) { top.append(rest.remove(at: i)) }
+        return top + rest
     }
 
     static func gem(_ r: PlaceRow) -> Gem { Gem(candidate: Candidate(r), area: nil, shot: Photos.cached(Candidate(r))) }
@@ -75,6 +96,18 @@ enum Feed {
     }
     /// A saved feed far from here is someone else's town: it is replaced, not merged.
     static func sameTown(_ s: Saved, _ here: CLLocation) -> Bool { here.distance(from: CLLocation(latitude: s.lat, longitude: s.lon)) < 30_000 }
+}
+
+/// Places chosen by eye for an area, in order, used before any ranking (Resources/picks.json, ids from our database).
+enum Picks {
+    struct Area: Decodable, Sendable { var area: String; var lat: Double; var lon: Double; var km: Double; var ids: [String] }
+    static let areas: [Area] = Bundle.main.url(forResource: "picks", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Area].self, from: $0) } ?? []
+    /// The nearest area that holds this point; none, none.
+    static func ids(near here: CLLocation, in areas: [Area] = areas) -> [String] {
+        func d(_ a: Area) -> Double { here.distance(from: CLLocation(latitude: a.lat, longitude: a.lon)) }
+        return areas.filter { d($0) <= $0.km * 1_000 }.min { d($0) < d($1) }?.ids ?? []
+    }
 }
 
 extension Photos {
@@ -167,9 +200,18 @@ extension Photos {
         let k = key(file), name = "\(k)-\(width).jpg"
         guard let cg = await download(file, width: width, to: name) else { return nil }
         var shot = Shot(file: name, source: .commons, credit: credit(c), page: page(file), colours: palette(pixels(cg, side: 48).rgb).map(hex), quality: c.photo)
-        shot.width = width; shot.tiny = k + "-tiny.jpg"
+        shot.width = width; shot.tiny = k + "-tiny.jpg"; shot.focus = focus(cg)
         try? JSONEncoder().encode(shot).write(to: folder.appending(path: k + ".json"), options: .atomic)
         return shot
+    }
+
+    /// Where the eye goes in a photo: the union of Vision's salient objects, as top and foot from the top.
+    static func focus(_ cg: CGImage) -> [Double]? {
+        let r = VNGenerateAttentionBasedSaliencyImageRequest()
+        try? VNImageRequestHandler(cgImage: cg).perform([r])
+        guard let boxes = r.results?.first?.salientObjects, !boxes.isEmpty else { return nil }
+        let u = boxes.map(\.boundingBox).reduce(CGRect.null) { $0.union($1) }
+        return [1 - u.maxY, 1 - u.minY]
     }
 
     nonisolated(unsafe) private static let tinies = NSCache<NSString, UIImage>()

@@ -1,0 +1,7 @@
+[
+  {"area": "San Francisco", "lat": 37.7793, "lon": -122.4193, "km": 100, "ids": []},
+  {"area": "New York", "lat": 40.7580, "lon": -73.9855, "km": 100, "ids": []},
+  {"area": "Chicago", "lat": 41.8781, "lon": -87.6298, "km": 100, "ids": []},
+  {"area": "Houston", "lat": 29.7604, "lon": -95.3698, "km": 100, "ids": []},
+  {"area": "Dallas", "lat": 32.7767, "lon": -96.7970, "km": 100, "ids": []}
+]

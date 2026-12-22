@@ -72,7 +72,7 @@ struct AskResults: View {
         .task {
             #if DEBUG
             guard ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) else { return }
-            for _ in 0..<300 where finder.answer == nil { try? await Task.sleep(for: .milliseconds(200)) }
+            for _ in 0..<300 where finder.answer == nil || finder.filling { try? await Task.sleep(for: .milliseconds(200)) }
             if ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) { open = finder.answer?.pick }
             #endif
         }

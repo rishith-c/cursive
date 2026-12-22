@@ -85,7 +85,9 @@ extension Kind {
     private(set) var foundCount = 0
     var searchErrors: [String] = []
 
-    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20) async -> [Gem] {
+    /// The places in reach, in the wish's order. `dressed`: with their photos, land and towns too; otherwise straight from
+    /// the database, so an ask can show its rows at once and `dress` them in place after.
+    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20, dressed: Bool = true) async -> [Gem] {
         problem = nil; nearest = nil
         let server = kinds.flatMap(\.server)
         func ask(_ km: Double, _ lim: Int) async throws -> [Gem] {
@@ -113,6 +115,11 @@ extension Kind {
         }
         foundCount = gems.count
         let kept = Array(Feed.lead(gems).prefix(count))
+        return dressed ? await dress(kept) : kept
+    }
+
+    /// Photos, land for the first four without one, and each place's town; the order is kept.
+    func dress(_ kept: [Gem]) async -> [Gem] {
         // The photos the database names, small, side by side.
         var shot: [String: Shot] = [:]
         await withTaskGroup(of: (String, Shot?).self) { g in
@@ -120,19 +127,25 @@ extension Kind {
             for await (id, s) in g { if let s { shot[id] = s } }
         }
         // A place without a photo, or whose photo did not come, shows its land in the row's shape.
-        for gem in kept.prefix(4) where shot[gem.id] == nil && gem.shot == nil {
-            if let s = await self.shot(for: gem.candidate) { shot[gem.id] = s }
-        }
+        // Side by side: one after another, four reliefs took most of an ask (23 s in New York, 2026-12-21).
+        let bare = kept.prefix(4).filter { shot[$0.id] == nil && $0.shot == nil }.map(\.candidate)
+        let making = bare.map { c in Task { (c.id, await self.shot(for: c)) } }
+        for t in making { let (id, s) = await t.value; if let s { shot[id] = s } }
         return await placed(kept.map { g in var g = g; g.shot = shot[g.id] ?? g.shot; return g })
     }
 
     /// Our places carry no town: ask Apple Maps where they are.
     private func placed(_ list: [Gem]) async -> [Gem] {
         var gems = list
-        for i in gems.indices where gems[i].area == nil {
-            guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: gems[i].candidate.latitude, longitude: gems[i].candidate.longitude)),
-                  let item = try? await request.mapItems.first else { continue }
-            gems[i].area = item.addressRepresentations?.cityWithContext ?? item.addressRepresentations?.regionName
+        let points = gems.indices.filter { gems[$0].area == nil }.map { ($0, CLLocation(latitude: gems[$0].candidate.latitude, longitude: gems[$0].candidate.longitude)) }
+        await withTaskGroup(of: (Int, String?).self) { g in
+            for (i, point) in points {
+                g.addTask {
+                    guard let request = MKReverseGeocodingRequest(location: point), let item = try? await request.mapItems.first else { return (i, nil) }
+                    return (i, item.addressRepresentations?.cityWithContext ?? item.addressRepresentations?.regionName)
+                }
+            }
+            for await (i, area) in g { if let area { gems[i].area = area } }
         }
         return gems
     }
@@ -171,8 +184,8 @@ extension Kind {
         if let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta) {
             let s = (try? JSONDecoder().decode(Shot?.self, from: data)) ?? nil
-            // Reliefs from before the navy cards (no "-r2") are made again.
-            if s?.source != .terrain || s?.file.hasSuffix("-r2.jpg") == true {
+            // Reliefs from before the angled view on paper (no "-r3") are made again.
+            if s?.source != .terrain || s?.file.hasSuffix("-r3.jpg") == true {
                 shots[c.id] = s
                 return s
             }
@@ -195,7 +208,7 @@ extension Kind {
             if let image = try? await model.image(size: CGSize(width: 600, height: 750)), let bytes = image.jpegData(compressionQuality: 0.9),
                let cg = image.cgImage, Self.reads(cg) {
                 photoLog.append("\(c.name): terrain")
-                return save(bytes, cg, key: key + "-r2", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
+                return save(bytes, cg, key: key + "-r3", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
             }
         }
         photoLog.append("\(c.name): terrain does not read, no picture")
