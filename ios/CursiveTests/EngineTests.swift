@@ -26,6 +26,16 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(Hidden.rank([place("Far", metres: 9_000)], radius: 5_000, count: 5).isEmpty)
     }
 
+    /// The feed fills one place at a time: the same place, or the same photo, must not come in twice.
+    @MainActor func testFeedDoesNotRepeatAPlaceOrItsPhoto() {
+        func shot(_ page: String?) -> Shot { Shot(file: "a.jpg", source: .commons, credit: nil, page: page.flatMap(URL.init(string:)), colours: [], quality: 1) }
+        let hill = place("Corona Heights", .peak, id: "maps"), shown = Gem(candidate: hill, area: nil, shot: shot("https://example.org/1"))
+        XCTAssertTrue(GemFinder.repeats(shown, place("Corona Heights", .peak, id: "osm"), shot("https://example.org/2")), "same place from the other map")
+        XCTAssertTrue(GemFinder.repeats(shown, place("Tank Hill", .peak, lat: 37.76), shot("https://example.org/1")), "same photo")
+        XCTAssertFalse(GemFinder.repeats(shown, place("Tank Hill", .peak, lat: 37.76), shot("https://example.org/3")))
+        XCTAssertFalse(GemFinder.repeats(Gem(candidate: hill, area: nil, shot: shot(nil)), place("Tank Hill", .peak, lat: 37.76), shot(nil)), "no page is not a shared photo")
+    }
+
     func testVarietyBeatsFivePlacesOfOneKind() {
         let parks = (1...5).map { place("Park \($0)", .park, metres: Double($0) * 100, lat: 37 + Double($0) / 100) }
         let ranked = Hidden.rank(parks + [place("Bakery", .bakery, metres: 3_000), place("Beach", .beach, metres: 4_000)], radius: 5_000, count: 4)
