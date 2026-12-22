@@ -3,7 +3,9 @@ import XCTest
 
 /// The first run (A23 option 1, middle step A23b option 1) on a fresh start: no system question before "Use my
 /// location"; location allowed, refused, or allowed but silent each end on a real place near (fixture places, made-up
-/// sky); finished or skipped, it never comes back. TEST_RUNNER_BIG=1 runs it at the largest text. Pictures go to
+/// sky); finished or skipped, it never comes back. TEST_RUNNER_PERMISSIONS=1 runs them; TEST_RUNNER_BIG=1 at the
+/// largest text. Afterwards location is left undecided: `xcrun simctl privacy <id> grant location <bundle>` before tests
+/// that expect it allowed. Pictures go to
 /// /tmp/fr. The silent case needs the simulator's location cleared first (`xcrun simctl location <id> clear`).
 @MainActor final class FirstRunTests: XCTestCase {
     static let big = ProcessInfo.processInfo.environment["BIG"] == "1"
@@ -11,7 +13,22 @@ import XCTest
         + (big ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
     let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
-    override func setUp() { continueAfterFailure = false }
+    /// They reset the simulator's location permission, so they run only when asked: TEST_RUNNER_PERMISSIONS=1.
+    override func setUpWithError() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["PERMISSIONS"] == "1", "set TEST_RUNNER_PERMISSIONS=1")
+        continueAfterFailure = false
+    }
+
+    /// Leaves the simulator as the other tests expect it: the first run not finished, Skip's hold on location gone.
+    /// It opens on the first run itself, so nothing asks for location and no question is left over for the next test.
+    override func tearDown() {
+        guard ProcessInfo.processInfo.environment["PERMISSIONS"] == "1" else { return }
+        let app = XCUIApplication()
+        app.resetAuthorizationStatus(for: .location)
+        app.launchArguments = ["-firstrun", "-firstrunreset", "-fresh", "-osmfixture"]
+        app.launch()
+        app.terminate()
+    }
 
     private func shoot(_ name: String) {
         let shot = XCUIScreen.main.screenshot(), a = XCTAttachment(screenshot: shot)
@@ -82,6 +99,9 @@ import XCTest
         answer("Don")
         XCTAssertTrue(app.descendants(matching: .any)["firstRun.line"].waitForExistence(timeout: 10), "no word after refusing")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the town field is not ready")
+        sleep(1) // the page scrolls the field above the keyboard
+        let field = app.descendants(matching: .any)["firstRun.townField"]
+        XCTAssertLessThan(field.frame.maxY, app.keyboards.firstMatch.frame.minY, "the keyboard covers the town field")
         shoot("refused-2-town-typing")
         app.typeText("Oakland\n")
         place(app, "refused", started: started, taps: 4)
@@ -100,6 +120,9 @@ import XCTest
         if line.exists {
             print("FIRSTRUN silent: no place known, asked for a town")
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the town field is not ready")
+        sleep(1) // the page scrolls the field above the keyboard
+        let field = app.descendants(matching: .any)["firstRun.townField"]
+        XCTAssertLessThan(field.frame.maxY, app.keyboards.firstMatch.frame.minY, "the keyboard covers the town field")
             shoot("silent-2-town-typing")
             app.typeText("Oakland\n")
             place(app, "silent", started: started, taps: 4)
@@ -107,6 +130,24 @@ import XCTest
             print("FIRSTRUN silent: the last place known was used")
             place(app, "silent", started: started, taps: 3)
         }
+    }
+
+    /// No places to be had (this build has no backend, as when offline): one sentence and Try again, and Skip still
+    /// goes on into the app.
+    func testNoPlaces() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
+        let app = start(FirstRunTests.fresh.filter { $0 != "-osmfixture" })
+        toLocation(app, "noplaces")
+        answer("Allow While")
+        let line = app.descendants(matching: .any)["firstRun.line"]
+        XCTAssertTrue(line.waitForExistence(timeout: 30), "no word when no places came")
+        print("FIRSTRUN noplaces: \(line.label)")
+        shoot("noplaces-3-place")
+        app.buttons["Try again"].tap()
+        XCTAssertTrue(line.waitForExistence(timeout: 30))
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.place"].waitForNonExistence(timeout: 5))
+        shoot("noplaces-4-discover")
     }
 
     /// Skip at once: into the app with no question from iOS, and the first run never comes back.
@@ -118,7 +159,7 @@ import XCTest
         noQuestion("Discover after Skip", for: 6)
         shoot("skip-discover")
         app.terminate()
-        let again = start(["-firstrun", "-fresh", "-osmfixture"], reset: false)
+        let again = start(["-firstrun", "-osmfixture"], reset: false)
         XCTAssertFalse(again.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 6), "the first run came back")
         noQuestion("the next start after Skip", for: 4)
     }

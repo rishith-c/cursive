@@ -14,8 +14,8 @@ enum FirstRunGate {
         // Debug builds show it only with -firstrun, so the other UI tests start where they always did.
         // -firstrunreset forgets that it was finished; -fresh forgets the saved feed and town, as a new install has none.
         let args = ProcessInfo.processInfo.arguments
-        guard args.contains("-firstrun") else { return false }
         if args.contains("-firstrunreset") { d.removeObject(forKey: key); d.removeObject(forKey: Here.explainedKey) }
+        guard args.contains("-firstrun") else { return false }
         let placeKnown = args.contains("-fresh") ? false : known
         #else
         let placeKnown = known
@@ -248,7 +248,8 @@ struct FirstRun: View {
         busy = false
         if !finder.feed.isEmpty { step = .place; return }
         if finder.needTown {
-            line = "Location is off. Type a town and Cursive finds places near it."
+            let off = [.denied, .restricted].contains(Here.manager.authorizationStatus)
+            line = (off ? "Location is off." : "Your location did not come through.") + " Type a town and Cursive finds places near it."
             step = .town; await ready()
             return
         }
@@ -271,7 +272,7 @@ struct FirstRun: View {
         var words: String? = switch sky {
         case .good: "Clear sky expected at sunrise."
         case .fair: "Some cloud expected at sunrise."
-        case .poor: "Cloud expected at sunrise; Cursive keeps looking for a better morning."
+        case .poor: "Cloud expected at sunrise."
         case nil: nil
         }
         hour = (FirstRun.when(moment), words)
