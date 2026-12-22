@@ -1,4 +1,4 @@
-"""Found pictures -> SQL for the loader: python3 photos_sql.py OUT   (writes OUT/sql_photos/NNN_photos_<hash>.sql)
+"""Found pictures -> SQL for the loader: python3 photos_sql.py OUT [ID_TO_LEAVE_OUT ...]   (writes OUT/sql_photos/NNN_photos_<hash>.sql)
 
 For every place the loader gives no picture (build_sql.py's rule; the Wikipedia places have none) and for which
 find_photos.py found one, set photo_file, photo_author and photo_license to the best picture. A row that already has
@@ -15,7 +15,7 @@ def main():
     wd, ph, p2 = load(os.path.join(out, "wikidata.json")), load(os.path.join(out, "photos.json")), load(os.path.join(out, "photos2.json"))
     rows = drop_duplicates([r for r in read_rows(out) if not junk(r)], wd, ph) + read_wiki(out)
     vals = ["(" + ", ".join(lit(x) for x in (r["id"], p["file"], p["author"], p["license"])) + ")"
-            for r in rows if not old_file(r, wd, ph) for p in (p2.get(r["id"]) or [])[:1]]
+            for r in rows if not old_file(r, wd, ph) and r["id"] not in sys.argv[2:] for p in (p2.get(r["id"]) or [])[:1]]
     os.makedirs(os.path.join(out, "sql_photos"), exist_ok=True)
     for old in glob.glob(os.path.join(out, "sql_photos", "*.sql")): os.replace(old, old + ".old")
     for n, i in enumerate(range(0, len(vals), 500), 1):

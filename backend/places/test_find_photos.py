@@ -175,7 +175,8 @@ class Photos(unittest.TestCase):
         self.assertTrue(is_photo("Ocean Beach at dusk.jpg", ["Ocean Beach", "Sunsets of California"], J, n, "Ocean Beach, looking south"))
 
     def test_species_categories(self):
-        for c in ("Calidris alba", "Aurelia labiata", "Megaptera novaeangliae", "Calidris alba (flocks)", "Limosa fedoa in flight"):
+        for c in ("Calidris alba", "Aurelia labiata", "Megaptera novaeangliae", "Calidris alba (flocks)", "Limosa fedoa in flight",
+                  "Armeria maritima subsp. californica"):
             self.assertTrue(species(c), c)
         for c in ("Ocean Beach", "Retouched pictures", "Extracted images", "Sea stacks", "Low tide", "Rock formations",
                   "Coastal erosion", "Self-published work", "Mountain vista", "Baker Beach"): self.assertFalse(species(c), c)

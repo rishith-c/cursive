@@ -176,7 +176,7 @@ NOT_PHOTO = set("""map maps logo diagram chart sign signs signage plaque plaques
 NOT_PHOTO_CAT = re.compile(r"\b(maps?|signs?|plaques?|markers|postcards?|paintings?|drawings?|engravings?|logos?|diagrams?|"
                            r"satellite pictures|banners|documents|illustrations|lithographs|photochroms?|stereo cards|coats of arms|"
                            r"historic american (buildings|engineering) survey|detroit publishing|black and white photographs|"
-                           r"national archives|digital public library of america|library of congress|fictional|photomontages?|"
+                           r"national archives|digital public library of america|library of congress|fictional|photomontages?|internet archive book images|aerial photographs from airplanes|"
                            r"manipulated|digital art)\b", re.I)
 
 # What the picture is of, when it is not the place: seen in the title, a category or the start of the description.
@@ -205,7 +205,7 @@ NOT_LATIN = set("area vista sierra mesa lava tundra panorama plaza delta marina 
 
 def species(category):
     """Is this category the Latin name of a species ("Calidris alba", "Aurelia labiata")? Then the picture is of it."""
-    m = re.fullmatch(r"[A-Z][a-z]{3,} ([a-z]{4,})(?: \(.*\)| in .*)?", category)
+    m = re.fullmatch(r"[A-Z][a-z]{3,} ([a-z]{4,})(?: \(.*\)| in .*| (?:subsp|var)\. .*)?", category)
     return bool(m) and m.group(1) not in NOT_LATIN and bool(re.search(r"(a|us|um|is|ae|i|ii|ensis|oides)$", m.group(1)))
 
 TOWN_CAT = re.compile(r"\b(cities|towns|villages|census-designated|unincorporated|communities|populated places|"
@@ -567,6 +567,8 @@ class Finder:
             elif rule == "depicts?":
                 if not title: return None
                 rule = "depicts"
+            elif rule == "depicts" and not title and not any(self.names_it(r, c) for c in m["cats"]):
+                return None                                  # a lone depicts statement can be wrong: the title or a category must agree
             if rule in ("depicts", "category") and title == "from": rule += FROM
             if not title and set(tokens(m["file"])) & set(KIND_TITLE.get(r["kind"], "").split()):
                 return None                                  # titled after another thing of this kind ("Mile Rocks Lighthouse")
