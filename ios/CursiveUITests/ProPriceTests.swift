@@ -32,9 +32,7 @@ import XCTest
         var problems: [String] = []
         for step in 0..<14 {
             let picture = XCUIScreen.main.screenshot()
-            shot("pro \(size) \(step)"); 
-            // Once scrolled, the pinned title stands on paper: a price passing behind it is hidden, not under it.
-            problems += LargestTextTests.problems(app, picture, step: step).filter { step == 0 || !$0.contains("'Cursive Pro'") }
+            shot("pro \(size) \(step)"); problems += LargestTextTests.problems(app, picture, step: step)
             let last = app.buttons["Privacy"].firstMatch
             if last.isHittable, last.frame.maxY <= app.otherElements["actionBar"].firstMatch.frame.minY - 24 { break }
             let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))

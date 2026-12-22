@@ -4,7 +4,7 @@ import XCTest
 /// opens in an app that is not running. Needs notifications not yet asked: uninstall the app before the run.
 @MainActor final class SkyAlertUITests: XCTestCase {
     private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    private let place = ["-open", "A peak above the clouds", "-osmfixture", "-peaks", "-skyfixture", "good", "-drive", "68", "-notpro", "-nowatched"]
+    private let place = ["-open", "A peak above the clouds", "-osmfixture", "-peaks", "-skyfixture", "tomorrow", "-clock", "16:00", "-drive", "68", "-notpro", "-nowatched"]
     override func setUp() async throws { continueAfterFailure = false }
 
     private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
@@ -41,10 +41,13 @@ import XCTest
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'East Peak, tomorrow'")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 90), "no message came")
         sleep(2); shot("lock screen as it came")
-        // Once the screen has rested iOS folds messages into "1 Notification" at its foot.
-        if !note.isHittable { XCUIDevice.shared.press(.home); sleep(1); home.staticTexts["1 Notification"].firstMatch.tap(); sleep(2) }
+        // Woken, so the clock and the message's age are now's: at rest the always-on screen is drawn minutes ahead. iOS may
+        // by then have folded the message into "1 Notification" at the foot.
+        XCUIDevice.shared.press(.home); sleep(1)
+        if !note.isHittable { home.staticTexts["1 Notification"].firstMatch.tap(); sleep(2) }
         shot("lock screen")
         let said = note.label; print("message: \(said)")
+        XCTAssertFalse(said.contains(" ago"), "an old message: \(said)")
         XCTAssertTrue(said.contains("Fog below, clear above. Leave by "), said)
         XCTAssertEqual(app.state, .notRunning, "the app was still running")
         note.tap()
@@ -52,7 +55,9 @@ import XCTest
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 60), "the tap did not open a plan")
         sleep(3); shot("plan")
         XCTAssertEqual(app.staticTexts["frostCaption"].firstMatch.label, "East Peak")
-        // The ticket gives the message's own times.
+        // The ticket is for tomorrow, as the message says, and gives its times.
+        let day = Date.now.addingTimeInterval(86_400).formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", day)).firstMatch.exists, "the ticket is not for \(day)")
         let words = said.replacingOccurrences(of: "\u{202F}", with: " ")
         for (before, line) in [("Leave by ", "Leave at "), ("tomorrow ", "Sunrise at ")] {
             let t = String(words.components(separatedBy: before)[1].prefix { $0 != "." && $0 != "," }).trimmingCharacters(in: .whitespaces)
@@ -66,7 +71,7 @@ import XCTest
 
     /// Thursday's message opens the weekend: free sees the first of its three, the rest are Pro.
     func testTheWeekend() {
-        var args = place; args[args.firstIndex(of: "good")!] = "weekend"
+        var args = place; args[args.firstIndex(of: "tomorrow")!] = "weekend"
         let app = open(args + ["-screen", "place", "-alertsoon", "15"])
         theSwitch(app).tap(); answer("Allow"); sleep(3)
         app.terminate()

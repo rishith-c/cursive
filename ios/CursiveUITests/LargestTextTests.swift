@@ -60,7 +60,7 @@ import XCTest
     static func problems(_ app: XCUIApplication, _ shot: XCUIScreenshot, step: Int) -> [String] {
         guard let snap = try? app.snapshot() else { return ["no snapshot"] }
         let screen = app.windows.firstMatch.frame
-        var labels: [String] = [], boxes: [(String, CGRect, Bool)] = [], bottom: CGRect?, top = CGFloat(50), backEdge = CGFloat(0)
+        var labels: [String] = [], boxes: [(String, CGRect, Bool)] = [], bottom: CGRect?, top = CGFloat(50), backEdge = CGFloat(0), backMiddle = CGFloat(0)
         var out: [String] = []
         func walk(_ e: XCUIElementSnapshot, chrome: Bool, card: CGRect? = nil, row: Bool = false) {
             // The map's own labels and the system's pieces are not ours.
@@ -70,7 +70,7 @@ import XCTest
             if e.elementType == .button, ["Discover", "Plans", "You"].contains(e.label), e.frame.minY > screen.height / 2 {
                 bottom = (bottom ?? e.frame).union(e.frame); chrome = true
             }
-            if e.elementType == .button, ["Back", "Close"].contains(e.label), e.frame.maxY < 140 { top = max(top, e.frame.maxY + 8); backEdge = e.frame.maxX; chrome = true }
+            if e.elementType == .button, ["Back", "Close"].contains(e.label), e.frame.maxY < 140 { top = max(top, e.frame.maxY + 8); backEdge = e.frame.maxX; backMiddle = e.frame.midY; chrome = true }
             for s in [e.label, e.placeholderValue ?? "", (e.value as? String) ?? ""] where !s.isEmpty { labels.append(s) }
             if [.staticText, .button, .textField].contains(e.elementType), !e.label.isEmpty, e.frame.intersects(screen), e.frame.width > 1 {
                 boxes.append((e.label, e.frame, chrome))
@@ -89,8 +89,12 @@ import XCTest
             for c in e.children { walk(c, chrome: chrome, card: e.elementType == .button ? e.frame : card, row: row) }
         }
         walk(snap, chrome: false)
-        // Once scrolled, the title pinned beside Back is chrome too.
-        if step > 0 { boxes = boxes.map { ($0.0, $0.1, $0.2 || ($0.1.minY >= 40 && $0.1.maxY <= top && backEdge > 0 && $0.1.minX > backEdge)) } }
+        // Once scrolled, the title pinned beside Back, on the same middle line, is chrome too: other text there is passing
+        // behind the bar's paper. The bar is as tall as that title, and its paper fades out over the 16 pt below.
+        if step > 0 {
+            boxes = boxes.map { ($0.0, $0.1, $0.2 || (backEdge > 0 && $0.1.minX > backEdge && abs($0.1.midY - backMiddle) < 3)) }
+            top = max(top, (boxes.filter { $0.2 && $0.1.minX > backEdge && abs($0.1.midY - backMiddle) < 3 }.map(\.1.maxY).max() ?? 0) + 24)
+        }
         // The bottom bar's band includes the 32 pt where the page fades into the paper above it.
         func underBottom(_ f: CGRect) -> Bool { bottom.map { f.maxY > $0.minY - 32 } ?? false }
         func underChrome(_ f: CGRect) -> Bool { f.minY < top || underBottom(f) }
