@@ -1,3 +1,4 @@
+import StoreKitTest
 import XCTest
 
 /// docs/brief-v1.md 5B on the simulator: the switch, iOS's question, a real message on the Lock Screen, and the plan it
@@ -70,7 +71,10 @@ import XCTest
     }
 
     /// Thursday's message opens the weekend: free sees the first of its three, the rest are Pro.
-    func testTheWeekend() {
+    func testTheWeekend() throws {
+        // A purchase left by another test would make this phone Pro.
+        let shop = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "CursiveTests/Cursive.storekit")
+        try SKTestSession(contentsOf: shop).clearTransactions()
         var args = place; args[args.firstIndex(of: "tomorrow")!] = "weekend"
         let app = open(args + ["-screen", "place", "-alertsoon", "15"])
         theSwitch(app).tap(); answer("Allow"); sleep(3)

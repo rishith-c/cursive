@@ -92,8 +92,10 @@ import XCTest
         // Once scrolled, the title pinned beside Back, on the same middle line, is chrome too: other text there is passing
         // behind the bar's paper. The bar is as tall as that title, and its paper fades out over the 16 pt below.
         if step > 0 {
-            boxes = boxes.map { ($0.0, $0.1, $0.2 || (backEdge > 0 && $0.1.minX > backEdge && abs($0.1.midY - backMiddle) < 3)) }
-            top = max(top, (boxes.filter { $0.2 && $0.1.minX > backEdge && abs($0.1.midY - backMiddle) < 3 }.map(\.1.maxY).max() ?? 0) + 24)
+            // Of the texts on that line the bar's own is the last: it is laid over the page.
+            if let i = boxes.lastIndex(where: { backEdge > 0 && $0.1.minX > backEdge && abs($0.1.midY - backMiddle) < 3 }) {
+                boxes[i].2 = true; top = max(top, boxes[i].1.maxY + 24)
+            }
         }
         // The bottom bar's band includes the 32 pt where the page fades into the paper above it.
         func underBottom(_ f: CGRect) -> Bool { bottom.map { f.maxY > $0.minY - 32 } ?? false }
