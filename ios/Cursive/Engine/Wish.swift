@@ -19,7 +19,7 @@ struct Wish: Codable, Equatable, Sendable {
 
     /// The kinds of place that answer this wish.
     var kinds: [Kind] {
-        if mood == .aboveClouds { return [.peak] }
+        if mood == .aboveClouds { return [.peak, .volcano] }
         switch want {
         case .peak: return [.peak]
         case .view: return [.view, .peak]

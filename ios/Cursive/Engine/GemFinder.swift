@@ -7,7 +7,18 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
     var candidate: Candidate
     var area: String?
     var shot: Shot?
+    /// The drive there in seconds, once measured: said for a far place instead of its distance.
+    var drive: Double? = nil
     var id: String { candidate.id }
+    /// Past 150 km it is a weekend trip, never "near you" (coordinator: Dallas and Houston's photo places are 270 to 320 km off).
+    var far: Bool { candidate.metres > Feed.near * 1_000 }
+    /// How far, as the feed says it: the distance, or for a far place "Weekend trip" and its drive.
+    var reach: String {
+        guard far else { return distance }
+        guard let drive else { return "Weekend trip · \(distance)" }
+        let m = Int((drive / 60).rounded(.up))
+        return "Weekend trip · " + (m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min") + " drive"
+    }
     var name: String { candidate.name }
     var kind: Kind { candidate.kind }
     var coordinate: CLLocationCoordinate2D { .init(latitude: candidate.latitude, longitude: candidate.longitude) }
@@ -18,8 +29,11 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
         return Measurement(value: max(0.1, far), unit: miles ? UnitLength.miles : UnitLength.kilometers)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(far < 9.95 ? 0...1 : 0...0))))
     }
+    /// "2,572 ft": said only of tops and viewpoints, where it is the height you stand at (a lighthouse's ground is not
+    /// its height).
     var height: String? {
-        candidate.ele.map { m in
+        guard [.peak, .volcano, .view].contains(kind) else { return nil }
+        return candidate.ele.map { m in
             let feet = Locale.current.measurementSystem == .us
             return Measurement(value: feet ? m / 0.3048 : m, unit: feet ? UnitLength.feet : UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
@@ -57,65 +71,61 @@ extension Kind {
     var photoRadius: Int { [.peak, .view, .nationalPark, .beach].contains(self) ? 1_500 : 400 }
 }
 
-/// Finds gems with Apple Maps and OpenStreetMap, on this phone. No server of ours.
+/// Finds gems in our own places database (docs/brief-v1.md 5A3); cafés and shops, which it does not hold, with Apple Maps.
 @MainActor final class GemFinder {
     private var items: [String: MKMapItem] = [:]
     private var shots: [String: Shot?] = [:]
-    /// Set when OpenStreetMap could not be reached on the last search.
-    private(set) var osmProblem: String?
-    private(set) var osmError: String?
+    /// Why the last search found nothing, if it could not ask.
+    private(set) var problem: PlacesError?
+    /// After a search that found nothing within its reach: the nearest place of those kinds.
+    private(set) var nearest: Gem?
     /// What happened to each photo search, for the debug dump.
     private(set) var photoLog: [String] = []
     private(set) var foundCount = 0
     var searchErrors: [String] = []
-    /// After a `pictured` search: the best eight places it left out for want of a photograph.
-    private(set) var unpictured: [Gem] = []
 
-    /// `pictured`: only places with a photograph of their own (Discover; the rest are in `unpictured`); otherwise a place without one is listed plain.
-    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20, pictured: Bool = false) async -> [Gem] {
-        var found: [Candidate] = []
-        let searches = kinds.filter { $0.categories != nil || $0.words != nil }.map { kind in
-            Task { @MainActor in
-                for item in await self.search(kind, around: here, radius: radius) {
-                    guard let name = item.name, Access.open(name, kind: kind, category: item.pointOfInterestCategory, host: item.url?.host()) else { continue }
-                    let c = item.location.coordinate
-                    let id = item.identifier?.rawValue ?? "\(name)@\(c.latitude),\(c.longitude)"
-                    items[id] = item
-                    found.append(Candidate(id: id, name: name, kind: kind, metres: item.location.distance(from: here), latitude: c.latitude, longitude: c.longitude))
-                }
+    func find(around here: CLLocation, radius: Double, kinds: [Kind], count: Int = 20) async -> [Gem] {
+        problem = nil; nearest = nil
+        let server = kinds.flatMap(\.server)
+        func ask(_ km: Double, _ lim: Int) async throws -> [Gem] {
+            return try await PlacesAPI.live.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: km, kinds: server, lim: lim))
+                .map { Gem(candidate: Candidate($0), area: nil, shot: Photos.cached(Candidate($0))) }
+                .filter { kinds.contains($0.kind) }
+                .filter { here.distance(from: CLLocation(latitude: $0.candidate.latitude, longitude: $0.candidate.longitude)) <= km * 1_000 }
+        }
+        var gems: [Gem] = []
+        if !server.isEmpty {
+            do {
+                gems = try await ask(radius / 1_000, 30)
+                if gems.isEmpty { nearest = try await ask(500, 1).first }
+            } catch { problem = error as? PlacesError ?? .unreachable }
+        }
+        // Cafés and shops: Apple Maps.
+        for kind in kinds where kind.server.isEmpty && (kind.categories != nil || kind.words != nil) {
+            for item in await search(kind, around: here, radius: radius) {
+                guard let name = item.name, Access.open(name, kind: kind, category: item.pointOfInterestCategory, host: item.url?.host()) else { continue }
+                let c = item.location.coordinate
+                let id = item.identifier?.rawValue ?? "\(name)@\(c.latitude),\(c.longitude)"
+                items[id] = item
+                gems.append(Gem(candidate: Candidate(id: id, name: name, kind: kind, metres: item.location.distance(from: here), latitude: c.latitude, longitude: c.longitude)))
             }
         }
-        osmProblem = nil
-        if kinds.contains(where: \.fromOSM) {
-            do { found += try await OSM.places(around: here, radius: radius).filter { kinds.contains($0.kind) } }
-            catch { osmProblem = "OpenStreetMap could not be reached, so peaks, waterfalls and springs may be missing."; osmError = "\(error)" }
+        foundCount = gems.count
+        let kept = Array(Feed.lead(gems).prefix(count))
+        // The photos the database names, small, side by side.
+        var shot: [String: Shot] = [:]
+        await withTaskGroup(of: (String, Shot?).self) { g in
+            for gem in kept where (gem.shot?.waiting ?? true) && gem.candidate.photoFile != nil { g.addTask { (gem.id, await Photos.fetch(gem.candidate, width: 330)) } }
+            for await (id, s) in g { if let s { shot[id] = s } }
         }
-        for s in searches { await s.value }
-
-        foundCount = found.count
-        // The photo is the product: look for photos for the likely ones, and rank places with a good one higher.
-        var likely = Hidden.rank(found, radius: radius, count: count * (pictured ? 3 : 2))
-        for batch in stride(from: 0, to: likely.count, by: 6).map({ Array(likely[$0..<min($0 + 6, likely.count)]) }) {
-            let jobs = batch.map { c in Task { @MainActor in _ = await self.shot(for: c) } }
-            for j in jobs { await j.value }
+        // A place without a photo, or whose photo did not come, shows its land in the row's shape.
+        for gem in kept.prefix(4) where shot[gem.id] == nil && gem.shot == nil {
+            if let s = await self.shot(for: gem.candidate) { shot[gem.id] = s }
         }
-        likely = likely.map { c in var c = c; c.photo = (shots[c.id] ?? nil)?.quality ?? 0; return c }
-        if pictured {
-            let bare = { (c: Candidate) in (self.shots[c.id] ?? nil).map { $0.source == .terrain } ?? true }
-            unpictured = await placed(Hidden.rank(likely.filter(bare), radius: radius, count: 8).map { Gem(candidate: $0, area: items[$0.id]?.addressRepresentations?.cityName, shot: shots[$0.id] ?? nil) })
-            likely.removeAll(where: bare)
-        }
-        // The same photo never shows twice in one list.
-        var pages = Set<URL>()
-        let gems = Hidden.rank(likely, radius: radius, count: count * 2).compactMap { c -> Gem? in
-            let shot = shots[c.id] ?? nil
-            if let page = shot?.page { guard pages.insert(page).inserted else { return nil } }
-            return Gem(candidate: c, area: items[c.id]?.addressRepresentations?.cityName, shot: shot)
-        }.prefix(count).map { $0 }
-        return await placed(gems)
+        return await placed(kept.map { g in var g = g; g.shot = shot[g.id] ?? g.shot; return g })
     }
 
-    /// Places from OpenStreetMap carry no town: ask Apple Maps where they are.
+    /// Our places carry no town: ask Apple Maps where they are.
     private func placed(_ list: [Gem]) async -> [Gem] {
         var gems = list
         for i in gems.indices where gems[i].area == nil {
@@ -166,62 +176,13 @@ extension Kind {
                 return s
             }
         }
-        // A curated hero first, then a Commons photo that passes the measured checks, then never a weak photo:
-        // outdoors the real place in 3D terrain, in town (cafés and shops) the street from Look Around.
-        var shot: Shot?
-        #if DEBUG
-        let terrainOnly = ProcessInfo.processInfo.arguments.contains("-terrain")   // debug: show the 3D fallback
-        #else
-        let terrainOnly = false
-        #endif
-        if !terrainOnly { shot = await curated(c, key: key) }
-        if shot == nil, !terrainOnly { shot = await commons(c, key: key) }
+        // The photo our database names; without one, outdoors the real place in 3D terrain, in town the street.
+        var shot = await Photos.fetch(c, width: 500)
         if shot == nil { shot = Kind.outdoors.contains(c.kind) ? await terrain(c, key: key) : await lookAround(c, key: key) }
         try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(shot).write(to: meta, options: .atomic)
         shots[c.id] = shot
         return shot
-    }
-
-    private func commons(_ c: Candidate, key: String) async -> Shot? {
-        var request = URLRequest(url: Photos.commonsURL(c.name, lat: c.latitude, lon: c.longitude, radius: c.kind.photoRadius), timeoutInterval: 20)
-        request.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-        let reply: (Data, URLResponse)
-        do { reply = try await URLSession.shared.data(for: request) } catch { photoLog.append("\(c.name): commons \(error.localizedDescription)"); return nil }
-        guard let images = try? Photos.parseCommons(reply.0) else {
-            photoLog.append("\(c.name): commons unreadable \(String(decoding: reply.0.prefix(150), as: UTF8.self))"); return nil
-        }
-        photoLog.append("\(c.name): commons \(images.count) images, \(Photos.rank(images).count) usable")
-        // Of the three best pictures of this place, keep the sharpest.
-        var best: (CommonsImage, Data, CGImage, Double)?
-        defer { photoLog.append("\(c.name): chose \(best?.0.title ?? "none")") }
-        for image in Photos.choices(images, place: c.name).prefix(4) {
-            var r = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
-            r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-            guard let (bytes, _) = try? await URLSession.shared.data(for: r), let cg = Photos.image(bytes) else { continue }
-            let p = Photos.pixels(cg, side: 256)
-            let looks = Photos.looks(p)
-            photoLog.append("  \(image.title.prefix(48)): contrast \(String(format: "%.2f", looks.contrast)) colour \(String(format: "%.2f", looks.saturation)) top \(String(format: "%.2f", looks.calmTop))")
-            guard Photos.passes(looks) else { continue }
-            let sharp = Photos.sharpness(grey: p.grey, width: p.width, height: p.height)
-            let total = image.score! + min(1, sharp * 200)
-            if best == nil || total > best!.3 { best = (image, bytes, cg, total) }
-        }
-        guard let (image, bytes, cg, _) = best else { return nil }
-        return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page,
-                    quality: image.featured ? 1 : image.quality ? 0.85 : 0.65)
-    }
-
-    private func curated(_ c: Candidate, key: String) async -> Shot? {
-        guard let hero = Curated.hero(name: c.name, lat: c.latitude, lon: c.longitude) else { return nil }
-        var r = URLRequest(url: Curated.url(hero.file), timeoutInterval: 20)
-        r.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: r), let image = try? Photos.parseCommons(data).first else { return nil }
-        var t = URLRequest(url: image.thumb ?? image.url, timeoutInterval: 30)
-        t.setValue("Cursive-prototype/0.1 (iOS app)", forHTTPHeaderField: "User-Agent")
-        guard let (bytes, _) = try? await URLSession.shared.data(for: t), let cg = Photos.image(bytes) else { return nil }
-        photoLog.append("\(c.name): curated \(hero.file)")
-        return save(bytes, cg, key: key, source: .commons, credit: image.credit, page: image.page, quality: 1)
     }
 
     /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the navy set.
@@ -249,7 +210,8 @@ extension Kind {
         return sd > 0.05
     }
 
-    /// Discover's header photo, fetched once and kept with its credit.
+    #if DEBUG
+    /// Discover's old sky photo, for the header's own tests only (`-header`).
     func header() async -> Shot? {
         let file = Curated.sky
         let key = "sky-" + String(file.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.map(Character.init).prefix(40))
@@ -266,6 +228,8 @@ extension Kind {
         if let encoded = try? JSONEncoder().encode(shot) { UserDefaults.standard.set(encoded, forKey: store) }
         return shot
     }
+
+    #endif
 
     private func lookAround(_ c: Candidate, key: String) async -> Shot? {
         let request = items[c.id].map { MKLookAroundSceneRequest(mapItem: $0) } ?? MKLookAroundSceneRequest(coordinate: .init(latitude: c.latitude, longitude: c.longitude))

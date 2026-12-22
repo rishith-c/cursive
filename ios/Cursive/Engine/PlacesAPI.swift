@@ -34,13 +34,35 @@ struct PlacesAPI: Sendable {
     var base: URL?
     var key: String?
     var send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    #if DEBUG
+    /// Debug only: a fixed reply for asks (set by the dump's -osmfixture), so tests do not depend on the server.
+    nonisolated(unsafe) static var fixture: Data?
+    #endif
+    /// Where our places come from, as their licences ask.
+    static let credit = "© OpenStreetMap contributors"
     /// Each call waits this long, then tries once more.
     static let limit: TimeInterval = 6
 
-    static let live = PlacesAPI(
-        base: (Bundle.main.object(forInfoDictionaryKey: "CursivePlacesURL") as? String).flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil },
-        key: (Bundle.main.object(forInfoDictionaryKey: "CursivePlacesKey") as? String).flatMap { $0.isEmpty || $0.hasPrefix("$(") ? nil : $0 },
-        send: { try await URLSession.shared.data(for: $0) })
+    static var live: PlacesAPI {
+        var api = PlacesAPI(
+            base: (Bundle.main.object(forInfoDictionaryKey: "CursivePlacesURL") as? String).flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil },
+            key: (Bundle.main.object(forInfoDictionaryKey: "CursivePlacesKey") as? String).flatMap { $0.isEmpty || $0.hasPrefix("$(") ? nil : $0 },
+            send: { try await URLSession.shared.data(for: $0) })
+        #if DEBUG
+        if let rows = fixture {
+            // The fixture answers like the server: only the kinds asked for, and only photo places when asked.
+            api.base = api.base ?? URL(string: "https://fixture.test"); api.key = api.key ?? "fixture"
+            api.send = { r in
+                let body = (try? JSONSerialization.jsonObject(with: r.httpBody ?? Data())) as? [String: Any] ?? [:]
+                let kinds = body["kinds"] as? [String], photo = body["photo_only"] as? Bool ?? false
+                let all = (try? JSONSerialization.jsonObject(with: rows)) as? [[String: Any]] ?? []
+                let kept = all.filter { (kinds == nil || kinds!.contains($0["kind"] as? String ?? "")) && (!photo || $0["photo_file"] is String) }
+                return (try JSONSerialization.data(withJSONObject: kept), HTTPURLResponse(url: r.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+        }
+        #endif
+        return api
+    }
 
     struct Search: Encodable, Sendable {
         var q: String?

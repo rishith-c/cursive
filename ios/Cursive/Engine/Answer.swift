@@ -17,10 +17,15 @@ struct Answer: Sendable {
         let source = sky ?? Sky.live
         var answer = Answer(wish: wish, byModel: byModel)
         let radius = wish.reach()
-        let gems = await finder.find(around: here, radius: radius, kinds: wish.kinds, count: 12)
-        if let problem = finder.osmProblem { answer.notes.append(problem) }
+        var gems = await finder.find(around: here, radius: radius, kinds: wish.kinds, count: 12)
+        if gems.isEmpty, let nearest = finder.nearest {
+            // Nothing within reach: the nearest that fits, said plainly.
+            answer.notes.append("Nothing within \(Gem.distance(radius)). The nearest is \(nearest.distance) away.")
+            gems = [nearest]
+        }
         guard !gems.isEmpty else {
-            answer.notes.append("Nothing was found within \(Gem.distance(radius)).")
+            answer.notes.append(finder.problem == .offline ? "You are offline, so places cannot be looked up."
+                                : finder.problem != nil ? "Places could not be reached just now." : "Nothing was found within \(Gem.distance(radius)).")
             return answer
         }
         guard wish.mood == .aboveClouds else {

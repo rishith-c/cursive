@@ -66,7 +66,12 @@ struct OpenMeteoSky: SkySource {
 
 struct FixedSky: SkySource {
     var list: [SkyHour]
-    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] { list }
+    /// Debug: seconds to wait, like a slow network.
+    var delay: Double = 0
+    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] {
+        if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+        return list
+    }
 }
 
 /// A chance, never a promise.

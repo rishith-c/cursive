@@ -11,6 +11,12 @@ struct Shot: Codable, Hashable, Sendable {
     var page: URL?            // the photo's page, for the credit link
     var colours: [String]     // 3 to 5 hex colours, most common first
     var quality: Double       // 0 to 1, used in ranking
+    /// The width it was fetched at, for photos from our database.
+    var width: Int? = nil
+    /// Its tiny copy (about 40 px), shown softened until the sharp one is there (A25). When it is `file` itself, the
+    /// sharp photo has not come yet.
+    var tiny: String? = nil
+    var waiting: Bool { tiny == file }
     /// The Sky screen's own sky photos are in the app; every other photo is in the photo cache.
     var path: String { source == .bundled ? Bundle.main.path(forResource: file, ofType: nil) ?? "" : Photos.folder.appending(path: file).path }
     /// The credit as a page shows it; the link goes to the file on Commons.

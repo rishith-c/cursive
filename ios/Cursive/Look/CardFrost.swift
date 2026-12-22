@@ -12,15 +12,22 @@ struct CardPhoto: View {
     @State private var made: UIImage?
     @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceTransparency) private var reduce
+    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         GeometryReader { g in
-            let key = shot.flatMap { s in textTop.map { CardFrost.Key(file: s.file, size: g.size, textTop: $0.rounded(.down), scale: scale) } }
+            let key = shot.flatMap { s in s.waiting ? nil : textTop.map { CardFrost.Key(file: s.file, size: g.size, textTop: $0.rounded(.down), scale: scale) } }
             // The crop already made shows at once; while a new text size is made, the last one stays.
             let image = key.flatMap(CardFrost.cached) ?? made
             ZStack {
                 Kit.paper
-                if let image, !reduce { Image(uiImage: image).resizable() }
+                // Until the sharp photo is made: its own tiny copy, strongly softened (A25), paling to paper under the words.
+                if let shot, image == nil || shot.waiting, let tiny = Photos.tinyImage(shot) {
+                    Image(uiImage: tiny).resizable().scaledToFill().frame(width: g.size.width, height: g.size.height)
+                        .blur(radius: 9).scaleEffect(1.14).clipped()
+                        .overlay { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
+                }
+                if let image, !reduce, !(shot?.waiting ?? false) { Image(uiImage: image).resizable().transition(.opacity) }
                 else if reduce, let photo = Frost.cached(shot)?.photo ?? made, let textTop {
                     // Reduce Transparency: the photo fades out above the text, which sits on plain paper.
                     Color.clear.frame(height: max(1, textTop - Spacing.x12)).overlay { Image(uiImage: photo).resizable().scaledToFill() }.clipped()
@@ -28,6 +35,7 @@ struct CardPhoto: View {
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
+            .animation(still ? nil : .easeOut(duration: 0.3), value: image != nil)
             .task(id: key) {
                 guard let key, let shot else { return }
                 if let image = await CardFrost.load(shot, key), !Task.isCancelled { made = image }

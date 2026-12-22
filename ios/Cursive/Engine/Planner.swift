@@ -37,11 +37,25 @@ import MapKit
         legs.drive.last.map { .init(latitude: $0[0], longitude: $0[1]) } ?? gem.coordinate
     }
 
+    /// Each place's drive as first measured, for 20 minutes: the place page, the sky screen, the builder and the ticket
+    /// all say the same number (coordinator's photos: 72 min on the place page, 71 on the ticket).
+    private static var kept: [String: (legs: Legs, at: Date, from: CLLocation)] = [:]
+
     /// The drive there, and the walk from where the road ends.
     static func travel(to gem: Gem, from here: CLLocation) async -> Legs {
+        if let k = kept[gem.id], Date.now.timeIntervalSince(k.at) < 20 * 60, k.from.distance(from: here) < 2_000 { return k.legs }
+        let legs = await measure(to: gem, from: here)
+        if legs.driveSeconds != nil { kept[gem.id] = (legs, .now, here) }
+        return legs
+    }
+
+    private static func measure(to gem: Gem, from here: CLLocation) async -> Legs {
         #if DEBUG
         // -drive 68: a drive of that many minutes, instead of Apple Maps.
-        if let i = Dump.args.firstIndex(of: "-drive"), i + 1 < Dump.args.count, let m = Double(Dump.args[i + 1]) { return Legs(driveSeconds: m * 60) }
+        if let i = Dump.args.firstIndex(of: "-drive"), i + 1 < Dump.args.count, let m = Double(Dump.args[i + 1]) {
+            if Dump.slow > 0 { try? await Task.sleep(for: .seconds(Dump.slow)) }
+            return Legs(driveSeconds: m * 60)
+        }
         #endif
         let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
         var legs = Legs()
