@@ -21,7 +21,7 @@ import XCTest
         let main = app.descendants(matching: .any)["actionMain"].firstMatch
         XCTAssertEqual(main.label, "Getting the prices")
         let before = app.staticTexts["Sky alerts for all your places"].firstMatch.frame.minY
-        sleep(3); shot("pro \(size) waiting words")
+        sleep(5); shot("pro \(size) still waiting")  // no words come, only the moving line
         // On a simulator's first launch the test App Store starts late: Try again must then get the prices.
         let start = app.buttons["Start 7 days free"].firstMatch, again = app.buttons["Try again"].firstMatch
         if !start.waitForExistence(timeout: 25), again.exists { shot("pro \(size) no prices"); again.tap() }

@@ -1,4 +1,5 @@
 import StoreKit
+import UserNotifications
 
 /// Cursive Pro, with StoreKit 2. Purchases are checked on this phone; there is no server.
 @MainActor @Observable final class Store {
@@ -42,6 +43,12 @@ import StoreKit
         await refresh()
     }
 
+    /// iOS's question about notifications, for the reminder before the trial is paid for; then the reminder itself.
+    func askToRemind() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        await refresh()
+    }
+
     func refresh() async {
         var active: Transaction?
         for await entitlement in Transaction.currentEntitlements {
@@ -55,17 +62,19 @@ import StoreKit
         await TrialReminder.refresh(active)
     }
 
-    func buy(_ product: Product) async {
+    /// True when it started a free trial.
+    @discardableResult func buy(_ product: Product) async -> Bool {
         busy = true; defer { busy = false }
         do {
             switch try await product.purchase() {
-            case .success(.verified(let t)): await t.finish(); await refresh(); trialAvailable = false
+            case .success(.verified(let t)): await t.finish(); await refresh(); trialAvailable = false; return t.offer?.paymentMode == .freeTrial
             case .success(.unverified): problem = "The purchase could not be verified."
             case .pending: problem = "The purchase is waiting for approval."
             case .userCancelled: break
             @unknown default: break
             }
         } catch { problem = error.localizedDescription }
+        return false
     }
 
     func restore() async {

@@ -17,8 +17,8 @@ enum TrialReminder {
     static func update(inTrial: Bool, willRenew: Bool, end: Date) {
         let center = UNUserNotificationCenter.current()
         guard wanted(inTrial: inTrial, willRenew: willRenew, end: end) else { center.removePendingNotificationRequests(withIdentifiers: [id]); return }
-        // Never asks: iOS asks about notifications only at the sky switch (docs/brief-v1.md 5B). Without permission nothing
-        // is shown; with it, given now or later, the next refresh schedules this.
+        // Never asks here, since this runs at every launch: the Pro page asks when a trial starts. Without permission
+        // nothing is shown; with it, given now or later, the next refresh schedules this.
         Task.detached {
             let content = UNMutableNotificationContent()
             content.title = "Your free trial ends in \(daysBefore) days"

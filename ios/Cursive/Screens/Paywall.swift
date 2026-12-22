@@ -1,5 +1,6 @@
 import StoreKit
 import SwiftUI
+import UserNotifications
 
 /// Screen 32, Cursive Pro. Shown at the second watched place, at the second plan in a week, and from You. The trial, the
 /// price and how to cancel are said plainly before anyone pays (Apple guideline 3.1.2), in the App Store's own numbers;
@@ -12,6 +13,7 @@ struct Paywall: View {
     @State private var choice = Store.yearly
     @State private var manage = false
     @State private var privacy = false
+    @State private var reminding = false
 
     var body: some View {
         // With no photo the page starts at the top, the title just under the close button, so the title, the prices and
@@ -41,12 +43,22 @@ struct Paywall: View {
         } main: {
                 if store.pro { KitButton(text: "Done") { dismiss() } }
                 else if waiting { KitWaiting(text: store.products.isEmpty ? "Getting the prices" : "Asking the App Store") }
-                else { KitButton(text: mainText) { Task { if let p = chosen { await store.buy(p) } else { await store.load() } } } }
+                else { KitButton(text: mainText) { Task { if let p = chosen { await buy(p) } else { await store.load() } } } }
         }
         // An old error (a failed Restore last time) is not this opening's; prices are fetched again if missing.
         .task { store.problem = nil; if store.products.isEmpty { await store.load() } }
+        // Said first, since iOS's own question cannot say why.
+        .alert("Allow notifications next, so we can remind you \(TrialReminder.daysBefore) days before you are charged.", isPresented: $reminding) {
+            Button("Continue") { Task { await store.askToRemind() } }
+        }
         .manageSubscriptionsSheet(isPresented: $manage)
         .kitSheet(isPresented: $privacy) { PrivacyNote() }
+    }
+
+    /// A trial just started is the moment to ask about its reminder, once: iOS asks only the first time.
+    private func buy(_ p: Product) async {
+        guard await store.buy(p) else { return }
+        reminding = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
     }
 
     private var chosen: Product? { store.products.first { $0.id == choice } }
