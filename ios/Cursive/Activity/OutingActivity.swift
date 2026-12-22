@@ -27,7 +27,8 @@ struct OutingActivity: ActivityAttributes {
 
 /// Taps on the card. iOS runs these in the app, which sets what they do; in the extension they do nothing.
 @MainActor enum OutingControl {
-    static var pause: @MainActor @Sendable (_ on: Bool) -> Void = { _ in }
+    /// True when it has to be done again with the app on screen.
+    static var pause: @MainActor @Sendable (_ on: Bool) -> Bool = { _ in false }
     static var finish: @MainActor @Sendable (_ sure: Bool) -> Void = { _ in }
 }
 
@@ -38,7 +39,15 @@ struct PauseOuting: LiveActivityIntent {
     @Parameter(title: "Pause") var on: Bool
     init() {}
     init(on: Bool) { self.on = on }
-    func perform() async throws -> some IntentResult { await OutingControl.pause(on); return .result() }
+    /// Resume after iOS ended the app may need it on screen, to start the GPS.
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    func perform() async throws -> some IntentResult {
+        if await OutingControl.pause(on) {
+            try await continueInForeground(alwaysConfirm: false)
+            _ = await OutingControl.pause(on)
+        }
+        return .result()
+    }
 }
 
 struct FinishOuting: LiveActivityIntent {

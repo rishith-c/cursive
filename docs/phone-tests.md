@@ -117,6 +117,9 @@ Expected
 - Resume opens Cursive on the outing, and it goes on with the same distance. The time while the app was closed is not
   counted as moving.
 - Finish saves the outing; it is in History when Cursive is opened.
+- Each tap reaches Cursive within a few seconds. Time it: on the simulator, under load, a tap took 5 to 16 seconds to
+  reach the app, and "Tap again" counts for 15 seconds after the first tap reaches it. The simulator test of this flow
+  (`testTheButtonsAfterAKill`) passes only now and then on a loaded Mac, so this check on a phone is the real proof.
 
 ## 10. In a pocket
 

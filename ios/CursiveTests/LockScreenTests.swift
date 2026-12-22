@@ -6,9 +6,9 @@ import XCTest
 
 /// The card on the Lock Screen says what the recording says, and its buttons act on that recording.
 @MainActor final class LockScreenTests: XCTestCase {
-    private func tracker(_ screen: LockScreen? = nil) throws -> Tracker {
-        let folder = Fake.folder()
-        return Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: FakeHealth(), lockScreen: screen)
+    /// The same folder again is the app launched again after it was killed.
+    private func tracker(_ screen: LockScreen? = nil, in folder: URL = Fake.folder()) throws -> Tracker {
+        Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: FakeHealth(), lockScreen: screen)
     }
     /// Walks north towards the place, a reading every 7 seconds, and returns the time of the last one.
     @discardableResult private func walk(_ live: LiveRun, from: Double = -1000, to: Double, after: Date? = nil) -> Date {
@@ -88,9 +88,9 @@ import XCTest
         XCTAssertNotNil(t.live, "finished on the move")
         t.pauseFromLockScreen(true)
         t.finishFromLockScreen(sure: true, at: now); XCTAssertNotNil(t.live, "finished with one tap")
-        t.finishFromLockScreen(sure: true, at: now + 6); XCTAssertNotNil(t.live, "the first tap counted for more than five seconds")
+        t.finishFromLockScreen(sure: true, at: now + Tracker.sureFor + 1); XCTAssertNotNil(t.live, "the first tap counted for ever")
         t.watched = true
-        t.finishFromLockScreen(sure: true, at: now + 8)
+        t.finishFromLockScreen(sure: true, at: now + Tracker.sureFor + 3)
         XCTAssertNil(t.live); XCTAssertNotNil(t.outings.one(live.id), "finished and not kept"); XCTAssertEqual(t.elsewhere?.run.id, live.id)
     }
 
@@ -102,15 +102,140 @@ import XCTest
             XCTAssertEqual(Activity<OutingActivity>.activities.count, n, why)
         }
         try await up(0, "a card from before")
-        let t = try tracker(LockScreen())
+        let folder = Fake.folder(), t = try tracker(LockScreen(), in: folder)
         await t.start(Fake.plan(walk: 1000))
         try await up(1, "no card")
         t.finish()
         try await up(0, "the card outlived the outing")
         await t.start(Fake.plan(walk: 1000))
         try await up(1, "no second card")
-        _ = LockScreen()
-        try await up(0, "a card left by a killed app")
+        let again = try tracker(LockScreen(), in: folder)
+        try await Task.sleep(for: .seconds(1))
+        try await up(1, "the card of an unfinished outing went at the next launch")
+        again.saveUnfinished()
+        try await up(0, "the card outlived the saved outing")
         t.finish()
+    }
+
+    // MARK: Long pauses and a killed app
+
+    /// A distance filter can let iOS suspend the app in a long pause. The GPS asks for less, but never sets one.
+    func testTheGPSIsNeverGivenADistanceFilter() async throws {
+        let t = try tracker()
+        await t.start(Fake.plan(walk: 1000))
+        let live = try XCTUnwrap(t.live), last = walk(live, to: -500)
+        XCTAssertEqual(live.asked, kCLLocationAccuracyBest); XCTAssertEqual(live.filter, kCLDistanceFilterNone)
+        live.toggle(); live.take([CLLocation(Fake.top.moved(east: 0, north: -500), at: last + 60)])
+        XCTAssertEqual(live.asked, kCLLocationAccuracyHundredMeters, "a pause asks for less")
+        XCTAssertEqual(live.filter, kCLDistanceFilterNone, "a distance filter while paused")
+        live.toggle(); live.take([CLLocation(Fake.top.moved(east: 0, north: -490), at: last + 70)])
+        XCTAssertEqual(live.asked, kCLLocationAccuracyBest); XCTAssertEqual(live.filter, kCLDistanceFilterNone)
+        t.finish()
+    }
+
+    /// A paused card keeps Paused, Resume and Finish for hours. A moving one says after a minute that the app stopped.
+    func testAPausedCardNeverGoesStale() {
+        let now = Date.now
+        XCTAssertNil(LockScreen.stale(.paused, from: now))
+        for mode in [LockScreen.State.Mode.going, .resting, .lost, .arrived] { XCTAssertEqual(LockScreen.stale(mode, from: now), now + 60) }
+    }
+
+    /// One rule for the app and the card: while the GPS is lost both stand at the last reading, and the gap is counted
+    /// once in both when readings come back.
+    func testTheAppAndTheCardShowTheSameTime() async throws {
+        let t = try tracker(), card = LockScreen()
+        await t.start(Fake.plan(walk: 1000))
+        let live = try XCTUnwrap(t.live), last = walk(live, to: -400)
+        func same(_ why: String) {
+            let s = card.state(live, sure: false)
+            XCTAssertEqual(s.moving, live.shownSeconds, accuracy: 0.001, why)
+            XCTAssertEqual(clock(s.moving), live.value(.time).0, why)
+        }
+        same("moving")
+        let heard = live.shownSeconds
+        live.tick(at: last + 90); XCTAssertTrue(live.lost)
+        same("GPS lost"); XCTAssertEqual(live.shownSeconds, heard, accuracy: 0.5, "the app counted on without the GPS")
+        XCTAssertEqual(live.value(.time).1, "Time at last GPS")
+        live.take([CLLocation(Fake.top.moved(east: 0, north: -390), at: last + 95)]); live.tick(at: last + 95)
+        same("back"); XCTAssertEqual(live.shownSeconds, live.recorder.moving(at: last + 95), accuracy: 0.001, "the gap by the recorder's rule")
+        XCTAssertGreaterThan(live.shownSeconds, heard + 90, "the gap was not counted")
+        live.tick(at: last + 96); same("once")
+        XCTAssertEqual(live.shownSeconds, live.recorder.moving(at: last + 96), accuracy: 0.001)
+        t.finish()
+    }
+
+    /// Records, then the app is killed: what is on disk, and a new launch on the same folder.
+    private func killed(paused: Bool) async throws -> (again: Tracker, moving: Double, id: UUID, file: URL) {
+        let folder = Fake.folder(), t = try tracker(in: folder)
+        await t.start(Fake.plan(walk: 1000))
+        let live = try XCTUnwrap(t.live)
+        let last = walk(live, to: -300)
+        if paused { live.toggle(at: last + 10) }
+        live.tick(at: last + 30)   // a checkpoint
+        let u = try XCTUnwrap(Unfinished.read(folder.appending(path: "outing")))
+        let again = try tracker(in: folder)
+        XCTAssertNil(again.live); XCTAssertNotNil(again.unfinished)
+        return (again, u.run.seconds, live.id, folder.appending(path: "outing"))
+    }
+
+    /// Resume after a kill goes on with the same outing, or asks for the app on screen when iOS would not start the GPS.
+    /// The time the app was dead is not counted.
+    func testResumeAfterAKillGoesOn() async throws {
+        for paused in [true, false] {
+            let (t, moving, id, _) = try await killed(paused: paused)
+            t.canStartLocation = { false }
+            XCTAssertTrue(t.pauseFromLockScreen(false), "the GPS cannot start without the app")
+            XCTAssertNil(t.live); XCTAssertNotNil(t.unfinished, "lost while waiting for the app")
+            // iOS brings the app up: then it goes on, whenever the intent itself gets there.
+            t.canStartLocation = { true }
+            NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+            XCTAssertFalse(t.pauseFromLockScreen(false), "a late second call")
+            let live = try XCTUnwrap(t.live); XCTAssertEqual(live.id, id); XCTAssertNil(t.unfinished); XCTAssertEqual(t.resumed?.placeName, live.name)
+            XCTAssertFalse(live.paused)
+            XCTAssertEqual(live.seconds, moving, accuracy: 1, "the dead time was counted (paused: \(paused))")
+            t.finish()
+            XCTAssertEqual(t.outings.one(id)?.moving ?? 0, moving, accuracy: 1)
+        }
+    }
+
+    /// Pause after a kill keeps the outing on disk, the card stands paused, and Finish then saves it as it was.
+    func testPauseThenFinishAfterAKillSavesIt() async throws {
+        for paused in [true, false] {
+            let (t, moving, id, file) = try await killed(paused: paused)
+            XCTAssertFalse(t.pauseFromLockScreen(true))
+            XCTAssertNil(t.live, "Pause started the GPS"); XCTAssertNotNil(t.unfinished)
+            let u = try XCTUnwrap(t.unfinished)
+            let card = LockScreen().state(LiveRun(u, units: Tracker.units, reopen: false), sure: false)
+            XCTAssertEqual(card.mode, .paused); XCTAssertEqual(card.moving, moving, accuracy: 0.01)
+            let now = Clock.now
+            t.finishFromLockScreen(sure: false, at: now)
+            t.finishFromLockScreen(sure: true, at: now + 1)
+            XCTAssertNil(t.unfinished); XCTAssertNil(Unfinished.read(file), "the copy on disk stayed")
+            let o = try XCTUnwrap(t.outings.one(id), "Finish lost the outing (paused: \(paused))")
+            XCTAssertEqual(o.moving, moving, accuracy: 1, "the dead time was counted")
+        }
+    }
+
+    /// A pocket can touch the card of a dead app too: one tap saves nothing, and nothing is lost.
+    func testOneFinishTapAfterAKillKeepsItWaiting() async throws {
+        let (t, _, id, _) = try await killed(paused: false)
+        let now = Clock.now
+        t.finishFromLockScreen(sure: true, at: now)
+        t.finishFromLockScreen(sure: true, at: now + Tracker.sureFor + 1)
+        XCTAssertNil(t.outings.one(id)); XCTAssertNotNil(t.unfinished)
+        t.finishFromLockScreen(sure: true, at: now + Tracker.sureFor + 3)
+        XCTAssertNotNil(t.outings.one(id)); XCTAssertNil(t.unfinished)
+    }
+
+    /// iOS may end the app it started for the first tap before the second: the second, in a new launch, still finishes.
+    func testTheSecondFinishTapCanComeToANewLaunch() async throws {
+        let (t, _, id, file) = try await killed(paused: true)
+        let now = Clock.now
+        t.finishFromLockScreen(sure: false, at: now)
+        XCTAssertNotNil(t.unfinished, "one tap finished it")
+        let again = try tracker(in: file.deletingLastPathComponent())
+        XCTAssertNotNil(again.unfinished)
+        again.finishFromLockScreen(sure: true, at: now + 2)
+        XCTAssertNil(again.unfinished); XCTAssertNotNil(again.outings.one(id), "the second tap was lost with the first launch")
     }
 }
