@@ -19,6 +19,7 @@ struct YouHome: View {
                     NavigationLink { Saved(finder: finder) } label: { YouRow("Saved", photos: saved) }
                     NavigationLink { BeenThere(finder: finder) } label: { YouRow("Been there", photos: visited) }
                     NavigationLink { SettingsPage() } label: { YouRow("Settings") }
+                    NavigationLink { AboutPage() } label: { YouRow("About") }
                     Button { paywall = true } label: { YouRow(store.pro ? "Cursive Pro" : "Go Pro") }
                 }
                 .buttonStyle(Pressed())
