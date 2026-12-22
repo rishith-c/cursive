@@ -220,7 +220,7 @@ import XCTest
     func testOneFinishTapAfterAKillKeepsItWaiting() async throws {
         let (t, _, id, _) = try await killed(paused: false)
         let now = Clock.now
-        t.finishFromLockScreen(sure: true, at: now)
+        XCTAssertTrue(t.finishFromLockScreen(sure: true, at: now), "the intent was not told to take Tap again down")
         t.finishFromLockScreen(sure: true, at: now + Tracker.sureFor + 1)
         XCTAssertNil(t.outings.one(id)); XCTAssertNotNil(t.unfinished)
         t.finishFromLockScreen(sure: true, at: now + Tracker.sureFor + 3)

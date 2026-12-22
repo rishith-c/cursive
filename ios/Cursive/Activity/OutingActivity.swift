@@ -29,7 +29,9 @@ struct OutingActivity: ActivityAttributes {
 @MainActor enum OutingControl {
     /// True when it has to be done again with the app on screen.
     static var pause: @MainActor @Sendable (_ on: Bool) -> Bool = { _ in false }
-    static var finish: @MainActor @Sendable (_ sure: Bool) -> Void = { _ in }
+    /// True when "Tap again" went up on the card of an outing on disk: nothing in the app takes it down again.
+    static var finish: @MainActor @Sendable (_ sure: Bool) -> Bool = { _ in false }
+    static var calm: @MainActor @Sendable () -> Void = {}
 }
 
 struct PauseOuting: LiveActivityIntent {
@@ -56,5 +58,10 @@ struct FinishOuting: LiveActivityIntent {
     @Parameter(title: "Sure") var sure: Bool
     init() {}
     init(sure: Bool) { self.sure = sure }
-    func perform() async throws -> some IntentResult { await OutingControl.finish(sure); return .result() }
+    func perform() async throws -> some IntentResult {
+        // The app iOS started for the tap may be suspended as soon as this returns, so the wait to take "Tap again"
+        // down again happens here.
+        if await OutingControl.finish(sure) { try? await Task.sleep(for: .seconds(5)); await OutingControl.calm() }
+        return .result()
+    }
 }

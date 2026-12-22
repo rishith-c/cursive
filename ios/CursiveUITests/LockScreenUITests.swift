@@ -52,6 +52,12 @@ import XCTest
 
     /// iOS ended the app: the card's buttons go on with the outing from disk or save it, moving and paused.
     func testTheButtonsAfterAKill() {
+        // It works on the real store: an outing it leaves unfinished would greet every test after it.
+        addTeardownBlock { @MainActor in
+            let app = XCUIApplication(); app.terminate(); app.launch()
+            if app.alerts["Unfinished outing"].waitForExistence(timeout: 8) { app.alerts.buttons["Save"].tap(); sleep(2) }
+            app.terminate()
+        }
         // Moving when killed: Pause stands it paused, Resume opens the app and goes on.
         var app = open("live", real: true)
         lock(); shot("before-kill")

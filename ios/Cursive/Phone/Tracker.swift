@@ -78,7 +78,8 @@ struct Unfinished: Codable, Sendable {
         if let lockScreen {
             lockScreen.launch(keeping: unfinished)
             OutingControl.pause = { [weak self] in self?.pauseFromLockScreen($0) ?? false }
-            OutingControl.finish = { [weak self] in self?.finishFromLockScreen(sure: $0) }
+            OutingControl.finish = { [weak self] in self?.finishFromLockScreen(sure: $0) ?? false }
+            OutingControl.calm = { [weak self] in self?.calmUnfinished() }
         }
         asking.changed = { [weak self] in
             guard let self else { return }
@@ -181,10 +182,10 @@ struct Unfinished: Codable, Sendable {
     /// asks, and only a second one finishes. "Tap again" shows for five seconds; a tap on it counts if it reaches the app
     /// within `sureFor` of the first, since iOS can take several seconds to bring each tap to the app.
     /// After the app was closed it saves the outing as it was on disk.
-    func finishFromLockScreen(sure: Bool, at now: Date = Clock.now) {
+    @discardableResult func finishFromLockScreen(sure: Bool, at now: Date = Clock.now) -> Bool {
         if let live {
             let twice = sure && firstFinish.map { now <= $0 + Self.sureFor } == true
-            guard live.paused || live.ahead == .here else { return }
+            guard live.paused || live.ahead == .here else { return false }
             if twice {
                 let run = finish()
                 if watched, let run { elsewhere = (live, run) }
@@ -194,8 +195,15 @@ struct Unfinished: Codable, Sendable {
             let key = "finish tapped " + u.id.uuidString, first = UserDefaults.standard.object(forKey: key) as? Date
             if sure, let first, now <= first + Self.sureFor {
                 UserDefaults.standard.removeObject(forKey: key); saveUnfinished()
-            } else { UserDefaults.standard.set(now, forKey: key); lockScreen?.stopped(u, sure: true) }
+            } else { UserDefaults.standard.set(now, forKey: key); lockScreen?.stopped(u, sure: true); return true }
         } else { LockScreen.clear() }
+        return false
+    }
+    /// Five seconds after the first Finish tap on the card of an outing on disk, "Tap again" goes back to Finish.
+    func calmUnfinished(at now: Date = Clock.now) {
+        guard let u = unfinished, let first = UserDefaults.standard.object(forKey: "finish tapped " + u.id.uuidString) as? Date,
+              now >= first + 5 else { return }
+        lockScreen?.stopped(u)
     }
 
     /// Goes on with the outing the app was closed in the middle of.
