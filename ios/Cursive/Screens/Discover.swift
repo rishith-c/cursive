@@ -400,15 +400,24 @@ struct Discover: View {
     private var intro: some View {
         VStack(spacing: Spacing.x24) {
             Text("What do you want to see?").kitTitle(34).foregroundStyle(Kit.ink).multilineTextAlignment(.center)
-            KitField(text: $text, prompt: finder.needTown ? "Your town" : "Ask for a view", ready: finder.needTown) { submit() }.matched("ask", still ? nil : askSpace)
-            VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
-            if let s = finder.status {
-                Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
-                if finder.needTown {
+            if finder.needTown {
+                // Asking for a town: its line and the way back above the field, so with the keyboard up the field is
+                // the lowest thing and nothing sits under the tab bar. No examples: they are wishes, not towns.
+                if let s = finder.status {
+                    Text(s).kitType(.text).foregroundStyle(Kit.ink).multilineTextAlignment(.center).accessibilityIdentifier("townLine")
                     if s == Finder.noConnection { KitButton(text: "Try again", style: .quiet) { submit() } }
-                    LocationWayBack(finder: finder)
                 }
-                else if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
+                LocationWayBack(finder: finder)
+            }
+            // The keyboard comes up by itself only once iOS has answered: after Skip, Use my location is as near.
+            KitField(text: $text, prompt: finder.needTown ? "Your town" : "Ask for a view",
+                     ready: finder.needTown && Here.manager.authorizationStatus != .notDetermined) { submit() }.matched("ask", still ? nil : askSpace)
+            if !finder.needTown {
+                VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
+            }
+            if let s = finder.status, !finder.needTown {
+                Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
+                if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
                 else if !finder.fresh { KitButton(text: "Try again", style: .quiet) { Task { await finder.retry() } } }
             }
         }
