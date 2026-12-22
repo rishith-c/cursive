@@ -26,6 +26,20 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(Hidden.rank([place("Far", metres: 9_000)], radius: 5_000, count: 5).isEmpty)
     }
 
+    /// Mario's find: one bad connection wrote "no photo" to the phone and hid a place's photo for 14 days.
+    func testAMissingPhotoIsNotRemembered() throws {
+        let file = URL.temporaryDirectory.appending(path: "kept-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try JSONEncoder().encode(Shot?.none).write(to: file)
+        XCTAssertNil(GemFinder.kept(file), "a kept 'none' must be looked for again")
+        let shot = Shot(file: "a.jpg", source: .commons, credit: nil, page: nil, colours: [], quality: 1)
+        try JSONEncoder().encode(shot).write(to: file)
+        XCTAssertEqual(GemFinder.kept(file)?.file, "a.jpg")
+        try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-15 * 86_400)], ofItemAtPath: file.path())
+        // A fresh URL: one that was read before remembers its old date.
+        XCTAssertNil(GemFinder.kept(URL(filePath: file.path())), "older than 14 days")
+    }
+
     func testVarietyBeatsFivePlacesOfOneKind() {
         let parks = (1...5).map { place("Park \($0)", .park, metres: Double($0) * 100, lat: 37 + Double($0) / 100) }
         let ranked = Hidden.rank(parks + [place("Bakery", .bakery, metres: 3_000), place("Beach", .beach, metres: 4_000)], radius: 5_000, count: 4)
