@@ -1,8 +1,8 @@
 # Cursive on the App Store: the listing (draft, 2026-12-21)
 
-Written from what the app does today on branch `tracking` (gems merged at a97094c). Nothing here promises a feature
-that is not built. Where slice B (sky alerts, Weekend picks) lands and passes its proof, the lines marked "after slice
-B" go in; until then they stay out. Limits are Apple's: name and subtitle 30 characters, keywords 100, description 4,000.
+Written from what the app does today on branch `pro` (gems merged at 7db706c, sky alerts and weekend picks in). Nothing
+here promises a feature that is not built. Free and Pro are the limits in `FreeTier` (ios/Cursive/Engine/Store.swift):
+change both together. Limits are Apple's: name and subtitle 30 characters, keywords 100, description 4,000.
 
 ## Name
 **Cursive**
@@ -33,6 +33,14 @@ PLAN IT
 - Pick the hour. Cursive works out when to leave and how long the walk in takes.
 - Add it to your calendar, or send it to the friends who are coming as a message.
 
+THE SKY, THE EVENING BEFORE
+- Turn on "Tell me when the sky is good" for a place. When its forecast is good, a message comes the evening before:
+  "East Peak, tomorrow 7:23 AM. Fog below, clear above. Leave by 5:55 AM."
+- High places wait for fog below the summit. The others wait for a sunrise or sunset with some cloud to catch the light.
+- At most two messages in any seven days. A forecast is a chance, not a promise: open the message and the plan is checked
+  against the newest one.
+- On Thursday evening, up to three places with a good sky that weekend.
+
 GO
 - Start the outing when you get there. Cursive records the distance, time, pace, climb and your route, with the screen
   off.
@@ -49,11 +57,9 @@ YOUR DATA STAYS ON YOUR PHONE
 No account. Your outings, routes, heart rate and photos are kept on your phone and are not sent to us.
 
 CURSIVE PRO
-Free: one plan a week and the Sage terrain style. Pro: unlimited plans and every terrain style. 7 days free, then
-monthly or yearly. Cancel any time in Settings at least a day before the trial ends.
-
-After slice B: one more section, "THE SKY, THE EVENING BEFORE", saying what the alert does, in the words of its
-notification.
+Free: sky alerts for one place, the first weekend pick, one plan a week and the Sage terrain style.
+Pro: sky alerts for all your places, all three weekend picks, unlimited plans and every terrain style.
+7 days free, then monthly or yearly. Cancel any time in Settings at least a day before the trial ends.
 
 ## Keywords (95 of 100)
 sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,run,ride,lookout
@@ -73,6 +79,10 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
   person allows it. Nothing from Health leaves the phone.
 - Photos: read only, to show the photos taken during an outing on its route.
 - Motion: steps and the barometer, for cadence and climb.
+- Notifications are asked for when a sky alert is turned on ("Tell me when the sky is good" on a place), or when a free
+  trial starts, for the reminder before it ends. Sky alerts are made on the phone from the forecast, with no push server.
+  Background refresh is used only to read a newer forecast while a place is watched. A message comes only when the
+  forecast is good, so there may be none during a review.
 - Subscriptions: "Cursive Pro" monthly and yearly with a 7-day free trial. The price, the trial and how to cancel are on
   the purchase screen, with links to the Terms (Apple's standard licence) and Privacy.
 - Weather data: Apple Weather (WeatherKit). Its attribution is on You > About.
