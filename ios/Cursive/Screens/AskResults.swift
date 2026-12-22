@@ -38,6 +38,7 @@ struct AskResults: View {
                         let t = town.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !t.isEmpty { Task { await finder.choose(t) } }
                     }
+                    LocationWayBack(finder: finder)
                 } else if finder.answer == nil {
                     // Location off, offline or something else stopped the ask: say what; the bar tries again.
                     Text(finder.status ?? "Something went wrong before any places came back.").kitType(.text).foregroundStyle(Kit.muted)

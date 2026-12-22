@@ -3,6 +3,35 @@ import os
 import SwiftData
 import SwiftUI
 
+/// The way back to the phone's place, under the town line: "Use my location" while iOS has not asked (it asks on this
+/// tap, never before), or a line to Cursive's page in Settings once it was refused. Nothing when Screen Time blocks it.
+struct LocationWayBack: View {
+    var finder: Finder
+    @State private var allowed = Here.manager.authorizationStatus
+    @State private var busy = false
+    var body: some View {
+        Group {
+            switch allowed {
+            case .notDetermined:
+                KitButton(text: "Use my location", style: .quiet, busy: busy) {
+                    Task { busy = true; await finder.useLocation(); busy = false; allowed = Here.manager.authorizationStatus }
+                }
+            case .denied:
+                KitButton(text: "Turn on location in Settings", style: .quiet) {
+                    UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+                }
+            default: EmptyView()
+            }
+        }
+        // Back from Settings with location on: the places near, with no question (iOS has its answer).
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            let was = allowed
+            allowed = Here.manager.authorizationStatus
+            if was == .denied, [.authorizedWhenInUse, .authorizedAlways].contains(allowed) { Task { await finder.useLocation() } }
+        }
+    }
+}
+
 /// Finds and holds what the screens show.
 @MainActor @Observable final class Finder {
     let engine = GemFinder()
@@ -31,6 +60,14 @@ import SwiftUI
     func choose(_ town: String) async {
         guard let (_, name) = await Here.choose(town) else { status = "\(town) was not found. Try another town."; return }
         city = name; needTown = false; status = nil; fresh = false
+        if !sentence.isEmpty, answer == nil { await ask(sentence) }
+        await loadFeed()
+    }
+
+    /// "Use my location" from the town line: iOS asks now, on this tap, then the ask waiting (if any) and the feed.
+    func useLocation() async {
+        Here.explained = true
+        status = nil; fresh = false
         if !sentence.isEmpty, answer == nil { await ask(sentence) }
         await loadFeed()
     }
@@ -362,7 +399,7 @@ struct Discover: View {
             VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
             if let s = finder.status {
                 Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
-                if finder.needTown { EmptyView() }
+                if finder.needTown { LocationWayBack(finder: finder) }
                 else if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
                 else if !finder.fresh { KitButton(text: "Try again", style: .quiet) { Task { await finder.retry() } } }
             }
