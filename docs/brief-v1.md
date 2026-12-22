@@ -94,7 +94,11 @@ release build.
 The three fixes already sent: long pauses, taps after the app was closed, one clock when GPS is lost.
 
 ### E. Pictures
-Every one of the 25 largest metros has at least 8 photo places within 150 km, or we say which do not.
+Launch where the views and pictures are. Photo places within 150 km on 2026-12-21: Seattle 275, San Francisco 104,
+Denver 99, Los Angeles 90, New York 75, Atlanta 35, Chicago 17, Miami 7, Houston 1, Dallas 0. A search of 237 places
+around Dallas and Houston found 10 more, so free photo libraries will not fill flat cities. Posts and the App Store text
+aim at the first five; elsewhere the app offers weekend trips, named as such with their drive time.
+Later goal, not a launch condition: Every one of the 25 largest metros has at least 8 photo places within 150 km, or we say which do not.
 
 ## 6. The look: what "premium" means, as checks
 His test: "is this a vibe-coded look?" A screen fails if any line below is true. Checked on the smallest and the largest
