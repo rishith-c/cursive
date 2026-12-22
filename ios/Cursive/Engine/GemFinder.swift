@@ -184,8 +184,8 @@ extension Kind {
         if let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
            Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta) {
             let s = (try? JSONDecoder().decode(Shot?.self, from: data)) ?? nil
-            // Reliefs from before the angled view on paper (no "-r3") are made again.
-            if s?.source != .terrain || s?.file.hasSuffix("-r3.jpg") == true {
+            // Reliefs from before the angled view on paper in the land's own colours (no "-r4") are made again.
+            if s?.source != .terrain || s?.file.hasSuffix("-r4.jpg") == true {
                 shots[c.id] = s
                 return s
             }
@@ -199,16 +199,16 @@ extension Kind {
         return shot
     }
 
-    /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the navy set.
+    /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the colours the app's land has by default (sage).
     /// Flat ground (a beach, a city park) makes a relief that does not read: then no picture.
     private func terrain(_ c: Candidate, key: String) async -> Shot? {
         let at = CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude)
-        if let grid = try? await Relief.grid(around: at), let model = try? await TerrainModel(grid: grid, summit: at, skin: .navy) {
+        if let grid = try? await Relief.grid(around: at), let model = try? await TerrainModel(grid: grid, summit: at, skin: .sage) {
             model.frameForCard()
             if let image = try? await model.image(size: CGSize(width: 600, height: 750)), let bytes = image.jpegData(compressionQuality: 0.9),
                let cg = image.cgImage, Self.reads(cg) {
                 photoLog.append("\(c.name): terrain")
-                return save(bytes, cg, key: key + "-r3", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
+                return save(bytes, cg, key: key + "-r4", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
             }
         }
         photoLog.append("\(c.name): terrain does not read, no picture")
