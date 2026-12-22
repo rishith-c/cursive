@@ -1,0 +1,156 @@
+import simd
+import XCTest
+@testable import Cursive
+
+/// Moving through a finished outing: time along the way, the camera's path, the sun of each place. Invented places.
+@MainActor final class ReplayTests: XCTestCase {
+    /// 1 m/s for an hour with a rest of 40 minutes in the middle, a sample every 10 seconds.
+    static func run(rest: Double = 2400, seconds: Double = 3600) -> Run {
+        var r = Run(start: Date(timeIntervalSince1970: 1_797_777_000), mode: "hike", name: "Fake", target: nil, samples: [])
+        for t in stride(from: 0.0, through: seconds, by: 10) {
+            r.samples.append(Sample(t: t, d: t, climb: nil, height: 100 + t / 20, point: Point(lat: 37.9, lon: -122.6).moved(east: t * 0.8, north: 300 * sin(t / 600)), at: t > seconds / 2 ? t + rest : t))
+        }
+        return r
+    }
+    static func replay(_ r: Run = run()) -> Replay { Replay(r, way: r.way(), unit: 1000) }
+    /// Low hills under any way.
+    static func ground(_ x: Float, _ z: Float) -> Float { 2 * sin(x / 9) + 1.5 * cos(z / 7) }
+    static func on(_ p: [SIMD2<Float>]) -> [SIMD3<Float>] { p.map { [$0.x, ground($0.x, $0.y), $0.y] } }
+    /// In grains, about 55 long as every outing is: a hook, a way out and back along the same line, a loop, and one that
+    /// stands still in the middle.
+    static let ways: [String: [SIMD3<Float>]] = [
+        "hook": on((0..<300).map { let k = Float($0) / 299; return [-20 + 42 * k, 14 * sin(k * 5)] }),
+        "back": on((0..<300).map { let k = abs(Float($0) / 299 * 2 - 1); return [30 * k, 9 * sin(k * 3)] }),
+        "loop": on((0..<300).map { let a = Float($0) / 299 * 2 * .pi; return [18 * cos(a), 14 * sin(a)] }),
+        "still": on((0..<300).map { let k = Float(min($0, 100) + max(0, $0 - 200)) / 199; return [40 * k, 0] }),
+    ]
+    static func flight(_ name: String = "hook", aspect: Float = 1.15) -> LandFlight {
+        var f = LandFlight(replay())
+        f.frame(aspect: aspect, room: .init(y: 0.34...0.74))
+        f.lay(ways[name]!, place: ways[name]!.last!, ground: ground)
+        return f
+    }
+
+    func testTimeAlongTheWay() {
+        let r = Self.replay()
+        XCTAssertEqual(r.points.count, 300); XCTAssertEqual(r.last, 299)
+        XCTAssertEqual(r.value(r.metres, at: 0), 0); XCTAssertEqual(r.value(r.metres, at: 299), 3600); XCTAssertEqual(r.value(r.wall, at: 299), 6000, "the clock on the wall counts the rest")
+        for (a, b) in zip(0..<299, 1..<300) { XCTAssertGreaterThan(r.value(r.wall, at: Double(b)), r.value(r.wall, at: Double(a))) }
+        XCTAssertEqual(r.value(r.metres, at: 10.5), (r.metres[10] + r.metres[11]) / 2, accuracy: 0.001)
+        XCTAssertEqual(r.value(r.metres, at: -4), 0); XCTAssertEqual(r.value(r.metres, at: 900), 3600)
+        XCTAssertEqual(r.splits.count, 3, "the end of the last stretch is the end of the outing")
+        for (k, i) in r.splits.enumerated() { XCTAssertEqual(r.metres[i], Double(k + 1) * 1000, accuracy: 15) }
+    }
+
+    func testOneTickForEachSplitAndPhoto() {
+        var r = Self.replay(); r.photos = [50]
+        let a = r.splits[0]
+        XCTAssertTrue(r.passes(from: a - 1, to: a)); XCTAssertFalse(r.passes(from: a, to: a + 1), "felt on arriving, not again on leaving")
+        XCTAssertTrue(r.passes(from: a + 1, to: a)); XCTAssertFalse(r.passes(from: a, to: a - 1))
+        XCTAssertTrue(r.passes(from: 49, to: 50)); XCTAssertFalse(r.passes(from: 51, to: 60)); XCTAssertTrue(r.passes(from: 0, to: 299))
+        XCTAssertEqual((0..<299).count { r.passes(from: $0, to: $0 + 1) }, 4)
+    }
+
+    /// Along any way the camera turns and rises gently, and looks the way the way goes.
+    func testTheCameraTurnsGently() {
+        for (name, way) in Self.ways {
+            let path = CameraWay(way, ground: Self.ground)
+            var before = path.at(0), most: Float = 0
+            for k in 1...2990 {
+                let now = path.at(Double(k) / 10)
+                most = max(most, abs(now.yaw - before.yaw), abs(now.pitch - before.pitch)); before = now
+            }
+            print("\(name): at most \(most) rad in a tenth of a step, from \(path.yaw.first!) to \(path.yaw.last!)")
+            XCTAssertLessThan(most, 0.02, name)
+            XCTAssertTrue(path.pitch.allSatisfy { $0 >= LandCamera.tilt - 0.001 && $0 <= 1.06 }, name)
+        }
+        // Behind: on a straight way the way ahead is up the view, not down it.
+        let straight = Self.on((0..<300).map { [Float($0) / 6, 0] }), yaw = CameraWay(straight, ground: { _, _ in 0 }).at(150).yaw
+        let c = LandCamera(target: straight[150], distance: 80, yaw: yaw), a = c.project(straight[150], aspect: 1)!, b = c.project(straight[220], aspect: 1)!
+        XCTAssertLessThan(b.y, a.y - 0.03)
+        // One place, or none that differ: no turn, no crash.
+        XCTAssertTrue(CameraWay([[1, 0, 1], [1, 0, 1]], ground: { _, _ in 0 }).at(1).yaw.isFinite)
+    }
+
+    /// Whatever is asked and whenever, the picture never jumps: slides, a leap to the other end, a change of mind halfway.
+    func testNothingJumps() {
+        for name in Self.ways.keys {
+            var f = Self.flight(name), before = f.camera!, k = 0
+            func run(_ frames: Int, _ note: String) {
+                for _ in 0..<frames {
+                    _ = f.step(1 / 120); k += 1
+                    let now = f.camera!
+                    XCTAssertLessThan(simd_distance(now.position, before.position), 6, "\(name) \(note) \(k)")
+                    XCTAssertLessThan(abs(now.yaw - before.yaw), 0.09, "\(name) \(note) \(k)")
+                    let m = now.project(f.ground(f.s.x), aspect: f.aspect)!
+                    XCTAssertTrue(m.x > 0.05 && m.x < 0.95 && m.y > 0.12 && m.y < 0.9, "\(name) \(note) \(k): the marker is at \(m)")
+                    before = now
+                }
+            }
+            for s in stride(from: 299.0, through: 90, by: -3) { f.go(to: s); run(1, "slide") }
+            f.go(to: 5); run(20, "leap"); f.go(to: 250); run(20, "change of mind"); f.go(to: 299); run(600, "home")
+            XCTAssertFalse(f.step(1 / 120), "\(name): still moving after five seconds")
+        }
+    }
+
+    /// The far end is exactly the view the page opened with.
+    func testTheFarEndIsTheWholeViewAgain() {
+        var f = Self.flight(); let whole = f.camera!
+        XCTAssertFalse(f.step(1 / 60), "at rest from the start")
+        f.go(to: 100); while f.step(1 / 60) {}
+        XCTAssertLessThan(f.camera!.distance, whole.distance * 0.7, "nearer on the way")
+        let there = f.camera!; XCTAssertFalse(f.step(1)); XCTAssertLessThan(simd_distance(f.camera!.position, there.position), 0.02, "letting go keeps the place")
+        f.go(to: 299); while f.step(1 / 60) {}
+        XCTAssertLessThan(simd_distance(f.camera!.position, whole.position), 0.05); XCTAssertEqual(f.camera!.yaw, whole.yaw, accuracy: 0.001)
+        for p in Self.ways["hook"]! { let q = f.camera!.project(p, aspect: f.aspect)!; XCTAssertTrue(q.x > 0.05 && q.x < 0.93 && q.y > 0.3 && q.y < 0.78, "\(q)") }
+    }
+
+    /// A finger resting on the line, however the land turns under it, keeps its place: nothing runs away.
+    func testAFingerThatRestsStays() {
+        let size = CGSize(width: 402, height: 350)
+        for name in Self.ways.keys {
+            var f = Self.flight(name, aspect: Float(size.width / size.height))
+            let finger = f.way.map({ f.camera!.on($0, size) })[140]!
+            for k in 0..<400 {
+                let line = f.way.map { f.camera!.on($0, size) }
+                // The finger trembles, so the page asks again and again.
+                let p = CGPoint(x: finger.x + (k % 2 == 0 ? 0.3 : -0.3), y: finger.y)
+                if let s = LandTouch.place(p, on: line, from: f.goal) { f.trace(to: s) }
+                _ = f.step(1 / 60)
+                if k == 30 { let m = f.camera!.on(f.ground(f.s.x), size)!; XCTAssertLessThan(hypot(m.x - finger.x, m.y - finger.y), 12, "\(name): the marker is under the finger") }
+            }
+            if name != "back" { XCTAssertEqual(f.goal, 140, accuracy: name == "still" ? 61 : 8, name) }
+        }
+    }
+
+    /// The sun of each place is the sun of the time there, and a rest does not throw it across the sky.
+    func testTheSunOfEachPlace() {
+        let r = Self.replay(); var f = LandFlight(r)
+        for s in [0.0, 80, 149, 220] {
+            f.go(to: s); while f.step(1 / 60) {}
+            XCTAssertEqual(f.light.timeIntervalSince(r.start), r.value(r.wall, at: s), accuracy: 3)
+            let a = Sun.position(at: f.light, lat: 37.9, lon: -122.6), b = Sun.position(at: r.date(r.value(r.wall, at: s)), lat: 37.9, lon: -122.6)
+            XCTAssertEqual(a.altitude, b.altitude, accuracy: 0.05); XCTAssertEqual(a.azimuth, b.azimuth, accuracy: 0.05)
+        }
+        // Across the rest: 40 minutes are one step of the way.
+        f.go(to: 145); while f.step(1 / 60) {}
+        var before = f.hour.x, most = 0.0; f.go(to: 155)
+        while f.step(1 / 60) { most = max(most, abs(f.hour.x - before)); before = f.hour.x }
+        XCTAssertLessThan(most, 260, "the light jumps")
+    }
+
+    /// Reduce Motion: the place and its light at once, and the camera does not move.
+    func testReduceMotion() {
+        var f = Self.flight(); let c = f.camera!
+        f.still = true; f.go(to: 40)
+        XCTAssertFalse(f.step(0)); XCTAssertEqual(f.s.x, 40)
+        XCTAssertLessThan(simd_distance(f.camera!.position, c.position), 0.05); XCTAssertEqual(f.camera!.yaw, c.yaw, accuracy: 0.0001)
+        f.trace(to: 80); _ = f.step(0); XCTAssertLessThan(simd_distance(f.camera!.position, c.position), 0.05)
+    }
+
+    /// Without land the marker still moves.
+    func testWithoutLand() {
+        var f = LandFlight(Self.replay()); f.go(to: 20); while f.step(1 / 60) {}
+        XCTAssertNil(f.camera); XCTAssertEqual(f.s.x, 20)
+    }
+}

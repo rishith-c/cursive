@@ -1,0 +1,48 @@
+import Foundation
+
+/// A finished outing as something to move through. A place on it is a number from 0 to `last`, along the points drawn;
+/// between two points everything is in between, so nothing steps.
+struct Replay: Sendable {
+    let points: [Point], start: Date
+    /// At each point: metres walked, and seconds since Start by the clock on the wall.
+    let metres: [Double], wall: [Double], moving: [Double]
+    /// Points where a split ends, and where a photo was taken.
+    let splits: [Int]
+    var photos: [Int] = []
+    var last: Double { Double(max(0, points.count - 1)) }
+
+    /// `way` is the run's drawn samples (`Run.way`).
+    init(_ run: Run, way: [Int], unit: Double) {
+        let s = way.map { run.samples[$0] }
+        points = s.compactMap(\.point); start = run.start
+        metres = s.map(\.d); moving = s.map(\.t); wall = s.map { $0.at ?? $0.t }
+        let d = metres
+        splits = stride(from: unit, to: max(unit, run.metres - 10), by: unit).compactMap { m in d.firstIndex { $0 >= m } }
+    }
+
+    func value(_ all: [Double], at s: Double) -> Double {
+        guard let end = all.last else { return 0 }
+        let s = min(max(s, 0), Double(all.count - 1)), i = Int(s)
+        return i + 1 < all.count ? all[i] + (all[i + 1] - all[i]) * (s - Double(i)) : end
+    }
+    func date(_ seconds: Double) -> Date { start + seconds }
+
+    /// Is a split's end or a photo between two places? The one it left does not count, so none is felt twice.
+    func passes(from a: Int, to b: Int) -> Bool {
+        (splits + photos).contains { a < b ? $0 > a && $0 <= b : $0 >= b && $0 < a }
+    }
+}
+
+/// A value that goes to where it is wanted without a jump, from wherever it is and however fast it moves: a critically
+/// damped spring, worked out exactly, so it is the same at 60 and at 120 pictures a second.
+struct Glide: Equatable, Sendable {
+    var x: Double, v = 0.0
+    init(_ x: Double) { self.x = x }
+    mutating func go(to goal: Double, in response: Double, _ dt: Double) {
+        let w = 2 * .pi / response, d = x - goal, k = (v + w * d) * dt, e = exp(-w * dt)
+        x = goal + (d + k) * e; v = (v - w * k) * e
+    }
+    mutating func set(_ goal: Double) { x = goal; v = 0 }
+    /// Arrived: nearer than `gap`, and too slow to leave it.
+    func rests(at goal: Double, within gap: Double) -> Bool { abs(x - goal) < gap && abs(v) < gap * 4 }
+}

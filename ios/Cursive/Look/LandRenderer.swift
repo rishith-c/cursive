@@ -9,11 +9,12 @@ struct LandCamera: Equatable {
     /// The part of the view the route is kept in, 0 to 1 both ways.
     struct Room: Equatable { var x: ClosedRange<Float> = 0.1...0.88, y: ClosedRange<Float> = 0.3...0.62 }
     static let view: Float = 16 * .pi / 180            // up and down: long, so far hills stay large
-    static let pitch: Float = 0.5
+    /// How far down the camera looks when nobody tilts it.
+    static let tilt: Float = 0.5
 
-    var target = SIMD3<Float>(0, 0, 0), distance: Float = 10, yaw: Float = 0
+    var target = SIMD3<Float>(0, 0, 0), distance: Float = 10, yaw: Float = 0, pitch = LandCamera.tilt
 
-    var forward: SIMD3<Float> { [-sin(yaw) * cos(Self.pitch), -sin(Self.pitch), -cos(yaw) * cos(Self.pitch)] }
+    var forward: SIMD3<Float> { [-sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)] }
     var right: SIMD3<Float> { [cos(yaw), 0, -sin(yaw)] }
     var up: SIMD3<Float> { simd_cross(right, forward) }
     var position: SIMD3<Float> { target - forward * distance }
@@ -34,8 +35,8 @@ struct LandCamera: Equatable {
     }
 
     /// The view from `yaw` that keeps every point inside `room`, as close as possible but not closer than `nearest`.
-    static func fit(_ points: [SIMD3<Float>], yaw: Float, aspect: Float, room: Room, nearest: Float) -> LandCamera {
-        var c = LandCamera(yaw: yaw)
+    static func fit(_ points: [SIMD3<Float>], yaw: Float, pitch: Float = tilt, aspect: Float, room: Room, nearest: Float) -> LandCamera {
+        var c = LandCamera(yaw: yaw, pitch: pitch)
         guard let first = points.first else { return c }
         let ends = points.reduce((first, first)) { (simd_min($0.0, $1), simd_max($0.1, $1)) }
         c.target = (ends.0 + ends.1) / 2
@@ -195,6 +196,11 @@ struct LandLight: Equatable {
         return (v, i, ends.0, max(ends.1, ends.0 + 4))
     }
 
+    /// The height of the ground at an x and a z of the camera's space; past the edge it is the edge's.
+    func ground(_ x: Float, _ z: Float) -> Float {
+        let s = grain / Float(grid.spacing), half = Float(grid.width - 1) / 2
+        return grid.sample(Double(min(max(x * s + half, 0), 2 * half)), Double(min(max(z * s + half, 0), 2 * half))) * Self.rise / grain
+    }
     /// A place on the ground, in the camera's space. Nil outside the land.
     func point(_ p: Point) -> SIMD3<Float>? {
         let c = grid.cell(p.coordinate)
@@ -299,6 +305,8 @@ struct LandScene: Equatable {
 /// The land in a page. Drawn only when something about it changes, never by itself: an outing lasts for hours.
 struct LandSurface: UIViewRepresentable {
     var land: Land, camera: LandCamera, light: LandLight, edge: Float, quiet: Bool
+    /// Drawn in the same moment as what lies over it: a line on land that moves must not swim.
+    var together = false
 
     func makeUIView(context: Context) -> MTKView {
         let v = MTKView(frame: .zero, device: LandGPU.shared?.device)
@@ -306,7 +314,7 @@ struct LandSurface: UIViewRepresentable {
         v.colorPixelFormat = .bgra8Unorm; v.depthStencilPixelFormat = .depth32Float; v.sampleCount = LandGPU.samples
         v.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0); v.isOpaque = false
         (v.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
-        v.isUserInteractionEnabled = false
+        v.isUserInteractionEnabled = false; v.presentsWithTransaction = together
         return v
     }
     func updateUIView(_ v: MTKView, context: Context) {
@@ -324,7 +332,7 @@ struct LandSurface: UIViewRepresentable {
         func draw(in view: MTKView) {
             guard let s = surface, let gpu = LandGPU.shared, view.drawableSize.height > 0, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = gpu.queue.makeCommandBuffer() else { return }
             gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet), into: pass, buffer)
-            buffer.present(drawable); buffer.commit()
+            if s.together { buffer.commit(); buffer.waitUntilScheduled(); drawable.present() } else { buffer.present(drawable); buffer.commit() }
         }
     }
 }

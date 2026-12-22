@@ -1,0 +1,214 @@
+import Observation
+import simd
+import SwiftUI
+
+/// Moves a `LandFlight` on, picture by picture, while something in it moves. At rest, or off the screen, nothing runs.
+@MainActor @Observable final class LandMover {
+    private(set) var flight: LandFlight
+    @ObservationIgnored private var link: CADisplayLink?
+    /// The page is on the screen.
+    @ObservationIgnored var shown = false { didSet { if shown { run() } else { stop() } } }
+    var moves: Bool { link != nil }
+
+    init(_ replay: Replay) { flight = LandFlight(replay) }
+
+    /// Changes something and lets it move there.
+    func change(_ how: (inout LandFlight) -> Void) { how(&flight); run() }
+
+    private func run() {
+        guard link == nil, flight.step(0), shown else { return }
+        let link = CADisplayLink(target: Beat(self), selector: #selector(Beat.tick))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+    private func stop() { link?.invalidate(); link = nil }
+    private func tick(_ dt: Double) { if !flight.step(min(dt, 0.05)) { stop() } }
+
+    /// A display link holds on to its target; this does not hold on to the mover.
+    @MainActor private final class Beat: NSObject {
+        weak var mover: LandMover?
+        private var last: CFTimeInterval?
+        init(_ m: LandMover) { mover = m }
+        @objc func tick(_ link: CADisplayLink) {
+            guard let mover else { link.invalidate(); return }
+            defer { last = link.targetTimestamp }
+            mover.tick(link.targetTimestamp - (last ?? link.timestamp))
+        }
+    }
+}
+
+/// A finished outing on its land, moved through by hand. Its numbers and words belong to the page.
+struct ReplayLand: View {
+    var place: Point
+    var mover: LandMover
+    var pins: [LandView.Pin] = []
+    var room = LandCamera.Room()
+    /// For VoiceOver: what is at the marker.
+    var words = ""
+    /// The finger is at a place on the line. `step`: VoiceOver asks for one more or one less.
+    var slide: (Double) -> Void
+    var step: (Int) -> Void
+    @State private var land: Land?
+    @State private var tracing: Bool?
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        GeometryReader { g in
+            let flight = mover.flight, camera = land == nil ? nil : flight.camera, line = points(g.size, camera)
+            ZStack {
+                if let land, let camera {
+                    let light = LandLight(at: flight.light, lat: place.lat, lon: place.lon)
+                    LinearGradient(stops: light.sky.map { .init(color: Color($0.colour), location: CGFloat($0.at)) }, startPoint: .top, endPoint: .bottom)
+                    LandSurface(land: land, camera: camera, light: light, edge: flight.edge(camera), quiet: false, together: true).allowsHitTesting(false)
+                } else { Kit.paper }
+                Canvas { c, size in
+                    let over = ReplayLine(points: line.way, top: line.top, s: flight.s.x, pins: pins.map { ($0.index, $0.image) })
+                    c.withCGContext { over.draw($0, size) }
+                }
+                .allowsHitTesting(false)
+            }
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 2).onChanged { v in
+                if tracing == nil { tracing = LandTouch.onLine(v.startLocation, line.way, at: flight.s.x) }
+                if tracing == true, let s = LandTouch.place(v.location, on: line.way, from: flight.goal) { mover.change { $0.trace(to: s) }; slide(s) }
+            }.onEnded { _ in tracing = nil; mover.change { $0.lift() } })
+            .onChange(of: g.size, initial: true) { _, size in mover.change { $0.frame(aspect: Float(size.width / max(1, size.height)), room: room) } }
+        }
+        .clipped()
+        .onChange(of: still, initial: true) { mover.change { $0.still = still } }
+        .onAppear { mover.shown = true }.onDisappear { mover.shown = false }
+        .task {
+            let way = mover.flight.replay.points, span = Land.span(of: way + [place])
+            guard land == nil, let made = try? await Land.load(around: place.coordinate, span: span, route: way), let top = made.point(place) else { return }
+            let on = way.compactMap(made.point)
+            guard on.count == way.count else { return }
+            mover.change { $0.lay(on, place: top, ground: made.ground) }
+            withAnimation(still ? nil : .easeOut(duration: 0.35)) { land = made }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(land == nil ? "Your route" : "Your route on the land")
+        .accessibilityValue(words)
+        .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
+        .accessibilityIdentifier("land")
+    }
+
+    /// The way and the place on the view: over the land, or north up on paper where the land is not known.
+    private func points(_ size: CGSize, _ camera: LandCamera?) -> (way: [CGPoint?], top: CGPoint?) {
+        guard let camera, let land else {
+            let all = LandView.flat(mover.flight.replay.points + [place], from: place, room: room, size: size)
+            return (all.dropLast().map { $0 }, all.last)
+        }
+        let on = { (p: SIMD3<Float>) in camera.on(p, size) }
+        return (mover.flight.way.map(on), land.point(place).flatMap(on))
+    }
+}
+
+extension LandCamera {
+    /// A point of the land on a view of this size; nil beside or behind the camera.
+    func on(_ p: SIMD3<Float>, _ size: CGSize) -> CGPoint? {
+        guard simd_dot(p - position, forward) > distance * 0.2, let q = project(p, aspect: Float(size.width / max(1, size.height))) else { return nil }
+        return CGPoint(x: CGFloat(q.x) * size.width, y: CGFloat(q.y) * size.height)
+    }
+}
+
+/// What a finger on the land means.
+enum LandTouch {
+    /// Near enough to the line or the marker to draw along it.
+    static func onLine(_ p: CGPoint, _ line: [CGPoint?], at s: Double) -> Bool {
+        if let m = point(s, on: line), hypot(m.x - p.x, m.y - p.y) < 44 || hypot(m.x - p.x, m.y - 26 - p.y) < 44 { return true }
+        return nearest(p, line, from: s, stay: 0).map { $0.gap < 32 } ?? false
+    }
+    /// The place on the line under the finger. On the way back along the same line it stays on the leg it is on: the
+    /// nearest by position, then by time.
+    static func place(_ p: CGPoint, on line: [CGPoint?], from s: Double) -> Double? { nearest(p, line, from: s, stay: 0.05)?.s }
+
+    static func point(_ s: Double, on line: [CGPoint?]) -> CGPoint? {
+        guard !line.isEmpty else { return nil }
+        let i = min(max(0, Int(s)), line.count - 1), j = min(i + 1, line.count - 1), f = CGFloat(s - Double(i))
+        guard let a = line[i], let b = line[j] else { return nil }
+        return CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
+    }
+    private static func nearest(_ p: CGPoint, _ line: [CGPoint?], from s: Double, stay: Double) -> (s: Double, gap: CGFloat)? {
+        var best: (s: Double, gap: CGFloat)?, least = Double.infinity
+        for i in 0..<max(0, line.count - 1) {
+            guard let a = line[i], let b = line[i + 1] else { continue }
+            let d = CGPoint(x: b.x - a.x, y: b.y - a.y), l = d.x * d.x + d.y * d.y
+            let f = l > 0 ? min(1, max(0, ((p.x - a.x) * d.x + (p.y - a.y) * d.y) / l)) : 0
+            let gap = hypot(a.x + d.x * f - p.x, a.y + d.y * f - p.y), at = Double(i) + Double(f), cost = Double(gap) + abs(at - s) * stay
+            if cost < least { least = cost; best = (at, gap) }
+        }
+        return best
+    }
+}
+
+/// The way over the land, its marker and its photos, as they are drawn on the page and in a film.
+struct ReplayLine {
+    var points: [CGPoint?], top: CGPoint?
+    /// Where the marker is.
+    var s: Double
+    var pins: [(index: Int, image: UIImage?)] = []
+
+    func draw(_ c: CGContext, _ size: CGSize) {
+        let dark = UIColor(Kit.accent).cgColor, orange = UIColor(LandView.route).cgColor, white = UIColor.white.cgColor
+        c.setLineCap(.round); c.setLineJoin(.round)
+        let last = Double(max(1, points.count - 1)), here = LandTouch.point(s, on: points)
+        func stroke(_ p: [CGPoint?], _ colour: CGColor, _ width: CGFloat) {
+            var on = false
+            for q in p { if let q { if on { c.addLine(to: q) } else { c.move(to: q) }; on = true } else { on = false } }
+            c.setStrokeColor(colour); c.setLineWidth(width); c.strokePath()
+        }
+        func disc(_ p: CGPoint, _ r: CGFloat, _ fill: CGColor?, _ line: CGColor?, _ width: CGFloat = 2) {
+            let box = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
+            if let fill { c.setFillColor(fill); c.fillEllipse(in: box) }
+            if let line { c.setStrokeColor(line); c.setLineWidth(width); c.strokeEllipse(in: box) }
+        }
+        // Still to come: faint. Walked: full.
+        let i = min(Int(s), points.count - 1), done = points.prefix(i + 1) + [here], rest = [here] + points.dropFirst(i + 1)
+        if s < last {
+            stroke(Array(rest), dark.copy(alpha: 0.35)!, 5); stroke(Array(rest), orange.copy(alpha: 0.5)!, 2.5)
+        }
+        stroke(Array(done), dark, 6); stroke(Array(done), orange, 3.5)
+        if let top {
+            c.move(to: top); c.addLine(to: CGPoint(x: top.x, y: top.y - 22)); c.addLine(to: CGPoint(x: top.x + 15, y: top.y - 16)); c.addLine(to: CGPoint(x: top.x, y: top.y - 10))
+            c.setFillColor(white); c.setStrokeColor(dark); c.setLineWidth(2); c.drawPath(using: .fillStroke)
+        }
+        // Up on its stick on the way, down on the line at the end.
+        let up = CGFloat(min(1, max(0, (last - s) / last * 40)))
+        var kept: [CGPoint] = []
+        var large: (() -> Void)?
+        for pin in pins {
+            guard points.indices.contains(pin.index), let p = points[pin.index] else { continue }
+            let near = 1 - min(1, abs(s - Double(pin.index)) / last / 0.035), k = CGFloat(near * near * (3 - 2 * near)) * up
+            // Two photos at one place: the first, until the other has room.
+            let gap = kept.map { hypot($0.x - p.x, $0.y - p.y) }.min() ?? 99, seen = max(k, min(1, max(0, (gap - 26) / 10)))
+            guard seen > 0 else { continue }
+            if seen > 0.5 { kept.append(p) }
+            let draw = {
+                c.saveGState(); c.setAlpha(seen)
+                disc(p, 5, white, dark)
+                if let image = pin.image {
+                    // Next to the marker it grows, over the marker.
+                    let side = 28 + 52 * k, x = min(max(p.x, side / 2 + 8), size.width - side / 2 - 8), low = p.y - 10 - 32 * k
+                    let box = CGRect(x: x - side / 2, y: max(4, low - side), width: side, height: side), round = UIBezierPath(roundedRect: box, cornerRadius: 8 + 6 * k)
+                    c.saveGState(); c.addPath(round.cgPath); c.clip()
+                    let wide = max(side / image.size.width, side / image.size.height), w = image.size.width * wide, h = image.size.height * wide
+                    UIGraphicsPushContext(c); image.draw(in: CGRect(x: box.midX - w / 2, y: box.midY - h / 2, width: w, height: h)); UIGraphicsPopContext()
+                    c.restoreGState()
+                    c.addPath(UIBezierPath(roundedRect: box.insetBy(dx: 1, dy: 1), cornerRadius: 7 + 6 * k).cgPath); c.setStrokeColor(white); c.setLineWidth(2); c.strokePath()
+                }
+                c.restoreGState()
+            }
+            if k > 0 { large = draw } else { draw() }
+        }
+        guard let here else { large?(); return }
+        if up > 0 {
+            if let end = points.last ?? nil { disc(end, 5, dark, white) }
+            disc(CGPoint(x: here.x, y: here.y + 10 * up), 19 * up, UIColor.white.withAlphaComponent(0.4).cgColor, white, 1.5)
+            c.setFillColor(white); c.fill(CGRect(x: here.x - 1, y: here.y - 26 * up, width: 2, height: 26 * up))
+        }
+        large?()
+        let dot = CGPoint(x: here.x, y: here.y - 26 * up)
+        disc(dot, 10, white, dark); disc(dot, 6, dark, nil)
+    }
+}
