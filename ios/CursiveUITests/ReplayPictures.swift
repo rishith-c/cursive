@@ -25,8 +25,27 @@ import XCTest
                     sleep(3)
                     try shot(name)
                 }
+                // The whole screen, at the same places: opened by its button, stopped, then along the route by VoiceOver's step.
+                app.buttons["play"].firstMatch.tap(); sleep(1)
+                for name in ["a", "b", "c", "d", "e"] { try shot("open-\(name)"); usleep(2_200_000) }
+                sleep(4); try shot("open-end")
                 app.terminate()
             }
         }
+    }
+
+    /// Play on the whole screen, for a screen recording; with `MOVIE=all` a turn, the way back and a slide too.
+    func testMovie() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MOVIE"] != nil, "for a recording")
+        let app = XCUIApplication(); app.launchArguments = ["-outing", "dawn", "-clock", "9:10", "-photofixture", "-flight"]; app.launch()
+        let land = app.descendants(matching: .any)["land"].firstMatch, line = app.descendants(matching: .any)["heightLine"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 60)); sleep(5)
+        app.buttons["play"].firstMatch.tap(); sleep(17)
+        guard ProcessInfo.processInfo.environment["MOVIE"] == "all" else { return }
+        let on = { (e: XCUIElement, x: Double, y: Double) in e.coordinate(withNormalizedOffset: .init(dx: x, dy: y)) }
+        on(land, 0.2, 0.72).press(forDuration: 0.05, thenDragTo: on(land, 0.8, 0.7), withVelocity: 260, thenHoldForDuration: 0); sleep(2)
+        app.buttons["Close"].firstMatch.tap(); sleep(2)
+        on(line, 0.97, 0.5).press(forDuration: 0.1, thenDragTo: on(line, 0.02, 0.5), withVelocity: 180, thenHoldForDuration: 0.3)
+        on(line, 0.02, 0.5).press(forDuration: 0.1, thenDragTo: on(line, 1, 0.5), withVelocity: 90, thenHoldForDuration: 0.3); sleep(2)
     }
 }

@@ -38,13 +38,13 @@ struct Replay: Sendable {
 struct Reel: Sendable {
     static let seconds = 12.0
     private let replay: Replay, stops: [(clock: Double, s: Double)], rest: Double, travel: Double
-    init(_ r: Replay) {
+    init(_ r: Replay, seconds: Double = Reel.seconds) {
         replay = r
         // Photos taken almost at one place share a rest.
         var at: [Double] = []
         for p in Set(r.photos).sorted().map(Double.init) where p > 0 && p < r.last && p - (at.last ?? -.infinity) > r.last * 0.03 { at.append(p) }
         rest = at.isEmpty ? 0 : min(0.9, 3.6 / Double(at.count))
-        travel = Self.seconds - rest * Double(at.count)
+        travel = seconds - rest * Double(at.count)
         var all: [(Double, Double)] = []
         for (k, s) in at.enumerated() { all.append((r.gone(s) * travel + rest * Double(k), s)) }
         stops = all

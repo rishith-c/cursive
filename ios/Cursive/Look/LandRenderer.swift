@@ -77,6 +77,8 @@ struct LandLight: Equatable {
     var cast: SIMD3<Float>
     /// How much of the shadows is drawn, and how far the day is gone: 1 well before sunrise.
     var shadow: Float, dusk: Float = 0
+    /// The share of the sky covered, from a forecast only.
+    var grey: Float = 0
 
     /// `whole`: the hour as it was, dark before sunrise. Without it the slopes have light at any hour, as in the approved
     /// picture: for a page that shows a place, not a time.
@@ -100,8 +102,11 @@ struct LandLight: Equatable {
         func mix(_ day: SIMD3<Float>, _ dawn: SIMD3<Float>) -> SIMD3<Float> { simd_mix(day, dawn, [warm, warm, warm]) }
         return [(0, [0.80, 0.875, 0.925]), (0.24, mix([0.87, 0.925, 0.95], [1, 0.88, 0.82])), (0.45, mix([0.9, 0.94, 0.95], [1, 0.82, 0.68]))]
             .map { stop in (stop.0, simd_mix(stop.1, Self.night[stop.0 == 0 ? 0 : stop.0 < 0.3 ? 1 : 2], SIMD3(repeating: dusk))) }
+            .map { ($0.0, pale($0.1)) }
     }
-    var far: SIMD3<Float> { simd_mix(simd_mix([0.80, 0.875, 0.915], [0.99, 0.78, 0.62], [warm, warm, warm]), [0.70, 0.73, 0.77], SIMD3(repeating: dusk)) }
+    /// Under cloud a colour keeps its lightness and loses most of its hue.
+    private func pale(_ c: SIMD3<Float>) -> SIMD3<Float> { simd_mix(c, simd_dot(c, [0.213, 0.715, 0.072]) * [0.985, 1, 1.01], SIMD3(repeating: grey * 0.8)) }
+    var far: SIMD3<Float> { pale(simd_mix(simd_mix([0.80, 0.875, 0.915], [0.99, 0.78, 0.62], [warm, warm, warm]), [0.70, 0.73, 0.77], SIMD3(repeating: dusk))) }
     /// The sky before sunrise, from the top down: as dark as ink at 7:1 allows.
     private static let night: [SIMD3<Float>] = [[0.57, 0.65, 0.73], [0.70, 0.74, 0.78], [0.88, 0.80, 0.76]]
     /// What a lit ridge turns to.
@@ -315,8 +320,10 @@ struct LandScene: Equatable {
     /// Metres between contours, how much of the shadows is drawn, how far the day is gone, and how far the camera is.
     var more: SIMD4<Float>
 
-    @MainActor init(_ land: Land, _ c: LandCamera, _ light: LandLight, aspect: Float, edge: Float, quiet: Bool) {
-        camera = c.matrix(aspect: aspect); sun = SIMD4(light.sun, light.warm); far = SIMD4(light.far, 0); rim = light.rim
+    /// `part`: the camera's view is this much of the picture, at its top, and the rest is what lies below it.
+    @MainActor init(_ land: Land, _ c: LandCamera, _ light: LandLight, aspect: Float, edge: Float, quiet: Bool, part: Float = 1) {
+        let m = c.matrix(aspect: aspect / part).transpose
+        camera = simd_float4x4(rows: [m[0], m[1] * part + m[3] * (1 - part), m[2], m[3]]); sun = SIMD4(light.sun, light.warm); far = SIMD4(light.far, 0); rim = light.rim
         away = SIMD4(c.away, edge); heights = [land.low, land.high, Land.rise / land.grain, quiet ? 1 : 0]
         more = [land.interval, light.shadow, light.dusk, c.distance]
     }
@@ -326,7 +333,7 @@ struct LandScene: Equatable {
 @MainActor final class LandGPU {
     static let shared = LandGPU()
     let device: MTLDevice, queue: MTLCommandQueue
-    private let pipeline: MTLRenderPipelineState, depth: MTLDepthStencilState, trees: MTLTexture, sky: MTLComputePipelineState, sun: MTLComputePipelineState
+    private let pipeline: MTLRenderPipelineState, depth: MTLDepthStencilState, trees: MTLTexture, sky: MTLComputePipelineState, sun: MTLComputePipelineState, look: MTLComputePipelineState, film: MTLRenderPipelineState
     static let samples = 4
 
     private init?() {
@@ -341,7 +348,11 @@ struct LandScene: Equatable {
         guard let pipeline = try? device.makeRenderPipelineState(descriptor: p), let depth = device.makeDepthStencilState(descriptor: d),
               let sky = library.makeFunction(name: "land_open").flatMap({ try? device.makeComputePipelineState(function: $0) }),
               let sun = library.makeFunction(name: "land_sunlit").flatMap({ try? device.makeComputePipelineState(function: $0) }) else { return nil }
-        self.sky = sky; self.sun = sun
+        let f = MTLRenderPipelineDescriptor()
+        f.vertexFunction = library.makeFunction(name: "film_vertex"); f.fragmentFunction = library.makeFunction(name: "film_fragment"); f.colorAttachments[0].pixelFormat = .bgra8Unorm
+        guard let film = try? device.makeRenderPipelineState(descriptor: f) else { return nil }
+        guard let look = library.makeFunction(name: "land_glance").flatMap({ try? device.makeComputePipelineState(function: $0) }) else { return nil }
+        self.sky = sky; self.sun = sun; self.film = film; self.look = look
         self.device = device; self.queue = queue; self.trees = trees; self.pipeline = pipeline; self.depth = depth
     }
 
@@ -360,6 +371,29 @@ struct LandScene: Equatable {
         if !land.opened { run(sky, land.open); land.opened = true }
         if moved { run(sun, land.sunlit); land.cast = [cast.x, cast.y, cast.z] }
         e.endEncoding()
+    }
+
+    /// How light a picture is behind the clock and behind the battery, 0 to 1 as the eye's contrast counts it.
+    func glance(_ picture: MTLTexture, _ light: LandLight, scale: Float, _ buffer: MTLCommandBuffer, _ tell: @escaping @MainActor (Double, Double) -> Void) {
+        guard let out = device.makeBuffer(length: 8, options: .storageModeShared), let e = buffer.makeComputeCommandEncoder() else { return }
+        var sky = SIMD4(light.sky[0].colour, scale)
+        e.setComputePipelineState(look); e.setTexture(picture, index: 0); e.setBuffer(out, offset: 0, index: 0); e.setBytes(&sky, length: 16, index: 1)
+        e.dispatchThreadgroups(MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1)); e.endEncoding()
+        nonisolated(unsafe) let seen = out
+        buffer.addCompletedHandler { _ in
+            let v = seen.contents().load(as: SIMD2<Float>.self)
+            Task { @MainActor in tell(Double(v.x), Double(v.y)) }
+        }
+    }
+
+    /// The sky with a drawn land over it, for a film.
+    func sky(_ light: LandLight, behind land: MTLTexture, into out: MTLTexture, _ buffer: MTLCommandBuffer) {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = out; pass.colorAttachments[0].loadAction = .dontCare; pass.colorAttachments[0].storeAction = .store
+        guard let e = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        var stops = light.sky.map { SIMD4($0.colour, $0.at) }
+        e.setRenderPipelineState(film); e.setFragmentBytes(&stops, length: 48, index: 0); e.setFragmentTexture(land, index: 0)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3); e.endEncoding()
     }
 
     #if DEBUG
@@ -448,14 +482,20 @@ struct LandScene: Equatable {
         float w = max(fwidth(m), 1e-4), d = abs(fract(m + .5) - .5) / w;
         return (1 - smoothstep(wide * .5 - .4, wide * .5 + .6, d)) * (1 - smoothstep(.1, .28, w));
     }
-    fragment float4 land_fragment(Ground in [[stage_in]], constant Scene &s [[buffer(1)]], texture2d<float> trees [[texture(0)]]) {
+    // The forest in the photo, without the sky above it, which would lie on flat ground as stripes: its lower half,
+    // there and back again, as light on the whole as the photo.
+    static float forest(texture2d<float> trees, float2 p) {
         constexpr sampler photo(filter::linear, mip_filter::linear, address::mirrored_repeat, max_anisotropy(4));
-        const float3 light = float3(.24, .68, .08);
+        float2 at = float2(p.x, .46 + .53 * abs(fract(p.y / 1.06) * 2 - 1));
+        float2 dx = dfdx(p), dy = dfdy(p);
+        return dot(trees.sample(photo, at, gradient2d(dx, dy)).rgb, float3(.24, .68, .08)) * 1.25 + .039;
+    }
+    fragment float4 land_fragment(Ground in [[stage_in]], constant Scene &s [[buffer(1)]], texture2d<float> trees [[texture(0)]]) {
         float2 p = in.land.xz; float y = in.land.y * s.heights.z;
         float3 normal = normalize(float3(-in.slope.x * 1.5, 1, -in.slope.y * 1.5));
-        float a = dot(trees.sample(photo, p * .023).rgb, light);
-        float b = dot(trees.sample(photo, float2x2(.8, .6, -.6, .8) * p * .081).rgb, light);
-        float c = dot(trees.sample(photo, p * .236).rgb, light);
+        float a = forest(trees, p * .023);
+        float b = forest(trees, float2x2(.8, .6, -.6, .8) * p * .081);
+        float c = forest(trees, p * .236);
         // The finest grain is in the ground itself, not laid over it from above: on a steep slope it is not pulled long.
         float3 q = float3(p.x, y, p.y) * 3.1; float near = 1 - smoothstep(.25, .8, max(fwidth(q.x), max(fwidth(q.y), fwidth(q.z))));
         float d = near > 0 ? (grain(q) * .65 + grain(q * 2.3 + 7) * .35 - .5) * near : 0;
@@ -490,6 +530,27 @@ struct LandScene: Equatable {
         // The last hills let the sky through, so the land has no edge.
         return float4(base, 1) * (1 - smoothstep(44., 80., behind));
     }
+
+    // The two places iOS draws on: the clock on the left, the battery on the right.
+    kernel void land_glance(texture2d<float, access::read> picture [[texture(0)]], device float2 &out [[buffer(0)]], constant float4 &sky [[buffer(1)]]) {
+        float wide = picture.get_width() / sky.w; float2 sum = 0;
+        for (int side = 0; side < 2; side++) for (int j = 0; j < 5; j++) for (int i = 0; i < 16; i++) {
+            float2 p = float2(wide * (side ? .70 : .12) + wide * .18 * (i + .5) / 16, 20 + 24 * (j + .5) / 5) * sky.w;
+            float4 l = picture.read(uint2(p)); float3 c = saturate(l.rgb + sky.rgb * (1 - l.a));
+            sum[side] += dot(select(pow((c + .055) / 1.055, 2.4), c / 12.92, c <= .04045), float3(.2126, .7152, .0722)) / 80;
+        }
+        out = sum;
+    }
+    vertex float4 film_vertex(uint i [[vertex_id]]) { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }
+    fragment float4 film_fragment(float4 at [[position]], constant float4 *sky [[buffer(0)]], texture2d<float> land [[texture(0)]]) {
+        float y = at.y / land.get_height();
+        float3 c = mix(sky[0].rgb, sky[1].rgb, saturate((y - sky[0].w) / (sky[1].w - sky[0].w)));
+        c = mix(c, sky[2].rgb, saturate((y - sky[1].w) / (sky[2].w - sky[1].w)));
+        // A trace of noise, so a video shows no bands in the sky.
+        c += (dice(int3(int2(at.xy), 3)) - .5) / 128;
+        float4 l = land.read(uint2(at.xy));
+        return float4(l.rgb + c * (1 - l.a), 1);
+    }
     """
 }
 
@@ -498,6 +559,10 @@ struct LandSurface: UIViewRepresentable {
     var land: Land, camera: LandCamera, light: LandLight, edge: Float, quiet: Bool
     /// Drawn in the same moment as what lies over it: a line on land that moves must not swim.
     var together = false
+    /// The camera's view as a part of this one, from the top.
+    var part: Float = 1
+    /// Told how light the picture is behind the clock and behind the battery, each time it is drawn.
+    var glance: (@MainActor (Double, Double) -> Void)?
 
     func makeUIView(context: Context) -> MTKView {
         let v = MTKView(frame: .zero, device: LandGPU.shared?.device)
@@ -506,10 +571,11 @@ struct LandSurface: UIViewRepresentable {
         v.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0); v.isOpaque = false
         (v.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         v.isUserInteractionEnabled = false; v.presentsWithTransaction = together
+        v.framebufferOnly = glance == nil
         return v
     }
     func updateUIView(_ v: MTKView, context: Context) {
-        let new = Coordinator.Shown(land: ObjectIdentifier(land), camera: camera, light: light, edge: edge, quiet: quiet)
+        let new = Coordinator.Shown(land: ObjectIdentifier(land), camera: camera, light: light, edge: edge, quiet: quiet, part: part)
         guard new != context.coordinator.shown else { return }
         context.coordinator.shown = new; context.coordinator.surface = self
         v.setNeedsDisplay()
@@ -517,12 +583,13 @@ struct LandSurface: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     @MainActor final class Coordinator: NSObject, MTKViewDelegate {
-        struct Shown: Equatable { var land: ObjectIdentifier, camera: LandCamera, light: LandLight, edge: Float, quiet: Bool }
+        struct Shown: Equatable { var land: ObjectIdentifier, camera: LandCamera, light: LandLight, edge: Float, quiet: Bool, part: Float }
         var shown: Shown?, surface: LandSurface?
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { view.setNeedsDisplay() }
         func draw(in view: MTKView) {
             guard let s = surface, let gpu = LandGPU.shared, view.drawableSize.height > 0, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = gpu.queue.makeCommandBuffer() else { return }
-            gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet), s.light, into: pass, buffer)
+            gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet, part: s.part), s.light, into: pass, buffer)
+            if let glance = s.glance { gpu.glance(drawable.texture, s.light, scale: Float(view.contentScaleFactor), buffer, glance) }
             #if DEBUG
             if s.together { buffer.addCompletedHandler { b in let t = b.gpuEndTime - b.gpuStartTime; Pace.gpu.withLock { $0.append(t) } } }
             #endif

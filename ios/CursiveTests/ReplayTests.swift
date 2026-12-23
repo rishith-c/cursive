@@ -252,4 +252,61 @@ import XCTest
         var f = LandFlight(Self.replay()); f.go(to: 20); Self.settle(&f)
         XCTAssertNil(f.camera); XCTAssertEqual(f.s.x, 20)
     }
+
+    /// The page's window and the whole screen show one picture: opening moves no more than a finger's width at a time, the
+    /// way is on the screen at every moment, and closing gives back exactly the view there was.
+    func testOpeningToTheWholeScreen() {
+        let part: Float = 0.42, room = LandCamera.Room(y: 0.34...0.74), full = LandCamera.Room(y: 0.36...0.62)
+        for place in [299.0, 120, 0] {
+            var f = LandFlight(Self.replay()); f.frame(aspect: 1.1, room: room, full: full, part: part); f.lay(Self.ways["hook"]!, place: Self.ways["hook"]!.last!, ground: Self.ground)
+            f.go(to: place); Self.settle(&f); let was = f.camera!, at = { (f: LandFlight) in f.camera!.on(f.ground(f.s.x), CGSize(width: 440, height: 400))! }
+            for opens in [true, false] {
+                if opens { f.enter(); f.pinch(to: 0.9) } else { f.leave(); f.close() }
+                var before = at(f)
+                while f.step(1 / 60) { let now = at(f); XCTAssertLessThan(hypot(now.x - before.x, now.y - before.y), 40, "\(place)"); XCTAssertTrue(now.x > 0 && now.x < 440 && now.y > 40 && now.y < 800, "\(now)"); before = now }
+                XCTAssertEqual(f.open.x, opens ? 1 : 0); XCTAssertEqual(f.goal, place)
+            }
+            XCTAssertLessThan(simd_distance(f.camera!.position, was.position), 0.1); XCTAssertEqual(f.camera!.yaw, was.yaw, accuracy: 0.001)
+        }
+        XCTAssertTrue(LandTouch.closes(CGPoint(x: 100, y: 1500))); XCTAssertFalse(LandTouch.closes(CGPoint(x: 0, y: 300)), "a tilt"); XCTAssertFalse(LandTouch.closes(CGPoint(x: 1400, y: 1500))); XCTAssertFalse(LandTouch.closes(CGPoint(x: 0, y: -1500)))
+    }
+
+    /// The first picture has the whole way ahead in it, to the summit, with room for the sky; then it comes down.
+    func testItBeginsWithTheHorizon() {
+        for name in ["hook", "loop", "still"] {
+            var f = Self.flight(name); f.go(to: 0); Self.settle(&f)
+            for p in f.way { let q = f.camera!.project(p, aspect: f.aspect)!; XCTAssertTrue(q.x > 0.03 && q.x < 0.97 && q.y > 0.4 && q.y < 0.85, "\(name) \(q)") }
+            let high = f.camera!.distance; f.go(to: 80); Self.settle(&f); XCTAssertLessThan(f.camera!.distance, high * 0.8, name)
+        }
+    }
+
+    /// No photo ever touches the marker, wherever the marker is and however short the view; the one it is at rises.
+    func testPhotosStayOffTheMarker() {
+        for name in Self.ways.keys { for size in [CGSize(width: 440, height: 400), CGSize(width: 375, height: 240)] { for whole in [true, false] {
+            var f = Self.flight(name, aspect: Float(size.width / size.height)), most: CGFloat = 0
+            let pins = [70, 150, 158, 230].map { (index: $0, image: UIImage?.none) }
+            var before: [Int: ReplayLine.Shown] = [:]
+            for k in 0...2990 {
+                let s = Double(k) / 10
+                if !whole, k % 10 == 0 { f.go(to: s); Self.settle(&f) }
+                let line = ReplayLine(points: f.way.map { f.camera!.on($0, size) }, top: nil, s: s, pins: pins, clear: 54...(size.height - 40))
+                guard let marker = line.marker else { continue }
+                for shown in line.photos(size) {
+                    if shown.seen > 0.01 { XCTAssertFalse(shown.box.intersects(marker), "\(name) \(size) at \(s): \(shown.box) on \(marker)"); XCTAssertGreaterThan(shown.box.minY, 48) }
+                    most = max(most, shown.grown)
+                    if whole, let b = before[shown.pin], min(b.seen, shown.seen) > 0.3 { XCTAssertLessThan(hypot(b.box.midX - shown.box.midX, b.box.midY - shown.box.midY), 14, "\(name) at \(s): it jumps") }
+                    before[shown.pin] = shown
+                }
+            }
+            XCTAssertGreaterThan(most, 0.95, "\(name): none rises")
+        } } }
+    }
+
+    func testTheClockIsReadable() {
+        for a in stride(from: 0.0, through: 1, by: 0.05) { for now in [true, false] {
+            let white = LandMover.light(over: a, a, now: now), contrast = white ? 1.05 / (a + 0.05) : (a + 0.05) / 0.05
+            XCTAssertGreaterThan(contrast, 4, "\(a)")
+        } }
+        XCTAssertTrue(LandMover.light(over: 0.05, 0.08, now: false)); XCTAssertFalse(LandMover.light(over: 0.6, 0.5, now: true))
+    }
 }

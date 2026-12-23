@@ -5,7 +5,7 @@ import UIKit
 /// it, beside it turns the land. A second finger always makes it a pinch, and the one that stays after a pinch turns: it
 /// never picks up the line by accident.
 struct TouchPad: UIViewRepresentable {
-    enum Touch { case down, draw(CGPoint), drawn, turn(CGPoint), pinch(Double), leave(Double), twice }
+    enum Touch { case down, draw(CGPoint), drawn, turn(CGPoint), pinch(Double), leave(CGPoint), twice }
     /// Is this place on the line?
     var draws: (CGPoint) -> Bool
     var on: (Touch) -> Void
@@ -27,7 +27,7 @@ struct TouchPad: UIViewRepresentable {
         private var fingers: [UITouch] = [], from = CGPoint.zero, last = CGPoint.zero
         private var wide: CGFloat = 1, reach = 1.0
         /// Where and when it was, for the speed it is let go with.
-        private var trail: [(x: CGFloat, t: TimeInterval)] = []
+        private var trail: [(p: CGPoint, t: TimeInterval)] = []
         private var tapped: (at: CGPoint, time: TimeInterval)?
         /// A finger moves this far before it means anything.
         private static let slop: CGFloat = 4
@@ -62,23 +62,23 @@ struct TouchPad: UIViewRepresentable {
 
         private func turn(to p: CGPoint, _ t: TimeInterval) {
             pad.on(.turn(CGPoint(x: p.x - last.x, y: p.y - last.y))); last = p
-            trail = trail.filter { t - $0.t < 0.08 } + [(p.x, t)]
+            trail = trail.filter { t - $0.t < 0.08 } + [(p, t)]
         }
         private func lift(_ touches: Set<UITouch>, cancelled: Bool) {
             guard touches.contains(where: fingers.contains) else { return }
             let now = touches.first!.timestamp, p = place(touches.first!)
             fingers.removeAll(where: touches.contains)
             if let stays = fingers.first {
-                pad.on(.leave(0)); doing = .turning; last = place(stays); trail = []
+                pad.on(.leave(.zero)); doing = .turning; last = place(stays); trail = []
                 return
             }
             switch doing {
             case .drawing: pad.on(.drawn)
             case .turning:
                 // A finger that rested before it left leaves the land at rest.
-                let old = trail.first, v = old.map { now - $0.t > 0.012 && now - $0.t < 0.12 ? Double(p.x - $0.x) / (now - $0.t) : 0 } ?? 0
-                pad.on(.leave(cancelled ? 0 : v))
-            case .pinching: pad.on(.leave(0))
+                let old = trail.first, v = old.map { now - $0.t > 0.012 && now - $0.t < 0.12 ? CGPoint(x: (p.x - $0.p.x) / (now - $0.t), y: (p.y - $0.p.y) / (now - $0.t)) : .zero } ?? .zero
+                pad.on(.leave(cancelled ? .zero : v))
+            case .pinching: pad.on(.leave(.zero))
             case .nothing:
                 if !cancelled, let t = tapped, now - t.time < 0.35, hypot(t.at.x - p.x, t.at.y - p.y) < 40 { pad.on(.twice); tapped = nil } else { tapped = cancelled ? nil : (p, now) }
             }

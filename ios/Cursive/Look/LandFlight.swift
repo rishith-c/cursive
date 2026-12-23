@@ -79,7 +79,13 @@ struct LandFlight {
     private(set) var way: [SIMD3<Float>] = []
     private var path: CameraWay?, seen: [SIMD3<Float>] = [], side = 0.0
     private(set) var aspect: Float = 1
-    private var room = LandCamera.Room()
+    /// Where the way is kept on the page's window, and where on the whole screen, counted in the same windows.
+    private var room = LandCamera.Room(), full = LandCamera.Room()
+    /// The page's window as a part of the screen. The screen shows the same picture, with more of it below.
+    private(set) var part: Float = 1
+    /// On the whole screen: wanted, and how far it is open.
+    private(set) var opened = false
+    private(set) var open = Glide(0)
 
     /// Where the marker is wanted.
     private(set) var goal: Double
@@ -111,6 +117,8 @@ struct LandFlight {
     static let near: Float = 0.54
     /// The most it turns by itself, in radians a second.
     static let fastest = 2.2
+    /// The part of the way over which the camera comes down from the view of the whole to the trail.
+    static let descent = 0.18
 
     init(_ replay: Replay) {
         self.replay = replay; goal = replay.last
@@ -129,9 +137,17 @@ struct LandFlight {
         self.way = way; risen = nil; placed = false
         yaw.set(side); settle()
     }
-    mutating func frame(aspect: Float, room: LandCamera.Room) {
-        guard aspect != self.aspect || room != self.room || !placed else { return }
-        self.aspect = aspect; self.room = room; settle()
+    /// `full` is the room on the whole screen, as parts of it.
+    mutating func frame(aspect: Float, room: LandCamera.Room, full: LandCamera.Room? = nil, part: Float = 1) {
+        let f = full.map { LandCamera.Room(x: $0.x, y: $0.y.lowerBound / part...$0.y.upperBound / part) } ?? room
+        guard aspect != self.aspect || room != self.room || f != self.full || !placed else { return }
+        self.aspect = aspect; self.room = room; self.full = f; self.part = part; settle()
+    }
+    /// The room at this moment. `start`: lower, for the beginning of the way, with the summit and the sky over it.
+    private func now(start: Bool = false) -> LandCamera.Room {
+        func mix(_ a: Float, _ b: Float) -> Float { a + (b - a) * Float(open.x) }
+        let one = mix(1, 1 / part), low = mix(room.y.lowerBound, full.y.lowerBound) + (start ? 0.16 * one : 0), high = mix(room.y.upperBound, full.y.upperBound) + (start ? 0.04 * one : 0)
+        return .init(x: mix(room.x.lowerBound, full.x.lowerBound)...mix(room.x.upperBound, full.x.upperBound), y: low...max(low, high))
     }
     /// The first picture is simply there; it does not fly in.
     private mutating func settle() {
@@ -143,7 +159,8 @@ struct LandFlight {
 
     /// Goes to a place; the far end is the whole view again.
     mutating func go(to place: Double) { pause(); aim(place) }
-    private mutating func aim(_ place: Double) {
+    /// The same for a film, picture by picture.
+    mutating func aim(_ place: Double) {
         goal = min(max(place, 0), replay.last); whole = goal >= replay.last; release()
     }
     /// The finger is on the line: the place under it, with the land where it is.
@@ -154,6 +171,10 @@ struct LandFlight {
         hold(ground(goal), as: c)
     }
     mutating func lift() { traced = false; whole = goal >= replay.last }
+
+    /// The land takes the whole screen, and gives it back. Closed, it is held no more and plays no more; the place stays.
+    mutating func enter() { opened = true }
+    mutating func close(at once: Bool = false) { opened = false; pause(); held = Hold(); spin = 0; close = false; if once { open.set(0) } }
 
     /// The way is followed again from behind; how near the person likes to be stays.
     private mutating func release() { held.turn = 0; held.tilt = 0; spin = 0; close = false }
@@ -182,6 +203,12 @@ struct LandFlight {
         reel = r; aim(from); clock = from == 0 ? 0 : r.clock(from)
     }
     mutating func pause() { clock = nil }
+
+    /// At the beginning, behind the marker, at rest: where a film begins.
+    mutating func start() {
+        aim(0); s.set(0); hour.set(replay.wall.first ?? 0)
+        for _ in 0..<900 where !step(1 / 30) { return }
+    }
 
     /// The whole way again, as the page opened; the marker stays where it is.
     mutating func reset() { whole = true; held = Hold(); spin = 0; close = false }
@@ -212,7 +239,7 @@ struct LandFlight {
         c.target -= c.right * ((across - 0.5) * 2 * half * aspect) + c.up * ((0.5 - down) * 2 * half)
         return c
     }
-    private func all(yaw: Float, pitch: Float) -> LandCamera { LandCamera.fit(seen, yaw: yaw, pitch: pitch, aspect: aspect, room: room, nearest: 110) }
+    private func all(yaw: Float, pitch: Float, start: Bool = false) -> LandCamera { LandCamera.fit(seen, yaw: yaw, pitch: pitch, aspect: aspect, room: now(start: start), nearest: 110) }
 
     /// The farthest of the way, as this camera sees it: behind it the haze begins.
     func edge(_ c: LandCamera) -> Float { seen.map { simd_dot($0, c.away) }.max() ?? 0 }
@@ -220,7 +247,7 @@ struct LandFlight {
     /// The whole view, nearer or farther about the middle of its room.
     private func closer(_ c: LandCamera) -> LandCamera {
         guard held.reach != 1 else { return c }
-        let x = (room.x.lowerBound + room.x.upperBound) / 2, y = (room.y.lowerBound + room.y.upperBound) / 2, half = tan(LandCamera.view / 2) * c.distance, k = Float(held.reach)
+        let room = now(), x = (room.x.lowerBound + room.x.upperBound) / 2, y = (room.y.lowerBound + room.y.upperBound) / 2, half = tan(LandCamera.view / 2) * c.distance, k = Float(held.reach)
         var c = c
         c.target += (c.right * ((x - 0.5) * 2 * half * aspect) + c.up * ((0.5 - y) * 2 * half)) * (1 - k); c.distance *= k
         return c
@@ -235,6 +262,9 @@ struct LandFlight {
             clock = c + dt
             if c + dt >= Reel.seconds { clock = nil; aim(replay.last) } else { aim(reel.place(c + dt)) }
         }
+        if still { open.set(opened ? 1 : 0) } else { open.go(to: opened ? 1 : 0, in: 0.42, dt) }
+        let opens = !open.rests(at: opened ? 1 : 0, within: 0.0008)
+        if !opens { open.set(opened ? 1 : 0) }
         let light = replay.value(replay.wall, at: goal)
         if still {
             s.set(goal); hour.set(light)
@@ -246,7 +276,7 @@ struct LandFlight {
         }
         let there = clock == nil && s.rests(at: goal, within: 0.02) && hour.rests(at: light, within: 2)
         if there { s.set(goal); hour.set(light) }
-        guard placed, let path else { return !there }
+        guard placed, let path else { return !there || opens }
 
         if spin != 0 {
             held.turn += spin * dt; spin *= exp(-3 * dt)
@@ -259,13 +289,16 @@ struct LandFlight {
         }
         let marker = ground(s.x), toward = path.at(s.x)
         let wide = whole || still
-        let goalYaw = (wide ? Float(side) : toward.yaw) + Float(held.turn), goalPitch = min(1.35, (wide ? LandCamera.tilt : toward.pitch) + Float(held.tilt))
+        let goalYaw = (wide ? Float(side) : toward.yaw) + Float(held.turn)
+        let come = Float(min(1, s.x / max(1, replay.last) / Self.descent)), begins = wide ? 0 : 1 - come * come * (3 - 2 * come)
+        // On the whole screen the way lies lower, where one looks down on it more: that is taken back.
+        let goalPitch = min(1.35, max(0.3, (wide ? LandCamera.tilt : toward.pitch + (0.4 - toward.pitch) * begins) - 0.15 * Float(open.x)) + Float(held.tilt))
         // The short way round.
         let turn = Double(CameraWay.near(goalYaw, Float(yaw.x)))
         if still {
             let c = closer(all(yaw: goalYaw, pitch: goalPitch))
             yaw.set(Double(goalYaw)); pitch.set(Double(goalPitch)); hold(marker, as: c)
-            return !there || risen != nil
+            return !there || risen != nil || opens
         }
         let slow = close ? 0.12 : traced ? 1.6 : 1.1
         let from = yaw.x
@@ -277,8 +310,14 @@ struct LandFlight {
         if !traced {
             for i in 0..<3 { focus[i].go(to: Double(marker[i]), in: 0.6, dt) }
             let p = SIMD3(Float(focus[0].x), Float(focus[1].x), Float(focus[2].x)), full = closer(all(yaw: Float(yaw.x), pitch: Float(pitch.x)))
+            let room = now()
             var x = Double(room.x.lowerBound + room.x.upperBound) / 2, y = Double(room.y.lowerBound + room.y.upperBound) / 2 + 0.03, d = log(Double(full.distance * Self.near))
             if wide, let q = full.project(p, aspect: aspect) { x = Double(q.x); y = Double(q.y); d = log(Double(simd_dot(p - full.position, full.forward))) }
+            else if begins > 0 {
+                // The beginning: the whole way ahead up to its summit and the sky, then down to the trail.
+                let ahead = closer(all(yaw: Float(yaw.x), pitch: Float(pitch.x), start: true)), k = Double(begins)
+                if let q = ahead.project(p, aspect: aspect) { x += (Double(q.x) - x) * k; y += (Double(q.y) - y) * k; d += (log(Double(simd_dot(p - ahead.position, ahead.forward))) - d) * k }
+            }
             let glide = close ? 0.12 : 0.9
             across.go(to: x, in: glide, dt); down.go(to: y, in: glide, dt); depth.go(to: d, in: glide, dt)
             rests = rests && across.rests(at: x, within: 0.0002) && down.rests(at: y, within: 0.0002) && depth.rests(at: d, within: 0.0005) && (0..<3).allSatisfy { focus[$0].rests(at: Double(marker[$0]), within: 0.002) }
@@ -286,12 +325,12 @@ struct LandFlight {
             // Held near while looked at whole, the marker may be out of the view: that is what the person asked for.
             if !wide || held.reach >= 1 { follow(marker) }
         }
-        return !(there && rests) || risen != nil
+        return !(there && rests) || risen != nil || opens
     }
 
     /// However fast the marker goes, the camera keeps it on the view.
     private mutating func follow(_ marker: SIMD3<Float>) {
         guard let q = camera?.project(marker, aspect: aspect) else { return }
-        across.x += Double(min(max(q.x, 0.08), 0.92) - q.x); down.x += Double(min(max(q.y, 0.2), 0.86) - q.y)
+        across.x += Double(min(max(q.x, 0.08), 0.92) - q.x); down.x += Double(min(max(q.y, 0.2), 0.86 + (0.78 / part - 0.86) * Float(open.x)) - q.y)
     }
 }

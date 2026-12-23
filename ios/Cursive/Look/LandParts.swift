@@ -171,8 +171,6 @@ extension OutingKind { var done: String { switch self { case .hike: "walked"; ca
 /// The page of a recorded outing: the land stays at the top, the words scroll under it.
 struct LandPage<Top: View, Content: View>: View {
     var back = true
-    /// A button at the land's lower corner, below the way.
-    var corner: AnyView?
     @ViewBuilder var land: Top
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
@@ -182,7 +180,6 @@ struct LandPage<Top: View, Content: View>: View {
             VStack(spacing: 0) {
                 land
                     .overlay(alignment: .bottom) { LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x64).allowsHitTesting(false) }
-                    .overlay(alignment: .bottomLeading) { corner?.padding(.leading, Kit.margin).padding(.bottom, Spacing.x12) }
                     .overlay(alignment: .topLeading) {
                         if back { Button { dismiss() } label: { Image(systemName: "chevron.left") }.buttonStyle(Circled()).accessibilityLabel("Back").padding(.leading, Kit.margin).padding(.top, g.safeAreaInsets.top) }
                     }

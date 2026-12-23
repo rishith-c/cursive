@@ -87,6 +87,7 @@ import SwiftUI
         default: seed(t)
         }
     }
+    private static func tomorrow(_ hour: Double) -> Date { Calendar.current.startOfDay(for: Clock.now + 86_400) + hour * 3_600 }
     @ViewBuilder static var screen: some View {
         NavigationStack {
             switch name {
@@ -95,6 +96,8 @@ import SwiftUI
             case "splits": Finished(page: .splits)
             case "patch": Finished(page: .patch)
             case "story": Finished(page: .story)
+            // `light`: a place without an outing, through tomorrow; `lightcloud`: with a made-up forecast.
+            case "light", "lightcloud": ScrollView { DayLand(place: top, opens: tomorrow(7.4), hours: name == "light" ? [] : (5...19).map { SkyHour(date: tomorrow(Double($0)), low: 0.9 - 0.06 * Double($0 - 5), mid: 0, high: 0, rain: 0, wind: 2, daylight: true) }) }.background(Kit.paper).ignoresSafeArea(edges: .top)
             case "history", "empty": HistoryView()
             case "you", "younone", "yougps":
                 ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)

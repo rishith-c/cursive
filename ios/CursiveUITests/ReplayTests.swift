@@ -36,65 +36,80 @@ import XCTest
         XCTAssertEqual(spot, end); shot("whole")
     }
 
-    /// What `-flight` tells: how the camera looks, how far it is from the marker and from the end of the way, and the marker.
-    private struct Flight { var yaw = 0.0, pitch = 0.0, far = 0.0, s = 0.0, moves = 0.0, end = 0.0 }
+    /// What `-flight` tells: how the camera looks, how far it is from the marker and from the end of the way, the marker,
+    /// whether the finer ground is there, and how far the land is open to the whole screen.
+    private struct Flight { var yaw = 0.0, pitch = 0.0, far = 0.0, s = 0.0, moves = 0.0, end = 0.0, fine = 0.0, open = 0.0 }
     private var flight: Flight {
         let n = ((land.value as? String) ?? "").split(separator: " ").compactMap { Double($0) }
-        XCTAssertEqual(n.count, 6, "\(land.value ?? "")")
-        return n.count == 6 ? Flight(yaw: n[0], pitch: n[1], far: n[2], s: n[3], moves: n[4], end: n[5]) : Flight()
+        XCTAssertEqual(n.count, 8, "\(land.value ?? "")")
+        return n.count == 8 ? Flight(yaw: n[0], pitch: n[1], far: n[2], s: n[3], moves: n[4], end: n[5], fine: n[6], open: n[7]) : Flight()
+    }
+    /// Nothing is measured before the finer ground is there and everything rests.
+    @discardableResult private func ready() -> Flight {
+        for _ in 0..<80 { let f = flight; if f.fine == 1, f.moves == 0 { return f }; usleep(500_000) }
+        XCTFail("no finer ground, or it never rests"); return flight
     }
 
-    /// One finger turns the land with momentum, two bring it nearer, a double tap shows it whole, and none of them moves
-    /// through the outing; also on the way, where the line fills more of the view.
+    /// One finger turns the land with momentum, a double tap shows it whole, two bring it nearer and open it to the whole
+    /// screen; none of them moves through the outing. Thrown down it closes, and the page is as it was.
     func testHoldTheLand() {
         open("dawn", ["-flight"])
-        let first = flight
+        let first = ready(), title = app.staticTexts["dayAndKind"].firstMatch.frame
         for x in [1.0, 0.4] {
-            if x < 1 { slide(to: x); sleep(3); XCTAssertEqual(flight.moves, 0, "still drawing at rest"); XCTAssertLessThan(flight.far, first.far * 0.8) }
+            if x < 1 { slide(to: x); sleep(1); XCTAssertLessThan(ready().far, first.far * 0.8) }
             let rest = flight
-            at(0.85, 0.85).press(forDuration: 0.05, thenDragTo: at(0.5, 0.85)); sleep(2)
-            let turned = flight
+            at(0.85, 0.7).press(forDuration: 0.05, thenDragTo: at(0.5, 0.7)); sleep(1)
+            let turned = ready()
             XCTAssertGreaterThan(abs(turned.yaw - rest.yaw), 0.4, "one finger did not turn it"); XCTAssertEqual(turned.s, rest.s, accuracy: 0.01); shot("turned \(x)")
-            at(0.9, 0.5).press(forDuration: 0.05, thenDragTo: at(0.9, 0.85)); sleep(2)
-            XCTAssertGreaterThan(flight.pitch, turned.pitch + 0.1, "up and down does not tilt it"); shot("tilted \(x)")
+            at(0.93, 0.4).press(forDuration: 0.05, thenDragTo: at(0.93, 0.75), withVelocity: .slow, thenHoldForDuration: 0.2); sleep(1)
+            XCTAssertGreaterThan(ready().pitch, turned.pitch + 0.1, "up and down does not tilt it"); XCTAssertEqual(flight.open, 0); shot("tilted \(x)")
+            at(0.12, 0.5).doubleTap(); sleep(1)
+            XCTAssertEqual(ready().end, first.end, accuracy: 1)
             let before = flight
-            land.pinch(withScale: 2, velocity: 1.5); sleep(2)
-            XCTAssertLessThan(flight.far, before.far * 0.75, "a pinch did not bring it nearer"); XCTAssertEqual(flight.s, rest.s, accuracy: 0.01, "a pinch moved the marker"); shot("near \(x)")
-            land.pinch(withScale: 0.4, velocity: -1.5); sleep(2)
-            XCTAssertGreaterThan(flight.far, before.far * 0.8)
-            at(0.2, 0.8).doubleTap(); sleep(3)
-            let back = flight
-            XCTAssertEqual(back.yaw.truncatingRemainder(dividingBy: 2 * .pi), first.yaw.truncatingRemainder(dividingBy: 2 * .pi), accuracy: 0.02); XCTAssertEqual(back.end, first.end, accuracy: 1); XCTAssertEqual(back.s, rest.s, accuracy: 0.01); XCTAssertEqual(back.moves, 0)
+            land.pinch(withScale: 2, velocity: 1.5); sleep(1)
+            let near = ready()
+            XCTAssertEqual(near.open, 1, "a pinch did not open it"); XCTAssertLessThan(near.far, before.far * 0.75, "a pinch did not bring it nearer"); XCTAssertEqual(near.s, rest.s, accuracy: 0.01, "a pinch moved the marker"); shot("near \(x)")
+            XCTAssertFalse(app.buttons["actionMain"].firstMatch.isHittable, "the page is still there"); XCTAssertTrue(app.staticTexts["spotOpen"].firstMatch.isHittable)
+            at(0.9, 0.35).press(forDuration: 0.05, thenDragTo: at(0.9, 0.5), withVelocity: .slow, thenHoldForDuration: 0.2); sleep(1)
+            XCTAssertEqual(ready().open, 1, "tilting it closed it")
+            // Thrown down, then by its button.
+            if x < 1 { app.buttons["Close"].firstMatch.tap() } else { at(0.9, 0.3).press(forDuration: 0.02, thenDragTo: at(0.9, 0.62), withVelocity: 2200, thenHoldForDuration: 0) }
+            sleep(1); let back = ready()
+            XCTAssertEqual(back.open, 0, "it did not close"); XCTAssertEqual(back.s, rest.s, accuracy: 0.01); XCTAssertEqual(app.staticTexts["dayAndKind"].firstMatch.frame, title, "the page moved")
+            at(0.12, 0.5).doubleTap(); sleep(1)
+            let whole = ready()
+            XCTAssertEqual(whole.yaw.truncatingRemainder(dividingBy: 2 * .pi), first.yaw.truncatingRemainder(dividingBy: 2 * .pi), accuracy: 0.02); XCTAssertEqual(whole.end, first.end, accuracy: 1)
             shot("whole again \(x)")
         }
     }
 
-    /// Plays through, stops for the finger and the button, goes on from there, and comes to rest at the whole view.
+    /// Opens to the whole screen and plays through; stops for a finger and the button, goes on from there, and rests at the
+    /// whole view, still open. Nothing the finger does ends the replay.
     func testPlay() {
         open("day", ["-flight"])
-        let first = flight, play = app.buttons["play"].firstMatch
+        let first = ready(), play = app.buttons["play"].firstMatch
         XCTAssertEqual(play.label, "Play the outing"); XCTAssertGreaterThanOrEqual(play.frame.width, 44)
         play.tap(); sleep(3)
-        XCTAssertEqual(play.label, "Pause"); shot("playing")
-        at(0.85, 0.85).press(forDuration: 0.05, thenDragTo: at(0.6, 0.85)); sleep(2)
-        let there = flight
-        XCTAssertEqual(play.label, "Play the outing", "a touch did not take over"); XCTAssertTrue(there.s > 5 && there.s < 290, "\(there.s)"); XCTAssertEqual(there.moves, 0)
-        shot("taken over"); XCTAssertFalse(play.frame.intersects(app.staticTexts["East Peak"].firstMatch.frame))
-        play.tap(); sleep(2); play.tap(); sleep(2)
-        let on = flight
-        XCTAssertGreaterThan(on.s, there.s, "it did not go on from the place"); XCTAssertEqual(play.label, "Play the outing")
-        play.tap(); slide(to: 0.2); sleep(2)
-        XCTAssertEqual(play.label, "Play the outing"); XCTAssertEqual(flight.s, 60, accuracy: 15)
+        XCTAssertEqual(play.label, "Pause"); XCTAssertEqual(flight.open, 1); shot("playing")
+        at(0.9, 0.7).press(forDuration: 0.05, thenDragTo: at(0.7, 0.7)); sleep(1)
+        let there = ready()
+        XCTAssertEqual(play.label, "Play the outing", "a touch did not take over"); XCTAssertTrue(there.s > 5 && there.s < 290, "\(there.s)"); XCTAssertEqual(there.open, 1, "a touch ended the replay")
+        shot("taken over"); XCTAssertFalse(play.frame.intersects(app.staticTexts["spotOpen"].firstMatch.frame))
+        play.tap(); sleep(2); play.tap(); sleep(1)
+        XCTAssertGreaterThan(ready().s, there.s, "it did not go on from the place"); XCTAssertEqual(play.label, "Play the outing")
         play.tap()
-        XCTAssertTrue(app.buttons["Play the outing"].firstMatch.waitForExistence(timeout: 20), "it never ends"); sleep(3)
-        XCTAssertEqual(flight.s, first.s, accuracy: 0.01); XCTAssertEqual(flight.far, first.far, accuracy: 8, "not whole again; finer ground may have come in since"); XCTAssertEqual(flight.moves, 0)
+        let ended = NSPredicate(format: "label == 'Play the outing'")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: ended, evaluatedWith: play)], timeout: 25), .completed, "it never ends"); sleep(1)
+        XCTAssertEqual(ready().s, first.s, accuracy: 0.01); XCTAssertEqual(flight.open, 1); shot("ended")
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(ready().far, first.far, accuracy: 1); XCTAssertEqual(flight.open, 0); shot("closed")
     }
 
     /// The page scrolls under the land, also from a finger that starts on the height line and goes up; neither moves the
     /// marker. A slide to the right does not leave the page.
     func testThePageStillScrolls() {
         open("dawn", ["-flight"])
-        let first = flight, title = app.staticTexts["East Peak"].firstMatch, top = title.frame.minY
+        let first = ready(), title = app.staticTexts["East Peak"].firstMatch, top = title.frame.minY
         line.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.6)).press(forDuration: 0.03, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.52, dy: -2.2)))
         sleep(1)
         XCTAssertLessThan(title.frame.minY, top - 60, "the page did not scroll from the height line"); XCTAssertEqual(flight.s, first.s, accuracy: 0.01, "scrolling moved the marker")
@@ -109,7 +124,23 @@ import XCTest
         XCTAssertTrue(line.waitForExistence(timeout: 10)); sleep(4)
         slide(to: 0.2); slide(to: 0.8, from: 0.2); sleep(1)
         XCTAssertTrue(line.exists, "a slide on the height line left the page"); let there = spot
-        at(0.62, 0.8).press(forDuration: 0.05, thenDragTo: at(0.95, 0.8)); sleep(2)
+        at(0.62, 0.75).press(forDuration: 0.05, thenDragTo: at(0.95, 0.75)); sleep(2)
         XCTAssertTrue(line.exists, "turning the land left the page"); XCTAssertEqual(spot, there); shot("from History")
+    }
+
+    /// The film: its page, a cancel halfway that leaves the page as it was, then a whole one that goes to the share sheet.
+    func testFilm() {
+        open()
+        let save = app.buttons["Save film"].firstMatch
+        for _ in 0..<6 where !(save.exists && save.isHittable && save.frame.maxY < app.buttons["View history"].firstMatch.frame.minY - 60) { app.swipeUp() }
+        save.tap()
+        let last = app.images["The end of the film"].firstMatch, go = app.buttons["actionMain"].firstMatch
+        XCTAssertTrue(last.waitForExistence(timeout: 30), "no picture of the film"); shot("film page")
+        go.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10)); shot("being made"); cancel.tap()
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "cancel did not come back"); XCTAssertEqual(go.label, "Save film")
+        go.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 240), "no share sheet"); sleep(2); shot("shared")
     }
 }
