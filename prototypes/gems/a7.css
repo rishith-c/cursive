@@ -97,3 +97,58 @@
 .a7.chat footer button.symbol{background:none;backdrop-filter:none}
 .a7 .tile,.a7 .destination,.a7 .captioned{clip-path:inset(0 round var(--clip,28px));border-radius:var(--clip,28px)}
 .a7 .destination:not(:first-child,:last-child),.a7 .postcard{--clip:20px}
+.before h2,.summary h2{margin-top:16px}
+.before .entry{min-height:44px;font-size:15px;gap:8px}
+.before .tile{height:156px}
+.model{position:relative;overflow:hidden;border-radius:24px}
+.marker{position:absolute;width:44px;height:44px;filter:drop-shadow(0 3px 5px #142b4855)}
+.marker img{border:2px solid var(--paper)}
+.marker.m0{left:20%;top:32%}
+.marker.m1{left:37%;top:20%}
+.marker.m2{left:64%;top:4%}
+.progress,.crewline{display:flex;align-items:center;gap:12px}
+.progress{margin:24px 0 16px;justify-content:space-between}
+.slope{height:6px;background:#fffefa70;border-radius:4px}
+.slope i{display:block;width:38%;height:100%;background:var(--navy);border-radius:inherit}
+.crewline{margin-top:24px;font-size:15px}
+.award{width:100%;gap:16px;text-align:left}
+.award img{width:152px}
+.award b{font:700 20px/26px Manrope}
+.award small{margin-top:8px}
+.summit .crewline{justify-content:center}
+.a7.film .captioned{height:284px;--label:44px}
+.a7.film .captioned>span{left:0;bottom:0}
+.film .choices{margin-top:12px}
+.patchView{margin:auto;perspective:600px}
+.patchView img{width:244px;transition:transform .6s}
+.patchView.turned img{transform:rotateY(360deg)}
+.a7 .postcard{width:222px;height:394px;margin:auto;--label:108px;border-radius:20px}
+.postcard>img:first-child{width:100%;height:100%;object-fit:cover}
+.postcard .badge{position:absolute;top:16px;right:12px;width:74px;transform:rotate(8deg)}
+.postcard small{font-size:13px;line-height:18px;margin-top:4px}
+.share .switch{margin-top:12px}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.album img{width:100%;height:120px;object-fit:cover;border-radius:20px}
+.passport .award{margin:12px 0}
+.passport .award img{width:132px}
+.passport .quiet{font-size:15px}
+.passport .entry{margin-top:8px}
+.who{display:flex;align-items:center;justify-content:flex-start;gap:16px;margin:16px 0}
+.who img{width:56px;height:56px}
+.who small{margin-top:4px}
+.friend .who{margin:0 0 16px}
+.friend .entry{margin-top:8px}
+.wall{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wall img{width:100%;height:152px;object-fit:cover;border-radius:20px}
+.wall .switch{font-size:15px;gap:4px}
+.wall button,.wall>div{width:100%;min-width:0}
+.settings .entry{height:72px;border-bottom:1px solid var(--line)}
+.settings section{bottom:24px}
+.skins .choices{margin-top:16px}
+article.a7.summit{display:block;position:relative;inset:auto;font-weight:400}
+.a7.settings section{bottom:44px}
+.a7 .award small{line-height:22px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.board) .summit .award img{animation:stitch 1.24s ease-out both}
+ @keyframes stitch{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
+}

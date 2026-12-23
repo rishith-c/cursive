@@ -1,0 +1,17 @@
+.v1[data-step=town] header{position:absolute;top:var(--head);left:var(--pad);right:var(--pad)}
+.v1[data-step=town] .edge{padding-top:272px;min-height:53cqh}
+.v1[data-step=town] h1,.v3[data-step=town] h1{margin:0}
+.v1[data-step=town] .credit,.v3[data-step=town] .credit{margin-bottom:24px}
+.v1[data-step=town] .primary{margin-top:auto}
+.v3[data-step=town] .poster{padding:200px 24px 24px;min-height:39cqh}
+.v3[data-step=town] .page>p{margin:0 0 32px}
+.v3[data-step=town] form{margin-top:auto}
+.v3[data-step=town] .primary{margin-top:16px}
+@container(max-height:740px){
+ .v1[data-step=town] .edge{padding-top:176px;min-height:46cqh}
+ .v3[data-step=town] .poster{padding-top:130px;min-height:31cqh}
+ .v1[data-step=town] .credit,.v3[data-step=town] .credit{margin-bottom:16px}
+ .v3[data-step=town] .page>p{margin-bottom:24px}
+}
+[data-big] .v1[data-step=town] .edge{padding-top:288px}
+[data-big] .v3[data-step=town] .poster{padding:180px 16px 16px}

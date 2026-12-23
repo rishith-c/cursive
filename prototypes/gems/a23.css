@@ -1,0 +1,66 @@
+header{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2;margin-bottom:24px}
+header b{font-family:Manrope;font-weight:770;letter-spacing:-.04em}
+.skip{justify-content:flex-end}
+.page{padding-bottom:20px}
+.page p{margin-top:12px;text-wrap:pretty}
+.primary{margin-top:auto}
+.v1:not([data-step=town]) header,.v2[data-step=town] header{position:absolute;left:var(--pad);right:var(--pad);top:var(--head)}
+.v1 .edge,.v2 .panorama{margin-top:calc(-1 * var(--head));display:flex;flex-direction:column;justify-content:end;min-height:70cqh;padding-top:340px;padding-bottom:18px}
+.v1 .edge:before,.v2 .panorama:before{content:"";position:absolute;inset:0 0 auto;height:144px;background:linear-gradient(var(--paper),#fffefa94 63%,transparent);z-index:-1}
+.capture:before{z-index:-1}
+.capture>img,.capture>canvas{z-index:-2}
+.v1 h1{font-size:var(--large)}
+.v1 .credit,.v3 .credit,.v3[data-step=place] .page>p,.hour{margin-bottom:32px}
+.v1[data-step=place] .edge{min-height:54cqh}
+.v1[data-step=place] .credit{margin-bottom:24px}
+.hour>b,.poster b{font:700 var(--large)/1.12 Manrope;letter-spacing:-.045em;display:block}
+.v1[data-step=place] h1{font-size:var(--large)}
+.v1[data-step=place] .hour b{font:610 var(--text)/1.36 Inter;letter-spacing:-.02em}
+.v1[data-step=town] h1{margin-top:15cqh}
+.v1[data-step=town] .primary{margin-top:48px}
+.alternative{text-align:center;padding:12px 0 16px}
+form{display:flex;align-items:center;min-height:56px;gap:4px;border:1px solid #0b0c0e42;border-radius:20px;padding:4px 8px 4px 16px}
+input{min-width:0;min-height:44px;width:100%;border:none;background:none}
+input::placeholder{color:var(--grey)}
+.wall{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.v2:not([data-step=town]){color:white}
+.v2:not([data-step=town]) .viewport{height:100%}
+.v2:not([data-step=town]) .page{padding-bottom:44px}
+.v2:not([data-step=town]) .page:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#0b0c0eba,transparent 20%,transparent 40%,#0b0c0ebf 61%,#0b0c0edb)}
+.v2:not([data-step=town]) h1{margin-top:auto;padding-top:36cqh}
+.v2:not([data-step=town]) .credit{color:white;margin:16px 0 36px}
+.v2:not([data-step=town]) .primary,.v2:not([data-step=town]):after{background:var(--paper);color:var(--ink);margin-top:0}
+.v2 .round{color:var(--ink)}
+.v2 .panorama{width:calc(100% + 2 * var(--pad));margin-inline:calc(-1 * var(--pad));min-height:34cqh;padding:0}
+.v2[data-step=town] h1{margin-top:40px}
+.v2[data-step=town] .page>p{margin-bottom:32px}
+.v2[data-step=town] .type{margin-top:8px}
+.v2[data-step=town] form{margin-top:16px}
+.v2 .hour{margin:12px 0 0}
+.v2 .hour b{font:620 var(--text)/1.36 Inter;letter-spacing:-.025em}
+.poster{min-height:60cqh;border-radius:28px;display:flex;align-items:end;padding:260px 24px 28px}
+.v3 .credit{text-align:right}
+.v3[data-step=town] .page{justify-content:flex-start}
+.v3[data-step=town] form{margin-top:32px}
+.v3[data-step=town] .primary{margin-top:24px}
+.v3[data-step=place] .poster{min-height:50cqh}
+.v3 .poster b{font:550 var(--text)/1.4 Inter;letter-spacing:-.02em;margin-top:6px}
+.v3[data-step=place] .credit{margin-bottom:16px}
+@container(max-height:740px){
+ .page{--large:30px;padding-bottom:8px}
+ .poster{min-height:52cqh;padding:160px 20px 24px}
+ .v1 .edge{padding-top:230px;min-height:55cqh}
+ .v2:not([data-step=town]) h1{padding-top:28cqh}
+ .v1[data-step=town] h1{margin-top:9cqh}
+ .v1 .credit,.v3 .credit,.v3[data-step=place] .page>p,.hour{margin-bottom:20px}
+}
+[data-big] .page{--large:54px}
+[data-big] h1{line-height:1.4}
+[data-big] .v2:not([data-step=town]) .page:before{background:linear-gradient(#0b0c0ec0,transparent 12%,#0b0c0edb 30%)}
+[data-big] .v2 .panorama{min-height:280px}
+[data-big] header{gap:12px;flex-wrap:wrap}
+[data-big] .v1 .edge:before,[data-big] .v2 .panorama:before{height:240px}
+[data-big] .v1 .edge{padding-top:300px}
+[data-big] .poster{padding:220px 14px 20px}
+[data-big] .poster h1{font-size:44px}
+[data-big] form input{font-size:var(--small)}

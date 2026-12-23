@@ -19,7 +19,7 @@ async function render(){
       await page.goto('http://localhost/reel/modes.html?mode='+id+'#ask');
       await page.evaluate(()=>window.ready);
       await page.getByRole('button',{name:'Start'}).click({timeout:3000});
-      if(id==='snow'||id==='climb'){
+      if(['snow','climb','hike','trail'].includes(id)){
         await page.waitForFunction(()=>document.querySelector('canvas').ariaLabel.includes('live'));
         await page.mouse.click(195,412);
       }

@@ -1,3 +1,5 @@
+import {makeWorld} from './world.js';
+let world,details=false;
 import {label,circle} from '../../reel/engine.js';
 const trail={
   id:'trail',name:'Trail',title:'North Ridge',status:'Demo',cue:'Ridge in 0.8 mi',detail:'Turn left in 400 ft',
@@ -27,20 +29,21 @@ const trail={
       c.lineTo(w,h);c.closePath();c.fillStyle=g;c.fill();
     });
   },
-  live(c,{w,h,t,palette:p}){
-    const cream='#f5f2dd';
-    label(c,'North Ridge',21,71,21,p.ink);label(c,'Demo',372,71,16,p.muted,'right');
-    label(c,'1,240',15,189,104,p.ink);label(c,'Climb · ft',23,220,18,p.muted);
-    circle(c,325,224,39,'#c95520');
-    c.save();c.translate(0,226);trail.landscape(c,{w,h:280,t});c.restore();
-    c.fillStyle='#14281b';c.fillRect(0,505,w,h-505);
-    label(c,'10:42',18,527,69,cream);
-    label(c,'Effort pace · /mi',23,556,17,cream);
-    label(c,'4.2 mi',371,530,34,cream,'right');label(c,'2.8 mi left',371,556,16,cream,'right');
-    label(c,'51:18',21,627,35,cream);label(c,'156',191,627,35,cream);
-    label(c,'Elapsed',22,652,16,cream);label(c,'Heart rate · bpm',191,652,16,cream);
-    label(c,'Daylight estimate unavailable',21,702,17,'#e8cb9e');
-    label(c,trail.cue,21,768,29,cream);label(c,trail.detail,21,796,17,cream);
+  immersive:true,
+  get details(){return details},
+  onTap(){details=!details},
+  live(c,{t,w,h,paused}){
+    world??=makeWorld();world.frame(c,t);
+    if(!details)return;
+    const g=c.createLinearGradient(0,413,0,632);
+    g.addColorStop(0,'transparent');g.addColorStop(1,'#11151c');
+    c.fillStyle=g;c.fillRect(0,413,w,h-413);
+    label(c,paused?'Paused':trail.title,21,607,26,'white');
+    label(c,'Demo',370,607,18,'white','right');
+    trail.facts.forEach(([v,k],i)=>{
+      const x=22+(i%2)*152,y=683+Math.floor(i/2)*85;
+      label(c,v,x,y,32,'white');label(c,k,x,y+24,16,'white');
+    });
   }
 };
 export default trail;
