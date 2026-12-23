@@ -132,7 +132,7 @@ struct HeightLine: View {
                 }
             }
             .contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 2).onChanged { v in pick(v.location.x / g.size.width) })
+            .gesture(Sideways { pick($0.x / g.size.width) })
         }
         .frame(height: 64)
         .accessibilityElement().accessibilityLabel("Height along the way").accessibilityValue(words)
@@ -143,6 +143,27 @@ struct HeightLine: View {
         .accessibilityIdentifier("heightLine")
     }
     private func pick(_ x: Double) { at = points.min { abs($0.x - x) < abs($1.x - x) }?.index }
+}
+
+/// A finger drawn to the side. One that goes up or down is left to the page, which scrolls.
+struct Sideways: UIGestureRecognizerRepresentable {
+    var on: (CGPoint) -> Void
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Judge { Judge() }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1; pan.delegate = context.coordinator
+        return pan
+    }
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        if pan.state == .began || pan.state == .changed { on(context.converter.localLocation) }
+    }
+    final class Judge: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard let pan = g as? UIPanGestureRecognizer else { return true }
+            let v = pan.translation(in: pan.view)
+            return abs(v.x) >= abs(v.y)
+        }
+    }
 }
 
 extension OutingKind { var done: String { switch self { case .hike: "walked"; case .run: "run"; case .ride: "ridden" } } }

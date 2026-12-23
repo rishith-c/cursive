@@ -45,13 +45,17 @@ struct LandView: View {
                 return Shown(camera: c, edge: edge, planned: plan.map(on), walked: way.map(on), place: on(top))
             }
         }
-        let all = (planned + walked + [place]).map { let o = $0.offset(from: place); return CGPoint(x: o.x, y: -o.y) }
+        let on = Self.flat(planned + walked + [place], from: place, room: room, size: size)
+        return Shown(camera: nil, planned: Array(on.prefix(planned.count)), walked: Array(on.dropFirst(planned.count).prefix(walked.count)), place: on.last!)
+    }
+    /// North up on paper.
+    static func flat(_ points: [Point], from place: Point, room: LandCamera.Room, size: CGSize) -> [CGPoint] {
+        let all = points.map { let o = $0.offset(from: place); return CGPoint(x: o.x, y: -o.y) }
         let x = all.map(\.x), y = all.map(\.y), w = max(60, x.max()! - x.min()!), h = max(60, y.max()! - y.min()!)
         let box = CGRect(x: CGFloat(room.x.lowerBound) * size.width, y: CGFloat(room.y.lowerBound) * size.height,
                          width: CGFloat(room.x.upperBound - room.x.lowerBound) * size.width, height: CGFloat(room.y.upperBound - room.y.lowerBound) * size.height)
         let k = min(box.width / w, box.height / h), cx = (x.max()! + x.min()!) / 2, cy = (y.max()! + y.min()!) / 2
-        let on = all.map { CGPoint(x: box.midX + ($0.x - cx) * k, y: box.midY + ($0.y - cy) * k) }
-        return Shown(camera: nil, planned: Array(on.prefix(planned.count)), walked: Array(on.dropFirst(planned.count).prefix(walked.count)), place: on.last!)
+        return all.map { CGPoint(x: box.midX + ($0.x - cx) * k, y: box.midY + ($0.y - cy) * k) }
     }
 
     var body: some View {

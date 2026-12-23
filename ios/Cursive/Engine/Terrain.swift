@@ -1,3 +1,4 @@
+import Accelerate
 import CoreLocation
 import Foundation
 import ImageIO
@@ -60,15 +61,28 @@ enum Relief {
         let ctx = CGContext(data: &px, width: 256, height: 256, bitsPerComponent: 8, bytesPerRow: 256 * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: 256, height: 256))
-        return (0..<(256 * 256)).map { i in Float(decode(px[i * 4], px[i * 4 + 1], px[i * 4 + 2])) }
+        // `decode`, for all of them at once.
+        var z = [Float](repeating: -32768, count: 256 * 256), one = z
+        for (k, by) in [Float(256), 1, Float(1) / 256].enumerated() {
+            px.withUnsafeBufferPointer { vDSP_vfltu8($0.baseAddress! + k, 4, &one, 1, 65_536) }
+            z = vDSP.add(multiplication: (a: one, b: by), z)
+        }
+        return z
+    }
+
+    private static func tiles(around c: CLLocationCoordinate2D, metres: Double, zoom: Int) -> (x0: Double, y0: Double, size: Double, x: ClosedRange<Int>, y: ClosedRange<Int>) {
+        let p = pixel(c, zoom: zoom), half = metres / 2 / metresPerPixel(lat: c.latitude, zoom: zoom), x0 = p.x - half, y0 = p.y - half, size = 2 * half
+        return (x0, y0, size, Int(floor(x0 / 256))...Int(floor((x0 + size) / 256)), Int(floor(y0 / 256))...Int(floor((y0 + size) / 256)))
+    }
+    /// Whether that square is on the phone already.
+    static func has(around c: CLLocationCoordinate2D, metres: Double, zoom: Int) -> Bool {
+        let t = tiles(around: c, metres: metres, zoom: zoom), f = folder
+        return t.x.allSatisfy { x in t.y.allSatisfy { FileManager.default.fileExists(atPath: f.appending(path: "\(zoom)-\(x)-\($0).png").path) } }
     }
 
     /// A square of real terrain `metres` wide around a place, at most `cells` cells a side.
     static func grid(around c: CLLocationCoordinate2D, metres: Double = 6_000, zoom: Int = 13, cells: Int = 160) async throws -> HeightGrid {
-        let p = pixel(c, zoom: zoom), mpp = metresPerPixel(lat: c.latitude, zoom: zoom)
-        let half = metres / 2 / mpp
-        let x0 = p.x - half, y0 = p.y - half, size = 2 * half
-        let tx = Int(floor(x0 / 256))...Int(floor((x0 + size) / 256)), ty = Int(floor(y0 / 256))...Int(floor((y0 + size) / 256))
+        let mpp = metresPerPixel(lat: c.latitude, zoom: zoom), (x0, y0, size, tx, ty) = tiles(around: c, metres: metres, zoom: zoom)
         var tiles: [String: [Float]] = [:]
         try await withThrowingTaskGroup(of: (String, [Float]).self) { group in
             for x in tx { for y in ty { group.addTask { ("\(x),\(y)", try await tile(z: zoom, x: x, y: y)) } } }
@@ -88,11 +102,29 @@ enum Relief {
             for kx in Int(floor(Double(left) / 256))...Int(floor(Double(left + side - 1) / 256)) {
                 guard let t = tiles["\(kx),\(ky)"] else { continue }
                 for y in max(top, ky * 256)..<min(top + side, ky * 256 + 256) {
-                    for x in max(left, kx * 256)..<min(left + side, kx * 256 + 256) { px[(y - top) * side + x - left] = t[(y - ky * 256) * 256 + x - kx * 256] }
+                    let a = max(left, kx * 256), b = min(left + side, kx * 256 + 256), from = (y - ky * 256) * 256 + a - kx * 256, to = (y - top) * side + a - left
+                    if a < b { px.replaceSubrange(to..<(to + b - a), with: t[from..<(from + b - a)]) }
                 }
             }
         }
         var out = [Float](repeating: 0, count: n * n)
+        // Every tile is there: whole rows at once.
+        if !vDSP.sum(px).isNaN {
+            let across = (0..<n).map { Float(min(Double(side - 1) - 0.001, x0 + Double($0) * step - 0.5 - Double(left))) }
+            var rows: [Int: [Float]] = [:]
+            func row(_ y: Int) -> [Float] {
+                if let r = rows[y] { return r }
+                var r = [Float](repeating: 0, count: n)
+                px.withUnsafeBufferPointer { vDSP_vlint($0.baseAddress! + y * side, across, 1, &r, 1, vDSP_Length(n), vDSP_Length(side)) }
+                rows = rows.filter { $0.key >= y - 1 }; rows[y] = r
+                return r
+            }
+            for j in 0..<n {
+                let fy = y0 + Double(j) * step - 0.5 - Double(top), y = min(side - 2, Int(fy))
+                out.replaceSubrange((j * n)..<(j * n + n), with: vDSP.linearInterpolate(row(y), row(y + 1), using: Float(fy - Double(y))))
+            }
+            return out
+        }
         for j in 0..<n {
             let fy = y0 + Double(j) * step - 0.5 - Double(top), y = min(side - 2, Int(fy)), v = Float(fy - Double(y))
             for i in 0..<n {

@@ -23,6 +23,17 @@ import UIKit
     }
 
     func load(_ run: Run) async {
+        #if DEBUG
+        // -photofixture: three pictures from the app itself, as if taken a quarter, half and three quarters along.
+        if ProcessInfo.processInfo.arguments.contains("-photofixture") {
+            all = ["sky-mist", "sky-sun", "sky-walk"].enumerated().compactMap { k, name in
+                let i = (run.samples.count - 1) * (k + 1) / 4
+                guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"), let image = UIImage(contentsOfFile: url.path()) else { return nil }
+                return One(id: name, date: run.spot(i).date, index: i, pinned: true, image: image)
+            }
+            return
+        }
+        #endif
         asks = status == .notDetermined
         var found: [One] = []
         for (a, date, index, pinned) in Self.taken(on: run) {

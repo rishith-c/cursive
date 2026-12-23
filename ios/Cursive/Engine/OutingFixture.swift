@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
+/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
@@ -14,8 +14,8 @@ import SwiftUI
     /// `sea` is out on the open sea, where there is no land to draw.
     static var top: Point { name == "sea" ? Point(lat: 36.2, lon: -125.4) : Point(lat: 37.9235, lon: -122.5965) }
 
-    static func way(_ k: Double, side: Double = 1, to top: Point = top) -> Point {
-        let r = 1 - k
+    static func way(_ k: Double, side: Double = 1, to top: Point = top, size: Double = 1) -> Point {
+        let r = (1 - k) * size
         return top.moved(east: -1500 * r + 170 * sin(k * 9) * r, north: side * (-1150 * r + 210 * sin(k * 6 + 1) * r))
     }
     /// The day's real sunrise there, or after it the real sunset. Start with `-clock 7:08` for a hike before a winter dawn.
@@ -28,11 +28,11 @@ import SwiftUI
         return p
     }
     /// A recorder that has walked to `k` of the way, ending now.
-    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = Clock.now, side: Double = 1, wave: Double = 0.12, place: Point = top) -> (Recorder, RoundTrip?) {
+    static func recorder(to k: Double, seconds: Double, kind: OutingKind, end: Date = Clock.now, side: Double = 1, wave: Double = 0.12, place: Point = top, size: Double = 1) -> (Recorder, RoundTrip?) {
         var r = Recorder(start: end - seconds, kind: kind), trip = plan().walk.isEmpty ? nil : RoundTrip(to: Route(name: "", metres: 0, points: plan().walk.map { Point(lat: $0[0], lon: $0[1]) }, turns: []))
         let n = Int(seconds / 5)
         for i in 0...n {
-            let u = Double(i) / Double(n), at = k * (u + wave * sin(u * .pi * 2) / .pi / 2), p = way(at, side: side, to: place)
+            let u = Double(i) / Double(n), at = k * (u + wave * sin(u * .pi * 2) / .pi / 2), p = way(at, side: side, to: place, size: size)
             r.rise(to: 500 + 284 * at + 14 * sin(at * 11), by: .gps)
             r.add(Fix(time: r.start + u * seconds, point: p, accuracy: 5)); trip?.update(p)
         }
@@ -43,8 +43,8 @@ import SwiftUI
     /// Finished outings, newest last, kept in the throw-away store.
     static func seed(_ t: Tracker) {
         let day = 86_400.0, now = Clock.now
-        func keep(_ p: Plan, _ kind: OutingKind, ago: Double, seconds: Double, side: Double = 1, wave: Double = 0.12, to k: Double = 1, gps: Bool = true) {
-            var r = recorder(to: k, seconds: seconds, kind: kind, end: now - ago * day, side: side, wave: wave, place: Point(lat: p.lat, lon: p.lon)).0
+        func keep(_ p: Plan, _ kind: OutingKind, ago: Double, seconds: Double, side: Double = 1, wave: Double = 0.12, to k: Double = 1, gps: Bool = true, size: Double = 1) {
+            var r = recorder(to: k, seconds: seconds, kind: kind, end: now - ago * day, side: side, wave: wave, place: Point(lat: p.lat, lon: p.lon), size: size).0
             if !gps { r = Recorder(start: now - ago * day - seconds, kind: kind); r.tick(at: now - ago * day, force: true) }
             r.finish(at: now - ago * day)
             _ = try? t.outings.save(Run(id: UUID(), start: r.start, mode: kind.rawValue, name: p.placeName, target: nil, r), plan: p)
@@ -54,6 +54,9 @@ import SwiftUI
         var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
         switch name {
         case "finished", "patch", "story": keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "dawn": keep(plan(), .hike, ago: 0, seconds: 9000, size: 1.6)
+        case "day": keep(plan(), .hike, ago: 0, seconds: 43_200, size: 3)
+        case "rode": keep(plan(), .ride, ago: 0, seconds: 1980, size: 3.4)
         case "nogps", "yougps": keep(plan(), .hike, ago: 0, seconds: 1938, gps: false)
         case "noland": keep(sea, .ride, ago: 0, seconds: 420)
         case "history", "you", "compare", "splits":
@@ -84,14 +87,17 @@ import SwiftUI
         default: seed(t)
         }
     }
+    private static func tomorrow(_ hour: Double) -> Date { Calendar.current.startOfDay(for: Clock.now + 86_400) + hour * 3_600 }
     @ViewBuilder static var screen: some View {
         NavigationStack {
             switch name {
-            case "finished", "nogps", "noland": Finished()
+            case "finished", "dawn", "day", "rode", "nogps", "noland": Finished()
             case "compare", "different": Finished(page: .compare)
             case "splits": Finished(page: .splits)
             case "patch": Finished(page: .patch)
             case "story": Finished(page: .story)
+            // `light`: a place without an outing, through tomorrow; `lightcloud`: with a made-up forecast.
+            case "light", "lightcloud": ScrollView { DayLand(place: top, opens: tomorrow(7.4), hours: name == "light" ? [] : (5...19).map { SkyHour(date: tomorrow(Double($0)), low: 0.9 - 0.06 * Double($0 - 5), mid: 0, high: 0, rain: 0, wind: 2, daylight: true) }) }.background(Kit.paper).ignoresSafeArea(edges: .top)
             case "history", "empty": HistoryView()
             case "you", "younone", "yougps":
                 ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)

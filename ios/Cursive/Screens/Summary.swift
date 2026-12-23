@@ -10,32 +10,38 @@ struct SummaryView: View {
     var after = true
     private let way: [Int], profile: [(index: Int, x: Double, y: Double)], splits: [Split]
     private let kind: OutingKind
+    @State private var mover: LandMover
     /// A place on `way` looked at. Nil is the end.
-    @State private var picked: Int?
+    private var picked: Int? { mover.place }
+    /// Where a split ends or a photo was taken is felt, and not twice in the same moment.
+    @State private var last = Date.distantPast
     @State private var photos = OutingPhotos()
     @State private var land: UIImage?
     @State private var patch = false
     @State private var history = false
     @State private var deleting = false
     @State private var failed = false
+    @State private var films = false
     @Environment(\.goHome) private var goHome
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.scenePhase) private var phase
 
     init(run: Run, plan: Plan, after: Bool = true) {
         self.run = run; self.plan = plan; self.after = after
         way = run.way(); profile = run.profile(); splits = run.splits(Say.units.metres); kind = OutingKind(rawValue: run.mode) ?? .hike
+        _mover = State(initialValue: LandMover(Replay(run, way: way, unit: Say.units.metres)))
     }
 
     var body: some View {
         Group {
-            if after {
-                page.actionBar { KitButton(text: "Done", style: .quiet) { goHome(.you) } } main: { KitButton(text: "View history") { history = true } }
-            } else { page }
+            if way.count > 1 { page } else { barred(timeOnly) }
         }
         .navigationBarBackButtonHidden(after)
         .task { await photos.load(run) }
+        .onChange(of: photos.all.map(\.id)) { let pinned = photos.all.filter(\.pinned).map { near($0.index) }; mover.change { $0.replay.photos = pinned } }
         .task { if plan.shot == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 220) } }
         .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: Say.units) }
         .navigationDestination(isPresented: $history) { HistoryView() }
@@ -43,30 +49,35 @@ struct SummaryView: View {
             Button("Delete", role: .destructive, action: delete)
             Button("Keep it", role: .cancel) {}
         } message: { Text(Self.deletes(inHealth: Outings(context).one(run.id)?.inHealth == true, visit: reached)) }
+        .sheet(isPresented: $films) { FilmPage(run: run, plan: plan, way: way, photos: photos.all) }
         .alert("The outing could not be deleted.", isPresented: $failed) {}
     }
 
-    @ViewBuilder private var page: some View {
-        if way.count > 1 {
-            let at = way[min(picked ?? way.count - 1, way.count - 1)], there = Say.spot(run.spot(at), kind)
-            LandPage(back: !after) {
-                LandView(place: Point(lat: plan.lat, lon: plan.lon), light: LandLight(at: run.start + run.elapsed, lat: plan.lat, lon: plan.lon),
-                         walked: way.compactMap { run.samples[$0].point }, picked: $picked,
-                         pins: photos.all.filter(\.pinned).map { .init(index: near($0.index), image: $0.image) },
-                         room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), words: there)
-            } content: {
-                title
-                Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
-                if !reached { notReached }
-                if profile.count > 2 {
-                    HeightLine(points: profile, at: Binding { at } set: { i in picked = i.map(near) }, words: there).padding(.top, Spacing.x16)
-                }
-                Text(there).kitType(.secondary, 550).monospacedDigit().padding(.top, Spacing.x4).accessibilityIdentifier("spot")
-                gallery(at).padding(.top, Spacing.x12)
-                if !splits.isEmpty { SplitRows(splits: splits).padding(.top, Spacing.x8) }
-                more
-            }
-        } else { timeOnly }
+    @ViewBuilder private func barred(_ view: some View) -> some View {
+        if after { view.actionBar { KitButton(text: "Done", style: .quiet) { goHome(.you) } } main: { KitButton(text: "View history") { history = true } } } else { view }
+    }
+    private var page: some View {
+        let at = way[min(picked ?? way.count - 1, way.count - 1)], there = Say.spot(run.spot(at), kind)
+        return ReplayPage(mover: mover, name: plan.placeName, there: there, back: after ? nil : { dismiss() }) { window, foot in
+            ReplayLand(place: Point(lat: plan.lat, lon: plan.lon), mover: mover,
+                       pins: photos.all.filter(\.pinned).map { .init(index: near($0.index), image: $0.image) },
+                       window: window, room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), clear: EdgeInsets(top: 54, leading: 0, bottom: still ? 0 : 58, trailing: 0), foot: foot, words: there) { felt($0, $1) } step: { go(to: (picked ?? way.count - 1) + $0 * max(1, way.count / 20)) }
+        } page: { told in
+            barred(ReplayPaper(told: told) { words(at, there) })
+        }
+        .onChange(of: phase) { if phase != .active, mover.plays { mover.change { $0.pause() } } }
+    }
+    @ViewBuilder private func words(_ at: Int, _ there: String) -> some View {
+        title
+        Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
+        if !reached { notReached }
+        if profile.count > 2 {
+            HeightLine(points: profile, at: Binding { at } set: { i in if let i { felt(at, near(i)); go(to: near(i)) } }, words: there).padding(.top, Spacing.x16)
+        }
+        Text(there).kitType(.secondary, 550).monospacedDigit().padding(.top, Spacing.x4).accessibilityIdentifier("spot")
+        gallery(at).padding(.top, Spacing.x12)
+        if !splits.isEmpty { SplitRows(splits: splits).padding(.top, Spacing.x8) }
+        more
     }
 
     // MARK: Without a track
@@ -125,6 +136,14 @@ struct SummaryView: View {
         "Its route and numbers\(visit ? ", and the visit it earned," : "") are removed from this iPhone for good."
             + (inHealth ? " Its workout stays in Apple Health. You can delete it there." : "")
     }
+    /// Goes to a place on `way`; the far end is the whole outing again.
+    private func go(to i: Int) {
+        mover.change { $0.go(to: Double(min(max(i, 0), way.count - 1))) }
+    }
+    /// A finger went from one place on `way` to another, on the land or on the height line.
+    private func felt(_ from: Int, _ i: Int) {
+        if mover.flight.replay.passes(from: from, to: i), Date.now.timeIntervalSince(last) > 0.06 { Haptics.play(.tick); last = .now }
+    }
     /// The place on `way` nearest to a sample.
     private func near(_ sample: Int) -> Int { way.indices.min { abs(way[$0] - sample) < abs(way[$1] - sample) } ?? 0 }
 
@@ -135,7 +154,7 @@ struct SummaryView: View {
             }
             .buttonStyle(.plain).accessibilityHint("They are read on this iPhone only")
         } else if !photos.all.isEmpty {
-            PhotoStrip(photos: photos.all, chosen: at.flatMap { at in photos.all.min { abs($0.index - at) < abs($1.index - at) }?.id }) { if at != nil { picked = near($0.index) } }
+            PhotoStrip(photos: photos.all, chosen: at.flatMap { at in photos.all.min { abs($0.index - at) < abs($1.index - at) }?.id }) { if at != nil { go(to: near($0.index)) } }
         }
     }
 
@@ -147,6 +166,7 @@ struct SummaryView: View {
         if !splits.isEmpty { line; link("Splits with pace and climb") { SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName) } }
         if let mine = Outings(context).one(run.id), Outings(context).at(place: plan.placeID).count(where: { $0.metres > 0 }) > 1 { line; link("Compare visits") { CompareView(place: mine) } }
         VStack(alignment: .leading, spacing: 0) {
+            if way.count > 1 { KitButton(text: "Save film", style: .quiet) { films = true } }
             ShareLink(item: RouteFile(run: run, place: plan.placeName), preview: SharePreview("\(plan.placeName) route")) { Text("Share route as GPX").modifier(PillLook(main: false)) }
             KitButton(text: "Delete outing", style: .quiet) { deleting = true }
         }
