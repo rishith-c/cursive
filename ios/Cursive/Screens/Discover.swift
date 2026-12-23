@@ -3,6 +3,37 @@ import os
 import SwiftData
 import SwiftUI
 
+/// The way back to the phone's place, under the town line: "Use my location" while iOS has not asked (it asks on this
+/// tap, never before), or a line to Cursive's page in Settings once it was refused. Nothing when Screen Time blocks it.
+struct LocationWayBack: View {
+    var finder: Finder
+    @State private var allowed = Here.manager.authorizationStatus
+    @State private var busy = false
+    var body: some View {
+        Group {
+            switch allowed {
+            case .notDetermined:
+                KitButton(text: "Use my location", style: .quiet, busy: busy) {
+                    Task { busy = true; await finder.useLocation(); busy = false; allowed = Here.manager.authorizationStatus }
+                }
+            case .denied:
+                // Short enough to stay whole on two lines at the largest text.
+                KitButton(text: "Turn on location", style: .quiet) {
+                    UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
+                }
+                .accessibilityHint("Opens Cursive's page in Settings")
+            default: EmptyView()
+            }
+        }
+        // Back from Settings with location on: the places near, with no question (iOS has its answer).
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            let was = allowed
+            allowed = Here.manager.authorizationStatus
+            if was == .denied, [.authorizedWhenInUse, .authorizedAlways].contains(allowed) { Task { await finder.useLocation() } }
+        }
+    }
+}
+
 /// Finds and holds what the screens show.
 @MainActor @Observable final class Finder {
     let engine = GemFinder()
@@ -40,11 +71,24 @@ import SwiftUI
     /// The phone's place is not known and none was before: the screen asks for a town, its field ready.
     var needTown = false
     static let townLine = "Where are you? Type a town to see places near it."
+    /// A typed town with no connection: not "not found", which it may well be.
+    static let noConnection = "There is no connection, so the town cannot be looked up."
 
     /// A typed town in place of the phone's: kept, then the feed (and the ask waiting, if any) for it.
     func choose(_ town: String) async {
-        guard let (_, name) = await Here.choose(town) else { status = "\(town) was not found. Try another town."; return }
+        guard let (_, name) = await Here.choose(town) else {
+            status = await Here.online() ? "\(town) was not found. Try another town." : Finder.noConnection
+            return
+        }
         city = name; needTown = false; status = nil; fresh = false
+        if !sentence.isEmpty, answer == nil { await ask(sentence) }
+        await loadFeed()
+    }
+
+    /// "Use my location" from the town line: iOS asks now, on this tap, then the ask waiting (if any) and the feed.
+    func useLocation() async {
+        Here.explained = true
+        status = nil; fresh = false
         if !sentence.isEmpty, answer == nil { await ask(sentence) }
         await loadFeed()
     }
@@ -236,7 +280,12 @@ struct Root: View {
     @State private var finder = Finder()
     /// Bumped by `goHome`, so the tab's stack starts again at its root.
     @State private var fresh = 0
+    /// A fresh install starts with the first run (A23), never shown again once finished or skipped.
+    @State private var firstRun = FirstRunGate.now
     var body: some View {
+        if firstRun { FirstRun(finder: finder) { firstRun = false } } else { app }
+    }
+    private var app: some View {
         Group {
             switch tab {
             case .discover: Discover(finder: finder, tab: $tab)
@@ -313,6 +362,8 @@ struct Discover: View {
             .ignoresSafeArea(edges: .top)
             .onChange(of: finder.feed.isEmpty, initial: true) { settle() }
             .onChange(of: text) { settle() }
+            // A place known (the town found, or the phone's): the field is for wishes again.
+            .onChange(of: finder.needTown) { _, need in if !need { text = "" } }
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
                 topInset = $0.width; screen = $0.height
             }
@@ -370,12 +421,24 @@ struct Discover: View {
     private var intro: some View {
         VStack(spacing: Spacing.x24) {
             Text("What do you want to see?").kitTitle(34).foregroundStyle(Kit.ink).multilineTextAlignment(.center)
-            KitField(text: $text, prompt: finder.needTown ? "Your town" : "Ask for a view", ready: finder.needTown) { submit() }.matched("ask", still ? nil : askSpace)
-            VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
-            if let s = finder.status {
+            if finder.needTown {
+                // Asking for a town: its line and the way back above the field, so with the keyboard up the field is
+                // the lowest thing and nothing sits under the tab bar. No examples: they are wishes, not towns.
+                if let s = finder.status {
+                    Text(s).kitType(.text).foregroundStyle(Kit.ink).multilineTextAlignment(.center).accessibilityIdentifier("townLine")
+                    if s == Finder.noConnection { KitButton(text: "Try again", style: .quiet) { submit() } }
+                }
+                LocationWayBack(finder: finder)
+            }
+            // The keyboard comes up by itself only once iOS has answered: after Skip, Use my location is as near.
+            KitField(text: $text, prompt: finder.needTown ? "Your town" : "Ask for a view",
+                     ready: finder.needTown && Here.manager.authorizationStatus != .notDetermined) { submit() }.matched("ask", still ? nil : askSpace)
+            if !finder.needTown {
+                VStack(spacing: 0) { ForEach(examples.prefix(2), id: \.self) { e in KitChip(text: e, plain: true) { text = e; submit() } } }
+            }
+            if let s = finder.status, !finder.needTown {
                 Text(s).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
-                if finder.needTown { EmptyView() }
-                else if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
+                if s.contains("Location") { KitButton(text: "Open Settings", style: .quiet) { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } }
                 else if !finder.fresh { KitButton(text: "Try again", style: .quiet) { Task { await finder.retry() } } }
             }
         }
@@ -387,7 +450,8 @@ struct Discover: View {
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { return }
-        if finder.needTown { text = ""; Task { await finder.choose(sentence) }; return }
+        // The town stays in the field until a place is known, so Try again (or a fix to it) needs no retyping.
+        if finder.needTown { Task { await finder.choose(sentence) }; return }
         Task { await finder.ask(sentence); if finder.followUp == nil { asking = true } }
         if Wish.template(sentence).followUp == nil { asking = true }
     }

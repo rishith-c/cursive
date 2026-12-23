@@ -1,5 +1,6 @@
 import CoreLocation
 import MapKit
+import Network
 import UIKit
 
 /// A place worth going to, ready to show.
@@ -284,7 +285,10 @@ extension Kind {
     /// location is refused: the last place known (the phone's, the last feed's, or a town typed). None: nil, and the
     /// screen asks for a town.
     static func now(wait: Double = 5) async -> CLLocation? {
-        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        if manager.authorizationStatus == .notDetermined {
+            guard explained else { return known }
+            manager.requestWhenInUseAuthorization()
+        }
         let allowed = { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
         if let last = manager.location, last.timestamp > .now - 600, allowed() { return last }
         if [.denied, .restricted].contains(manager.authorizationStatus) { return known }
@@ -312,6 +316,13 @@ extension Kind {
         if case .fix(let l?) = got { return l }
         return known
     }
+    static let explainedKey = "locationExplained"
+    /// False when the first run was skipped before it said why location is wanted: then nothing asks for it on its own,
+    /// and the screens ask for a town. True (or never set, as for everyone before the first run) once it has been said.
+    static var explained: Bool {
+        get { UserDefaults.standard.object(forKey: explainedKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: explainedKey) }
+    }
     private static var undecided: Bool { manager.authorizationStatus == .notDetermined }
 
     /// The last place known without a new fix: the phone's own, the last feed's, or the town typed.
@@ -332,9 +343,22 @@ extension Kind {
 
     /// Finds a typed town with Apple Maps and keeps it; its name as Maps says it.
     static func choose(_ town: String) async -> (CLLocation, String)? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-offline") { return nil }
+        #endif
         guard let request = MKGeocodingRequest(addressString: town), let item = try? await request.mapItems.first else { return nil }
         chosen = item.location
         return (item.location, item.addressRepresentations?.cityName ?? item.name ?? town)
+    }
+    /// Whether iOS has a way to the internet now. `-offline` (debug) says no.
+    static func online() async -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-offline") { return false }
+        #endif
+        let monitor = NWPathMonitor()
+        defer { monitor.cancel() }
+        for await path in monitor { return path.status == .satisfied }
+        return true
     }
     /// The street address of a point, in Apple Maps' short form.
     static func address(_ l: CLLocation) async -> String? {
