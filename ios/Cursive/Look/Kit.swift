@@ -485,7 +485,10 @@ struct KitCard: View {
                 VStack(alignment: .leading, spacing: tile ? Spacing.x4 : Spacing.x8) {
                     // A tile's name is reading size: at the heading's size two lines of it hid half the photo.
                     Group { if tile { Text(title).kitType(.text, 600) } else { Text(title).kitTitle(titleSize) } }
-                        .foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? 3 : 2).minimumScaleFactor(type.isAccessibilitySize ? 0.5 : 0.9)
+                        // A tile's long name ("Portola Discovery Site of San Francisco Bay") takes a third line and may
+                        // ease to 15 pt before it is ever cut; the frost follows the text's measured height.
+                        .foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize || tile ? 3 : 2)
+                        .minimumScaleFactor(type.isAccessibilitySize ? 0.5 : tile ? 15 / 17 : 0.9)
                     Text(subtitle).font(Kit.inter(14, 400)).foregroundStyle(Kit.ink)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { text = $0 }

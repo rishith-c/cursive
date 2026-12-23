@@ -21,6 +21,20 @@ import SwiftUI
     var header: Shot?
     /// Today's gem: how open its sky is in the next daylight hours, and when.
     var todaySky: (chance: SkyCall.Chance, when: String)?
+    /// The peaks within reach, from the database (not only the feed's cards), and the ground here: what the wishes
+    /// offered are judged on (coordinator, 2026-12-21: SF did not offer above the clouds; Dallas offered a peak for an
+    /// 830 ft knob).
+    var peaks: [Gem] = []
+    var ground: Double?
+
+    func land(_ here: CLLocation) async {
+        async let rows = try? PlacesAPI.live.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude,
+                                                          radius_km: Wish.farthest / 1_000, kinds: ["peak", "volcano"], lim: 30))
+        async let grid = try? Relief.grid(around: here.coordinate, cells: 48)
+        peaks = (await rows ?? []).map(Feed.gem)
+        ground = (await grid).map { Double($0.low) }
+    }
+
     /// True while an answer's rows are shown and their pictures, towns and sky are still coming.
     var filling = false
     /// The phone's place is not known and none was before: the screen asks for a town, its field ready.
@@ -36,12 +50,14 @@ import SwiftUI
     }
 
     /// Wishes the land here allows, from the kinds within an hour or so (coordinator, 2026-12-21: above the clouds was
-    /// offered in Chicago, Houston and Dallas). Above the clouds needs a peak at least 1,000 ft (305 m) over the town.
-    static func wishes(_ places: [Gem], ground: Double = 0) -> [String] {
+    /// offered in Chicago, Houston and Dallas). Above the clouds needs a peak at least 1,000 ft (305 m) over the town;
+    /// a peak for sunset one at least 500 ft (150 m) over it. Without the ground known, the heights count from the sea.
+    static func wishes(_ places: [Gem], ground: Double? = nil) -> [String] {
         let near = places.filter { $0.candidate.metres <= Wish.farthest }, kinds = Set(near.map(\.kind))
+        func over(_ m: Double) -> Bool { near.contains { [.peak, .volcano].contains($0.kind) && ($0.candidate.ele ?? 0) - (ground ?? 0) >= m } }
         var w: [String] = []
-        if near.contains(where: { [.peak, .volcano].contains($0.kind) && ($0.candidate.ele ?? 0) - ground >= 305 }) { w.append("Above the clouds") }
-        if kinds.contains(.peak) { w.append("A peak for sunset") } else if kinds.contains(.view) { w.append("Sunset at a lookout") }
+        if over(305) { w.append("Above the clouds") }
+        if over(150) { w.append("A peak for sunset") } else if kinds.contains(.view) { w.append("Sunset at a lookout") }
         if kinds.contains(.beach) { w.append("A quiet beach") }
         if kinds.contains(.beach) || kinds.contains(.lighthouse) { w.append("Sunrise by the ocean") }
         if kinds.contains(.waterfall) { w.append("A waterfall") }
@@ -91,6 +107,7 @@ import SwiftUI
         } else { feed = found.cards; more = found.rows }
         status = feed.isEmpty ? "No places are known near here yet." : nil
         mark("cards \(feed.count)")
+        Task { await land(here) }
         let place = Feed.Saved(cards: feed, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
         Feed.save(place)
         await photos { [self] in
@@ -268,7 +285,7 @@ struct Discover: View {
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
-    private var examples: [String] { Finder.wishes(finder.feed + finder.more) }
+    private var examples: [String] { Finder.wishes(finder.feed + finder.more + finder.peaks, ground: finder.ground) }
 
     var body: some View {
         NavigationStack {

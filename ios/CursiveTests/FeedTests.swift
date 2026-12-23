@@ -117,6 +117,9 @@ final class WishOfferTests: XCTestCase {
         XCTAssertFalse(Finder.wishes([g(.peak, ele: 900, km: 300)]).contains("Above the clouds"), "too far")
         XCTAssertEqual(Finder.wishes([g(.beach), g(.lighthouse)]).prefix(2), ["A quiet beach", "Sunrise by the ocean"])
         XCTAssertEqual(Finder.wishes([]), ["Somewhere nobody goes", "Easy and pretty"])
+        // Heights count from the ground here: Dallas's Pilot Knob (253 m, town about 130 m) is no peak for sunset.
+        XCTAssertFalse(Finder.wishes([g(.peak, ele: 253)], ground: 130).contains("A peak for sunset"), "Dallas's 830 ft knob")
+        XCTAssertEqual(Finder.wishes([g(.peak, ele: 784)], ground: 10).prefix(2), ["Above the clouds", "A peak for sunset"])
     }
     func testIndoorsIsNotACard() {
         XCTAssertTrue(Feed.indoors("Lookout Bar")); XCTAssertTrue(Feed.indoors("Starlight Room")); XCTAssertFalse(Feed.indoors("Bernal Heights Summit"))
