@@ -12,7 +12,7 @@ struct CalendarSheet: UIViewControllerRepresentable {
         let store = EKEventStore()
         let event = EKEvent(eventStore: store)
         event.title = "\(plan.momentName) at \(plan.placeName)"
-        event.startDate = plan.leave ?? plan.moment
+        event.startDate = plan.steps.first?.time ?? plan.moment
         event.endDate = plan.moment.addingTimeInterval(90 * 60)
         event.location = plan.placeName
         event.notes = plan.message

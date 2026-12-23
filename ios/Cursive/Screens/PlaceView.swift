@@ -4,27 +4,28 @@ import SwiftUI
 /// One place: its photo fills the top and the page takes its colours.
 struct PlaceView: View {
     @Environment(Store.self) private var store
+    @Environment(SkyAlerts.self) private var alerts
     @Environment(\.displayScale) private var scale
     @Environment(\.modelContext) private var context
+    /// Read for the bookmark, so it fills when the sky switch saves the place.
+    @Query(filter: #Predicate<Place> { $0.saved }) private var saved: [Place]
     var gem: Gem
     /// The photo at the width of the screen, once it is here.
     @State private var sharp: Shot?
     private var photo: Shot? { sharp ?? gem.shot }
+    private var whole: Gem { var g = gem; g.shot = photo; return g }
     var sky: SkyCall?
     var wish = Wish()
     var finder: Finder
     @State private var paywall = false
     @State private var building = false
     @State private var exploring = false
-    @State private var buildAfterPro = false
-    /// The drive there and the car park, once Apple Maps has answered; `asked` when it has, with or without them.
+    /// The drive there and the car park, once Apple Maps has answered.
     @State private var legs: Legs?
-    @State private var asked = false
-    @AppStorage("pro shown after first plan") private var proShown = false
 
     var body: some View {
         let place = context.existing(gem)
-        HeroPage(shot: photo, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "),
+        HeroPage(shot: photo, title: gem.name, subtitle: [gem.kind.noun.capitalized, gem.area].compactMap { $0 }.joined(separator: " · "), height: 316,
                  trailing: AnyView(HStack(spacing: Spacing.x8) {
                      // The relief is the photo here; this opens it in 3D to turn.
                      if gem.shot?.source == .terrain {
@@ -33,21 +34,30 @@ struct PlaceView: View {
                      Button {
                          let p = context.place(for: gem)
                          p.saved.toggle(); p.savedAt = p.saved ? .now : nil
-                     } label: { Image(systemName: place?.saved == true ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
+                         // A place that is not kept is not watched: its switch could not be found again.
+                         if !p.saved { alerts.unwatch(gem.id, pro: store.pro) }
+                     } label: { Image(systemName: saved.contains { $0.id == gem.id } ? "bookmark.fill" : "bookmark") }.buttonStyle(Circled())
                  })) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(heading).kitType(.heading).foregroundStyle(Kit.ink)
-                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, 8) }
+                // The sky first, in the words the plan uses; then the switch; then the way there (A27).
+                if let sky {
+                    VStack(alignment: .leading, spacing: Spacing.x4) {
+                        if sky.chance != .poor, let hour = sky.hour { Text(hour.formatted(.dateTime.weekday(.wide).hour().minute())).kitType(.text, 600) }
+                        Text(sky.chance.cloudsBelow + ".").kitType(.text)
+                    }
+                    .foregroundStyle(Kit.ink).padding(.bottom, Spacing.x24)
+                }
+                SkySwitch(gem: whole)
+                if let facts = Line.why(gem, sky: sky) { Text(facts).kitType(.text).foregroundStyle(Kit.ink).lineHeight(.text).padding(.top, Spacing.x24) }
                 VStack(alignment: .leading, spacing: 4) {
-                    if let sky { KitFact(icon: "cloud", title: "\(sky.chance.rawValue.capitalized) chance of clouds below", detail: sky.reason) }
-                    KitFact(icon: "car", title: "\(gem.distance) away", detail: drive)
+                    Text(["\(gem.distance) away", drive].compactMap { $0 }.joined(separator: " · ")).kitType(.text, 600).foregroundStyle(Kit.ink)
                     if let park = legs?.parkingName { KitFact(icon: "parkingsign", title: "Parking nearby", detail: park) }
                     if let place, let last = place.lastVisit {
                         KitFact(icon: "checkmark.circle", title: "Been here \(place.visits.count) time\(place.visits.count == 1 ? "" : "s")",
                                 detail: "Last \(last.formatted(date: .abbreviated, time: .omitted))")
                     }
                 }
-                .padding(.top, 24)
+                .padding(.top, Spacing.x16)
                 // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
                 // tap target.
                 ViewThatFits(in: .horizontal) {
@@ -55,7 +65,7 @@ struct PlaceView: View {
                     VStack(alignment: .leading, spacing: 0) { credits(dots: false) }
                 }
                 .kitType(.fine).foregroundStyle(Kit.muted)
-                .padding(.top, 32)
+                .padding(.top, Spacing.x16)
             }
         }
         .actionBar {
@@ -67,7 +77,7 @@ struct PlaceView: View {
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
         // The card's photo is as wide as the card: this page asks for one as wide as the screen.
         .task { if let s = await Photos.fetch(gem.candidate, width: Photos.width(for: 393, scale: scale)) { sharp = s } }
-        .kitSheet(isPresented: $paywall, onDismiss: { if buildAfterPro { buildAfterPro = false; building = true } }) { Paywall(shot: photo) }
+        .kitSheet(isPresented: $paywall) { Paywall(shot: photo) }
         .task {
             if let here = await Here.now() {
                 var found = await Planner.travel(to: gem, from: here)
@@ -75,7 +85,6 @@ struct PlaceView: View {
                 found.parkingName = await Planner.parking(for: gem, found)
                 legs = found
             }
-            asked = true
         }
         .task {
             #if DEBUG
@@ -93,24 +102,14 @@ struct PlaceView: View {
         if gem.candidate.osm { if dots { Text("·") }; Text(PlacesAPI.credit) }
     }
 
-    /// The first plan is free each week. Pro is shown once, right after the first "Plan it", the moment it is most wanted.
+    /// The first plan is free each week; the second shows Pro.
     private func planIt() {
         guard FreeTier.canPlan(pro: store.pro, plansThisWeek: Planned.thisWeek()) else { paywall = true; return }
-        if !store.pro, !proShown { proShown = true; buildAfterPro = true; paywall = true } else { building = true }
+        building = true
     }
 
-    /// What the page leads with: the reason to go, from facts only.
-    private var heading: String {
-        if let sky, sky.chance != .poor { return "Above the clouds" }
-        if let height = gem.height { return "The view from \(height)" }
-        return gem.area.map { "\(gem.kind.noun.capitalized) in \($0)" } ?? gem.kind.noun.capitalized
-    }
-
-    /// "53 min drive", or nothing when Apple Maps has no way there.
-    private var drive: String? {
-        if let s = legs?.driveSeconds { return "\(Int((s / 60).rounded(.up))) min drive" }
-        return asked || legs != nil ? nil : "Checking the drive…"
-    }
+    /// "53 min drive"; nothing until Apple Maps answers, or when it has no way there. Never broken in two at the largest text.
+    private var drive: String? { legs?.driveSeconds.map { "\(Int(($0 / 60).rounded(.up)))\u{00A0}min\u{00A0}drive" } }
 
     private var report: URL {
         gem.candidate.osm ? URL(string: "https://www.openstreetmap.org/note/new#map=17/\(gem.candidate.latitude)/\(gem.candidate.longitude)")! : gem.mapsLink

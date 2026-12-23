@@ -11,6 +11,7 @@ screen credits each one under the window line while it shows.
 - `sky-sun.jpg`: the sun on a far ridge line at sunset, sky and one far ridge silhouette, cropped just under the crest (no bay, valley or roads), by [Ronan Furuta](https://unsplash.com/photos/n0PX6aAPDNs). Shown at a clear evening golden hour, except at a beach or a lighthouse, where the computed sky shows instead.
 - `sky-walk.jpg`: overcast cloud sea, cropped into the cloud below the warm haze of the original and desaturated 88 % (the sheet's `grayscale(.88)`), by [Kevin Wolf](https://unsplash.com/photos/x-2VGzBYL74). Shown under overcast.
 - `sky-mist.jpg`: mist at blue hour, by [Karthik Sreenivas](https://unsplash.com/photos/yClh_CmtLNg). Shown at night.
+- `sky-message.jpg`: the whole frame of the same photo, 1200 px wide. Shown behind the message on the Pro page.
 
 The originals are the prototype's photos (`prototypes/gems/photos/` on the codex worktree, listed in its `docs/media.md`).
 

@@ -18,8 +18,8 @@ final class PhotoFollowsSentenceTests: XCTestCase {
                 let h = try XCTUnwrap(Sky.hour(near: t, in: hours)), light = Sky.light(h, elevation: e, summit: relief != nil)
                 XCTAssertEqual(light == .night, e < -6)
                 guard e >= -6 else { continue }
-                let words = relief.map { SkyScreen.summitVerdict(Sky.chance(h, relief: $0), h, sunAltitude: e, morning: minute < 720, window: false, place: "it") }
-                    ?? SkyScreen.openVerdict(Sky.open(h, lat: lat, lon: lon), h, sunAltitude: e, morning: minute < 720, place: "it")
+                let words = relief.map { Sky.summitVerdict(Sky.chance(h, relief: $0), h, sunAltitude: e, morning: minute < 720, window: false, place: "it") }
+                    ?? Sky.openVerdict(Sky.open(h, lat: lat, lon: lon), h, sunAltitude: e, morning: minute < 720, place: "it")
                 seen.insert("\(words) | \(light)")
                 let cloudy = ["Overcast", "Cloudy", "Rain"].contains { words.hasPrefix($0) }
                 XCTAssertEqual(cloudy, light == .overcast, "day \(n), minute \(minute), \(relief == nil ? "open" : "summit"): '\(words)' under a \(light) photo")

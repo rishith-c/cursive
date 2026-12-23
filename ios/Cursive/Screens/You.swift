@@ -79,8 +79,17 @@ struct Saved: View {
                 }
             }
             // As on Discover, a place without a photo is a plain row.
-            VStack(spacing: 0) {
-                ForEach(saved.filter { $0.gem.shot == nil }) { p in link(p) { YouRow(p.name, detail: p.gem.kind.noun.capitalized) } }
+            if saved.contains(where: { $0.gem.shot == nil }) {
+                VStack(spacing: 0) {
+                    ForEach(saved.filter { $0.gem.shot == nil }) { p in link(p) { YouRow(p.name, detail: p.gem.kind.noun.capitalized) } }
+                }
+            }
+            if !saved.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Tell me when the sky is good").kitType(.heading).foregroundStyle(Kit.ink)
+                    Text("A message the evening before, with when to leave.").kitType(.secondary).foregroundStyle(Kit.muted).padding(.vertical, Spacing.x8)
+                    ForEach(saved) { p in SkySwitch(gem: p.gem, listed: true).overlay(alignment: .bottom) { Hairline() } }
+                }
             }
         }
     }

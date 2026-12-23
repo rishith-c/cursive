@@ -274,18 +274,22 @@ struct KitChip: View {
 }
 
 /// Cursive's switch: on is an ink track, off a 20 % ink track; the knob is white either way, so off reads as off and
-/// never as disabled. The whole row is a 44 pt target.
+/// never as disabled. The whole row is a 44 pt target. While `turning` the knob waits, wide, in the middle (A27).
 struct KitSwitch: ToggleStyle {
+    var turning = false
+    /// Beside a label of several lines at the largest text: at its first line.
+    var alignment = VerticalAlignment.center
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle(); Haptics.play(.click) } label: {
-            HStack(spacing: Spacing.x16) {
+            HStack(alignment: alignment, spacing: Spacing.x16) {
                 configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-                Capsule().fill(configuration.isOn ? Kit.ink : Kit.ink.opacity(0.2))
+                Capsule().fill(turning ? Color(hex: "#424246") : configuration.isOn ? Kit.ink : Kit.ink.opacity(0.2))
                     .frame(width: 51, height: 31)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle().fill(.white).frame(width: 27, height: 27).frame(width: 31, height: 31).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                    .overlay(alignment: turning ? .center : configuration.isOn ? .trailing : .leading) {
+                        Capsule().fill(.white).frame(width: turning ? 35 : 27, height: 27).frame(width: turning ? 39 : 31, height: 31).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                     }
                     .animation(.spring(response: 0.3, dampingFraction: 0.85), value: configuration.isOn)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: turning)
             }
             .frame(minHeight: 44)
         }
@@ -350,6 +354,27 @@ struct KitButton: View {
         .buttonStyle(Pressed())
         .disabled(busy || !enabled)
         .accessibilityIdentifier(style == .quiet ? "" : "actionMain")
+    }
+}
+
+/// The filled action while an answer is on its way: its shape with a light moving along a quiet line (the line shows, so
+/// a still picture does not read as a dash). VoiceOver says what is
+/// happening. Reduce Motion: the line stands still.
+struct KitWaiting: View {
+    var text: String
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        // Unseen, the words keep the button's height at every text size.
+        Text(text).opacity(0).modifier(PillLook())
+            .overlay {
+                TimelineView(.animation(paused: still)) { t in
+                    let x = still ? 0 : sin(t.date.timeIntervalSinceReferenceDate * 1.8)
+                    Capsule().fill(.white.opacity(0.25)).frame(width: 96, height: 2)
+                        .overlay { Capsule().fill(.white).frame(width: 32, height: 2).offset(x: x * 32) }
+                }
+                .frame(height: 2)
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityIdentifier("actionMain")
     }
 }
 
@@ -567,27 +592,42 @@ struct HeroPage<Content: View>: View {
     var quoted = false
     /// No way back: the page after Finish, which must not reopen the finished recording.
     var back = true
+    /// The page's own name, in the bar from the start, when the title is what its photo shows (This weekend).
+    var name: String?
+    /// More lines under the title, on the photo.
+    var under: AnyView?
+    /// Opens what the photo shows: then the whole header is one button.
+    var open: (() -> Void)?
     @ViewBuilder var content: Content
     @Environment(\.dismiss) private var dismiss
     /// 0 with the title in the page, 1 with it in the bar.
     @State private var folded = 0.0
     /// The bar's foot, in global points.
     @State private var bar: CGFloat = 114
+    /// Taller at the largest text: with no photo the title starts below it, not half folded.
+    @State private var barHeight: CGFloat = 60
     /// The status bar's height; 0 in a sheet.
     @State private var top: CGFloat = 47
+    /// Where `name` stands, so the photo pales behind it no more than it must.
+    @State private var nameFrame: CGRect?
+
+    private var header: some View {
+        PhotoHeader(shot: shot, height: height, bare: top + barHeight + Spacing.x24, line: shot == nil ? nil : nameFrame) {
+            VStack(alignment: .leading, spacing: Spacing.x4) {
+                Group { if quoted { Text("“\(title)”").font(Kit.query).tracking(27 * TextStyle.title.tracking) } else { Text(title).kitTitle() } }
+                    .accessibilityIdentifier("frostCaption")
+                    .onGeometryChange(for: Double.self) { [bar] in min(1, max(0, (bar + Spacing.x24 - $0.frame(in: .global).minY) / Spacing.x24)) } action: { folded = $0 }
+                if !subtitle.isEmpty { Text(subtitle).kitType(.text, 480) }
+                if let under { under }
+            }
+            .foregroundStyle(Kit.ink).opacity(1 - folded)
+        }
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PhotoHeader(shot: shot, height: height, bare: top + 60 + Spacing.x24) {
-                    VStack(alignment: .leading, spacing: Spacing.x4) {
-                        Group { if quoted { Text("“\(title)”").font(Kit.query).tracking(27 * TextStyle.title.tracking) } else { Text(title).kitTitle() } }
-                            .accessibilityIdentifier("frostCaption")
-                            .onGeometryChange(for: Double.self) { [bar] in min(1, max(0, (bar + Spacing.x24 - $0.frame(in: .global).minY) / Spacing.x24)) } action: { folded = $0 }
-                        if !subtitle.isEmpty { Text(subtitle).kitType(.text, 480) }
-                    }
-                    .foregroundStyle(Kit.ink).opacity(1 - folded)
-                }
+                if let open { Button(action: open) { header.contentShape(.rect) }.buttonStyle(.plain) } else { header }
                 content.padding(.horizontal, Kit.margin).padding(.top, Spacing.x24).padding(.bottom, Spacing.x48)
             }
         }
@@ -601,12 +641,14 @@ struct HeroPage<Content: View>: View {
                     Button { dismiss() } label: { Image(systemName: closes ? "xmark" : "chevron.left") }.buttonStyle(Circled(folded: shot == nil ? 1 : folded)).accessibilityLabel(closes ? "Close" : "Back")
                 } else { Color.clear.frame(width: 44, height: 44) }
                 Spacer()
-                Text(title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.4).opacity(folded > 0.5 ? 1 : 0)
+                Text(name ?? title).font(Kit.headline).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.4).opacity(name != nil || folded > 0.5 ? 1 : 0)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if name != nil { nameFrame = $0 } }
                 Spacer()
                 if let trailing { trailing } else { Color.clear.frame(width: 44, height: 44) }
             }
             .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bar = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             // Once the title folds into the bar, paper behind it: nothing in the page is seen under it.
             .background {
                 VStack(spacing: 0) {

@@ -38,13 +38,13 @@ final class SpacingLintTests: XCTestCase {
         XCTAssertEqual([11, 13, 14, 15, 16, 17, 22].map { TextStyle.snap($0).size }, [13, 13, 15, 15, 17, 17, 17])
     }
 
-    func testTrialReminderDay5() {
-        let start = Date(timeIntervalSince1970: 1_800_000_000)
-        XCTAssertEqual(TrialReminder.date(start: start).timeIntervalSince(start), 5 * 86_400, accuracy: 3_600)
-        XCTAssertTrue(TrialReminder.wanted(inTrial: true, willRenew: true, start: start, now: start))
-        XCTAssertFalse(TrialReminder.wanted(inTrial: true, willRenew: false, start: start, now: start), "cancelled: no reminder")
-        XCTAssertFalse(TrialReminder.wanted(inTrial: false, willRenew: true, start: start, now: start), "paid: no reminder")
-        XCTAssertFalse(TrialReminder.wanted(inTrial: true, willRenew: true, start: start, now: start + 6 * 86_400), "day passed")
+    func testTrialReminderTwoDaysBeforeTheEnd() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000), end = start + 7 * 86_400
+        XCTAssertEqual(TrialReminder.date(end: end).timeIntervalSince(start), 5 * 86_400, accuracy: 3_600)
+        XCTAssertTrue(TrialReminder.wanted(inTrial: true, willRenew: true, end: end, now: start))
+        XCTAssertFalse(TrialReminder.wanted(inTrial: true, willRenew: false, end: end, now: start), "cancelled: no reminder")
+        XCTAssertFalse(TrialReminder.wanted(inTrial: false, willRenew: true, end: end, now: start), "paid: no reminder")
+        XCTAssertFalse(TrialReminder.wanted(inTrial: true, willRenew: true, end: end, now: start + 6 * 86_400), "day passed")
     }
 
     /// Open-Meteo's free API is not for commercial use: every mention of it must sit inside #if DEBUG.

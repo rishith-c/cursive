@@ -76,7 +76,13 @@ struct FixedSky: SkySource {
 
 /// A chance, never a promise.
 struct SkyCall: Codable, Sendable, Hashable {
-    enum Chance: String, Codable, Sendable { case good, fair, poor }
+    enum Chance: String, Codable, Sendable, Comparable {
+        case good, fair, poor
+        var rank: Int { self == .good ? 2 : self == .fair ? 1 : 0 }
+        /// A summit's chance in words, the same on the place page and the ticket.
+        var cloudsBelow: String { "\(rawValue.capitalized) chance of clouds below" }
+        static func < (a: Self, b: Self) -> Bool { a.rank < b.rank }
+    }
     var chance: Chance
     var hour: Date?
     var reason: String
@@ -104,7 +110,17 @@ enum Sky {
     /// One hour's chance of standing above the clouds on a summit `relief` metres above where you start.
     static func chance(_ h: SkyHour, relief: Double) -> SkyCall.Chance {
         guard relief >= 250, h.daylight, h.low >= 0.6, h.mid <= 0.3, h.high <= 0.4, h.rain < 0.2 else { return .poor }
-        return h.low >= 0.8 && h.mid <= 0.15 && h.high <= 0.25 && relief >= 500 ? .good : .fair
+        return h.low >= 0.8 && h.mid <= 0.15 && h.high <= 0.25 && relief >= goodRelief ? .good : .fair
+    }
+    /// A summit less high than this above where you start is never a good chance.
+    static let goodRelief = 500.0
+
+    /// A sunrise or sunset worth a message: cloud above to catch the light, and a clear low horizon to let it in. A
+    /// plain clear sky is pleasant but common, so it is not enough; nor is a covered or a wet one. In numbers: low cloud
+    /// under 30% (above that `openVerdict` says "Low cloud on the horizon"), broken cloud of at least 0.4 (about 25%
+    /// middle cloud or 50% high cloud), rain under 20%, and not cloudy by `open`.
+    static func colourful(_ h: SkyHour, lat: Double, lon: Double) -> Bool {
+        h.low < 0.3 && h.rain < 0.2 && SkyColour.broken(low: h.low, mid: h.mid, high: h.high) >= 0.4 && open(h, lat: lat, lon: lon) != .poor
     }
 
     /// For a place without a summit: how open the sky is that hour. Given the place, an hour counts as light while
@@ -128,6 +144,9 @@ enum Sky {
         hours.min { abs($0.date.timeIntervalSince(t)) < abs($1.date.timeIntervalSince(t)) }.flatMap { abs($0.date.timeIntervalSince(t)) <= 5400 ? $0 : nil }
     }
 
+    /// How good an hour is for standing above the clouds: thick low cloud, nothing over it, no rain. Higher is better.
+    static func clouds(_ h: SkyHour) -> Double { h.low - h.mid - 0.5 * h.high - h.rain }
+
     /// The best hour in the coming week to stand above the clouds on a summit `relief` metres above where you start.
     /// Only hours after `now`: an hour already gone is never the answer (audit 1).
     static func aboveClouds(_ hours: [SkyHour], relief: Double, now: Date = .now, calendar: Calendar = .current) -> SkyCall {
@@ -135,9 +154,8 @@ enum Sky {
         guard relief >= 250 else {
             return SkyCall(chance: .poor, hour: nil, reason: "The top is only \(height(relief)) above where you start, so low cloud would most likely cover it too.", relief: relief)
         }
-        func value(_ h: SkyHour) -> Double { h.low - h.mid - 0.5 * h.high - h.rain }
         let fits = hours.filter { $0.date > now && chance($0, relief: relief) != .poor }
-        guard let best = fits.max(by: { value($0) < value($1) }) else {
+        guard let best = fits.max(by: { clouds($0) < clouds($1) }) else {
             return SkyCall(chance: .poor, hour: nil, reason: "No daylight hour this week has thick low cloud with clear sky above it.", relief: relief)
         }
         let good = chance(best, relief: relief) == .good
@@ -147,5 +165,34 @@ enum Sky {
         if best.wind >= 10 { reason += " Windy at the top." }
         reason += " A chance, not a promise."
         return SkyCall(chance: good ? .good : .fair, hour: best.date, reason: reason, relief: relief)
+    }
+
+    /// A summit's: the chance of standing above the clouds, and why when it is poor. `window`: the day has a good one.
+    static func summitVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, window: Bool, place: String) -> String {
+        if v != .poor { return "\(v == .good ? "Good" : "Fair") chance above the clouds" }
+        if h.cover > SkyColour.overcast { return "Overcast at the summit" }
+        if h.low < 0.3, h.cover < 0.5 {
+            if abs(sunAltitude) < 6 { return morning ? "Clear skies at sunrise" : "Clear skies at sunset" }
+            return window ? "Mostly clear over \(place)" : "Clear, with no fog below the peak"
+        }
+        return "Poor chance above the clouds"
+    }
+
+    /// A place without a summit, in the peaks' voice: what you will see, from the same hour and verdict.
+    static func openVerdict(_ v: SkyCall.Chance, _ h: SkyHour, sunAltitude: Double, morning: Bool, place: String) -> String {
+        let cover = h.cover
+        let at = morning ? "at sunrise" : "at sunset"
+        if h.rain >= 0.4 { return "Rain likely over \(place)" }
+        if abs(sunAltitude) < 6 {
+            // Poor may only mean that the hour itself falls just into the night: that is not cloud.
+            if Sky.light(h, elevation: 0, summit: false) == .overcast { return cover > SkyColour.overcast ? "Overcast \(at)" : "Cloudy \(at)" }
+            if h.low >= 0.3 { return "Low cloud on the horizon" }
+            return v == .good || max(h.low, h.mid, h.high) < 0.4 ? "Clear \(at)" : "Some cloud \(at)"
+        }
+        switch v {
+        case .good: return "Mostly clear over \(place)"
+        case .fair: return "Some cloud over \(place)"
+        case .poor: return cover > SkyColour.overcast ? "Overcast over \(place)" : "Cloudy over \(place)"
+        }
     }
 }

@@ -50,11 +50,29 @@ import SwiftData
         }
     }
 
+    /// -weekend N: the weekend's message opens with N made-up places (4: a Friday before three), to look at its page.
+    static var weekend: SkyAlert? {
+        guard let i = args.firstIndex(of: "-weekend"), i + 1 < args.count, let n = Int(args[i + 1]) else { return nil }
+        let cal = Calendar.current, saturday = cal.nextDate(after: .now, matching: DateComponents(hour: 7, minute: 24, weekday: 7), matchingPolicy: .nextTime)!
+        func pick(_ name: String, _ hours: Int, _ shot: Shot?, _ drive: Int?, _ event: SkyEvent) -> SkyPick {
+            SkyPick(event: event, words: event == .aboveClouds ? "Fog below, clear above" : "Some cloud to catch the light, clear horizon", score: 1,
+                    plan: Plan(placeID: name, placeName: name, kind: .peak, lat: 37.93, lon: -122.58, shot: shot, moment: cal.date(byAdding: .hour, value: hours, to: saturday)!, momentName: "Sunrise", driveMinutes: drive))
+        }
+        let three = [pick("East Peak", 0, SkyPhotos.aboveCloud, 68, .aboveClouds), pick("Muir Beach", 9, SkyPhotos.overcast, 42, .sunset), pick("Battery Spencer", 24, nil, nil, .sunrise)]
+        return SkyAlert(id: "weekend-look", send: .now, title: "", body: "", picks: n > 3 ? [pick("Mount Diablo", -24, SkyPhotos.message, 55, .aboveClouds)] + three : Array(three.prefix(n)))
+    }
+
     /// Debug builds read the sky from Open-Meteo (prototype only); -skyfixed: a made-up good morning tomorrow instead;
     /// -skyfixture good|overcast|clear|jumpy: four whole days of made-up hours for the Sky screen's states (A14).
     static var sky: SkySource {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now))! + 8 * 3600
-        if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) { return FixedSky(list: skyFixture(kind), delay: slow) }
+        if let kind = args.firstIndex(of: "-skyfixture").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) {
+            // With -alertsoon the same sky is there for the next ten minutes, for the launch by the tapped message,
+            // which has no arguments.
+            if args.contains("-alertsoon") { UserDefaults.standard.set(["kind": kind, "until": Date.now + 600], forKey: "debug sky") }
+            return FixedSky(list: skyFixture(kind), delay: slow)
+        }
+        if let d = UserDefaults.standard.dictionary(forKey: "debug sky"), let kind = d["kind"] as? String, let until = d["until"] as? Date, until > .now, args.count == 1 { return FixedSky(list: skyFixture(kind)) }
         return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)], delay: slow) : OpenMeteoSky()
     }
 
@@ -64,18 +82,20 @@ import SwiftData
     }
 
     /// good: the Sky screen's second day has fog below the summit from 7 to 9 am, clear after, thin high cloud at
-    /// sunset; the other days are poor. overcast: thick middle and high cloud all day. clear: no fog, so no window.
+    /// sunset; the other days are poor. weekend: a week with that fog, and a clear evening, on Saturday and
+    /// Sunday only. tomorrow: good, and tomorrow at any hour of today. overcast: thick middle and high cloud all day. clear: no fog, so no window.
     static func skyFixture(_ kind: String) -> [SkyHour] {
         let cal = Calendar.current, today = cal.startOfDay(for: Clock.now)
         let now = cal.dateComponents([.hour], from: Clock.now).hour ?? 0
-        let goodDay = now < 18 ? 1 : 2
-        return (0..<4).flatMap { d in (0..<24).map { h -> SkyHour in
+        let goodDay = kind == "tomorrow" || now < 18 ? 1 : 2
+        return (0..<(kind == "weekend" ? 7 : 4)).flatMap { d in (0..<24).map { h -> SkyHour in
             let date = cal.date(byAdding: .hour, value: d * 24 + h, to: today)!
             let light = Sun.altitude(at: date + 1800, lat: 37.93, lon: -122.58) > -3
             let (low, mid, high): (Double, Double, Double) = switch kind {
             case "overcast": (0.5, 0.95, 0.9)
             case "clear": (0.05, 0.05, 0.1)
             case "jumpy": ([0, 0.9, 0.1, 0.8][h % 4], [0, 0.9, 0.1, 0.8][h % 4], 0)
+            case "weekend": !cal.isDateInWeekend(date) ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : (0.1, 0.1, 0.1)
             default: d != goodDay ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : h >= 15 ? (0.1, 0.1, 0.3) : (0.15, 0.1, 0.1)
             }
             return SkyHour(date: date, low: low, mid: mid, high: high, rain: 0, wind: 4, daylight: light)

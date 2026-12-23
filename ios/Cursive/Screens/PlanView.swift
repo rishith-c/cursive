@@ -31,7 +31,7 @@ struct PlanView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     // One verdict on the ticket: the planned hour's, as in the header (audit 1).
                     if let sky = plan.sky, let chance = plan.chance ?? (sameHour ? sky.chance : nil) {
-                        KitFact(icon: "cloud", title: "\(chance.rawValue.capitalized) chance of clouds below",
+                        KitFact(icon: "cloud", title: chance.cloudsBelow,
                                 detail: sameHour ? sky.reason : "For \(plan.moment.formatted(.dateTime.weekday(.wide).hour().minute())). A chance, not a promise.")
                     }
                     if let weather = plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
@@ -83,10 +83,10 @@ struct PlanView: View {
     /// "Water, a warm layer".
     private var bring: String { let list = plan.bring.joined(separator: ", ").lowercased(); return list.prefix(1).uppercased() + list.dropFirst() }
 
-    /// The day and the sky chance, under the title.
+    /// The day, and a summit's chance of clouds below, under the title.
     private var subtitle: String {
-        let chance = plan.chance ?? (sameHour ? plan.sky?.chance : nil)
-        return [plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), chance.map { "\($0.rawValue.capitalized) sky chance" }].compactMap { $0 }.joined(separator: " · ")
+        let chance = plan.sky.flatMap { sky in plan.chance ?? (sameHour ? sky.chance : nil) }
+        return [plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), chance?.cloudsBelow].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Time, dot and step side by side; at the accessibility sizes the time sits over its step, since a 72 pt column

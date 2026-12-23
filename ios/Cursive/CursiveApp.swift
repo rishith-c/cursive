@@ -1,10 +1,14 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main struct CursiveApp: App {
     @State private var store = Store()
     private let container: ModelContainer
     @State private var tracker: Tracker
+    @State private var alerts: SkyAlerts
+    private let taps: AlertTaps
+    @Environment(\.scenePhase) private var phase
 
     init() {
         // A store that cannot open stops the app, as before: going on without it would lose what is recorded next.
@@ -22,6 +26,17 @@ import SwiftUI
         OutingFixture.apply(tracker)
         #endif
         _tracker = State(initialValue: tracker)
+        #if DEBUG
+        if Dump.args.contains("-nowatched") {
+            try? FileManager.default.removeItem(at: SkyAlerts.file)
+            UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        }
+        #endif
+        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces())
+        _alerts = State(initialValue: alerts)
+        // Before launch ends, or the tap that starts the app is lost.
+        taps = AlertTaps { alerts.tap($0) }
+        if !testing { UNUserNotificationCenter.current().delegate = taps }
     }
 
     /// Under unit tests the app stays idle, so the tests own StoreKit and the network. Tests run Debug builds only.
@@ -39,17 +54,21 @@ import SwiftUI
     }
     var body: some SwiftUI.Scene {
         WindowGroup {
-            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).tint(Kit.ink) } else {
+            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).tint(Kit.ink) } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
-                Root().environment(store).environment(tracker).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
+                Root().environment(store).environment(tracker).environment(alerts).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif
                     await tracker.writeToHealth()
                     await store.load()
+                    await alerts.refreshIfOld(pro: store.pro)
                 }
+                .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } } }
+                .onChange(of: store.pro) { _, pro in if store.checked { Task { await alerts.refresh(pro: pro) } } }
             }
         }
         .modelContainer(container)
+        .backgroundTask(.appRefresh(SkyAlerts.task)) { [alerts, store] in await alerts.backgroundRefresh(store) }
     }
 }

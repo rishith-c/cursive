@@ -109,6 +109,17 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(Gem.distance(80_000), "50 mi")
     }
 
+    /// An App Store that never answers, not even to being cancelled: the wait ends all the same, so Pro can say "Try again".
+    func testAStoreThatHangsIsNotWaitedFor() async {
+        let start = Date.now
+        let answer = await Store.answer(within: 0.2) { () -> Int? in
+            await withCheckedContinuation { c in DispatchQueue.global().asyncAfter(deadline: .now() + 20) { c.resume(returning: 1) } }
+        }
+        XCTAssertNil(answer); XCTAssertLessThan(Date.now.timeIntervalSince(start), 10)
+        let quick = await Store.answer(within: 60) { 7 }
+        XCTAssertEqual(quick, 7)
+    }
+
     @MainActor func testSevenDayTrialPurchase() async throws {
         let session = try await Self.shop()
         let store = Store()
@@ -119,7 +130,8 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(yearly.trial, "7 days")
         XCTAssertTrue(store.trialAvailable)
         XCTAssertFalse(store.pro)
-        await store.buy(yearly)
+        let began = await store.buy(yearly)
+        XCTAssertTrue(began, "a trial began: the page asks to remind")
         XCTAssertTrue(store.pro)
         XCTAssertFalse(store.trialAvailable)
         let t = try XCTUnwrap(session.allTransactions().first)
