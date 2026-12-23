@@ -6,7 +6,7 @@ import XCTest
 /// sky); finished or skipped, it never comes back. TEST_RUNNER_PERMISSIONS=1 runs them; TEST_RUNNER_BIG=1 at the
 /// largest text. Afterwards location is left undecided: `xcrun simctl privacy <id> grant location <bundle>` before tests
 /// that expect it allowed. Pictures go to
-/// /tmp/fr. The silent case needs the simulator's location cleared first (`xcrun simctl location <id> clear`).
+/// TEST_RUNNER_SHOTS, else /tmp/fr. The silent case needs the simulator's location cleared first (`xcrun simctl location <id> clear`).
 @MainActor final class FirstRunTests: XCTestCase {
     static let big = ProcessInfo.processInfo.environment["BIG"] == "1"
     static let fresh = ["-firstrun", "-firstrunreset", "-fresh", "-osmfixture", "-skyfixture", "good"]
@@ -35,8 +35,9 @@ import XCTest
     private func shoot(_ name: String) {
         let shot = XCUIScreen.main.screenshot(), a = XCTAttachment(screenshot: shot)
         a.name = name; a.lifetime = .keepAlways; add(a)
-        try? FileManager.default.createDirectory(atPath: "/tmp/fr", withIntermediateDirectories: true)
-        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/fr/\(name)\(Self.big ? "-big" : "").png"))
+        let folder = ProcessInfo.processInfo.environment["SHOTS"] ?? "/tmp/fr"
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name)\(Self.big ? "-big" : "").png"))
     }
 
     private func start(_ args: [String] = FirstRunTests.fresh, reset: Bool = true) -> XCUIApplication {
@@ -155,6 +156,69 @@ import XCTest
         shoot("noplaces-4-discover")
     }
 
+    /// After Skip, Use my location asks iOS; refused, a line to Settings instead, and the field ready, clear of the bar.
+    func testWayBackRefused() {
+        let app = start()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15))
+        app.buttons["Skip"].tap()
+        let use = app.buttons["Use my location"]
+        XCTAssertTrue(use.waitForExistence(timeout: 10), "no way back to location")
+        use.tap()
+        answer("Don")
+        XCTAssertTrue(app.buttons["Turn on location"].waitForExistence(timeout: 10), "no line to Settings")
+        XCTAssertFalse(use.exists, "Use my location after iOS's answer")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the town field is not ready")
+        sleep(1)
+        let bar = app.descendants(matching: .any)["tabBar"].firstMatch
+        XCTAssertLessThanOrEqual(app.descendants(matching: .any)["field"].firstMatch.frame.maxY, bar.frame.minY, "the field sits under the tab bar")
+        shoot("wayback-refused")
+    }
+
+    /// A typed town with no connection: said so, the town kept, Try again. Then Use my location, allowed: places.
+    func testOfflineTown() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
+        let app = start(FirstRunTests.fresh + ["-offline"])
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15))
+        app.buttons["Skip"].tap()
+        let field = app.descendants(matching: .any)["field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        app.typeText("Oakland\n")
+        let line = app.descendants(matching: .any)["townLine"]
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'There is no connection'")).firstMatch.waitForExistence(timeout: 10), "not said: no connection")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'not found'")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "value == 'Oakland'")).firstMatch.exists, "the town typed is gone")
+        XCTAssertTrue(app.buttons["Try again"].exists, "no Try again")
+        let bar = app.descendants(matching: .any)["tabBar"].firstMatch
+        XCTAssertLessThanOrEqual(line.frame.maxY, bar.frame.minY, "the line sits under the tab bar")
+        shoot("offline-town")
+        app.buttons["Try again"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'There is no connection'")).firstMatch.waitForExistence(timeout: 10))
+        app.buttons["Use my location"].tap()
+        answer("Allow While")
+        XCTAssertTrue(app.staticTexts["Today's gem"].waitForExistence(timeout: 30), "no places after allowing")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "value == 'Oakland'")).firstMatch.exists, "the town is left in the wish field")
+        shoot("offline-town-located")
+    }
+
+    /// The same in the first run's town step.
+    func testOfflineFirstRun() {
+        let app = start(FirstRunTests.fresh + ["-offline"])
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15))
+        app.buttons["Find a morning"].tap()
+        let field = app.descendants(matching: .any)["firstRun.townField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        app.typeText("Oakland\n")
+        let line = app.descendants(matching: .any)["firstRun.line"]
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no word for the town")
+        XCTAssertTrue(line.label.hasPrefix("There is no connection"), line.label)
+        XCTAssertEqual(field.value as? String, "Oakland", "the town typed is gone")
+        XCTAssertTrue(app.buttons["Try again"].exists, "no Try again")
+        noQuestion("the town step offline", for: 1)
+        shoot("offline-firstrun")
+    }
+
     /// Skip at once: into the app with no question from iOS, and the first run never comes back.
     func testSkip() {
         let app = start()
@@ -162,6 +226,12 @@ import XCTest
         app.buttons["Skip"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForNonExistence(timeout: 5))
         noQuestion("Discover after Skip", for: 6)
+        // The town line, clear of the tab bar, with its way back to location; iOS asks only on that tap.
+        let line = app.descendants(matching: .any)["townLine"]
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no town line after Skip")
+        XCTAssertTrue(app.buttons["Use my location"].exists, "no way back to location")
+        let bar = app.descendants(matching: .any)["tabBar"].firstMatch
+        XCTAssertLessThanOrEqual(line.frame.maxY, bar.frame.minY, "the town line sits under the tab bar")
         shoot("skip-discover")
         app.terminate()
         let again = start(["-firstrun", "-osmfixture"], reset: false)

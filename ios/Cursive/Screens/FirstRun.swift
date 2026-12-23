@@ -64,6 +64,11 @@ struct FirstRun: View {
                 }
                 .transition(.opacity)
                 bar
+                #if DEBUG
+                // For ReduceMotionTests: whether iOS's Reduce Motion reaches the screen.
+                Color.clear.frame(width: 1, height: 1).accessibilityElement()
+                    .accessibilityIdentifier("firstRun.motion").accessibilityValue(still ? "reduced" : "full")
+                #endif
             }
         }
         .animation(still ? nil : .easeOut(duration: 0.25), value: step)

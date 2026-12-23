@@ -17,9 +17,11 @@ struct LocationWayBack: View {
                     Task { busy = true; await finder.useLocation(); busy = false; allowed = Here.manager.authorizationStatus }
                 }
             case .denied:
-                KitButton(text: "Turn on location in Settings", style: .quiet) {
+                // Short enough to stay whole on two lines at the largest text.
+                KitButton(text: "Turn on location", style: .quiet) {
                     UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
                 }
+                .accessibilityHint("Opens Cursive's page in Settings")
             default: EmptyView()
             }
         }
@@ -56,7 +58,7 @@ struct LocationWayBack: View {
     var needTown = false
     static let townLine = "Where are you? Type a town to see places near it."
     /// A typed town with no connection: not "not found", which it may well be.
-    static let noConnection = "There is no connection, so the town cannot be looked up. Try again once you are connected."
+    static let noConnection = "There is no connection, so the town cannot be looked up."
 
     /// A typed town in place of the phone's: kept, then the feed (and the ask waiting, if any) for it.
     func choose(_ town: String) async {
@@ -343,6 +345,8 @@ struct Discover: View {
             .ignoresSafeArea(edges: .top)
             .onChange(of: finder.feed.isEmpty, initial: true) { settle() }
             .onChange(of: text) { settle() }
+            // A place known (the town found, or the phone's): the field is for wishes again.
+            .onChange(of: finder.needTown) { _, need in if !need { text = "" } }
             .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.top, height: $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom) } action: {
                 topInset = $0.width; screen = $0.height
             }
@@ -429,8 +433,8 @@ struct Discover: View {
     private func submit() {
         let sentence = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sentence.isEmpty else { return }
-        // The town stays in the field until it is found, so Try again (or a fix to it) needs no retyping.
-        if finder.needTown { Task { await finder.choose(sentence); if !finder.needTown { text = "" } }; return }
+        // The town stays in the field until a place is known, so Try again (or a fix to it) needs no retyping.
+        if finder.needTown { Task { await finder.choose(sentence) }; return }
         Task { await finder.ask(sentence); if finder.followUp == nil { asking = true } }
         if Wish.template(sentence).followUp == nil { asking = true }
     }
