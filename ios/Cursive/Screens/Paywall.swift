@@ -34,6 +34,8 @@ struct Paywall: View {
                     Hairline()
                     perk("Unlimited plans", "Make more than one plan a week.")
                     Hairline()
+                    perk("The light, everywhere", "Slide through the coming day at every place, and share films without our name.")
+                    Hairline()
                     perk("All land styles", "See the terrain in Clay, Snow and more.")
                 }
                 .padding(.top, Spacing.x16)

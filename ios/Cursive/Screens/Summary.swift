@@ -22,6 +22,7 @@ struct SummaryView: View {
     @State private var deleting = false
     @State private var failed = false
     @State private var films = false
+    @Environment(Store.self) private var store
     @Environment(\.goHome) private var goHome
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -49,7 +50,7 @@ struct SummaryView: View {
             Button("Delete", role: .destructive, action: delete)
             Button("Keep it", role: .cancel) {}
         } message: { Text(Self.deletes(inHealth: Outings(context).one(run.id)?.inHealth == true, visit: reached)) }
-        .sheet(isPresented: $films) { FilmPage(run: run, plan: plan, way: way, photos: photos.all) }
+        .sheet(isPresented: $films) { FilmPage(run: run, plan: plan, way: way, photos: photos.all, mark: !store.pro) }
         .alert("The outing could not be deleted.", isPresented: $failed) {}
     }
 

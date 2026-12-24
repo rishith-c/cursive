@@ -267,4 +267,18 @@ final class OSMRemarkTests: XCTestCase {
         XCTAssertThrowsError(try OSM.parse(Data(busy.utf8), from: CLLocation(latitude: 0, longitude: 0)))
         XCTAssertEqual(try OSM.parse(Data(#"{"elements":[]}"#.utf8), from: CLLocation(latitude: 0, longitude: 0)).count, 0)
     }
+
+    /// Tomorrow's light is free at the first place slid, and everywhere with Pro.
+    func testTheLightIsFreeOnce() {
+        XCTAssertTrue(FreeTier.canSlide(pro: false, place: "a", first: "")); XCTAssertTrue(FreeTier.canSlide(pro: false, place: "a", first: "a"))
+        XCTAssertFalse(FreeTier.canSlide(pro: false, place: "b", first: "a")); XCTAssertTrue(FreeTier.canSlide(pro: true, place: "b", first: "a"))
+    }
+
+    /// Words that name a kind of place never wait for the phone's language model.
+    func testPlainWordsAreReadAtOnce() async {
+        let from = ContinuousClock.now
+        let (wish, byModel) = await Wish.read("a peak above the clouds")
+        XCTAssertEqual(wish.want, .peak); XCTAssertEqual(wish.mood, .aboveClouds); XCTAssertFalse(byModel)
+        XCTAssertLessThan(from.duration(to: .now), .milliseconds(100))
+    }
 }

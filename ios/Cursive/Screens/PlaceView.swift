@@ -22,6 +22,10 @@ struct PlaceView: View {
     @State private var exploring = false
     /// The drive there and the car park, once Apple Maps has answered.
     @State private var legs: Legs?
+    /// The forecast for the light of the coming day; none when the sky cannot be reached.
+    @State private var hours: [SkyHour] = []
+    /// The one place whose light is free to slide.
+    @AppStorage("lightPlace") private var lightPlace = ""
 
     var body: some View {
         let place = context.existing(gem)
@@ -58,6 +62,14 @@ struct PlaceView: View {
                     }
                 }
                 .padding(.top, Spacing.x16)
+                VStack(alignment: .leading, spacing: Spacing.x16) {
+                    Text("The light on \(lightOpens.formatted(.dateTime.weekday(.wide)))").kitType(.heading).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                    DayLand(place: Point(lat: gem.candidate.latitude, lon: gem.candidate.longitude), opens: lightOpens, hours: hours, height: 300,
+                            unlock: FreeTier.canSlide(pro: store.pro, place: gem.id, first: lightPlace) ? nil : { paywall = true }) { if lightPlace.isEmpty, !store.pro { lightPlace = gem.id } }
+                        .id(lightOpens)
+                        .padding(.horizontal, -Kit.margin)
+                }
+                .padding(.top, Spacing.x32)
                 // Credits and the report link: one quiet line, or a line each where they do not fit; every link a full
                 // tap target.
                 ViewThatFits(in: .horizontal) {
@@ -77,6 +89,7 @@ struct PlaceView: View {
         .navigationDestination(isPresented: $building) { SkyScreen(gem: gem, sky: sky, wish: wish, finder: finder) }
         // The card's photo is as wide as the card: this page asks for one as wide as the screen.
         .task { if let s = await Photos.fetch(gem.candidate, width: Photos.width(for: 393, scale: scale)) { sharp = s } }
+        .task { hours = (try? await Sky.live.hours(at: gem.coordinate)) ?? [] }
         .kitSheet(isPresented: $paywall) { Paywall(shot: photo) }
         .task {
             if let here = await Here.now() {
@@ -91,6 +104,13 @@ struct PlaceView: View {
             if ["sky", "builder", "ticket", "invite"].contains(Dump.screen) { building = true }
             #endif
         }
+    }
+
+    /// The sky's best hour while it is still to come, else tomorrow's sunrise.
+    private var lightOpens: Date {
+        if let sky, sky.chance != .poor, let hour = sky.hour, hour > Clock.now { return hour }
+        let day = Calendar.current.date(byAdding: .day, value: 1, to: Clock.now)!
+        return Sun.crossings(-0.833, on: day, lat: gem.candidate.latitude, lon: gem.candidate.longitude, calendar: .current).rise ?? Calendar.current.startOfDay(for: day) + 12 * 3_600
     }
 
     @ViewBuilder private func credits(dots: Bool) -> some View {

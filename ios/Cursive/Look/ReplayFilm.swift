@@ -145,6 +145,8 @@ import SwiftUI
             guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
             let whole = folder.appending(path: Self.file(name))
             try FileManager.default.moveItem(at: part, to: whole)
+            // The writer can leave a working file of its own beside it.
+            for other in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where other.lastPathComponent != whole.lastPathComponent { try? FileManager.default.removeItem(at: other) }
             return whole
         } catch {
             if writer.status == .writing { writer.cancelWriting() }

@@ -16,13 +16,15 @@ extension Wish {
     /// The sentence as a typed wish: kind and mood by the on-device Apple model when it is on, the rest from the words.
     static func read(_ sentence: String) async -> (Wish, byModel: Bool) {
         var w = template(sentence)
-        guard case .available = SystemLanguageModel.default.availability else { return (w, false) }
-        let session = LanguageModelSession(instructions: "Say what kind of place the person wants to go and see, and the mood. Use only what the sentence says.")
-        guard let p = try? await session.respond(to: sentence, generating: ParsedWish.self).content else { return (w, false) }
+        // The model takes seconds. It is asked only when the words name no kind of place, and never waited for longer.
+        guard w.want == .anything, case .available = SystemLanguageModel.default.availability else { return (w, false) }
+        let read: ParsedWish? = await Store.answer(within: 2) {
+            let session = LanguageModelSession(instructions: "Say what kind of place the person wants to go and see, and the mood. Use only what the sentence says.")
+            return try? await session.respond(to: sentence, generating: ParsedWish.self).content
+        }
+        guard let p = read else { return (w, false) }
         if let want = Want(rawValue: "\(p.want)"), w.want == .anything || want != .anything { w.want = want }
         if let mood = Mood(rawValue: "\(p.mood)"), w.mood == .none { w.mood = mood }
-        // The words "above the clouds" always mean a peak, whatever the model thought.
-        if template(sentence).mood == .aboveClouds { w.mood = .aboveClouds; w.want = .peak }
         return (w, true)
     }
 }

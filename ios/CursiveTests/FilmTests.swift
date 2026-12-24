@@ -11,7 +11,7 @@ import XCTest
         let z = (0..<(n * n)).map { i in Float(60 * sin(Double(i % n) / 19) + 50 * cos(Double(i / n) / 23) + Double(i % n)) }
         return try await Land(ground: LandGround(wide: HeightGrid(width: n, height: n, spacing: step, values: z, originX: p.x - m * s, originY: p.y - m * s, step: s, zoom: 14), fine: nil), span: 1000, place: c, route: [])
     }
-    private func run(_ metres: Double = 1_200) -> Run {
+    private func outing(_ metres: Double = 1_200) -> Run {
         var r = Run(start: Date(timeIntervalSinceReferenceDate: 780_000_000), mode: "hike", name: "Fake", target: nil, samples: [])
         let home = Point(lat: c.latitude, lon: c.longitude)
         for d in stride(from: 0.0, through: metres, by: 10) { r.samples.append(Sample(t: d, d: d, climb: 0, height: 100, point: home.moved(east: d - metres, north: 0), at: d)) }
@@ -24,19 +24,19 @@ import XCTest
     private var folder: [String] { (try? FileManager.default.contentsOfDirectory(atPath: URL.temporaryDirectory.appending(path: "films").path)) ?? [] }
 
     func testTheEndsAreLeftOut() async throws {
-        let r = run(), way = r.way(), part = ReplayFilm.part(r, way, ends: false)
+        let r = outing(), way = r.way(), part = ReplayFilm.part(r, way, ends: false)
         XCTAssertGreaterThanOrEqual(r.samples[part.first!].d, 200); XCTAssertLessThanOrEqual(r.samples[part.last!].d, 1_000)
         XCTAssertEqual(ReplayFilm.part(r, way, ends: true), way)
-        XCTAssertTrue(ReplayFilm.part(run(390), run(390).way(), ends: false).isEmpty)
-        let none = try await film(run(390)), whole = try await film(run(390), ends: true)
+        XCTAssertTrue(ReplayFilm.part(outing(390), outing(390).way(), ends: false).isEmpty)
+        let none = try await film(outing(390)), whole = try await film(outing(390), ends: true)
         XCTAssertNil(none, "a short route is not shown by accident"); XCTAssertNotNil(whole)
     }
 
     func testAWholeFilm() async throws {
-        let made = try await film(run()), film = try XCTUnwrap(made); var parts: [Double] = []
+        let made = try await film(outing()), film = try XCTUnwrap(made); var parts: [Double] = []
         let from = ContinuousClock.now, url = try await film.make { parts.append($0) }
         print("the film took \(from.duration(to: .now)) on this machine")
-        XCTAssertEqual(url.lastPathComponent, "A B  hill.mp4"); XCTAssertEqual(folder.count, 1); XCTAssertEqual(parts.last, 1); XCTAssertEqual(parts, parts.sorted())
+        XCTAssertEqual(url.lastPathComponent, "A B  hill.mp4"); XCTAssertEqual(folder, ["A B  hill.mp4"]); XCTAssertEqual(parts.last, 1); XCTAssertEqual(parts, parts.sorted())
         let a = AVURLAsset(url: url), long = try await a.load(.duration).seconds, tracks = try await a.load(.tracks)
         XCTAssertEqual(long, 12.4, accuracy: 0.05); XCTAssertEqual(tracks.count, 1, "no sound")
         let (size, formats) = try await tracks[0].load(.naturalSize, .formatDescriptions)
@@ -50,7 +50,7 @@ import XCTest
 
     func testCancelledLeavesNothing() async throws {
         for after in [0.0, 0.3] {
-            let made = try await film(run()), film = try XCTUnwrap(made); var work: Task<URL, any Error>?
+            let made = try await film(outing()), film = try XCTUnwrap(made); var work: Task<URL, any Error>?
             work = Task { try await film.make { if $0 > after { work?.cancel() } } }
             do { _ = try await work!.value; XCTFail("it went on") } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
             XCTAssertEqual(folder, [], "a broken film was left")
@@ -58,7 +58,7 @@ import XCTest
     }
 
     func testTheMark() async throws {
-        let a = try await film(run(), mark: true), b = try await film(run(), mark: false), c = try await film(run(), mark: true)
+        let a = try await film(outing(), mark: true), b = try await film(outing(), mark: false), c = try await film(outing(), mark: true)
         let with = try await a?.still().pngData(), without = try await b?.still().pngData(), again = try await c?.still().pngData()
         XCTAssertNotNil(with); XCTAssertNotEqual(with, without); XCTAssertEqual(with, again)
     }

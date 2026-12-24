@@ -164,6 +164,8 @@ enum FreeTier {
     /// wait; nothing is deleted.
     static func active(_ watched: [Watched], pro: Bool) -> [Watched] { pro ? watched : Array(watched.prefix(watchedPlaces)) }
     static func canWatch(pro: Bool, watching: Int) -> Bool { pro || watching < watchedPlaces }
+    /// The light of the coming day: free for the first place it is slid on, every place with Pro.
+    static func canSlide(pro: Bool, place: String, first: String) -> Bool { pro || first.isEmpty || first == place }
     /// The weekend picks this account sees; a Friday told with them is its own place's alert, so it is not counted.
     static func picks(_ all: [SkyPick], pro: Bool) -> [SkyPick] { pro ? all : all.filter(\.friday) + all.filter { !$0.friday }.prefix(weekendPicks) }
     /// How many people, you included, a plan can have; nil is no limit.

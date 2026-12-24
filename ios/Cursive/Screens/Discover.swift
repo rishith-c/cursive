@@ -223,7 +223,9 @@ struct LocationWayBack: View {
         self.sentence = sentence
         busy = true; defer { busy = false }
         answer = nil; followUp = nil
+        let t0 = Date.now
         let (wish, _) = await Wish.read(sentence)
+        Finder.log.debug("ask read \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         if let question = wish.followUp { pending = wish; followUp = question; return }
         await run(wish)
     }

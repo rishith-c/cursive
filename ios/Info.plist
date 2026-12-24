@@ -6,6 +6,8 @@
 	<string>$(SUPABASE_KEY)</string>
 	<key>CursivePlacesURL</key>
 	<string>$(SUPABASE_URL)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Your heart rate is shown during an outing and kept with it. It stays on this phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>

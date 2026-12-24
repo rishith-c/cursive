@@ -10,13 +10,17 @@ struct DayLand: View {
     /// A forecast does not say how high the cloud lies, so none is drawn over the land.
     var hours: [SkyHour] = []
     var height: CGFloat = 360
+    /// Not this place's to slide (Pro): the land stays at the hour it opens at, and this is offered instead.
+    var unlock: (() -> Void)?
+    /// Told once the hour is moved.
+    var slid: () -> Void = {}
     @State private var minute: Int?
     @State private var land: Land?
     @State private var mover: LandMover
     @Environment(\.accessibilityReduceMotion) private var still
 
-    init(place: Point, opens: Date, hours: [SkyHour] = [], height: CGFloat = 360) {
-        self.place = place; self.opens = opens; self.hours = hours; self.height = height
+    init(place: Point, opens: Date, hours: [SkyHour] = [], height: CGFloat = 360, unlock: (() -> Void)? = nil, slid: @escaping () -> Void = {}) {
+        self.place = place; self.opens = opens; self.hours = hours; self.height = height; self.unlock = unlock; self.slid = slid
         let here = Run(start: opens, mode: "hike", name: "", target: nil, samples: [Sample(t: 0, d: 0, climb: 0, height: nil, point: place, at: 0)])
         _mover = State(initialValue: LandMover(Replay(here, way: [0], unit: 1_000)))
     }
@@ -31,7 +35,7 @@ struct DayLand: View {
                     if let land, let camera {
                         LinearGradient(stops: light.sky.map { .init(color: Color($0.colour), location: CGFloat($0.at)) }, startPoint: .top, endPoint: .bottom)
                         LandSurface(land: land, camera: camera, light: light, edge: mover.flight.edge(camera), quiet: false, together: true).id(ObjectIdentifier(land)).transition(.opacity)
-                        TouchPad(draws: { _ in false }, on: touched, reach: { mover.flight.held.reach })
+                        TouchPad(draws: { _ in false }, on: touched, reach: { mover.flight.held.reach }, pages: true)
                     }
                 }
                 .onChange(of: g.size, initial: true) { _, size in mover.change { $0.frame(aspect: Float(size.width / max(1, size.height)), room: .init(x: 0.5...0.5, y: 0.42...0.42)) } }
@@ -40,8 +44,12 @@ struct DayLand: View {
             .accessibilityElement().accessibilityLabel("The land here at \(Say.time(day.date(now)))").accessibilityIdentifier("dayLand")
             VStack(alignment: .leading, spacing: 0) {
                 Text(day.words(now)).kitType(.text, 550).foregroundStyle(Kit.ink).monospacedDigit().accessibilityIdentifier("dayWords")
-                SunPath(minute: Binding(get: { now }, set: { minute = $0 }), span: day.span, earliest: day.span.lowerBound, elevation: day.sun, cover: { day.cover($0) ?? 0 }, snaps: day.snaps, spoken: day.words(now))
+                if let unlock {
+                    KitButton(text: "See the light all day with Pro", style: .quiet, action: unlock).padding(.top, Spacing.x8).accessibilityIdentifier("dayUnlock")
+                } else {
+                SunPath(minute: Binding(get: { now }, set: { if minute == nil { slid() }; minute = $0 }), span: day.span, earliest: day.span.lowerBound, elevation: day.sun, cover: { day.cover($0) ?? 0 }, snaps: day.snaps, spoken: day.words(now))
                     .padding(.top, Spacing.x12).accessibilityIdentifier("dayHour")
+                }
                 if land != nil { Text(Relief.credit).kitType(.fine).foregroundStyle(Kit.muted).padding(.top, Spacing.x8) }
             }
             .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16)

@@ -308,8 +308,8 @@ struct ReplayLine {
         for (n, pin) in pins.enumerated() {
             guard points.indices.contains(pin.index), let p = points[pin.index] else { continue }
             let far = here.map { hypot($0.x - p.x, $0.y - p.y) } ?? 999
-            // Near on the view, and on the same stretch of the way.
-            let k = abs(s - Double(pin.index)) / last < 0.12 ? soft(1.25 - far / 48) * up : 0
+            // Near on the view, and on the same stretch of the way: eased in, so standing still by a photo does not snap it.
+            let k = soft((0.12 - abs(s - Double(pin.index)) / last) / 0.04) * soft(1.25 - far / 48) * up
             func box(low: CGFloat) -> CGRect {
                 let side = 28 + max(0, min(56, low - max(4, clear.lowerBound) - 28)) * k
                 return CGRect(x: min(max(p.x, side / 2 + 8), size.width - side / 2 - 8) - side / 2, y: low - side, width: side, height: side)
@@ -323,7 +323,7 @@ struct ReplayLine {
                     place = box(low: low)
                 }
                 // Past it: gone for the moment it goes back down.
-                if past { seen = max(min(1, abs(far - 40) / 8), min(1, max(0, beside / 14))) }
+                if past { seen = max(min(1, abs(far - 40) / 8), min(1, max(0, (beside - 10) / 4))) }
                 seen = min(seen, min(1, max(0, gap(place, marker) / 3)))
             }
             // Two photos at one place: the first, until the other has room.

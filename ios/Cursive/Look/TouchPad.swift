@@ -11,6 +11,8 @@ struct TouchPad: UIViewRepresentable {
     var on: (Touch) -> Void
     /// How far away the land is held, where a pinch starts.
     var reach: () -> Double
+    /// In a page that scrolls: a finger that sets off up or down moves the page, not the land.
+    var pages = false
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView(); v.isMultipleTouchEnabled = true; v.backgroundColor = .clear; v.isAccessibilityElement = false
@@ -52,6 +54,7 @@ struct TouchPad: UIViewRepresentable {
             let p = place(one)
             if doing == .nothing {
                 guard hypot(p.x - from.x, p.y - from.y) > Self.slop else { return }
+                if pad.pages, abs(p.y - from.y) > abs(p.x - from.x) { pad.on(.leave(.zero)); state = .failed; return }
                 doing = pad.draws(from) ? .drawing : .turning; begin()
             }
             if doing == .drawing { pad.on(.draw(p)) } else { turn(to: p, one.timestamp) }
