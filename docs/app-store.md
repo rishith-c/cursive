@@ -80,15 +80,16 @@ sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,r
 Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), and words already in the name or subtitle.
 
 ## Review notes (for App Review)
-- No sign-in is needed for anything but friends. For friends: Google, or a six-digit code sent to an email address; no
-  passwords. App Review needs an account to try it: give them one here before submitting.
+- The whole app needs an account (Rishith's decision, 2026-12-24): Google, or a six-digit code sent to an email address; no
+  passwords. Risk: 5.1.1(v) lets Apple reject a required sign-in when the main features do not need one, and it costs
+  downloads. `Gate.needed` in `ios/Cursive/Screens/Door.swift` is the one switch to loosen it. App Review needs an account to try it: give them one here before submitting.
 - Google sign-in means Sign in with Apple must be there too (4.8): to add once the developer account exists.
 - To try the chat: make a plan, tap "Invite friends", then "Share link". On a second device open the link, or tap Plans >
   "Join with a code", and answer "I'm in". The chat is on the plan, for both.
 - User content (guideline 1.2): the name page has the Terms and says abuse is not allowed; slurs and threats are refused by
   the server; hold a message to report it or block its sender; friends have the same under "..."; reports reach us and
   are dealt with within 24 hours; the support address is on You > About.
-- Account deletion (5.1.1): You > Settings > Delete your account. It deletes everything on the server at once.
+- Account deletion (5.1.1): You > your name > Account and security > Delete your account. It deletes everything on the server at once.
 - Location is asked by iOS the first time Discover looks for places near you, and precise location again when an
   outing starts, each with its reason.
 - To see recording: open any place, tap "Plan it", then "Start" on the plan. Walk a few steps outside, or use a
@@ -126,5 +127,5 @@ each, in Manrope, ink on paper. No device frame. The first two decide whether so
 
 ## Privacy answers in App Store Connect
 Collected, linked to the person, not used for tracking, for app functionality only: Email Address; Name; User ID; Emails or Text
-Messages (the chat); Other User Content (shared plans, friends, reports). The same five are in `PrivacyInfo.xcprivacy`.
+Messages (the chat); Photos (a profile photo, optional); Other User Content (shared plans, friends, reports). The same six are in `PrivacyInfo.xcprivacy`.
 Precise location: sent for a search and not kept, so not "collected" under Apple's meaning.

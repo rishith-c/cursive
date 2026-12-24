@@ -1,7 +1,10 @@
+import PhotosUI
 import SwiftUI
 
 /// The name and username friends see: asked after the first sign-in, and changed here later.
 struct NamePage: View {
+    /// At the door, after signing out again: back to the first step.
+    var restart: () -> Void = {}
     @Environment(Social.self) private var social
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -11,29 +14,59 @@ struct NamePage: View {
     @State private var busy = false
     @State private var problem: String?
     @FocusState private var field: Field?
-    private enum Field { case name, handle }
+    private enum Field { case name, handle, home }
+    @Environment(\.door) private var gate
+    @State private var home = ""
+    @State private var picked: PhotosPickerItem?
+    /// The photo as it will be, until it is saved; `removed` when the old one goes.
+    @State private var face: UIImage?
+    @State private var removed = false
 
     var body: some View {
-        ScrollView {
+        Standing {
             VStack(alignment: .leading, spacing: 0) {
-                Text(social.signedIn ? "Your name" : "What’s your name?").kitTitle(30).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                if let me = social.me { photo(me).padding(.bottom, Spacing.x24) }
+                Text(social.signedIn ? "Your profile" : "What’s your name?").kitTitle(!gate ? 30 : 40).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                 Text("Friends see this in plans and chats.").kitType(.text).foregroundStyle(Kit.muted).padding(.top, Spacing.x8).padding(.bottom, Spacing.x24)
                 line("Name", $name, .name).textContentType(.name).submitLabel(.next).onSubmit { field = .handle }
                 line("Username", $handle, .handle, before: "@").textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit(save)
+                if social.signedIn { line("Home area, seen by friends", $home, .home).textContentType(.addressCity).submitLabel(.done).onSubmit(save) }
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12).accessibilityIdentifier("socialProblem") }
             }
-            .padding(Kit.margin).padding(.top, Spacing.x16)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .actionBar { KitButton(text: "Not now", style: .quiet) { dismiss() } } main: {
-            if busy { KitWaiting(text: "Saving your name") }
+        .actionBar {
+            if !gate { KitButton(text: "Not now", style: .quiet) { dismiss() } }
+            else { KitButton(text: "Sign out", style: .quiet, enabled: !busy) { Task { await social.signOut(); restart() } } }
+        } main: {
+            if busy { KitWaiting(text: "Saving") }
             else { KitButton(text: social.signedIn ? "Save" : "Continue", enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty && handle.count >= 3, action: save) }
         }
-        .onAppear { if let me = social.me { name = me.name; handle = me.handle; own = true }; field = .name }
+        .onAppear { if let me = social.me { name = me.name; handle = me.handle; own = true; home = social.home ?? "" } else { field = .name } }
+        .task { if let me = social.me, social.home == nil, let said = await social.homeOf(me.id), home.isEmpty { home = said } }
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            Task { if let d = try? await item.loadTransferable(type: Data.self), let i = UIImage(data: d) { face = UIImage(data: Social.square(i)); removed = false } else { problem = "That photo could not be opened." } }
+        }
         .task { if !social.signedIn, name.isEmpty, let given = await social.api.givenName { name = given } }
         .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) }; if !own { handle = Social.handle(n) } }
         .onChange(of: handle) { _, h in let clean = Social.handle(h); if clean != h { handle = clean }; if field == .handle { own = true } }
         .interactiveDismissDisabled(busy)
+    }
+
+    private func photo(_ me: Profile) -> some View {
+        HStack(spacing: Spacing.x16) {
+            Group {
+                if let face { Image(uiImage: face).resizable().scaledToFill().frame(width: 96, height: 96).clipShape(.circle) }
+                else if removed { Initials(name: name, size: 96) }
+                else { Avatar(me, size: 96) }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                let words = Text(face == nil && (me.avatar_path == nil || removed) ? "Add a photo" : "Change photo").kitType(.text, 550).frame(minHeight: 44).contentShape(.rect)
+                PhotosPicker(selection: $picked, matching: .images) { words }
+                if face != nil || me.avatar_path != nil && !removed { Button { face = nil; picked = nil; removed = true } label: { Text("Remove photo").kitType(.text).frame(minHeight: 44).contentShape(.rect) } }
+            }
+            .foregroundStyle(Kit.ink).buttonStyle(Pressed())
+        }
     }
 
     private func line(_ title: String, _ text: Binding<String>, _ f: Field, before: String? = nil) -> some View {
@@ -53,7 +86,15 @@ struct NamePage: View {
         guard !busy else { return }
         busy = true; problem = nil
         Task {
-            do { try await social.introduce(name: name, handle: handle); dismiss() }
+            do {
+                let first = !social.signedIn
+                try await social.introduce(name: name, handle: handle)
+                if !first {
+                    try await social.setHome(home)
+                    if let face { try await social.setFace(face) } else if removed { try await social.setFace(nil) }
+                }
+                dismiss()
+            }
             catch { problem = (error as? SocialError ?? .server).words }
             busy = false
         }
@@ -110,7 +151,7 @@ struct FriendsPage: View {
         if let found {
             row(found) {
                 if found.id == social.me?.id { Text("You").kitType(.text).foregroundStyle(Kit.muted) }
-                else if social.friends.contains(found) { Text("Friends").kitType(.text).foregroundStyle(Kit.muted) }
+                else if social.friends.contains { $0.id == found.id } { Text("Friends").kitType(.text).foregroundStyle(Kit.muted) }
                 else if asked.contains(found.id) { Text("Asked").kitType(.text).foregroundStyle(Kit.muted) }
                 else { KitButton(text: "Add", style: .quiet) { attempt { try await social.ask(found); asked.insert(found.id) } } }
             }
@@ -132,7 +173,7 @@ struct FriendsPage: View {
         heading("Your friends")
         if social.friends.isEmpty { Text("None yet. Tell a friend your username, or type theirs above.").kitType(.text).foregroundStyle(Kit.muted) }
         ForEach(social.friends) { p in
-            row(p) {
+            row(p, opens: true) {
                 Button { about = p } label: { Image(systemName: "ellipsis").font(Kit.inter(17, 500)).foregroundStyle(Kit.ink).frame(width: 44, height: 44).contentShape([.interaction, .accessibility], .rect) }
                     .buttonStyle(Pressed()).accessibilityLabel("More for \(p.name)")
             }
@@ -141,18 +182,22 @@ struct FriendsPage: View {
             heading("Blocked")
             ForEach(social.blocked) { p in row(p) { KitButton(text: "Unblock", style: .quiet) { attempt { try await social.unblock(p) } } } }
         }
-        KitButton(text: "Change your name", style: .quiet) { editing = true }.padding(.top, Spacing.x24)
+        KitButton(text: "Edit your profile", style: .quiet) { editing = true }.padding(.top, Spacing.x24)
     }
 
     private func heading(_ s: String) -> some View { Text(s).kitType(.heading).foregroundStyle(Kit.ink).padding(.top, Spacing.section).padding(.bottom, Spacing.x8).accessibilityAddTraits(.isHeader) }
-    private func row(_ p: Profile, @ViewBuilder _ end: () -> some View) -> some View {
-        HStack(spacing: Spacing.x12) {
-            Initials(name: p.name)
+    private func row(_ p: Profile, opens: Bool = false, @ViewBuilder _ end: () -> some View) -> some View {
+        let who = HStack(spacing: Spacing.x12) {
+            Avatar(p)
             VStack(alignment: .leading, spacing: 0) {
                 Text(p.name).kitType(.text, 550).foregroundStyle(Kit.ink)
                 Text("@\(p.handle)").kitType(.secondary).foregroundStyle(Kit.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape([.interaction, .accessibility], .rect)
+        return HStack(spacing: Spacing.x12) {
+            if opens { NavigationLink { FriendPage(profile: p) } label: { who }.buttonStyle(Pressed()) } else { who }
             end()
         }
         .frame(minHeight: 66).overlay(alignment: .bottom) { Hairline() }
@@ -383,7 +428,7 @@ struct ChatLine: View {
             HStack(spacing: Spacing.x12) {
                 HStack(spacing: -Spacing.x8) {
                     ForEach(plan.coming.filter { $0.user_id != social.me?.id }.prefix(3)) { m in
-                        Initials(name: m.name, size: 36).background(Kit.paper, in: .circle).overlay { Circle().strokeBorder(Kit.paper, lineWidth: 2) }
+                        Avatar(m, size: 36).background(Kit.paper, in: .circle).overlay { Circle().strokeBorder(Kit.paper, lineWidth: 2) }
                     }
                 }
                 VStack(alignment: .leading, spacing: 0) {

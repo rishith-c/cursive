@@ -9,6 +9,9 @@ struct Introduction: View {
     @Environment(Social.self) private var social
     @Environment(\.dismiss) private var dismiss
     @Environment(\.webAuthenticationSession) private var web
+    /// The whole app waits here: nothing to close.
+    @Environment(\.door) private var gate
+    @State private var reading: WordsPage.Page?
     private enum Step { case door, code, name }
     @State private var step = Step.door
     @State private var email = ""
@@ -22,7 +25,7 @@ struct Introduction: View {
 
     var body: some View {
         Group {
-            if social.signedIn || step == .name { NamePage() }
+            if social.signedIn || step == .name { NamePage { step = .door; email = ""; code = "" } }
             else { door }
         }
         .onDisappear { done(social.signedIn) }
@@ -36,16 +39,16 @@ struct Introduction: View {
     private var looksRight: Bool { address.wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s.]{2,}/) != nil }
 
     private var door: some View {
-        ScrollView {
+        Standing {
             VStack(alignment: .leading, spacing: 0) {
                 if step == .door {
-                    Text("Go with friends").kitTitle(30).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-                    Text("Sign in to share plans and chat. Your friends stay with you on any phone.").kitType(.text).foregroundStyle(Kit.muted).padding(.top, Spacing.x8)
+                    Text(!gate ? "Go with friends" : "Sign in to Cursive").kitTitle(!gate ? 30 : 40).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                    Text(!gate ? "Sign in to share plans and chat. Your friends stay with you on any phone." : "Your profile, friends and plans, on any phone.").kitType(.text).foregroundStyle(!gate ? Kit.muted : Kit.ink).padding(.top, Spacing.x8)
                     Button(action: google) {
                         HStack(spacing: Spacing.x12) { Image("google").resizable().frame(width: 20, height: 20); Text("Continue with Google") }
                             .font(Kit.inter(17, 550)).foregroundStyle(Kit.ink).padding(.vertical, Spacing.x8)
                             .frame(maxWidth: .infinity, minHeight: Pill.height)
-                            .background { Pill.shape.strokeBorder(Kit.line) }
+                            .background { Pill.shape.fill(Kit.paper); Pill.shape.strokeBorder(Kit.line) }
                             .contentShape([.interaction, .accessibility], Pill.shape)
                     }
                     .buttonStyle(Pressed()).disabled(busy != nil).padding(.top, Spacing.x32)
@@ -64,8 +67,9 @@ struct Introduction: View {
                 }
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12).accessibilityIdentifier("socialProblem") }
                 if step == .door {
-                    Text("By continuing you agree to the [Terms](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Abuse is not allowed.")
+                    Text("By continuing you agree to the [Terms](cursive://terms) and [Privacy](cursive://privacy). No password, ever.")
                         .kitType(.secondary).foregroundStyle(Kit.muted).tint(Kit.ink).padding(.top, Spacing.x16)
+                        .environment(\.openURL, OpenURLAction { url in reading = WordsPage.Page(rawValue: url.host() ?? ""); return .handled })
                 } else {
                     TimelineView(.periodic(from: .now, by: 1)) { t in
                         let left = Int(again.timeIntervalSince(t.date).rounded(.up))
@@ -75,12 +79,13 @@ struct Introduction: View {
                     .padding(.top, Spacing.x8)
                 }
             }
-            .padding(Kit.margin).padding(.top, Spacing.x16)
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .sheet(item: $reading) { WordsPage(page: $0).presentationBackground(Kit.paper).presentationCornerRadius(Kit.radius + 10) }
         .actionBar {
-            KitButton(text: step == .door ? "Not now" : "Change email", style: .quiet, enabled: busy == nil) {
-                if step == .door { dismiss() } else { step = .door; code = ""; problem = nil }
+            if step != .door || !gate {
+                KitButton(text: step == .door ? "Not now" : "Change email", style: .quiet, enabled: busy == nil) {
+                    if step == .door { dismiss() } else { step = .door; code = ""; problem = nil }
+                }
             }
         } main: {
             if let busy { KitWaiting(text: busy) }
@@ -130,16 +135,17 @@ struct Introduction: View {
     private func google() {
         typing = false
         run("Opening Google") {
-            guard let base = PlacesAPI.live.base else { throw SocialError.closed }
-            let secret = SocialAPI.secret()
-            let url = try await web.authenticate(using: SocialAPI.google(base: base, secret: secret), callback: .customScheme("cursive"), additionalHeaderFields: [:])
+            let secret = SocialAPI.secret(), nonce = SocialAPI.secret(), state = SocialAPI.secret()
+            let url = try await web.authenticate(using: SocialAPI.google(secret: secret, nonce: nonce, state: state), callback: .customScheme(SocialAPI.googleScheme), additionalHeaderFields: [:])
             let said = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-            // Google's own page had "Cancel" pressed, or our server refused.
+            // An answer to some other visit is not ours.
+            guard said?.first(where: { $0.name == "state" })?.value == state else { throw SocialError.server }
+            // Google's own page had "Cancel" pressed, or it refused.
             guard let code = said?.first(where: { $0.name == "code" })?.value else {
                 if said?.first(where: { $0.name == "error" })?.value == "access_denied" { return }
                 throw SocialError.server
             }
-            finish(try await social.enter(google: code, secret: secret))
+            finish(try await social.enter(google: code, secret: secret, nonce: nonce))
         }
     }
     private func finish(_ known: Bool) { if known { dismiss() } else { step = .name } }

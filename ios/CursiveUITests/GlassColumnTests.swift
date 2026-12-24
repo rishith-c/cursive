@@ -16,7 +16,7 @@ import XCTest
 
     private func column(_ name: String, args: [String], ready: String, paper: Bool = true, paperFrom: String? = nil, start: (XCUIApplication) -> CGFloat) {
         let app = XCUIApplication()
-        app.launchArguments = args
+        app.launchArguments = ["-noaccount"] + args
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 240), "\(name): never showed \(ready)")
         sleep(4)

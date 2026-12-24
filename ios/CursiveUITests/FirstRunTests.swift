@@ -43,7 +43,7 @@ import XCTest
     private func start(_ args: [String] = FirstRunTests.fresh, reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         if reset { app.resetAuthorizationStatus(for: .location) }
-        app.launchArguments = args
+        app.launchArguments = ["-noaccount"] + args
         app.launch()
         return app
     }

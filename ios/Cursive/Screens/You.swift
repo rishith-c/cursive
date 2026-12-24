@@ -16,6 +16,21 @@ struct YouHome: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("You").kitTitle().foregroundStyle(Kit.ink).padding(.bottom, Spacing.x12)
+                    if let me = social.me {
+                        NavigationLink { ProfilePage(finder: finder) } label: {
+                            HStack(spacing: Spacing.x16) {
+                                Avatar(me, size: 64)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(me.name).kitType(.heading).foregroundStyle(Kit.ink)
+                                    Text("@\(me.handle)").kitType(.secondary).foregroundStyle(Kit.muted)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "chevron.right").font(Kit.inter(15, 500)).foregroundStyle(Kit.ink).accessibilityHidden(true)
+                            }
+                            .multilineTextAlignment(.leading).contentShape([.interaction, .accessibility], .rect)
+                        }
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("profile").padding(.bottom, Spacing.x24)
+                    }
                     WeekCard().padding(.bottom, Spacing.x8)
                     NavigationLink { BestMorningsPage(finder: finder) } label: { YouRow("Best mornings") }
                     NavigationLink { FriendsPage() } label: { YouRow("Friends", detail: social.asking.isEmpty ? nil : social.asking.count == 1 ? "\(social.asking[0].from?.name ?? "Someone") asked to be friends" : "\(social.asking.count) people asked to be friends") }
@@ -134,8 +149,7 @@ struct SettingsPage: View {
     /// Read by the recorder.
     @AppStorage("autoPause") private var autoPause = true
     @Environment(Social.self) private var social
-    @State private var deleting = false
-    @State private var attempt = Try()
+    @State private var terms = false
     @State private var paywall = false
     @State private var privacy = false
 
@@ -155,20 +169,15 @@ struct SettingsPage: View {
                 row("Restore purchases") { Task { await store.restore() } }
                 if let problem = store.problem { Text(problem).kitType(.secondary).padding(.vertical, Spacing.x8) }
                 row("Privacy") { privacy = true }
-                if social.signedIn {
-                    row("Sign out") { attempt { await social.signOut() } }
-                    row("Delete your account") { deleting = true }
-                    if let p = attempt.problem { Text(p).kitType(.secondary).padding(.vertical, Spacing.x8) }
-                }
+                row("Terms") { terms = true }
+                if social.signedIn { NavigationLink { SecurityPage() } label: { SettingRow("Account and security", icon: "chevron.right") }.buttonStyle(Pressed()) }
             }
             .kitType(.text).foregroundStyle(Kit.ink)
         }
         .task { store.problem = nil }
-        .confirmationDialog("Your name, friends, shared plans and messages are deleted for good. Outings and saved places on this phone stay.", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) { attempt { try await social.deleteAccount() } }
-        }
         .kitSheet(isPresented: $paywall) { Paywall(shot: nil) }
-        .kitSheet(isPresented: $privacy) { PrivacyNote() }
+        .kitSheet(isPresented: $privacy) { WordsPage(page: .privacy) }
+        .kitSheet(isPresented: $terms) { WordsPage(page: .terms) }
     }
 
     private func row(_ title: String, icon: String? = nil, _ action: @escaping () -> Void) -> some View {

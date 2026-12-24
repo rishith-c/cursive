@@ -37,6 +37,46 @@ import XCTest
         app.typeText("Ana Ruiz"); app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["You are @anaruiz"].waitForExistence(timeout: 5) || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You are @ana'")).firstMatch.exists); keep("in")
     }
+    /// The app waits for an account: the door, a code, a name, then the app.
+    func testDoor() {
+        let app = start(["-signin", "-account"])
+        XCTAssertTrue(app.staticTexts["Sign in to Cursive"].waitForExistence(timeout: 20)); XCTAssertFalse(app.buttons["Not now"].exists); XCTAssertFalse(app.buttons["Discover"].exists)
+        XCTAssertTrue(app.buttons["Continue with Google"].isHittable); sleep(3); keep("gate")
+        let email = app.textFields["Email"]; email.tap(); sleep(1); keep("door typing"); email.typeText("ana@example.com"); app.buttons["Email me a code"].tap()
+        let code = app.textFields["Code"]; XCTAssertTrue(code.waitForExistence(timeout: 10)); sleep(1); keep("door code"); code.typeText("123456")
+        XCTAssertTrue(app.staticTexts["What’s your name?"].waitForExistence(timeout: 5)); app.typeText("Ana Ruiz"); sleep(1); keep("door name early"); sleep(4); keep("door name"); app.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["You"].firstMatch.waitForExistence(timeout: 10)); XCTAssertFalse(app.staticTexts["Sign in to Cursive"].exists)
+    }
+    /// The profile, changing it, the security page, and signing out, which leads back to the door.
+    func testProfileAndSecurity() {
+        let app = start(["-social", "-account"]); tab(app, "You"); sleep(1); keep("you")
+        app.buttons["profile"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["Sam Ortiz"].firstMatch.waitForExistence(timeout: 5)); sleep(1); keep("profile")
+        app.buttons["Edit profile"].tap(); XCTAssertTrue(app.staticTexts["Your profile"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["Add a photo"].exists)
+        let home = app.textFields["Home area, seen by friends"]; home.tap(); home.typeText("Oakland"); keep("edit"); app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["@sam · Oakland"].waitForExistence(timeout: 5))
+        app.buttons["Account and security"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["Where you are signed in"].waitForExistence(timeout: 5)); sleep(1); keep("security")
+        XCTAssertTrue(app.staticTexts["This phone"].exists)
+        app.swipeUp(); sleep(1); keep("security below")
+        app.buttons["Get a copy of your data"].tap(); XCTAssertTrue(app.buttons["Save or send the file"].waitForExistence(timeout: 5))
+        app.buttons["Sign out"].firstMatch.exists ? () : app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label == 'Sign out'")).allElementsBoundByIndex.last!.tap()
+        XCTAssertTrue(app.staticTexts["Sign in to Cursive"].waitForExistence(timeout: 10))
+    }
+    /// A friend's own page: who they are, the plans you share, and the ways out; and the words behind the door's links.
+    func testFriendPageAndWords() {
+        let app = start(["-social", "-account"]); tab(app, "You"); app.buttons["profile"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Friends'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Maya Lin'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Remove friend"].waitForExistence(timeout: 5)); sleep(1); keep("friend")
+        app.buttons["Report"].tap(); XCTAssertTrue(app.buttons["Their photo"].waitForExistence(timeout: 5)); app.buttons["Their photo"].tap()
+        XCTAssertTrue(app.staticTexts["Thank you. Your report was sent."].waitForExistence(timeout: 5))
+        app.buttons["Block"].tap(); app.buttons["Block Maya Lin"].tap(); XCTAssertTrue(app.buttons["Remove friend"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Maya Lin"].exists)
+    }
+    func testDoorWords() {
+        let app = start(["-signin", "-account"]); XCTAssertTrue(app.staticTexts["Sign in to Cursive"].waitForExistence(timeout: 20))
+        app.links["Privacy"].tap(); XCTAssertTrue(app.staticTexts["Your account"].waitForExistence(timeout: 5)); sleep(1); keep("privacy")
+    }
     /// The invitation shows on Discover too, and Answer opens it.
     func testAnswerFromDiscover() {
         let app = start(["-social"])

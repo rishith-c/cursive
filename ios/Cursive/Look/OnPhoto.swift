@@ -3,8 +3,9 @@ import SwiftUI
 /// Ink straight on the sharp part of a photo or a drawn sky (the Sky screen's place, Discover's town): the least paper
 /// over it that lets the ink read. Grounds are linear luminance, 0…1.
 enum OnPhoto {
-    /// 7:1 with a margin, since a ground measured from a small copy hides its darkest pixels.
-    static let target = 7.5
+    /// 7:1 with a margin, since a ground measured from a small copy hides its darkest pixels (a bay full of houses and
+    /// trees read at 6.5 with 7.5 here).
+    static let target = 8.4
     static let ink = Frost.luminance(SIMD3(0x0B, 0x0C, 0x0E) / 255)
 
     static func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }

@@ -66,7 +66,7 @@ struct Paywall: View {
             Button("Continue") { Task { await store.askToRemind() } }
         }
         .manageSubscriptionsSheet(isPresented: $manage)
-        .kitSheet(isPresented: $privacy) { PrivacyNote() }
+        .kitSheet(isPresented: $privacy) { WordsPage(page: .privacy) }
     }
 
     private var top: some View {
@@ -191,23 +191,5 @@ struct Paywall: View {
         let renews = "Renews automatically unless you cancel 24 hours before."
         guard store.trialAvailable, let trial = p.trial else { return "\(p.perPeriod). \(renews)" }
         return "\(trial) free, then \(p.perPeriod). \(renews)"
-    }
-}
-
-/// What Cursive keeps and where, in plain words.
-struct PrivacyNote: View {
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
-                Text("Cursive keeps your outings, routes and saved places on this phone. To find places near you, your location is sent to our places search and to Apple Maps, without your name or an account. While you have sky alerts on or a trip planned, the place you last opened Cursive is kept on this phone, to within about 100 m, to work out when to leave.")
-                    .kitType(.text).foregroundStyle(Kit.muted)
-                Text("If you use friends, our server keeps your email address, name, username, friends, the plans you share and their messages, so the people in a plan can see them. Your drive, your contacts and your outings are never part of it. If you turn on “Meet here first”, that address is in the plan. Delete your account in Settings and all of it is deleted.")
-                    .kitType(.text).foregroundStyle(Kit.muted)
-            }
-            .padding(Kit.margin).padding(.top, 24)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.medium, .large])
     }
 }

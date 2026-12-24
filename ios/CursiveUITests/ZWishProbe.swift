@@ -3,7 +3,7 @@ import XCTest
     func testWishes() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PROBE"] == "1")
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
         sleep(10)
         let words = ["Above the clouds","A peak for sunset","Sunset at a lookout","A quiet beach","Sunrise by the ocean","A waterfall","Somewhere nobody goes","Easy and pretty"]

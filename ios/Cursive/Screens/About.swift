@@ -4,7 +4,7 @@ import WeatherKit
 /// Where the support and privacy pages will be. Not decided yet: empty, their rows are not shown, and the release check
 /// (`scripts/release-check.sh`) fails until both are set.
 enum About {
-    static let support = ""
+    static let support = "mailto:cursive-support@googlegroups.com"
     static let privacy = ""
     static var version: String {
         let info = Bundle.main.infoDictionary

@@ -1,3 +1,4 @@
+import ImageIO
 import XCTest
 @testable import Cursive
 
@@ -32,8 +33,11 @@ private final class FakeServer: @unchecked Sendable {
             guard body["token"] as? String == "123456" else { return give(["error_code": "otp_expired"], 403) }
             let email = body["email"] as! String; if people[email] == nil { people[email] = UUID().uuidString }
             return give(session(people[email]!))
-        case ("POST", "/auth/v1/token") where q["grant_type"] == "pkce":
-            guard body["auth_code"] as? String == "good", (body["code_verifier"] as? String)?.count == 43 else { return give([:], 400) }
+        case ("POST", "/token") where url.host() == "oauth2.googleapis.com":
+            let form = Dictionary(uniqueKeysWithValues: (URLComponents(string: "?" + String(decoding: r.httpBody ?? Data(), as: UTF8.self))?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+            return form["code"] == "good" && form["code_verifier"]?.count == 43 && form["client_secret"] == nil ? give(["id_token": "note"]) : give([:], 400)
+        case ("POST", "/auth/v1/token") where q["grant_type"] == "id_token":
+            guard body["id_token"] as? String == "note", (body["nonce"] as? String)?.count == 43 else { return give([:], 400) }
             return give(session(UUID().uuidString).merging(["user": ["id": UUID().uuidString, "user_metadata": ["full_name": "Ana Ruiz"]]]) { _, b in b })
         case ("POST", "/auth/v1/logout"): return give([:])
         case ("POST", "/auth/v1/token"):
@@ -104,14 +108,34 @@ private extension Social {
         await new.signOut(); XCTAssertNil(new.me); let gone = await new.api.user; XCTAssertNil(gone)
         let back = try await new.enter(email: "ana@example.com", code: "123456"); XCTAssertTrue(back)
     }
-    /// The answer from Google only works with the secret this phone made; the name it gives is where the name page starts.
+    /// Google is asked by the app itself, never through our server's address, and only this phone and this visit can use
+    /// the answer; the name it gives is where the name page starts.
     func testGoogle() async throws {
-        let a = phone(FakeServer()), secret = SocialAPI.secret(), url = SocialAPI.google(base: URL(string: "https://example.test")!, secret: secret)
+        let a = phone(FakeServer()), secret = SocialAPI.secret(), nonce = SocialAPI.secret(), url = SocialAPI.google(secret: secret, nonce: nonce, state: "s1")
         let q = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
-        XCTAssertEqual(url.path(), "/auth/v1/authorize"); XCTAssertEqual(q["redirect_to"], "cursive://signed-in"); XCTAssertEqual(q["code_challenge"]?.count, 43)
-        XCTAssertFalse(url.absoluteString.contains(secret)); XCTAssertNotEqual(secret, SocialAPI.secret())
-        let known = try await a.enter(google: "good", secret: secret); XCTAssertFalse(known)
-        let name = await a.api.givenName; XCTAssertEqual(name, "Ana Ruiz")
+        XCTAssertEqual(url.host(), "accounts.google.com"); XCTAssertFalse(url.absoluteString.contains("supabase"))
+        XCTAssertEqual(q["redirect_uri"], SocialAPI.googleScheme + ":/signed-in"); XCTAssertEqual(q["code_challenge"]?.count, 43); XCTAssertEqual(q["nonce"]?.count, 64); XCTAssertEqual(q["state"], "s1")
+        XCTAssertFalse(url.absoluteString.contains(secret)); XCTAssertFalse(url.absoluteString.contains(nonce)); XCTAssertNotEqual(secret, SocialAPI.secret())
+        let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+        XCTAssertTrue(types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains(SocialAPI.googleScheme) == true }, "the way back from Google is not this app's")
+        do { _ = try await a.enter(google: "bad", secret: secret, nonce: nonce); XCTFail("a wrong answer went in") } catch {}
+        do { _ = try await a.enter(google: "good", secret: secret, nonce: "short"); XCTFail("another visit's note went in") } catch {}
+        let known = try await a.enter(google: "good", secret: secret, nonce: nonce); XCTAssertFalse(known)
+        let given = await a.api.givenName; XCTAssertEqual(given, "Ana Ruiz")
+    }
+    /// A photo leaves the phone small, square and with nothing the camera wrote into it.
+    func testPhotoIsPlain() throws {
+        let wide = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 700)).image { c in UIColor.green.setFill(); c.fill(CGRect(x: 0, y: 0, width: 1200, height: 700)) }
+        let data = Social.square(wide), made = try XCTUnwrap(UIImage(data: data))
+        XCTAssertEqual(made.size, CGSize(width: 512, height: 512)); XCTAssertLessThan(data.count, 2_097_152)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil)), facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+        XCTAssertNil(facts[kCGImagePropertyGPSDictionary])
+    }
+    /// The policy and the terms are in the app, with an address to write to.
+    @MainActor func testWordsAreThere() {
+        for page in [WordsPage.Page.privacy, .terms] {
+            XCTAssertGreaterThan(page.lines.count, 12); XCTAssertTrue(page.lines.contains { $0.contains("cursive-support@googlegroups.com") })
+        }
     }
 
     /// The whole way: two people, a friendship, a plan, an invitation, an answer, and a chat both can read.

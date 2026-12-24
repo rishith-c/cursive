@@ -1,4 +1,5 @@
 import CryptoKit
+import UIKit
 import Foundation
 import Security
 import UserNotifications
@@ -15,7 +16,18 @@ struct Profile: Codable, Identifiable, Hashable, Sendable {
     var id: UUID
     var handle: String
     var name: String
+    /// Where the photo is, always in its owner's folder on the server.
+    var avatar_path: String?
+    /// Only ever read for yourself: whether a username search finds you.
+    var findable: Bool?
     var person: Person { Person(id: id.uuidString, name: name) }
+    /// What the server gives of someone else, and of yourself.
+    static let fields = "id,handle,name,avatar_path", own = fields + ",findable"
+}
+
+/// A phone that is signed in to your account.
+struct SignedIn: Decodable, Identifiable, Hashable, Sendable {
+    var id: UUID, device: String, started: Date, seen: Date, this: Bool
 }
 
 struct Member: Decodable, Identifiable, Hashable, Sendable {
@@ -53,7 +65,8 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
 /// with a password; the key they get lives in this phone's Keychain.
 actor SocialAPI {
     struct Session: Codable, Sendable { var access_token: String, refresh_token: String, expires_at: Double, user: User
-        struct User: Codable, Sendable { var id: UUID; var user_metadata: About? }
+        struct User: Codable, Sendable { var id: UUID; var email: String?; var user_metadata: About?; var app_metadata: How? }
+        struct How: Codable, Sendable { var provider: String? }
         /// What Google says about them; an email alone says nothing.
         struct About: Codable, Sendable { var full_name: String? }
     }
@@ -83,18 +96,45 @@ actor SocialAPI {
     func enter(email: String, code: String) async throws {
         keep(try Self.decode(Session.self, try await raw("auth/v1/verify", body: try JSONEncoder().encode(["type": "email", "email": email, "token": code]), token: nil)))
     }
-    /// Google's page, through our server. Only the phone that holds `secret` can use the answer.
-    nonisolated static func google(base: URL, secret: String) -> URL {
-        base.appending(path: "auth/v1/authorize").appending(queryItems: [
-            .init(name: "provider", value: "google"), .init(name: "redirect_to", value: back),
-            .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(secret.utf8))).base64url), .init(name: "code_challenge_method", value: "s256")])
+    /// The app's own public id at Google, for this bundle; the release build gets its own when it exists.
+    nonisolated static let googleID = "153808833977-7apatp23iv8cvl42n6amu3j7of26k14k"
+    /// Where Google hands the answer back: a scheme only this app's id has.
+    nonisolated static let googleScheme = "com.googleusercontent.apps." + googleID
+    private nonisolated static let googleBack = googleScheme + ":/signed-in", googleClient = googleID + ".apps.googleusercontent.com"
+    /// Google's own page, asked by the app itself, so the page names Cursive and not our server. Only the phone that
+    /// holds `secret` can use the answer, and only for this one visit (`nonce`).
+    nonisolated static func google(secret: String, nonce: String, state: String) -> URL {
+        URL(string: "https://accounts.google.com/o/oauth2/v2/auth")!.appending(queryItems: [
+            .init(name: "client_id", value: googleClient), .init(name: "redirect_uri", value: googleBack), .init(name: "response_type", value: "code"),
+            .init(name: "scope", value: "openid email profile"), .init(name: "state", value: state), .init(name: "prompt", value: "select_account"),
+            .init(name: "nonce", value: SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()),
+            .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(secret.utf8))).base64url), .init(name: "code_challenge_method", value: "S256")])
     }
-    nonisolated static let back = "cursive://signed-in"
     /// 32 random bytes, for one visit to Google.
     nonisolated static func secret() -> String { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64url }
-    func enter(google code: String, secret: String) async throws {
-        keep(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=pkce", body: try JSONEncoder().encode(["auth_code": code, "code_verifier": secret]), token: nil)))
+    /// Google gives this phone a signed note of who they are; our server checks the signature and the nonce.
+    func enter(google code: String, secret: String, nonce: String) async throws {
+        struct Note: Decodable { var id_token: String }
+        var r = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!, timeoutInterval: 12)
+        r.httpMethod = "POST"; r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var form = URLComponents()
+        form.queryItems = [.init(name: "client_id", value: Self.googleClient), .init(name: "code", value: code), .init(name: "code_verifier", value: secret),
+                           .init(name: "grant_type", value: "authorization_code"), .init(name: "redirect_uri", value: Self.googleBack)]
+        r.httpBody = Data((form.percentEncodedQuery ?? "").replacing("+", with: "%2B").utf8)
+        let (data, status) = try await ask(r)
+        guard status == 200, let note = try? JSONDecoder().decode(Note.self, from: data) else { throw SocialError.server }
+        keep(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=id_token", body: try JSONEncoder().encode(["provider": "google", "id_token": note.id_token, "nonce": nonce]), token: nil)))
     }
+    /// How they sign in, from what the server last said.
+    var account: (email: String?, google: Bool) { (session?.user.email, session?.user.app_metadata?.provider == "google") }
+    /// Ends every other phone's key; this one stays.
+    func leaveOthers() async throws { _ = try await raw("auth/v1/logout?scope=others", token: try await token()) }
+
+    // MARK: Photos
+
+    func upload(_ jpeg: Data, to path: String) async throws { _ = try await raw("storage/v1/object/avatars/" + path, body: jpeg, type: "image/jpeg", token: try await token()) }
+    func erase(_ path: String) async throws { _ = try await raw("storage/v1/object/avatars", method: "DELETE", body: try JSONEncoder().encode(["prefixes": [path]]), token: try await token()) }
+    func photo(_ path: String) async throws -> Data { try await raw("storage/v1/object/authenticated/avatars/" + path, method: "GET", token: try await token()) }
     /// Ends this phone's key on the server too, when it can be reached.
     func leave() async {
         if let t = try? await token() { _ = try? await raw("auth/v1/logout?scope=local", token: t) }
@@ -125,18 +165,24 @@ actor SocialAPI {
         try await raw("rest/v1/" + path, method: method, body: try body.map { try Self.encoder.encode($0) }, token: try await token())
     }
 
-    private func raw(_ path: String, method: String = "POST", body: Data? = nil, token: String?) async throws -> Data {
+    /// One request, its failures in our words.
+    private func ask(_ r: URLRequest) async throws -> (Data, Int) {
+        do { let (data, response) = try await send(r); return (data, (response as? HTTPURLResponse)?.statusCode ?? 0) }
+        catch let e as URLError where e.code == .cancelled { throw e }
+        catch is URLError { throw SocialError.offline }
+    }
+    /// What the list of signed-in phones shows for this one.
+    private static let device = "iPhone, iOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion).\(ProcessInfo.processInfo.operatingSystemVersion.minorVersion)"
+
+    private func raw(_ path: String, method: String = "POST", body: Data? = nil, type: String = "application/json", token: String?) async throws -> Data {
         guard let base, let key, let url = URL(string: base.absoluteString + "/" + path) else { throw SocialError.closed }
         var r = URLRequest(url: url, timeoutInterval: 12)
         r.httpMethod = method; r.httpBody = body
         r.setValue(key, forHTTPHeaderField: "apikey")
         r.setValue("Bearer " + (token ?? key), forHTTPHeaderField: "Authorization")
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let data: Data, response: URLResponse
-        do { (data, response) = try await send(r) }
-        catch let e as URLError where e.code == .cancelled { throw e }
-        catch is URLError { throw SocialError.offline }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        r.setValue(type, forHTTPHeaderField: "Content-Type")
+        r.setValue(Self.device, forHTTPHeaderField: "User-Agent")
+        let (data, status) = try await ask(r)
         if path.hasSuffix("grant_type=refresh_token") {
             // Only when the server names this account's key as dead: the Keychain has the one copy of it.
             let said = String(decoding: data, as: UTF8.self)
@@ -258,11 +304,11 @@ enum Vault {
         #endif
         try await api.enter(email: email, code: code); return try await known()
     }
-    func enter(google code: String, secret: String) async throws -> Bool { try await api.enter(google: code, secret: secret); return try await known() }
+    func enter(google code: String, secret: String, nonce: String) async throws -> Bool { try await api.enter(google: code, secret: secret, nonce: nonce); return try await known() }
     /// The account's profile, asked of the server and not guessed: a lost answer must not ask an old friend for a new name.
     func known() async throws -> Bool {
         guard me == nil, let id = await api.user else { return signedIn }
-        let mine: [Profile] = try await api.get("profiles?select=id,handle,name&id=eq.\(id)")
+        let mine: [Profile] = try await api.get("profiles?select=\(Profile.own)&id=eq.\(id)")
         if let p = mine.first { remember(p); await refresh() }
         return signedIn
     }
@@ -271,25 +317,25 @@ enum Vault {
         await api.leave()
         clear()
     }
-    private func clear() { remember(nil); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = [] }
+    private func clear() { remember(nil); home = nil; faces = [:]; try? FileManager.default.removeItem(at: Self.facesFolder); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = [] }
 
     /// Makes the profile the first time; later it changes it.
     func introduce(name: String, handle: String) async throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines), handle = handle.lowercased()
         guard Kindness.clean(name), Kindness.clean(handle) else { throw SocialError(words: "That has words we do not allow.") }
         #if DEBUG
-        if demo { me = Profile(id: me?.id ?? UUID(), handle: handle, name: name); return }
+        if demo { var p = me ?? Profile(id: UUID(), handle: handle, name: name); p.name = name; p.handle = handle; me = p; return }
         #endif
         guard let id = await api.user else { throw SocialError.closed }
-        let new = Profile(id: id, handle: handle, name: name)
         await comeBack()
+        var new = me ?? Profile(id: id, handle: handle, name: name); new.name = name; new.handle = handle
         if me == nil { try await api.call("profiles", "POST", new) }
         else { try await api.call("profiles?id=eq.\(id)", "PATCH", ["name": name, "handle": handle]) }
         remember(new)
     }
     /// After the app was deleted and installed again, the Keychain still has the account: its profile comes back.
     private func comeBack() async {
-        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=id,handle,name&id=eq.\(id)"), let p = mine.first else { return }
+        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=\(Profile.own)&id=eq.\(id)"), let p = mine.first else { return }
         remember(p)
     }
     private func remember(_ p: Profile?) {
@@ -299,9 +345,125 @@ enum Vault {
 
     /// The account and everything tied to it, gone from the server; what is on the phone stays.
     func deleteAccount() async throws {
+        #if DEBUG
+        if demo { clear(); return }
+        #endif
+        // The photo first: its file does not go with the account's rows.
+        if let old = me?.avatar_path { try await api.erase(old) }
         try await api.call("rpc/delete_account")
         await api.forget()
         clear()
+    }
+
+    // MARK: Profile
+
+    /// Where you are from, in your words; friends see it.
+    private(set) var home: String?
+    private struct Home: Codable { var user_id: UUID, home_area: String? }
+    func homeOf(_ id: UUID) async -> String? {
+        #if DEBUG
+        if demo { return id == me?.id ? home : "Berkeley, California" }
+        #endif
+        let rows: [Home]? = try? await api.get("profile_private?select=user_id,home_area&user_id=eq.\(id)")
+        let said = rows?.first?.home_area
+        if id == me?.id, rows != nil { home = said }
+        return said
+    }
+    func setHome(_ s: String) async throws {
+        let s = String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)), new = s.isEmpty ? nil : s
+        guard let me, new != home else { return }
+        guard Kindness.clean(s) else { throw SocialError(words: "That has words we do not allow.") }
+        #if DEBUG
+        if demo { home = new; return }
+        #endif
+        let there: [Home] = try await api.get("profile_private?select=user_id,home_area&user_id=eq.\(me.id)")
+        if there.isEmpty { try await api.call("profile_private", "POST", Home(user_id: me.id, home_area: new)) }
+        else { try await api.call("profile_private?user_id=eq.\(me.id)", "PATCH", ["home_area": new]) }
+        home = new
+    }
+
+    /// Photos of people already fetched, by path. A new photo has a new path, so none is ever stale.
+    private(set) var faces: [String: UIImage] = [:]
+    nonisolated static let facesFolder = URL.cachesDirectory.appending(path: "faces")
+    func fetchFace(_ path: String) async {
+        guard faces[path] == nil else { return }
+        let file = Self.facesFolder.appending(path: path.replacing("/", with: " "))
+        if let d = try? Data(contentsOf: file), let i = UIImage(data: d) { faces[path] = i; return }
+        guard signedIn, let d = try? await api.photo(path), let i = UIImage(data: d) else { return }
+        try? FileManager.default.createDirectory(at: Self.facesFolder, withIntermediateDirectories: true)
+        try? d.write(to: file); faces[path] = i
+    }
+    /// A new photo, or none. The picture is drawn again small and square, so nothing the camera wrote into the file
+    /// (where and when it was taken) ever leaves the phone.
+    func setFace(_ image: UIImage?) async throws {
+        guard var p = me else { return }
+        let old = p.avatar_path, jpeg = image.map(Self.square)
+        p.avatar_path = jpeg.map { _ in "\(p.id.uuidString.lowercased())/\(UUID().uuidString.lowercased()).jpg" }
+        if let path = p.avatar_path, let jpeg { faces[path] = UIImage(data: jpeg) }
+        #if DEBUG
+        if demo { me = p; return }
+        #endif
+        if let path = p.avatar_path, let jpeg { try await api.upload(jpeg, to: path) }
+        try await api.call("profiles?id=eq.\(p.id)", "PATCH", ["avatar_path": p.avatar_path])
+        remember(p)
+        if let old { try? await api.erase(old) }
+    }
+    nonisolated static func square(_ image: UIImage) -> Data {
+        let side = 512.0, scale = side / max(1, min(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).jpegData(withCompressionQuality: 0.82) { _ in
+            image.draw(in: CGRect(origin: CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2), size: size))
+        }
+    }
+
+    // MARK: Security
+
+    func setFindable(_ on: Bool) async throws {
+        guard var p = me else { return }
+        p.findable = on
+        #if DEBUG
+        if demo { me = p; return }
+        #endif
+        try await api.call("profiles?id=eq.\(p.id)", "PATCH", ["findable": on]); remember(p)
+    }
+    func devices() async throws -> [SignedIn] {
+        #if DEBUG
+        if demo { return [.init(id: UUID(), device: "iPhone, iOS 27.2", started: .now - 86_400 * 9, seen: .now, this: true), .init(id: UUID(), device: "iPhone, iOS 26.4", started: .now - 86_400 * 80, seen: .now - 86_400 * 12, this: false)] }
+        #endif
+        return try SocialAPI.decode([SignedIn].self, try await api.call("rpc/my_sessions"))
+    }
+    func signOut(_ d: SignedIn) async throws {
+        #if DEBUG
+        if demo { return }
+        #endif
+        try await api.call("rpc/end_session", "POST", ["sid": d.id])
+    }
+    func signOutOthers() async throws {
+        #if DEBUG
+        if demo { return }
+        #endif
+        try await api.leaveOthers()
+    }
+    /// Everything the server has about you, as a file for the share sheet.
+    func myData() async throws -> URL {
+        var data = Data("{}".utf8)
+        #if DEBUG
+        if !demo { data = try await api.call("rpc/my_data") }
+        #else
+        data = try await api.call("rpc/my_data")
+        #endif
+        let any = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        let file = URL.temporaryDirectory.appending(path: "Cursive data.json")
+        try JSONSerialization.data(withJSONObject: any, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed]).write(to: file, options: .completeFileProtection)
+        return file
+    }
+    /// The people you blocked, from the server, so another phone has them too.
+    func loadBlocked() async {
+        #if DEBUG
+        if demo { return }
+        #endif
+        if let d = try? await api.call("rpc/my_blocks"), let list = try? SocialAPI.decode([Profile].self, d) { blocked = list }
     }
 
     // MARK: Reading
@@ -313,9 +475,9 @@ enum Vault {
         #endif
         await comeBack()
         guard signedIn else { return }
-        async let f: [Friendship]? = try? api.get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(id,handle,name),to:profiles!friendships_addressee_fkey(id,handle,name)")
+        async let f: [Friendship]? = try? api.get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(\(Profile.fields)),to:profiles!friendships_addressee_fkey(\(Profile.fields))")
         let day = Date.now.addingTimeInterval(-86_400).formatted(.iso8601)
-        async let p: [SharedPlan]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(id,handle,name))&starts_at=gt.\(day)&order=starts_at")
+        async let p: [SharedPlan]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(\(Profile.fields)))&starts_at=gt.\(day)&order=starts_at")
         if let f = await f { friendships = f }
         if let p = await p { plans = p; follow() }
         if await api.user == nil { remember(nil); friendships = []; plans = []; return }
@@ -462,6 +624,9 @@ enum Vault {
     /// Ends a friendship, or says no to a request.
     func remove(_ p: Profile) async throws {
         guard let f = friendships.first(where: { $0.requester == p.id || $0.addressee == p.id }) else { return }
+        #if DEBUG
+        if demo { friendships.removeAll { $0.id == f.id }; return }
+        #endif
         try await api.call("friendships?id=eq.\(f.id)", "DELETE"); await refresh()
     }
 
@@ -472,6 +637,9 @@ enum Vault {
     }
     func block(_ p: Profile) async throws {
         guard let me else { return }
+        #if DEBUG
+        if demo { friendships.removeAll { $0.requester == p.id || $0.addressee == p.id }; return }
+        #endif
         try await api.call("blocks", "POST", ["blocker": me.id, "blocked": p.id])
         blocked = blocked.filter { $0.id != p.id } + [p]
         // The server takes you out of the plans they host.
@@ -481,6 +649,9 @@ enum Vault {
     func unblock(_ p: Profile) async throws { try await api.call("blocks?blocked=eq.\(p.id)", "DELETE"); blocked.removeAll { $0.id == p.id }; await refresh() }
     func report(message: ChatMessage? = nil, person: Profile? = nil, reason: String) async throws {
         guard let me else { return }
+        #if DEBUG
+        if demo { return }
+        #endif
         struct New: Encodable { var reporter: UUID, target_user: UUID?, message_id: UUID?, reason: String }
         try await api.call("reports", "POST", New(reporter: me.id, target_user: person?.id, message_id: message?.id, reason: reason))
     }

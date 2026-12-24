@@ -284,9 +284,16 @@ struct Root: View {
     @State private var fresh = 0
     /// A fresh install starts with the first run (A23), never shown again once finished or skipped.
     @State private var firstRun = FirstRunGate.now
+    @Environment(Tracker.self) private var tracker
     @Environment(Social.self) private var social
     var body: some View {
-        Group { if firstRun { FirstRun(finder: finder) { firstRun = false } } else { app } }
+        Group {
+            if firstRun { FirstRun(finder: finder) { firstRun = false } }
+            // Never in the way of an outing being recorded, or one that waits to be saved.
+            else if Gate.needed, !social.signedIn, tracker.live == nil, tracker.unfinished == nil { Door().transition(.opacity) }
+            else { app }
+        }
+            .animation(.easeInOut(duration: 0.35), value: social.signedIn)
             // An invitation's link; during the first run it waits for the end of it.
             .onOpenURL { url in if url.host() == "join", let code = Social.code(in: url.path()) { social.code = code } }
     }

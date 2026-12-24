@@ -27,7 +27,7 @@ import XCTest
 
     private func check(_ name: String, args: [String], ready: String, tap: String? = nil) {
         let app = XCUIApplication()
-        app.launchArguments = args + Self.largest
+        app.launchArguments = ["-noaccount"] + args + Self.largest
         app.launch()
         guard app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 180) else { XCTFail("\(name): never showed \(ready)"); return }
         if let tap {

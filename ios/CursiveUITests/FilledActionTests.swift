@@ -23,7 +23,7 @@ import XCTest
 
     private func check(_ args: [String], ready: String, open: ((XCUIApplication) -> Void)? = nil) {
         let app = XCUIApplication()
-        app.launchArguments = args
+        app.launchArguments = ["-noaccount"] + args
         app.launch()
         open?(app)
         XCTAssertTrue(app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 240), "never showed \(ready)")

@@ -28,13 +28,13 @@ import XCTest
         let city = env["CITY"] ?? "city"
         let app = XCUIApplication()
         var start = Date.now
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         let first = firstCard(app, from: start, limit: 20, shots: [2, 6], tag: "\(city) first")
         print("LIVE \(city) first card: \(first.map { String(format: "%.1f", $0) } ?? "none in 20 s")")
         shoot("\(city) first, settled")
         app.terminate()
         start = .now
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         let second = firstCard(app, from: start, limit: 10, shots: [], tag: "\(city) second")
         print("LIVE \(city) second start: \(second.map { String(format: "%.1f", $0) } ?? "none in 10 s")")
         shoot("\(city) second start")

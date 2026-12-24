@@ -3,8 +3,9 @@
 <!-- What the app does, from its code (2026-12-21). Reason codes from Apple's NSPrivacyAccessedAPITypeReasons page.
      UserDefaults: settings and counts the app keeps for itself only (CA92.1).
      File timestamps: the age of the app's own cached places and photo picks, in its container (C617.1).
-     No tracking, no tracking domains. Collected only from people who use friends: an email address, a name, an account id with a username,
-     chat messages, and shared plans, friends and reports. Outings, routes, heart rate and photos stay on the phone. -->
+     No tracking, no tracking domains. Collected with the account: an email address, a name, an account id with a username, a profile
+     photo if one is added, chat messages, and shared plans, friends and reports. Outings, routes, heart rate and other photos stay on
+     the phone. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -52,6 +53,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeEmailsOrTextMessages</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

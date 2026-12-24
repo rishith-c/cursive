@@ -59,7 +59,7 @@ import XCTest
     /// (the darkest third of the pixels in its frame is the type; the brightest half is the photo).
     func testSearchTargetAndTownContrast() throws {
         let app = XCUIApplication()
-        app.launchArguments = []
+        app.launchArguments = ["-noaccount"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
         sleep(3)

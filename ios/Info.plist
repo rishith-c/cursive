@@ -16,9 +16,19 @@
 				<string>cursive</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>google</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.153808833977-7apatp23iv8cvl42n6amu3j7of26k14k</string>
+			</array>
+		</dict>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Cursive asks for Face ID when you turn on the lock, so only you can open it.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Your heart rate is shown during an outing and kept with it. It stays on this phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>

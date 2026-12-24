@@ -4,7 +4,7 @@ import XCTest
 @MainActor final class MapTests: XCTestCase {
     func testPinsApart() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         let map = app.buttons["Map"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 120), "no Map")
         map.tap()

@@ -10,7 +10,7 @@ import XCTest
 
     private func check(_ header: String) throws {
         let app = XCUIApplication()
-        app.launchArguments = [header]
+        app.launchArguments = ["-noaccount"] + [header]
         app.launch()
         let town = app.descendants(matching: .any)["town"].firstMatch
         XCTAssertTrue(town.waitForExistence(timeout: 120), "no town line on Discover")

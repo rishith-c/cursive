@@ -88,6 +88,8 @@ final class ControlsLintTests: XCTestCase {
         var bad: [String] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: screens.path()) where name.hasSuffix(".swift") {
             for (i, line) in try String(contentsOf: screens.appending(path: name), encoding: .utf8).components(separatedBy: "\n").enumerated() {
+                // Apple's photo picker is a plain text button here, not a wheel or a menu.
+                let line = line.replacingOccurrences(of: "PhotosPicker(", with: "")
                 for (token, what) in forbidden where line.contains(token) { bad.append("\(name):\(i + 1) \(what)") }
                 if let style = line.range(of: ".buttonStyle(") {
                     let arg = line[style.upperBound...]

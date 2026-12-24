@@ -5,7 +5,7 @@ import XCTest
 @MainActor final class GoKeyTests: XCTestCase {
     func testGoAsks() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         let field = app.descendants(matching: .any)["field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 120), "no wish field on Discover")
         field.tap()

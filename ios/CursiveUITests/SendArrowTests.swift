@@ -5,7 +5,7 @@ import XCTest
 @MainActor final class SendArrowTests: XCTestCase {
     func testArrowIsA44Target() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         let field = app.descendants(matching: .any)["field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 120), "no wish field on Discover")
         field.tap()
@@ -31,7 +31,7 @@ import XCTest
 
     func testDiscoverTargets() {
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         check(app.buttons["Map"].firstMatch, "Map")
         check(app.buttons["Filters"].firstMatch, "Filters")
         app.buttons["Filters"].firstMatch.tap()

@@ -57,7 +57,7 @@ import XCTest
     func testTheButtonsAfterAKill() {
         // It works on the real store: an outing it leaves unfinished would greet every test after it.
         addTeardownBlock { @MainActor in
-            let app = XCUIApplication(); app.terminate(); app.launch()
+            let app = XCUIApplication(); app.terminate(); app.launchArguments += ["-noaccount"]; app.launch()
             if app.alerts["Unfinished outing"].waitForExistence(timeout: 8) { app.alerts.buttons["Save"].tap(); sleep(2) }
             app.terminate()
         }
@@ -90,7 +90,7 @@ import XCTest
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: home.buttons["Finish now"].firstMatch)
         _ = XCTWaiter.wait(for: [gone], timeout: wait); sleep(2); shot("killed-finished")
         XCTAssertFalse(home.buttons["Resume"].firstMatch.exists, "the card outlived the saved outing")
-        unlock(); app = XCUIApplication(); app.launch(); sleep(4); shot("killed-after")
+        unlock(); app = XCUIApplication(); app.launchArguments += ["-noaccount"]; app.launch(); sleep(4); shot("killed-after")
         XCTAssertFalse(app.alerts["Unfinished outing"].exists, "Finish did not save it")
     }
 

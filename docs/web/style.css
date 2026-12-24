@@ -1,0 +1,6 @@
+@font-face{font-family:M;src:url(Manrope.ttf);font-weight:200 800}@font-face{font-family:I;src:url(Inter.ttf);font-weight:100 900}
+body{margin:0;background:#fffffb;color:#0c0d0e;font:18px/1.6 I,-apple-system,system-ui,sans-serif;letter-spacing:-.015em}
+main{max-width:660px;margin:0 auto;padding:40px 24px 120px}nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:88px}
+nav a{text-decoration:none}.w{font:750 21px M,sans-serif;letter-spacing:-.045em}nav div a{margin-left:24px;font-size:16px}
+h1{font:650 clamp(44px,8vw,64px)/1.02 M,sans-serif;letter-spacing:-.05em;margin:0 0 32px;text-wrap:balance}h2{font:650 26px/1.2 M,sans-serif;letter-spacing:-.04em;margin:56px 0 12px}
+p,ul{margin:0 0 16px}ul{padding-left:20px}li{margin-bottom:8px}a{color:inherit;text-underline-offset:3px}a:focus-visible{outline:2px solid #0c0d0e;outline-offset:4px;border-radius:4px}

@@ -26,7 +26,7 @@ import XCTest
     private func check(_ name: String, args: [String], ready: String, bar: Bool = true, tap: String? = nil) {
         for (size, extra) in [("default", [String]()), ("largest", Self.largest)] {
             let app = XCUIApplication()
-            app.launchArguments = args + extra
+            app.launchArguments = ["-noaccount"] + args + extra
             app.launch()
             let label = "\(name) \(size)"
             guard app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 120) else {

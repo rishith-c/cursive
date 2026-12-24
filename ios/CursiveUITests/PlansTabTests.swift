@@ -34,7 +34,7 @@ import XCTest
         make.terminate()
 
         let app = XCUIApplication()
-        app.launch()
+        app.launchArguments += ["-noaccount"]; app.launch()
         let plans = app.buttons["Plans"].firstMatch
         XCTAssertTrue(plans.waitForExistence(timeout: 120), "no Plans tab")
         plans.tap()

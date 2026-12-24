@@ -16,7 +16,7 @@ import XCTest
         shot("asked"); ask.buttons[notifications].firstMatch.tap(); return true
     }
     private func open(_ args: [String]) -> XCUIApplication {
-        let app = XCUIApplication(); app.launchArguments = args; app.launch()
+        let app = XCUIApplication(); app.launchArguments = ["-doorless"] + args; app.launch()
         let location = home.buttons["Allow While Using App"].firstMatch
         if location.waitForExistence(timeout: 6) { location.tap() }
         return app
