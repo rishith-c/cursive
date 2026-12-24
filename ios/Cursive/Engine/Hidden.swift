@@ -150,11 +150,13 @@ enum Hidden {
 /// The free limits, all in one place (docs/pricing.md). Joining a plan is always free, and any plan can have any
 /// number of guests: the invite is how Cursive spreads. Discover, asking,
 /// place pages and saving are free without a limit; free is limited on making plans, on the places whose sky is watched,
-/// on the weekend picks and on the terrain styles.
+/// on the weekend picks, the list of best mornings and the terrain styles.
 enum FreeTier {
     static let plansPerWeek = 1
     static let watchedPlaces = 1
     static let weekendPicks = 1
+    /// Best mornings: the first of the list in full; the rest with Pro.
+    static let bestMornings = 1
     /// Guests a plan can have: no limit, free or Pro.
     static let guestsPerPlan: Int? = nil
 
@@ -168,6 +170,7 @@ enum FreeTier {
     static func canSlide(pro: Bool, place: String, first: String) -> Bool { pro || first.isEmpty || first == place }
     /// The weekend picks this account sees; a Friday told with them is its own place's alert, so it is not counted.
     static func picks(_ all: [SkyPick], pro: Bool) -> [SkyPick] { pro ? all : all.filter(\.friday) + all.filter { !$0.friday }.prefix(weekendPicks) }
+    static func mornings(_ all: [BestMornings.Morning], pro: Bool) -> [BestMornings.Morning] { pro ? all : Array(all.prefix(bestMornings)) }
     /// How many people, you included, a plan can have; nil is no limit.
     static func people(pro: Bool) -> Int? { guestsPerPlan.map { $0 + 1 } }
     static func week(_ date: Date, calendar: Calendar = .current) -> String {

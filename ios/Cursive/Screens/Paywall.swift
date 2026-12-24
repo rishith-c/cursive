@@ -30,6 +30,8 @@ struct Paywall: View {
                 Text("Karthik Sreenivas · Unsplash").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x8)
                 // Only what Pro does today, in the order of docs/brief-v1.md 5B.
                 VStack(alignment: .leading, spacing: 0) {
+                    perk("Best mornings", "The next 10 days ranked, near you or anywhere you travel.")
+                    Hairline()
                     perk("Alerts for every place", "Free watches one place. Pro watches them all.")
                     Hairline()
                     perk("Weekend picks", "Get three ideas every Thursday evening.")

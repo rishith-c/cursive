@@ -16,13 +16,20 @@ struct SkyHour: Codable, Sendable, Equatable {
 /// Where the hours come from: Apple WeatherKit in the app, fixed hours in tests.
 protocol SkySource: Sendable {
     func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour]
+    /// Further ahead than the week the rest of the app reads (Best mornings).
+    func hours(at place: CLLocationCoordinate2D, days: Int) async throws -> [SkyHour]
+}
+
+extension SkySource {
+    func hours(at place: CLLocationCoordinate2D, days: Int) async throws -> [SkyHour] { try await hours(at: place) }
 }
 
 struct AppleSky: SkySource {
-    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] {
+    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] { try await hours(at: place, days: 7) }
+    func hours(at place: CLLocationCoordinate2D, days: Int) async throws -> [SkyHour] {
         let start = Date.now
         let forecast = try await WeatherService.shared.weather(for: CLLocation(latitude: place.latitude, longitude: place.longitude),
-                                                               including: .hourly(startDate: start, endDate: start + 7 * 86_400))
+                                                               including: .hourly(startDate: start, endDate: start + Double(days) * 86_400))
         return forecast.map { h in
             SkyHour(date: h.date, low: h.cloudCoverByAltitude.low, mid: h.cloudCoverByAltitude.medium, high: h.cloudCoverByAltitude.high,
                     rain: h.precipitationChance, wind: h.wind.speed.converted(to: .metersPerSecond).value, daylight: h.isDaylight)
@@ -34,11 +41,12 @@ struct AppleSky: SkySource {
 /// PROTOTYPE ONLY, never in a release build: Open-Meteo's free hourly forecast (low, mid and high cloud cover),
 /// so debug screens show real numbers before the app is signed for WeatherKit. Its free tier is non-commercial.
 struct OpenMeteoSky: SkySource {
-    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] {
+    func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] { try await hours(at: place, days: 7) }
+    func hours(at place: CLLocationCoordinate2D, days: Int) async throws -> [SkyHour] {
         var c = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         c.queryItems = [.init(name: "latitude", value: "\(place.latitude)"), .init(name: "longitude", value: "\(place.longitude)"),
                         .init(name: "hourly", value: "cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation_probability,wind_speed_10m,is_day"),
-                        .init(name: "forecast_days", value: "7"), .init(name: "wind_speed_unit", value: "ms"), .init(name: "timeformat", value: "unixtime")]
+                        .init(name: "forecast_days", value: "\(days)"), .init(name: "wind_speed_unit", value: "ms"), .init(name: "timeformat", value: "unixtime")]
         let (data, _) = try await URLSession.shared.data(from: c.url!)
         return try Self.parse(data)
     }
