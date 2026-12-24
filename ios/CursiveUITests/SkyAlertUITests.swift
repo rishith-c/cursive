@@ -172,7 +172,11 @@ import XCTest
         continueAfterFailure = true
         for (size, extra) in [("normal", [String]()), ("largest", LargestTextTests.largest)] {
             let app = open(["-places", "2", "-notpro", "-nowatched", "-skyfixture", "tomorrow"] + extra)
-            app.buttons["You"].firstMatch.tap(); app.buttons["Saved"].firstMatch.tap()
+            app.buttons["You"].firstMatch.tap()
+            // At the largest text the row starts behind the floating bar.
+            let saved = app.buttons["Saved"].firstMatch, bar = app.buttons["Plans"].firstMatch
+            for _ in 0..<5 where saved.frame.maxY > bar.frame.minY - 16 { app.swipeUp(velocity: .slow); sleep(1) }
+            saved.tap()
             let all = app.switches.matching(identifier: "skySwitch")
             XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), "no switch on Saved"); sleep(1); shot("saved \(size) top")
             for _ in 0..<8 where !(all.element(boundBy: 1).exists && all.element(boundBy: 1).isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
