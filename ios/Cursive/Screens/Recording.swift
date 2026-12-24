@@ -30,7 +30,7 @@ struct KeepsRecording: ViewModifier {
             // Also when the tap started the app. Whatever page or sheet was open closes first, so nothing holds it back.
             .task(id: alerts.tapped?.id) {
                 guard let m = alerts.tapped else { return }
-                if !m.weekend, let plan = m.picks.first?.plan { PlanStore.save(plan) }
+                if !m.weekend, TripWatch.plan(of: m.id) == nil, let plan = m.picks.first?.plan { PlanStore.save(plan) }
                 message = nil; goHome(.plans); message = m; alerts.tapped = nil
             }
             // A tap on the Lock Screen card.

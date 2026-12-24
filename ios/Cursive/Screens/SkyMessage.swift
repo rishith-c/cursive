@@ -96,6 +96,8 @@ struct SkyMessage: View {
             Kit.paper.ignoresSafeArea().onGeometryChange(for: Bool.self) { $0.size.width > 0 } action: { ready = $0 }
             if ready {
                 if alert.weekend { WeekendPage(picks: alert.picks, finder: finder) }
+                // A trip message's plan is shown as it is kept: its page says what changed.
+                else if let pick = alert.picks.first, TripWatch.plan(of: alert.id) != nil { PlanView(plan: pick.plan, finder: finder) }
                 else if let pick = alert.picks.first { SkyPlan(plan: pick.plan, finder: finder) }
             }
         }

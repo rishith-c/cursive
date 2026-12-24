@@ -1,7 +1,7 @@
 import Foundation
 
-/// Where the person sets off from: the last place Cursive was open. Kept on this phone only while a place is watched,
-/// rounded to about 100 m.
+/// Where the person sets off from: the last place Cursive was open. Kept on this phone only while a place is watched or
+/// a plan is coming, rounded to about 100 m.
 struct Home: Codable, Equatable, Sendable {
     var lat: Double, lon: Double
     /// Metres above the sea, 0 when not known: a summit is judged by its height above here, as in an answer.

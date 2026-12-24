@@ -33,7 +33,8 @@ import UserNotifications
             UNUserNotificationCenter.current().removeAllDeliveredNotifications(); UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         }
         #endif
-        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces())
+        let idle = testing
+        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces(), coming: { idle ? [] : PlanStore.upcoming(Clock.now) })
         _alerts = State(initialValue: alerts)
         // Before launch ends, or the tap that starts the app is lost.
         let social = Social()
@@ -72,6 +73,8 @@ import UserNotifications
                 .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
                     if now == .active { Task { await social.refresh() } } else if now == .background, social.signedIn { SkyAlerts.askForRefresh() }
                 }
+                // Left or deleted through friends: its waiting message goes.
+                .onChange(of: social.plans) { alerts.tripsChanged() }
                 .onChange(of: store.pro) { _, pro in if store.checked { Task { await alerts.refresh(pro: pro) } } }
             }
         }
