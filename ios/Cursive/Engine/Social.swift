@@ -1,0 +1,447 @@
+import Foundation
+import Security
+import UserNotifications
+
+/// What went wrong with friends or chat, in words a screen can show as they are.
+struct SocialError: Error, Equatable {
+    var words: String
+    static let offline = SocialError(words: "No connection. Try again when you are online.")
+    static let server = SocialError(words: "That did not work. Try again in a moment.")
+    static let closed = SocialError(words: "Friends are not open yet. You can still send the plan as a message.")
+}
+
+struct Profile: Codable, Identifiable, Hashable, Sendable {
+    var id: UUID
+    var handle: String
+    var name: String
+    var person: Person { Person(id: id.uuidString, name: name) }
+}
+
+struct Member: Decodable, Identifiable, Hashable, Sendable {
+    enum Answer: String, Codable, Sendable { case invited, yes = "in", maybe, no = "out" }
+    var user_id: UUID
+    var rsvp: Answer
+    /// Not there when one of you blocked the other.
+    var profiles: Profile?
+    var id: UUID { user_id }
+    var name: String { profiles?.name ?? "Someone" }
+}
+
+/// A plan on the server: everyone in it sees the same one.
+struct SharedPlan: Decodable, Identifiable, Hashable, Sendable {
+    var id: UUID
+    var owner: UUID
+    var invite_code: String
+    var details: Plan
+    var plan_members: [Member]
+    func answer(of user: UUID?) -> Member.Answer? { plan_members.first { $0.user_id == user }?.rsvp }
+    var host: Member? { plan_members.first { $0.user_id == owner } }
+    /// Coming or maybe, the host first.
+    var coming: [Member] { plan_members.filter { $0.rsvp == .yes || $0.rsvp == .maybe }.sorted { ($0.user_id == owner ? 0 : 1, $0.name) < ($1.user_id == owner ? 0 : 1, $1.name) } }
+}
+
+struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
+    var id: UUID
+    var plan_id: UUID
+    var sender: UUID
+    var body: String
+    var created_at: Date
+}
+
+/// The connection to our server for one signed-in person. The account is made by the first thing that needs one: no
+/// email and no password; its key lives in this phone's Keychain.
+actor SocialAPI {
+    struct Session: Codable, Sendable { var access_token: String, refresh_token: String, expires_at: Double, user: User; struct User: Codable, Sendable { var id: UUID } }
+    private let base: URL?, key: String?, vault: String
+    private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    private var session: Session?
+    private var renewing: Task<Session, any Error>?
+    /// The server refused the renewal itself (not a failure of its own).
+    private var gone = false
+
+    init(vault: String = "account", send: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) {
+        let live = PlacesAPI.live
+        base = live.base; key = live.key; self.vault = vault; self.send = send
+        session = Vault.read(vault).flatMap { try? JSONDecoder().decode(Session.self, from: $0) }
+    }
+
+    var user: UUID? { session?.user.id }
+
+    func signUp() async throws {
+        guard session == nil else { return }
+        keep(try Self.decode(Session.self, try await raw("auth/v1/signup", body: Data("{}".utf8), token: nil)))
+    }
+    func forget() { session = nil; Vault.delete(vault) }
+    private func keep(_ s: Session) { session = s; if let d = try? JSONEncoder().encode(s) { Vault.write(vault, d) } }
+
+    /// The key, renewed a minute before it runs out; everyone who asks meanwhile waits for the same renewal, since each
+    /// renewal key works once.
+    private func token() async throws -> String {
+        guard let s = session else { throw SocialError.closed }
+        if s.expires_at > Date.now.timeIntervalSince1970 + 60 { return s.access_token }
+        if let renewing { return try await renewing.value.access_token }
+        let body = try JSONEncoder().encode(["refresh_token": s.refresh_token])
+        let task = Task { try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=refresh_token", body: body, token: nil)) }
+        renewing = task; defer { renewing = nil }
+        let new: Session
+        do { new = try await task.value }
+        // The account is gone from the server: start again rather than ask for ever.
+        catch let e as SocialError where e == .server { if gone { forget() }; throw e }
+        keep(new)
+        return new.access_token
+    }
+
+    func get<T: Decodable & Sendable>(_ path: String) async throws -> T { try Self.decode(T.self, try await raw("rest/v1/" + path, method: "GET", token: try await token())) }
+    @discardableResult func call(_ path: String, _ method: String = "POST", _ body: (any Encodable & Sendable)? = nil) async throws -> Data {
+        try await raw("rest/v1/" + path, method: method, body: try body.map { try Self.encoder.encode($0) }, token: try await token())
+    }
+
+    private func raw(_ path: String, method: String = "POST", body: Data? = nil, token: String?) async throws -> Data {
+        guard let base, let key, let url = URL(string: base.absoluteString + "/" + path) else { throw SocialError.closed }
+        var r = URLRequest(url: url, timeoutInterval: 12)
+        r.httpMethod = method; r.httpBody = body
+        r.setValue(key, forHTTPHeaderField: "apikey")
+        r.setValue("Bearer " + (token ?? key), forHTTPHeaderField: "Authorization")
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let data: Data, response: URLResponse
+        do { (data, response) = try await send(r) }
+        catch let e as URLError where e.code == .cancelled { throw e }
+        catch is URLError { throw SocialError.offline }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if path.hasPrefix("auth/v1/token") { gone = (400..<404).contains(status) }
+        guard (200..<300).contains(status) else { throw Self.problem(status, String(decoding: data, as: UTF8.self)) }
+        return data
+    }
+
+    /// The server's reasons, as a friend would say them.
+    static func problem(_ status: Int, _ text: String) -> SocialError {
+        let words: [(String, String)] = [
+            ("profiles_handle_key", "That username is taken."), ("profiles_handle_check", "Use 3 to 20 letters, numbers, dots or underscores."),
+            ("not allowed here", "That has words we do not allow."), ("slow down", "That is a lot of messages. Wait a minute."),
+            ("too many tries", "Too many tries. Wait an hour."), ("too many requests", "That is a lot of requests for one day. Try tomorrow."),
+            ("too many plans", "That is a lot of plans for one week. Try again later."), ("plan is full", "This plan is full."), ("friendships_requester_addressee", "You have already asked."),
+        ]
+        if let hit = words.first(where: { text.contains($0.0) }) { return SocialError(words: hit.1) }
+        if text.contains("anonymous_provider_disabled") { return .closed }
+        return .server
+    }
+
+    static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601; return e }()
+    static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
+        let d = JSONDecoder()
+        // The server's own times have fractions; a plan's, written by the phone, do not.
+        d.dateDecodingStrategy = .custom { c in
+            let s = try c.singleValueContainer().decode(String.self)
+            if let t = try? Date(s, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) { return t }
+            if let t = try? Date(s, strategy: .iso8601) { return t }
+            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not a time"))
+        }
+        do { return try d.decode(type, from: data) } catch { throw SocialError.server }
+    }
+}
+
+/// One small secret in the Keychain, on this phone only.
+enum Vault {
+    private static func query(_ name: String) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "app.cursive.account", kSecAttrAccount: name] }
+    static func read(_ name: String) -> Data? {
+        var out: CFTypeRef?
+        SecItemCopyMatching(query(name).merging([kSecReturnData: true]) { a, _ in a } as CFDictionary, &out)
+        return out as? Data
+    }
+    static func write(_ name: String, _ data: Data) {
+        delete(name)
+        SecItemAdd(query(name).merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { a, _ in a } as CFDictionary, nil)
+    }
+    static func delete(_ name: String) { SecItemDelete(query(name) as CFDictionary) }
+}
+
+/// Friends, shared plans and their chats.
+@MainActor @Observable final class Social {
+    struct Friendship: Decodable, Identifiable, Hashable, Sendable {
+        var id: UUID, requester: UUID, addressee: UUID, status: String
+        var from: Profile?, to: Profile?
+    }
+    private(set) var me: Profile?
+    private(set) var friendships: [Friendship] = []
+    private(set) var plans: [SharedPlan] = []
+    private(set) var chats: [UUID: [ChatMessage]] = [:]
+    /// Messages on their way, or refused: shown in the chat until the server has them.
+    private(set) var waiting: [ChatMessage] = []
+    private(set) var failed: Set<UUID> = []
+    /// An invitation opened from a link, for the screen that asks about it.
+    var code: String?
+    /// A chat or an invitation whose notification was tapped, for the Plans tab.
+    var tapped: UUID?
+    @ObservationIgnored let api: SocialAPI
+    @ObservationIgnored private let defaults: UserDefaults
+    #if DEBUG
+    @ObservationIgnored private var demo = false
+    #endif
+
+    init(api: SocialAPI = SocialAPI(), defaults: UserDefaults = .standard) {
+        self.api = api; self.defaults = defaults
+        me = defaults.data(forKey: "me").flatMap { try? JSONDecoder().decode(Profile.self, from: $0) }
+        #if DEBUG
+        if Dump.args.contains("-social") { sample() }
+        #endif
+    }
+
+    var signedIn: Bool { me != nil }
+    var friends: [Profile] { friendships.filter { $0.status == "accepted" }.compactMap { $0.requester == me?.id ? $0.to : $0.from }.sorted { $0.name < $1.name } }
+    /// People who asked you.
+    var asking: [Friendship] { friendships.filter { $0.status == "pending" && $0.addressee == me?.id && $0.from != nil } }
+    /// Plans you were asked to and have not answered.
+    var invitations: [SharedPlan] { plans.filter { $0.answer(of: me?.id) == .invited && $0.details.moment > .now } }
+    func shared(_ plan: Plan) -> SharedPlan? { plans.first { $0.id == plan.id } }
+
+    // MARK: You
+
+    /// Makes the account the first time, then the profile; later it only changes the profile.
+    func introduce(name: String, handle: String) async throws {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), handle = handle.lowercased()
+        guard Kindness.clean(name), Kindness.clean(handle) else { throw SocialError(words: "That has words we do not allow.") }
+        #if DEBUG
+        if demo { me = Profile(id: me?.id ?? UUID(), handle: handle, name: name); return }
+        #endif
+        try await api.signUp()
+        guard let id = await api.user else { throw SocialError.server }
+        let new = Profile(id: id, handle: handle, name: name)
+        await comeBack()
+        if me == nil { try await api.call("profiles", "POST", new) }
+        else { try await api.call("profiles?id=eq.\(id)", "PATCH", ["name": name, "handle": handle]) }
+        remember(new)
+    }
+    /// After the app was deleted and installed again, the Keychain still has the account: its profile comes back.
+    private func comeBack() async {
+        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=id,handle,name&id=eq.\(id)"), let p = mine.first else { return }
+        remember(p)
+    }
+    private func remember(_ p: Profile?) {
+        me = p
+        if let p, let d = try? JSONEncoder().encode(p) { defaults.set(d, forKey: "me") } else { defaults.removeObject(forKey: "me") }
+    }
+
+    /// The account and everything tied to it, gone from the server; what is on the phone stays.
+    func deleteAccount() async throws {
+        try await api.call("rpc/delete_account")
+        await api.forget()
+        remember(nil); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = []
+    }
+
+    // MARK: Reading
+
+    /// Friends, plans and what is new in each chat.
+    func refresh() async {
+        #if DEBUG
+        if demo { return }
+        #endif
+        await comeBack()
+        guard signedIn else { return }
+        async let f: [Friendship]? = try? api.get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(id,handle,name),to:profiles!friendships_addressee_fkey(id,handle,name)")
+        let day = Date.now.addingTimeInterval(-86_400).formatted(.iso8601)
+        async let p: [SharedPlan]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(id,handle,name))&starts_at=gt.\(day)&order=starts_at")
+        if let f = await f { friendships = f }
+        if let p = await p { plans = p }
+        if await api.user == nil { remember(nil); friendships = []; plans = []; return }
+        for plan in plans where [.yes, .maybe].contains(plan.answer(of: me?.id)) { await read(plan.id) }
+    }
+
+    /// The newest hundred messages of a chat.
+    func read(_ plan: UUID) async {
+        #if DEBUG
+        if demo { return }
+        #endif
+        guard let new: [ChatMessage] = try? await api.get("messages?plan_id=eq.\(plan)&order=created_at.desc&limit=100") else { return }
+        let sorted = Array(new.reversed())
+        if chats[plan] != sorted { chats[plan] = sorted }
+        let there = Set(new.map(\.id))
+        if waiting.contains(where: { there.contains($0.id) }) { waiting.removeAll { there.contains($0.id) }; failed.subtract(there) }
+    }
+
+    /// What the chat shows: the server's messages, then those still on their way.
+    func messages(_ plan: UUID) -> [ChatMessage] { (chats[plan] ?? []) + waiting.filter { $0.plan_id == plan } }
+    /// A count the screens redraw for, since what was seen is kept outside the observed state.
+    private var looks = 0
+    func seen(_ plan: UUID) {
+        guard let last = chats[plan]?.last?.created_at.timeIntervalSince1970, last > defaults.double(forKey: "seen \(plan)") else { return }
+        defaults.set(last, forKey: "seen \(plan)"); looks += 1
+    }
+    func unread(_ plan: UUID) -> Int {
+        _ = looks
+        let since = defaults.double(forKey: "seen \(plan)")
+        return (chats[plan] ?? []).count { $0.sender != me?.id && $0.created_at.timeIntervalSince1970 > since }
+    }
+
+    // MARK: Chat
+
+    func say(_ text: String, in plan: UUID) async {
+        let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2_000))
+        guard !text.isEmpty, let me else { return }
+        await post(ChatMessage(id: UUID(), plan_id: plan, sender: me.id, body: text, created_at: .now))
+    }
+    /// Sends it, or sends it again. The same id both times, so it can never be there twice.
+    func post(_ m: ChatMessage) async {
+        if !waiting.contains(where: { $0.id == m.id }) { waiting.append(m) }
+        failed.remove(m.id)
+        #if DEBUG
+        if demo { waiting.removeAll { $0.id == m.id }; chats[m.plan_id, default: []].append(m); return }
+        #endif
+        struct New: Encodable { var id: UUID, plan_id: UUID, sender: UUID, body: String }
+        do { try await api.call("messages", "POST", New(id: m.id, plan_id: m.plan_id, sender: m.sender, body: m.body)); await read(m.plan_id) }
+        catch {
+            // It may have arrived with only the answer lost.
+            await read(m.plan_id)
+            if waiting.contains(where: { $0.id == m.id }) { failed.insert(m.id) }
+        }
+    }
+    func drop(_ m: ChatMessage) { waiting.removeAll { $0.id == m.id }; failed.remove(m.id) }
+
+    // MARK: Plans
+
+    /// Puts the plan on the server once, and gives the words to send with its link.
+    @discardableResult func share(_ plan: Plan) async throws -> SharedPlan {
+        if let there = shared(plan) { return there }
+        guard let me else { throw SocialError.closed }
+        struct New: Encodable { var id: UUID, owner: UUID, place_ref: String, place_name: String, place_lat: Double, place_lon: Double, starts_at: Date, details: Plan }
+        let p = plan.forFriends
+        do { try await api.call("plans", "POST", New(id: p.id, owner: me.id, place_ref: p.placeID, place_name: p.placeName, place_lat: p.lat, place_lon: p.lon, starts_at: p.moment, details: p)) }
+        catch let e as SocialError where e != .server { throw e } catch {}
+        await refresh()
+        // Refused, but there from an earlier try: fine. Not there: it really failed.
+        guard let there = shared(plan) else { throw SocialError.server }
+        return there
+    }
+    func invite(_ friends: [UUID], to plan: SharedPlan) async throws {
+        struct New: Encodable { var plan_id: UUID, user_id: UUID }
+        let new = friends.filter { f in !plan.plan_members.contains { $0.user_id == f } }
+        if !new.isEmpty { try await api.call("plan_members", "POST", new.map { New(plan_id: plan.id, user_id: $0) }) }
+        await refresh()
+    }
+    /// Opens an invitation by its code; nil when there is none.
+    func open(_ code: String) async throws -> SharedPlan? {
+        let id = try JSONDecoder().decode(UUID?.self, from: try await api.call("rpc/join_plan", "POST", ["code": code]))
+        guard let id else { return nil }
+        await refresh()
+        return plans.first { $0.id == id }
+    }
+    func answer(_ a: Member.Answer, to plan: SharedPlan) async throws {
+        guard let me else { return }
+        #if DEBUG
+        if demo { if let i = plans.firstIndex(of: plan), let j = plan.plan_members.firstIndex(where: { $0.user_id == me.id }) { plans[i].plan_members[j].rsvp = a }; return }
+        #endif
+        try await api.call("plan_members?plan_id=eq.\(plan.id)&user_id=eq.\(me.id)", "PATCH", ["rsvp": a.rawValue])
+        if a == .no { PlanStore.remove(plan.id); chats[plan.id] = nil } else { PlanStore.save(plan.details) }
+        await refresh()
+    }
+
+    // MARK: Friends
+
+    func find(_ handle: String) async throws -> Profile? {
+        let found: [Profile] = try SocialAPI.decode([Profile].self, try await api.call("rpc/find_profile", "POST", ["h": Social.handle(handle)]))
+        return found.first
+    }
+    func ask(_ p: Profile) async throws {
+        guard let me else { throw SocialError.closed }
+        if let theirs = asking.first(where: { $0.requester == p.id }) { return try await accept(theirs) }
+        struct New: Encodable { var requester: UUID, addressee: UUID }
+        try await api.call("friendships", "POST", New(requester: me.id, addressee: p.id))
+        await refresh()
+    }
+    func accept(_ f: Friendship) async throws { try await api.call("friendships?id=eq.\(f.id)", "PATCH", ["status": "accepted"]); await refresh() }
+    /// Ends a friendship, or says no to a request.
+    func remove(_ p: Profile) async throws {
+        guard let f = friendships.first(where: { $0.requester == p.id || $0.addressee == p.id }) else { return }
+        try await api.call("friendships?id=eq.\(f.id)", "DELETE"); await refresh()
+    }
+
+    /// The people you blocked. The server hides their profiles, so their names are kept here.
+    private(set) var blocked: [Profile] {
+        get { access(keyPath: \.blocked); return defaults.data(forKey: "blocked").flatMap { try? JSONDecoder().decode([Profile].self, from: $0) } ?? [] }
+        set { withMutation(keyPath: \.blocked) { defaults.set(try? JSONEncoder().encode(newValue), forKey: "blocked") } }
+    }
+    func block(_ p: Profile) async throws {
+        guard let me else { return }
+        try await api.call("blocks", "POST", ["blocker": me.id, "blocked": p.id])
+        blocked = blocked.filter { $0.id != p.id } + [p]
+        await refresh()
+    }
+    func unblock(_ p: Profile) async throws { try await api.call("blocks?blocked=eq.\(p.id)", "DELETE"); blocked.removeAll { $0.id == p.id }; await refresh() }
+    func report(message: ChatMessage? = nil, person: Profile? = nil, reason: String) async throws {
+        guard let me else { return }
+        struct New: Encodable { var reporter: UUID, target_user: UUID?, message_id: UUID?, reason: String }
+        try await api.call("reports", "POST", New(reporter: me.id, target_user: person?.id, message_id: message?.id, reason: reason))
+    }
+
+    // MARK: Words
+
+    /// A username from what was typed: "@Maya Lin" is "mayalin".
+    nonisolated static func handle(_ s: String) -> String { String(s.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == ".") }.prefix(20)) }
+    /// The code in a link, or typed alone.
+    nonisolated static func code(in s: String) -> String? {
+        let last = s.trimmingCharacters(in: .whitespacesAndNewlines).split(whereSeparator: { "/=".contains($0) }).last.map(String.init) ?? ""
+        return last.wholeMatch(of: /[A-Za-z0-9_-]{12}/) == nil ? nil : last
+    }
+    /// A web address, since Messages makes only those tappable; it opens the app.
+    nonisolated static func link(_ code: String) -> URL? { PlacesAPI.live.base.map { $0.appending(path: "functions/v1/join").appending(queryItems: [URLQueryItem(name: "code", value: code)]) } }
+
+    /// In the background: one message for what came since the last look. Only where notifications are already allowed.
+    func tellNew() async {
+        guard signedIn else { return }
+        SkyAlerts.askForRefresh()
+        guard await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized else { return }
+        await refresh()
+        for plan in plans {
+            guard unread(plan.id) > 0, let last = chats[plan.id]?.last(where: { $0.sender != me?.id }), defaults.string(forKey: "told \(plan.id)") != last.id.uuidString else { continue }
+            let note = UNMutableNotificationContent()
+            note.title = plan.details.placeName; note.sound = .default
+            note.body = "\(plan.plan_members.first { $0.user_id == last.sender }?.name ?? "Someone"): \(Kindness.mild(last.body))"
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "chat \(plan.id)", content: note, trigger: nil))
+            defaults.set(last.id.uuidString, forKey: "told \(plan.id)")
+        }
+        for plan in invitations where !defaults.bool(forKey: "asked \(plan.id)") {
+            let note = UNMutableNotificationContent()
+            note.title = plan.details.placeName; note.body = "\(plan.host?.name ?? "A friend") asked you along."; note.sound = .default
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "invite \(plan.id)", content: note, trigger: nil))
+            defaults.set(true, forKey: "asked \(plan.id)")
+        }
+    }
+
+    #if DEBUG
+    /// -social: three invented friends, one plan with a chat and one invitation, with no server.
+    private func sample() {
+        demo = true
+        let you = Profile(id: UUID(), handle: "sam", name: "Sam Ortiz"), maya = Profile(id: UUID(), handle: "mayalin", name: "Maya Lin"), eli = Profile(id: UUID(), handle: "elipark", name: "Eli Park"), noor = Profile(id: UUID(), handle: "noor", name: "Noor Haddad")
+        me = you
+        friendships = [.init(id: UUID(), requester: you.id, addressee: maya.id, status: "accepted", from: you, to: maya), .init(id: UUID(), requester: eli.id, addressee: you.id, status: "accepted", from: eli, to: you),
+                       .init(id: UUID(), requester: noor.id, addressee: you.id, status: "pending", from: noor, to: you)]
+        let three = PlanStore.fixture()
+        plans = [SharedPlan(id: three[0].id, owner: you.id, invite_code: "abcdefghijkl", details: three[0], plan_members: [.init(user_id: you.id, rsvp: .yes, profiles: you), .init(user_id: maya.id, rsvp: .yes, profiles: maya), .init(user_id: eli.id, rsvp: .maybe, profiles: eli)]),
+                 SharedPlan(id: three[2].id, owner: maya.id, invite_code: "abcdefghijkm", details: three[2], plan_members: [.init(user_id: maya.id, rsvp: .yes, profiles: maya), .init(user_id: you.id, rsvp: .invited, profiles: you)])]
+        let said: [(Profile, String, Double)] = [(maya, "Forecast says fog under 1,500 feet tomorrow", 95), (maya, "We might stand right above it", 94), (you, "I’m in. Leaving at 5:50?", 61), (eli, "Can someone pick me up on the way?", 22), (you, "I’ll bring coffee for everyone", 20), (maya, "I can, be ready at 5:40", 4)]
+        defaults.set(Date.now.timeIntervalSince1970 - 21 * 60, forKey: "seen \(three[0].id)")
+        chats[three[0].id] = said.map { .init(id: UUID(), plan_id: three[0].id, sender: $0.0.id, body: $0.1, created_at: .now - $0.2 * 60) }
+    }
+    #endif
+}
+
+extension Plan {
+    /// The plan as friends get it: never the drive from your door, your contacts or their numbers.
+    var forFriends: Plan {
+        var p = self
+        p.drive = []; p.driveMinutes = nil; p.driveMetres = nil; p.crew = []; p.shot = nil
+        p.steps.removeAll { $0.title == "Leave" }
+        return p
+    }
+    /// The message with the link that opens this plan in Cursive, and the code for typing.
+    func message(code: String) -> String {
+        guard let link = Social.link(code) else { return message }
+        return "\(momentName) at \(placeName), \(moment.formatted(.dateTime.weekday(.wide).month().day())). In or out?\n\(link.absoluteString)\nOr open Cursive, tap Plans, Join with a code: \(code)"
+    }
+}
+
+/// Words nobody has to read here. The server refuses them too; this list hides what an older message may hold.
+enum Kindness {
+    private static var bad: Regex<(Substring, Substring, Substring?, Substring?)> { /(?i)\b(n[i1]gg(er|a)s?|f[a4]gg?[o0]ts?|k[i1]kes?|sp[i1]cs?|tr[a4]nn(y|ies)|r[e3]t[a4]rds?|c[u]nts?|kys|kill yourself)\b/ }
+    static func clean(_ s: String) -> Bool { s.firstMatch(of: bad) == nil }
+    static func mild(_ s: String) -> String { s.replacing(bad) { String(repeating: "•", count: $0.output.0.count) } }
+}

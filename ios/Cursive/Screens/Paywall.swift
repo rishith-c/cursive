@@ -198,7 +198,9 @@ struct PrivacyNote: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
-                Text("Cursive keeps your saved places, plans and trips on this phone. To find places near you, your location is sent to our places search and to Apple Maps, without your name or an account. While you have sky alerts on, the place you last opened Cursive is kept on this phone, to within about 100 m, to work out when to leave.")
+                Text("Cursive keeps your outings, routes and saved places on this phone. To find places near you, your location is sent to our places search and to Apple Maps, without your name or an account. While you have sky alerts on, the place you last opened Cursive is kept on this phone, to within about 100 m, to work out when to leave.")
+                    .kitType(.text).foregroundStyle(Kit.muted)
+                Text("If you use friends, our server keeps your name, username, friends, the plans you share and their messages, so the people in a plan can see them. Your route there, your contacts and your outings are never part of it. Delete your account in Settings and all of it is deleted.")
                     .kitType(.text).foregroundStyle(Kit.muted)
             }
             .padding(Kit.margin).padding(.top, 24)

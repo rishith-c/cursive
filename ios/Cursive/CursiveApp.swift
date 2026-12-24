@@ -8,6 +8,7 @@ import UserNotifications
     @State private var tracker: Tracker
     @State private var alerts: SkyAlerts
     private let taps: AlertTaps
+    @State private var social: Social
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -35,7 +36,11 @@ import UserNotifications
         let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces())
         _alerts = State(initialValue: alerts)
         // Before launch ends, or the tap that starts the app is lost.
-        taps = AlertTaps { alerts.tap($0) }
+        let social = Social()
+        _social = State(initialValue: social)
+        taps = AlertTaps { id in
+            if let plan = id.wholeMatch(of: /(?:chat|invite) (.+)/).flatMap({ UUID(uuidString: String($0.1)) }) { social.tapped = plan } else { alerts.tap(id) }
+        }
         if !testing { UNUserNotificationCenter.current().delegate = taps }
     }
 
@@ -54,9 +59,9 @@ import UserNotifications
     }
     var body: some SwiftUI.Scene {
         WindowGroup {
-            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).tint(Kit.ink) } else {
+            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).environment(social).tint(Kit.ink) } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
-                Root().environment(store).environment(tracker).environment(alerts).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
+                Root().environment(store).environment(tracker).environment(alerts).environment(social).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif
@@ -64,11 +69,13 @@ import UserNotifications
                     await store.load()
                     await alerts.refreshIfOld(pro: store.pro)
                 }
-                .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } } }
+                .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
+                    if now == .active { Task { await social.refresh() } } else if now == .background, social.signedIn { SkyAlerts.askForRefresh() }
+                }
                 .onChange(of: store.pro) { _, pro in if store.checked { Task { await alerts.refresh(pro: pro) } } }
             }
         }
         .modelContainer(container)
-        .backgroundTask(.appRefresh(SkyAlerts.task)) { [alerts, store] in await alerts.backgroundRefresh(store) }
+        .backgroundTask(.appRefresh(SkyAlerts.task)) { [alerts, store, social] in await social.tellNew(); await alerts.backgroundRefresh(store) }
     }
 }

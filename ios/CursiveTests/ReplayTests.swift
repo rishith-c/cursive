@@ -5,26 +5,26 @@ import XCTest
 /// Moving through a finished outing: time along the way, the camera's path, the sun of each place. Invented places.
 @MainActor final class ReplayTests: XCTestCase {
     /// 1 m/s for an hour with a rest of 40 minutes in the middle, a sample every 10 seconds.
-    static func run(rest: Double = 2400, seconds: Double = 3600) -> Run {
+    nonisolated static func run(rest: Double = 2400, seconds: Double = 3600) -> Run {
         var r = Run(start: Date(timeIntervalSince1970: 1_797_777_000), mode: "hike", name: "Fake", target: nil, samples: [])
         for t in stride(from: 0.0, through: seconds, by: 10) {
             r.samples.append(Sample(t: t, d: t, climb: nil, height: 100 + t / 20, point: Point(lat: 37.9, lon: -122.6).moved(east: t * 0.8, north: 300 * sin(t / 600)), at: t > seconds / 2 ? t + rest : t))
         }
         return r
     }
-    static func replay(_ r: Run = run()) -> Replay { Replay(r, way: r.way(), unit: 1000) }
+    nonisolated static func replay(_ r: Run = run()) -> Replay { Replay(r, way: r.way(), unit: 1000) }
     /// Low hills under any way.
-    static func ground(_ x: Float, _ z: Float) -> Float { 2 * sin(x / 9) + 1.5 * cos(z / 7) }
-    static func on(_ p: [SIMD2<Float>]) -> [SIMD3<Float>] { p.map { [$0.x, ground($0.x, $0.y), $0.y] } }
+    nonisolated static func ground(_ x: Float, _ z: Float) -> Float { 2 * sin(x / 9) + 1.5 * cos(z / 7) }
+    nonisolated static func on(_ p: [SIMD2<Float>]) -> [SIMD3<Float>] { p.map { [$0.x, ground($0.x, $0.y), $0.y] } }
     /// In grains, about 55 long as every outing is: a hook, a way out and back along the same line, a loop, and one that
     /// stands still in the middle.
-    static let ways: [String: [SIMD3<Float>]] = [
+    nonisolated static let ways: [String: [SIMD3<Float>]] = [
         "hook": on((0..<300).map { let k = Float($0) / 299; return [-20 + 42 * k, 14 * sin(k * 5)] }),
         "back": on((0..<300).map { let k = abs(Float($0) / 299 * 2 - 1); return [30 * k, 9 * sin(k * 3)] }),
         "loop": on((0..<300).map { let a = Float($0) / 299 * 2 * .pi; return [18 * cos(a), 14 * sin(a)] }),
         "still": on((0..<300).map { let k = Float(min($0, 100) + max(0, $0 - 200)) / 199; return [40 * k, 0] }),
     ]
-    static func flight(_ name: String = "hook", aspect: Float = 1.15) -> LandFlight {
+    nonisolated static func flight(_ name: String = "hook", aspect: Float = 1.15) -> LandFlight {
         var f = LandFlight(replay())
         f.frame(aspect: aspect, room: .init(y: 0.34...0.74))
         f.lay(ways[name]!, place: ways[name]!.last!, ground: ground)
@@ -32,7 +32,7 @@ import XCTest
     }
 
     /// Until nothing moves; the number of pictures that took.
-    @discardableResult static func settle(_ f: inout LandFlight) -> Int {
+    @discardableResult nonisolated static func settle(_ f: inout LandFlight) -> Int {
         for k in 0..<900 { if !f.step(1 / 60) { return k } }
         XCTFail("still moving after 15 seconds"); return 900
     }
@@ -282,7 +282,10 @@ import XCTest
 
     /// No photo ever touches the marker, wherever the marker is and however short the view; the one it is at rises.
     func testPhotosStayOffTheMarker() {
-        for name in Self.ways.keys { for size in [CGSize(width: 440, height: 400), CGSize(width: 375, height: 240)] { for whole in [true, false] {
+        let runs = Self.ways.keys.flatMap { n in [CGSize(width: 440, height: 400), CGSize(width: 375, height: 240)].flatMap { [(n, $0, true), (n, $0, false)] } }
+        // Side by side: the runs share nothing, and one after another they took six minutes.
+        DispatchQueue.concurrentPerform(iterations: runs.count) { run in
+            let (name, size, whole) = runs[run]
             var f = Self.flight(name, aspect: Float(size.width / size.height)), most: CGFloat = 0
             let pins = [70, 150, 158, 230].map { (index: $0, image: UIImage?.none) }
             var before: [Int: ReplayLine.Shown] = [:]
@@ -299,7 +302,7 @@ import XCTest
                 }
             }
             XCTAssertGreaterThan(most, 0.95, "\(name): none rises")
-        } } }
+        }
     }
 
     func testTheClockIsReadable() {

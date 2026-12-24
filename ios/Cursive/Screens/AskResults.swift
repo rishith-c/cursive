@@ -223,15 +223,30 @@ struct PlansHome: View {
     @Binding var tab: Tab
     /// Plans still ahead, soonest first (audit 2).
     @State private var plans = PlanStore.upcoming()
+    @Environment(Social.self) private var social
+    @State private var joining = false
+    /// A chat opened from its notification.
+    @State private var chat: SharedPlan?
     var body: some View {
         NavigationStack {
             Group {
-                if plans.isEmpty { empty } else { list }
+                if plans.isEmpty, social.invitations.isEmpty { empty } else { list }
             }
             .background(Kit.paper)
             // The list fades out in the 32 pt above the word bar, so no plan shows behind it (as on Discover).
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .onAppear { plans = PlanStore.upcoming() }
+            .onChange(of: social.plans) { plans = PlanStore.upcoming() }
+            .task(id: social.tapped) {
+                if let id = social.tapped {
+                    if social.plans.isEmpty { await social.refresh() }
+                    if let p = social.plans.first(where: { $0.id == id }), p.answer(of: social.me?.id) != .invited { chat = p }
+                    social.tapped = nil
+                }
+                while !Task.isCancelled { await social.refresh(); try? await Task.sleep(for: .seconds(20)) }
+            }
+            .navigationDestination(item: $chat) { ChatPage(plan: $0) }
+            .kitSheet(isPresented: $joining) { JoinSheet() }
         }
     }
 
@@ -243,6 +258,7 @@ struct PlansHome: View {
             Text("No plans yet").kitType(.heading).foregroundStyle(Kit.ink)
             Text("Find a place, tap Plan it, and your plan shows here with a countdown.").kitType(.text).foregroundStyle(Kit.muted)
             KitButton(text: "Find a place") { tab = .discover }.padding(.top, 8)
+            KitButton(text: "Join with a code", style: .quiet) { joining = true }.frame(maxWidth: .infinity)
             Spacer(); Spacer()
         }
         .padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
@@ -253,21 +269,25 @@ struct PlansHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Plans").kitTitle(34).foregroundStyle(Kit.ink).padding(.bottom, Spacing.x24)
+                ForEach(social.invitations) { plan in
+                    VStack(alignment: .leading, spacing: Spacing.x12) {
+                        Text("\(plan.host?.name ?? "A friend") asked you along").kitType(.text, 550).foregroundStyle(Kit.ink)
+                        PlanWords(plan: plan.details)
+                        AnswerRow(plan: plan)
+                    }
+                    .padding(.bottom, Spacing.x24)
+                }
                 ForEach(plans) { plan in
                     NavigationLink { PlanView(plan: plan, finder: finder) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(plan.placeName).kitType(.heading).foregroundStyle(Kit.ink)
-                            Text("\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day().hour().minute()))")
-                                .kitType(.text).foregroundStyle(Kit.muted)
-                            TimelineView(.countdown(to: plan.moment)) { t in Text(Plan.countdown(to: plan.moment, now: t.date)) }
-                                .kitType(.text).foregroundStyle(Kit.ink).accessibilityIdentifier("countdown")
-                        }
+                        PlanWords(plan: plan)
                         .frame(maxWidth: .infinity, minHeight: Spacing.rowHeight, alignment: .leading)
                         .padding(.vertical, Spacing.x12)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
+                    if let shared = social.shared(plan) { ChatLine(plan: shared) }
                 }
+                KitButton(text: "Join with a code", style: .quiet) { joining = true }.padding(.top, Spacing.x16)
             }
             .padding(Kit.margin)
         }

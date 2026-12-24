@@ -8,6 +8,7 @@ struct YouHome: View {
     @Query(filter: #Predicate<Place> { $0.saved }, sort: \Place.savedAt, order: .reverse) private var saved: [Place]
     @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
     @Environment(Store.self) private var store
+    @Environment(Social.self) private var social
     @State private var paywall = false
 
     var body: some View {
@@ -16,6 +17,7 @@ struct YouHome: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("You").kitTitle().foregroundStyle(Kit.ink).padding(.bottom, Spacing.x12)
                     WeekCard().padding(.bottom, Spacing.x8)
+                    NavigationLink { FriendsPage() } label: { YouRow("Friends", detail: social.asking.isEmpty ? nil : social.asking.count == 1 ? "\(social.asking[0].from?.name ?? "Someone") asked to be friends" : "\(social.asking.count) people asked to be friends") }
                     NavigationLink { Saved(finder: finder) } label: { YouRow("Saved", photos: saved) }
                     NavigationLink { BeenThere(finder: finder) } label: { YouRow("Been there", photos: visited) }
                     NavigationLink { SettingsPage() } label: { YouRow("Settings") }
@@ -130,6 +132,9 @@ struct SettingsPage: View {
     @AppStorage("sounds") private var sounds = true
     /// Read by the recorder.
     @AppStorage("autoPause") private var autoPause = true
+    @Environment(Social.self) private var social
+    @State private var deleting = false
+    @State private var attempt = Try()
     @State private var paywall = false
     @State private var privacy = false
 
@@ -149,10 +154,17 @@ struct SettingsPage: View {
                 row("Restore purchases") { Task { await store.restore() } }
                 if let problem = store.problem { Text(problem).kitType(.secondary).padding(.vertical, Spacing.x8) }
                 row("Privacy") { privacy = true }
+                if social.signedIn {
+                    row("Delete your account") { deleting = true }
+                    if let p = attempt.problem { Text(p).kitType(.secondary).padding(.vertical, Spacing.x8) }
+                }
             }
             .kitType(.text).foregroundStyle(Kit.ink)
         }
         .task { store.problem = nil }
+        .confirmationDialog("Your name, friends, shared plans and messages are deleted for good. Outings and saved places on this phone stay.", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) { attempt { try await social.deleteAccount() } }
+        }
         .kitSheet(isPresented: $paywall) { Paywall(shot: nil) }
         .kitSheet(isPresented: $privacy) { PrivacyNote() }
     }

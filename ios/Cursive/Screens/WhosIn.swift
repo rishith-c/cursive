@@ -7,6 +7,7 @@ import SwiftUI
 /// On Send a stub flies to each chosen face, then Messages opens with them filled in; the person taps Send there.
 struct WhosIn: View {
     @Environment(Store.self) private var store
+    @Environment(Social.self) private var social
     var plan: Plan
     /// Set when the invite comes straight after making the plan: the ticket is then one tap away.
     var finder: Finder?
@@ -20,12 +21,20 @@ struct WhosIn: View {
     @State private var note: String?
     @Environment(\.accessibilityReduceMotion) private var still
 
-    struct Friend: Identifiable, Hashable { var id: String; var name: String; var phone: String? }
+    struct Friend: Identifiable, Hashable { var id: String; var name: String; var phone: String?; /** Set for a friend on Cursive, who is asked in the app itself. */ var account: UUID? }
+    /// What the person was doing when an account was asked for.
+    private enum Way { case send, messages, link }
+    @State private var next: Way?
+    @State private var naming = false
+    @State private var sharing = false
+    @State private var busy = false
+    /// The words to send; with the link once the plan is on the server.
+    @State private var words = ""
 
     var body: some View {
         HeroPage(shot: plan.shot, title: "Who's in?", subtitle: "\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month().day()))", height: 340) {
             VStack(alignment: .leading, spacing: 24) {
-                Text(friends.isEmpty ? "Add friends from your contacts, or send the link to anyone." : "Tap a face to leave them out.")
+                Text(friends.isEmpty ? "Add friends from your contacts, or send the link to anyone. Everyone who joins is in the plan’s chat." : "Tap a face to leave them out.")
                     .kitType(.text).foregroundStyle(Kit.muted)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], alignment: .leading, spacing: 16) {
                     ForEach(friends) { f in face(f) }
@@ -43,15 +52,19 @@ struct WhosIn: View {
             if finder != nil { KitButton(text: "Ticket", icon: "ticket", style: .quiet) { ticket = true } }
             else { Text(chosen.isEmpty ? "No one yet" : "\(chosen.count) friend\(chosen.count == 1 ? "" : "s")").font(Kit.inter(15, 500)).foregroundStyle(Kit.muted) }
         } main: {
-                KitButton(text: "Send") { send() }
+                if busy { KitWaiting(text: "Asking your friends") } else { KitButton(text: "Send") { send() } }
         }
         .sheet(isPresented: $picking) { ContactPicker { picked in add(picked) }.ignoresSafeArea() }
-        .sheet(isPresented: $composing) { Composer(recipients: friends.filter { chosen.contains($0.id) }.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
+        .sheet(isPresented: $composing) { Composer(recipients: friends.filter { chosen.contains($0.id) }.compactMap(\.phone), body: words).ignoresSafeArea() }
+        .sheet(isPresented: $sharing) { ShareSheet(items: [words]).presentationDetents([.medium, .large]) }
+        // Without an account the plan still goes out, as plain words.
+        .kitSheet(isPresented: $naming, onDismiss: { if let n = next { next = nil; go(n) } }) { Introduction() }
         .kitSheet(isPresented: $paywall) { Paywall(shot: plan.shot) }
         .onChange(of: sent.count) { old, new in if new > old { Haptics.play(.thud) } }
         .navigationDestination(isPresented: $ticket) { if let finder { PlanView(plan: plan, finder: finder) } }
         .onAppear {
             if friends.isEmpty { friends = plan.crew.map { Friend(id: $0.id, name: $0.name, phone: $0.phone) }; chosen = Set(friends.map(\.id)) }
+            for f in social.friends where !friends.contains(where: { $0.account == f.id }) { friends.append(Friend(id: f.id.uuidString, name: f.name, account: f.id)) }
             #if DEBUG
             if Dump.screen == "ticket", finder != nil { ticket = true }
             if Dump.screen == "invite", friends.isEmpty {
@@ -64,9 +77,8 @@ struct WhosIn: View {
 
     /// Messages and the link, side by side or stacked when the text is large.
     @ViewBuilder private var sendWays: some View {
-        KitButton(text: "Messages", icon: "message", style: .quiet) { messages() }
-        ShareLink(item: plan.message) { Label("Share link", systemImage: "square.and.arrow.up").modifier(PillLook(main: false)) }
-            .buttonStyle(Pressed())
+        KitButton(text: "Messages", icon: "message", style: .quiet) { start(.messages) }
+        KitButton(text: "Share link", icon: "square.and.arrow.up", style: .quiet) { start(.link) }
     }
 
     private func face(_ f: Friend) -> some View {
@@ -103,7 +115,35 @@ struct WhosIn: View {
         for (i, id) in ids.enumerated() {
             withAnimation(still ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.8).delay(Double(i) * 0.08)) { _ = sent.insert(id) }
         }
-        Task { try? await Task.sleep(for: .seconds(still ? 0.2 : 0.7)); messages() }
+        Task { try? await Task.sleep(for: .seconds(still ? 0.2 : 0.7)); start(.send) }
+    }
+
+    private func start(_ way: Way) { if social.signedIn { go(way) } else { next = way; naming = true } }
+
+    /// Puts the plan on the server for its link and chat, asks the friends who are on Cursive, then opens Messages or the
+    /// share sheet. When the server cannot be had, the plan goes out as plain words, and the page says so.
+    private func go(_ way: Way) {
+        guard !busy else { return }
+        busy = true; note = nil; words = plan.message
+        Task {
+            defer { busy = false }
+            let accounts = friends.filter { chosen.contains($0.id) }.compactMap(\.account), phones = friends.contains { chosen.contains($0.id) && $0.account == nil }
+            if social.signedIn {
+                do {
+                    let shared = try await social.share(plan)
+                    words = plan.message(code: shared.invite_code)
+                    if way == .send, !accounts.isEmpty { try await social.invite(accounts, to: shared); note = "Asked. They see it under Plans." }
+                } catch {
+                    note = (error as? SocialError ?? .server).words
+                    if way == .send, !phones { return }
+                }
+            }
+            switch way {
+            case .link: sharing = true
+            case .messages: messages()
+            case .send: if phones { messages() }
+            }
+        }
     }
 
     private func messages() {

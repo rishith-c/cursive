@@ -34,7 +34,7 @@ struct KeepsRecording: ViewModifier {
                 message = nil; goHome(.plans); message = m; alerts.tapped = nil
             }
             // A tap on the Lock Screen card.
-            .onOpenURL { _ in if let live = tracker.live, !tracker.watched { open = live.plan } }
+            .onOpenURL { url in if url.host() != "join", let live = tracker.live, !tracker.watched { open = live.plan } }
             .onChange(of: tracker.resumed?.id) { if let plan = tracker.resumed { tracker.resumed = nil; if !tracker.watched { open = plan } } }
             .alert("Unfinished outing", isPresented: .constant(tracker.unfinished != nil && !tracker.resumeWhenOpen), presenting: tracker.unfinished) { _ in
                 Button("Resume") { tracker.resumeUnfinished(); open = tracker.live?.plan }

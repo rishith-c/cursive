@@ -31,7 +31,12 @@ FIND A PLACE
 
 PLAN IT
 - Pick the hour. Cursive works out when to leave and how long the walk in takes.
-- Add it to your calendar, or send it to the friends who are coming as a message.
+- Add it to your calendar.
+
+GO WITH FRIENDS
+- Send a link. Friends say in, maybe or can't.
+- Every plan has its own group chat, for who drives and who brings coffee.
+- Add friends by username. No email or phone number needed.
 
 THE SKY, THE EVENING BEFORE
 - Turn on "Tell me when the sky is good" for a place. When its forecast is good, a message comes the evening before:
@@ -53,8 +58,9 @@ REMEMBER IT
 - Splits, climbs, and how this time compares with the last time you went there.
 - A patch for each place you reach, and a card to share.
 
-YOUR DATA STAYS ON YOUR PHONE
-No account. Your outings, routes, heart rate and photos are kept on your phone and are not sent to us.
+YOUR OUTINGS STAY ON YOUR PHONE
+Your routes, heart rate and photos are kept on your phone and are not sent to us. You need a name only to plan with
+friends, and you can delete it any time.
 
 CURSIVE PRO
 Free: sky alerts for one place, the first weekend pick, one plan a week and the Sage terrain style.
@@ -67,7 +73,14 @@ sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,r
 Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), and words already in the name or subtitle.
 
 ## Review notes (for App Review)
-- No account and no sign-in. Everything can be tried at once.
+- No sign-in is needed for anything but friends. For friends, the app asks a name and a username; there is no email or
+  password, so there are no demo credentials to give.
+- To try the chat: make a plan, tap "Invite friends", then "Share link". On a second device open the link, or tap Plans >
+  "Join with a code", and answer "I'm in". The chat is on the plan, for both.
+- User content (guideline 1.2): the name page has the Terms and says abuse is not allowed; slurs and threats are refused by
+  the server; hold a message to report it or block its sender; friends have the same under "..."; reports reach us and
+  are dealt with within 24 hours; the support address is on You > About.
+- Account deletion (5.1.1): You > Settings > Delete your account. It deletes everything on the server at once.
 - Location is asked by iOS the first time Discover looks for places near you, and precise location again when an
   outing starts, each with its reason.
 - To see recording: open any place, tap "Plan it", then "Start" on the plan. Walk a few steps outside, or use a
@@ -81,7 +94,7 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
 - Motion: steps and the barometer, for cadence and climb.
 - Notifications are asked for when a sky alert is turned on ("Tell me when the sky is good" on a place), or when a free
   trial starts, for the reminder before it ends. Sky alerts are made on the phone from the forecast, with no push server.
-  Background refresh is used only to read a newer forecast while a place is watched. A message comes only when the
+  Background refresh reads a newer forecast while a place is watched, and new chat messages. A message comes only when the
   forecast is good, so there may be none during a review.
 - Subscriptions: "Cursive Pro" monthly and yearly with a 7-day free trial. The price, the trial and how to cancel are on
   the purchase screen, with links to the Terms (Apple's standard licence) and Privacy.
@@ -104,3 +117,8 @@ no invented numbers: each screen shows what the app showed for that place on tha
 
 Screenshot 5 must come from a real phone or the simulator's real Lock Screen, not a drawing. Screenshots 1 to 4 depend
 on the places database (slice A); they are made after it ships.
+
+## Privacy answers in App Store Connect
+Collected, linked to the person, not used for tracking, for app functionality only: Name; User ID; Emails or Text
+Messages (the chat); Other User Content (shared plans, friends, reports). The same four are in `PrivacyInfo.xcprivacy`.
+Precise location: sent for a search and not kept, so not "collected" under Apple's meaning.

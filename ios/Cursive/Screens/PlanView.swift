@@ -6,6 +6,9 @@ import SwiftUI
 struct PlanView: View {
     var plan: Plan
     var finder: Finder
+    @Environment(Social.self) private var social
+    /// The place's photo, for a plan a friend sent.
+    @State private var picture: Shot?
     @State private var invite = false
     @Environment(\.dynamicTypeSize) private var type
     @State private var go = false
@@ -14,7 +17,7 @@ struct PlanView: View {
     private let time = Date.FormatStyle(date: .omitted, time: .shortened)
 
     var body: some View {
-        HeroPage(shot: plan.shot, title: plan.placeName, subtitle: subtitle, height: 288) {
+        HeroPage(shot: plan.shot ?? picture, title: plan.placeName, subtitle: subtitle, height: 288) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plan.momentName + " at " + plan.moment.formatted(.dateTime.hour().minute())).kitType(.heading).foregroundStyle(Kit.ink)
@@ -43,11 +46,20 @@ struct PlanView: View {
                 Text("Who's in").kitType(.heading).foregroundStyle(Kit.ink)
                 HRow {
                     HStack(spacing: 16) {
-                        Face(text: "You", filled: true)
+                        if let shared {
+                            ForEach(shared.coming) { m in
+                                let me = m.user_id == social.me?.id
+                                Face(text: me ? "You" : Person(id: "", name: m.name).initials, caption: m.rsvp == .maybe ? "Maybe" : m.user_id == shared.owner ? "Host" : me ? "In" : m.name.split(separator: " ").first.map(String.init), filled: me)
+                            }
+                        } else { Face(text: "You", filled: true) }
                         ForEach(plan.crew) { Face(text: $0.initials, caption: $0.name.split(separator: " ").first.map(String.init)) }
                     }
                 }
                 .padding(.top, 12)
+                if let shared {
+                    if shared.owner != social.me?.id { AnswerRow(plan: shared).padding(.top, Spacing.x16) }
+                    if [.yes, .maybe].contains(shared.answer(of: social.me?.id)) { ChatLine(plan: shared).padding(.top, Spacing.x8) }
+                }
                 if let meet = plan.meet { Text("Meet first at \(meet)").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 ForEach(plan.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }
                 // The host's page: everyone in one message, and the plan in the calendar.
@@ -71,12 +83,17 @@ struct PlanView: View {
         } main: {
                 KitButton(text: "Invite friends") { invite = true }
         }
+        .task {
+            await social.refresh()
+            if plan.shot == nil, let row = try? await PlacesAPI.live.get([plan.placeID]).first { picture = await Photos.fetch(Candidate(row), width: 1280) }
+        }
         .navigationDestination(isPresented: $invite) { WhosIn(plan: plan) }
         .navigationDestination(isPresented: $go) { TrackingView(plan: plan) }
         .sheet(isPresented: $everyone) { Composer(recipients: plan.crew.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
         .sheet(isPresented: $calendar) { CalendarSheet(plan: plan).ignoresSafeArea() }
     }
 
+    private var shared: SharedPlan? { social.shared(plan) }
     /// The answer's own hour is the planned one (within the 90 minutes an hour's forecast covers).
     private var sameHour: Bool { plan.sky?.hour.map { abs($0.timeIntervalSince(plan.moment)) <= 5400 } ?? false }
 

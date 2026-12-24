@@ -284,8 +284,11 @@ struct Root: View {
     @State private var fresh = 0
     /// A fresh install starts with the first run (A23), never shown again once finished or skipped.
     @State private var firstRun = FirstRunGate.now
+    @Environment(Social.self) private var social
     var body: some View {
-        if firstRun { FirstRun(finder: finder) { firstRun = false } } else { app }
+        Group { if firstRun { FirstRun(finder: finder) { firstRun = false } } else { app } }
+            // An invitation's link; during the first run it waits for the end of it.
+            .onOpenURL { url in if url.host() == "join", let code = Social.code(in: url.path()) { social.code = code } }
     }
     private var app: some View {
         Group {
@@ -299,8 +302,14 @@ struct Root: View {
         .id(fresh)
         .modifier(KeepsRecording())
         .environment(\.goHome) { t in tab = t; fresh += 1 }
+        .sheet(item: Binding { social.code.map { Invited(id: $0) } } set: { social.code = $0?.id }) { i in
+            JoinSheet(text: i.id).presentationBackground(Kit.paper).presentationDragIndicator(.visible).presentationCornerRadius(Kit.radius + 10)
+        }
+        .onChange(of: social.tapped, initial: true) { if social.tapped != nil { tab = .plans; fresh += 1 } }
     }
 }
+
+private struct Invited: Identifiable { var id: String }
 
 extension EnvironmentValues {
     /// Leaves whatever is open for a tab's root (audit 13: Done after an outing).
