@@ -83,7 +83,8 @@ struct FirstRun: View {
                 case .place: place
                 }
             }
-            .transition(.opacity)
+            // The old words go, the cloud comes up, then the new words stand on it.
+            .transition(still ? .opacity : .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.35).delay(0.6)), removal: .opacity.animation(.easeIn(duration: 0.18))))
             bar
             #if DEBUG
             // For ReduceMotionTests: whether iOS's Reduce Motion reaches the screen.
@@ -110,8 +111,8 @@ struct FirstRun: View {
         let own = step == .place
         let cloud = own && !open ? 1.3 : 1.3 + (rest - 1.3) * ease(0, 0.8)
         return FirstLand(mountain: own ? theirs : first, photo: own ? photo : nil,
-                         minute: own ? minute : -4 + climb * 34, cloud: cloud, under: 1 - ease(0, 0.45), turn: own ? 0 : climb * 0.22 + Double(step.rawValue) * 0.16)
-            .animation(still ? nil : .easeInOut(duration: 0.9), value: top)
+                         minute: own ? minute : -4 + climb * 34, cloud: cloud, under: 0.86 * (1 - ease(0, 0.45)), turn: own ? 0 : climb * 0.22 + Double(step.rawValue) * 0.16)
+            .animation(still ? nil : .easeInOut(duration: 0.75), value: top)
             .animation(still ? nil : .easeInOut(duration: 1.2), value: step)
             .animation(still ? nil : .easeInOut(duration: 1.8), value: open)
     }
