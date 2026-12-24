@@ -137,7 +137,8 @@ struct BestMorningsPage: View {
             VStack(alignment: .leading, spacing: Spacing.x24) {
                 VStack(alignment: .leading, spacing: Spacing.x4) {
                     if ranked.poor { Text("Nothing looks good in \(days). This is the least cloudy time.").kitType(.text, 600) }
-                    Text("\(place), \(days)").kitType(.secondary).foregroundStyle(Kit.muted)
+                    // The sentence above has already said how many days.
+                    Text(ranked.poor ? place : "\(place), \(days)").kitType(.secondary).foregroundStyle(Kit.muted)
                     if centre.zone.secondsFromGMT(for: now) != TimeZone.current.secondsFromGMT(for: now) {
                         Text("Times are \(centre.town ?? "local")’s own.").kitType(.secondary).foregroundStyle(Kit.muted)
                     }

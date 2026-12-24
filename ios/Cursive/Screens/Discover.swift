@@ -577,9 +577,11 @@ struct Discover: View {
                         Text("Best mornings, next 10 days").kitType(.secondary, 550)
                         Image(systemName: "chevron.right").font(Kit.inter(13, 500)).accessibilityHidden(true)
                     }
-                    .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).frame(minHeight: 44)
+                    // At the top of its touch box, so the space above and below the words is about the same.
+                    .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).frame(minHeight: 44, alignment: .top)
                 }
                 .buttonStyle(Pressed())
+                .padding(.bottom, type.isAccessibilitySize ? Spacing.x12 : 0)
                 .fadesUnderBar()
                 if let top = shown.first {
                     // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
