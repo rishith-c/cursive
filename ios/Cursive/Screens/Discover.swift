@@ -286,6 +286,13 @@ struct Root: View {
     @State private var firstRun = FirstRunGate.now
     @Environment(Social.self) private var social
     var body: some View {
+        #if DEBUG
+        if let k = Openings.asked { Openings(kind: k) } else { whole }
+        #else
+        whole
+        #endif
+    }
+    private var whole: some View {
         Group { if firstRun { FirstRun(finder: finder) { firstRun = false } } else { app } }
             // An invitation's link; during the first run it waits for the end of it.
             .onOpenURL { url in if url.host() == "join", let code = Social.code(in: url.path()) { social.code = code } }
