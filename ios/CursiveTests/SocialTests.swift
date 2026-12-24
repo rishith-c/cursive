@@ -191,6 +191,7 @@ private final class FakeServer: @unchecked Sendable {
         try await a.move(later); await b.refresh()
         XCTAssertEqual(b.shared(plan)?.details.moment.timeIntervalSince(later.moment) ?? 99, 0, accuracy: 1)
         XCTAssertEqual(PlanStore.all().first { $0.id == plan.id }?.moment.timeIntervalSince(later.moment) ?? 99, 0, accuracy: 1)
+        XCTAssertTrue(a.mayMove(plan)); XCTAssertFalse(b.mayMove(plan))
     }
 
     func testWhatFriendsGet() {

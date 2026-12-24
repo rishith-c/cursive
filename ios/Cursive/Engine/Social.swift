@@ -322,6 +322,8 @@ enum Vault {
         guard let there = shared(plan) else { throw SocialError.server }
         return there
     }
+    /// False for a friend's plan, also while the server's list is not loaded.
+    func mayMove(_ plan: Plan) -> Bool { shared(plan).map(hosts) ?? (defaults.object(forKey: "host \(plan.id)") as? Bool ?? true) }
     /// A plan at its new time: on this phone, and for a shared one on the server, where everyone reads it. Only the
     /// host can move a shared plan.
     func move(_ plan: Plan) async throws {
@@ -334,11 +336,16 @@ enum Vault {
             #endif
             try await api.call("plans?id=eq.\(there.id)", "PATCH", New(starts_at: plan.moment, details: changed.details))
             if let i = plans.firstIndex(of: there) { plans[i] = changed }
+        } else if let host = defaults.object(forKey: "host \(plan.id)") as? Bool {
+            // Shared, but the server's list is not here: moving it only on this phone would tell the friends nothing.
+            if host { throw SocialError.offline }
+            return
         }
         PlanStore.save(plan)
     }
     /// A friend's plan the host has moved: this phone's copy moves with it.
     private func follow() {
+        for p in plans { defaults.set(hosts(p), forKey: "host \(p.id)") }
         let mine = PlanStore.all()
         for p in plans where !hosts(p) && [.yes, .maybe].contains(p.answer(of: me?.id)) {
             if let have = mine.first(where: { $0.id == p.id }), abs(have.moment.timeIntervalSince(p.details.moment)) > 60 { PlanStore.save(p.details, fromFriend: true) }

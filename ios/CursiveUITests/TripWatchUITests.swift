@@ -37,7 +37,13 @@ import XCTest
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         for (name, args) in [("largest pro", ["-pro"]), ("largest free", ["-notpro"])] {
             let app = open(args + large); keep(name)
-            app.swipeUp(velocity: .slow); sleep(1); keep(name + " lower")
+            // Down to the whole of what can be tapped, and a picture at each step.
+            let last = args == ["-pro"] ? app.buttons.matching(move).firstMatch : app.buttons[upsell]
+            let bar = app.buttons["Go"].firstMatch
+            for step in 1...6 where !(last.exists && last.frame.maxY < bar.frame.minY) {
+                app.swipeUp(velocity: .slow); sleep(1); keep("\(name) lower \(step)")
+            }
+            XCTAssertTrue(last.exists && last.frame.maxY < bar.frame.minY, "\(name): never clear of the bar")
             app.terminate()
         }
     }

@@ -123,8 +123,13 @@ struct PlanView: View {
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(Pressed())
-            } else if let time = news.time, let moved = news.moved, shared.map(social.hosts) ?? true {
-                KitButton(text: "Move to \(TripWatch.say(time, zone: .current))", style: .quiet, busy: moving) { move(moved) }
+            } else if let time = news.time, let moved = news.moved, social.mayMove(plan) {
+                // The quiet button's look, with every line of it: at the largest text KitButton's two cut the time off.
+                Button { move(moved) } label: {
+                    Text(moving ? "One moment…" : "Move to \(TripWatch.say(time, zone: .current))")
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).modifier(PillLook(main: false))
+                }
+                .buttonStyle(Pressed()).disabled(moving)
             }
             if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
         }
