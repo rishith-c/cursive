@@ -41,7 +41,7 @@ enum Feed {
         if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
         var found = split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
         found.cards = order(found.cards, here: here)
-        return found
+        return Taste.lead(found, liked: Taste.chosen)
     }
 
     /// Outdoors with a wide view: the lead and the second card are these when any is there (coordinator, 2026-12-21:

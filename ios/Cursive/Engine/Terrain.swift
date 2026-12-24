@@ -47,11 +47,14 @@ enum Relief {
         return f
     }
 
+    /// The tiles of the first run's mountain, which are in the app.
+    private static func own(_ z: Int, _ x: Int, _ y: Int) -> URL? { Bundle.main.url(forResource: "\(z)-\(x)-\(y)", withExtension: "tile") }
+
     /// One tile's 256 x 256 elevations, from the cache or the network.
     static func tile(z: Int, x: Int, y: Int) async throws -> [Float] {
         let file = folder.appending(path: "\(z)-\(x)-\(y).png")
         let data: Data
-        if let d = try? Data(contentsOf: file) { data = d } else {
+        if let d = (try? Data(contentsOf: file)) ?? own(z, x, y).flatMap({ try? Data(contentsOf: $0) }) { data = d } else {
             let (d, r) = try await URLSession.shared.data(from: url(z: z, x: x, y: y))
             guard (r as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             try? d.write(to: file); data = d
@@ -77,7 +80,7 @@ enum Relief {
     /// Whether that square is on the phone already.
     static func has(around c: CLLocationCoordinate2D, metres: Double, zoom: Int) -> Bool {
         let t = tiles(around: c, metres: metres, zoom: zoom), f = folder
-        return t.x.allSatisfy { x in t.y.allSatisfy { FileManager.default.fileExists(atPath: f.appending(path: "\(zoom)-\(x)-\($0).png").path) } }
+        return t.x.allSatisfy { x in t.y.allSatisfy { FileManager.default.fileExists(atPath: f.appending(path: "\(zoom)-\(x)-\($0).png").path) || own(zoom, x, $0) != nil } }
     }
 
     /// A square of real terrain `metres` wide around a place, at most `cells` cells a side.
