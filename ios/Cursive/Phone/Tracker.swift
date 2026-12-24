@@ -165,7 +165,7 @@ struct Unfinished: Codable, Sendable {
     /// days ahead (a look round the place) leaves the plan coming.
     func finished(_ plan: Plan) -> Bool {
         let id: UUID? = plan.id, from = plan.moment - 12 * 3600
-        return ((try? outings.context.fetchCount(FetchDescriptor<Outing>(predicate: #Predicate { $0.planID == id && $0.start > from }))) ?? 0) > 0
+        return ((try? outings.context.fetch(FetchDescriptor<Outing>(predicate: #Predicate { $0.planID == id && $0.start > from }))) ?? []).contains { $0.elapsed >= 60 }
     }
 
     // MARK: From the Lock Screen
