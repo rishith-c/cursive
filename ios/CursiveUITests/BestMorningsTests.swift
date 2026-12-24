@@ -69,6 +69,9 @@ import XCTest
         app.launch()
         let line = app.buttons["Best mornings, next 10 days"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 180)); sleep(8); shot("discover")
+        app.buttons["You"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Best mornings"].firstMatch.waitForExistence(timeout: 10)); sleep(1); shot("you")
+        app.buttons["Discover"].firstMatch.tap()
         line.tap()
         XCTAssertTrue(text(app, "6 more with Pro").waitForExistence(timeout: 60))
     }

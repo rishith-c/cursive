@@ -196,7 +196,8 @@ struct BestMorningsPage: View {
     private func credit(_ shown: [BestMornings.Morning]) -> some View {
         var seen: Set<String> = []
         let shots = shown.compactMap(\.gem.shot).filter { s in s.shortCredit.map { seen.insert($0).inserted } ?? false }
-        return VStack(alignment: .leading, spacing: 0) {
+        // Apart at the large sizes, where each name wraps and they would read as one block.
+        return VStack(alignment: .leading, spacing: type.isAccessibilitySize ? Spacing.x16 : 0) {
             ForEach(shots, id: \.file) { s in
                 let words = Text(s.shortCredit!).multilineTextAlignment(.leading).frame(minHeight: 44)
                 if let page = s.page { Link(destination: page) { words.contentShape([.interaction, .accessibility], .rect) } } else { words }
