@@ -6,6 +6,7 @@ private final class FakeServer: @unchecked Sendable {
     private let lock = NSLock()
     private var profiles: [String: [String: Any]] = [:], friendships: [[String: Any]] = [], plans: [[String: Any]] = [], members: [[String: Any]] = [], messages: [[String: Any]] = []
     private(set) var renewals = 0
+    var reason = "refresh_token_not_found"
     var offline = false, loseAnswer = false, refuseRenewal = false
     /// Seconds a new key lasts.
     var lasts = 3_600.0
@@ -28,7 +29,7 @@ private final class FakeServer: @unchecked Sendable {
         case ("POST", "/auth/v1/signup"): return give(session(UUID().uuidString))
         case ("POST", "/auth/v1/token"):
             renewals += 1
-            return refuseRenewal ? give(["error_code": "refresh_token_not_found"], 400) : give(session(String((body["refresh_token"] as! String).dropFirst())))
+            return refuseRenewal ? give(["error_code": reason], 400) : give(session(String((body["refresh_token"] as! String).dropFirst())))
         case ("POST", "profiles"):
             if profiles.values.contains(where: { $0["handle"] as? String == body["handle"] as? String }) { return give(["message": "duplicate key value violates unique constraint \"profiles_handle_key\""], 409) }
             profiles[me] = body; return give([:], 201)
@@ -97,6 +98,37 @@ private final class FakeServer: @unchecked Sendable {
         XCTAssertEqual(maya.messages(plan.id).map(\.body), ["Bring a torch", "Will do"]); XCTAssertEqual(maya.unread(plan.id), 1)
         try await eli.answer(.no, to: try XCTUnwrap(eli.shared(plan)))
         XCTAssertFalse(PlanStore.all().contains { $0.id == plan.id }); XCTAssertTrue(eli.messages(plan.id).isEmpty)
+    }
+
+    /// Your own plan is never lost to a friend's: not for the same sunrise, and not by opening your own link.
+    func testYourOwnPlanStays() async throws {
+        let server = FakeServer(), a = phone(server), b = phone(server)
+        try await a.introduce(name: "Ana", handle: "ana"); try await b.introduce(name: "Ben", handle: "ben")
+        var mine = PlanStore.fixture()[0]; mine.id = UUID(); mine.notes = ["mine"]; PlanStore.save(mine); defer { PlanStore.remove(mine.id) }
+        let theirs = PlanStore.fixture()[0], shared = try await a.share(theirs)
+        let opened = try await b.open(shared.invite_code); try await b.answer(.yes, to: try XCTUnwrap(opened))
+        XCTAssertTrue(PlanStore.all().contains { $0.id == mine.id }, "a friend's plan took the place of mine"); XCTAssertTrue(PlanStore.all().contains { $0.id == theirs.id })
+        PlanStore.remove(theirs.id); let own = try await a.share(mine)
+        try await a.answer(.no, to: own); try await a.answer(.yes, to: own)
+        XCTAssertEqual(PlanStore.all().first { $0.id == mine.id }?.notes, ["mine"], "the host's own link changed the plan")
+        let asked = try await a.invite([try XCTUnwrap(b.me?.id)], to: try XCTUnwrap(a.shared(theirs))); XCTAssertEqual(asked, 0)
+    }
+
+    /// After the meeting time the plan and its chat are still listed; a plan of your own that has passed is not.
+    func testTheChatStaysOnTheWay() async throws {
+        let server = FakeServer(), a = phone(server); try await a.introduce(name: "Ana", handle: "ana")
+        let plan = PlanStore.fixture()[0]; PlanStore.save(plan); _ = try await a.share(plan)
+        XCTAssertTrue(a.listed(plan.moment.addingTimeInterval(1_800)).contains { $0.id == plan.id })
+        XCTAssertFalse(phone(server).listed(plan.moment.addingTimeInterval(1_800)).contains { $0.id == plan.id })
+        XCTAssertEqual(a.listed().filter { $0.id == plan.id }.count, 1)
+        XCTAssertEqual(Plan.countdown(to: plan.moment, now: plan.moment.addingTimeInterval(1)), "Started")
+    }
+
+    /// A refusal that is not about this account's key keeps the account.
+    func testAWrongAppKeyKeepsTheAccount() async throws {
+        let server = FakeServer(), a = phone(server); server.lasts = 30
+        try await a.introduce(name: "Ana", handle: "ana"); server.refuseRenewal = true; server.reason = "invalid_api_key"
+        await a.refresh(); XCTAssertNotNil(a.me); let user = await a.api.user; XCTAssertNotNil(user)
     }
 
     func testAnInvitationByCode() async throws {

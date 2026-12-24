@@ -179,6 +179,9 @@ struct ChatPage: View {
     @Environment(Social.self) private var social
     @Environment(\.dismiss) private var dismiss
     var plan: SharedPlan
+    @Environment(\.scenePhase) private var phase
+    /// The host was blocked: there is no chat to come back to.
+    @State private var left = false
     @State private var text = ""
     @State private var about: ChatMessage?
     @State private var told: String?
@@ -204,15 +207,19 @@ struct ChatPage: View {
         .background(Kit.paper)
         .toolbarVisibility(.hidden, for: .navigationBar)
         // Two and a half seconds apart while the chat is open; the server allows it, and a phone in a pocket asks nothing.
-        .task { while !Task.isCancelled { await social.read(plan.id); social.seen(plan.id); try? await Task.sleep(for: .seconds(2.5)) } }
-        .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(20)); await social.refresh() } }
-        .onChange(of: all.count, initial: true) { social.seen(plan.id) }
+        .task(id: phase) { while !Task.isCancelled, phase == .active { await social.read(plan.id); if !Task.isCancelled { social.seen(plan.id) }; try? await Task.sleep(for: .seconds(2.5)) } }
+        .task(id: phase) { while !Task.isCancelled, phase == .active { try? await Task.sleep(for: .seconds(20)); await social.refresh() } }
+        .onChange(of: all.count, initial: true) { if phase == .active { social.seen(plan.id) } }
         .confirmationDialog("This message", isPresented: Binding { about != nil } set: { if !$0 { about = nil } }, presenting: about) { m in
             let who = person(m)
             Button("Report message") { attempt { try await social.report(message: m, reason: "Reported from chat"); told = "Thank you. Your report was sent." } }
-            if let who { Button("Block \(who.name)", role: .destructive) { attempt { try await social.block(who); told = "You will not see \(who.name)’s messages any more." } } }
+            if let who { Button("Block \(who.name)", role: .destructive) { attempt {
+                try await social.block(who)
+                left = who.id == plan.owner
+                told = left ? "\(who.name) is blocked, and you have left the plan." : social.hosts(plan) ? "\(who.name) is blocked and out of the plan." : "You will not see \(who.name)’s messages any more."
+            } } }
         }
-        .alert(told ?? attempt.problem ?? "", isPresented: Binding { told != nil || attempt.problem != nil } set: { if !$0 { told = nil; attempt.problem = nil } }) { Button("OK") {} }
+        .alert(told ?? attempt.problem ?? "", isPresented: Binding { told != nil || attempt.problem != nil } set: { if !$0 { told = nil; attempt.problem = nil } }) { Button("OK") { if left { dismiss() } } }
     }
 
     private func person(_ m: ChatMessage) -> Profile? { now.plan_members.first { $0.user_id == m.sender }?.profiles }
@@ -292,14 +299,17 @@ struct ChatPage: View {
 struct AnswerRow: View {
     @Environment(Social.self) private var social
     var plan: SharedPlan
+    var answered: (Member.Answer) -> Void = { _ in }
     @State private var attempt = Try()
+    /// After a no the server hides the plan, so the answer is kept here too.
+    @State private var said: Member.Answer?
     var body: some View {
-        let now = plan.answer(of: social.me?.id)
+        let now = said ?? plan.answer(of: social.me?.id)
         VStack(alignment: .leading, spacing: Spacing.x8) {
             HRow {
                 HStack(spacing: Spacing.x8) {
                     ForEach([(Member.Answer.yes, "I’m in"), (.maybe, "Maybe"), (.no, "Can’t")], id: \.0) { a, word in
-                        KitChip(text: word, on: now == a) { Haptics.play(.click); attempt { try await social.answer(a, to: plan) } }
+                        KitChip(text: word, on: now == a) { Haptics.play(.click); attempt { try await social.answer(a, to: plan); said = a; answered(a) } }
                     }
                 }
             }
@@ -322,9 +332,9 @@ struct JoinSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x16) {
                 if let plan {
-                    Text("\(plan.host?.name ?? "A friend") asked you along").kitTitle(30).foregroundStyle(Kit.ink)
+                    Text(social.hosts(plan) ? "This is your plan" : "\(plan.host?.name ?? "A friend") asked you along").kitTitle(30).foregroundStyle(Kit.ink)
                     PlanWords(plan: plan.details)
-                    AnswerRow(plan: social.plans.first { $0.id == plan.id } ?? plan)
+                    if !social.hosts(plan) { AnswerRow(plan: social.plans.first { $0.id == plan.id } ?? plan) }
                 } else {
                     Text("Join a plan").kitTitle(30).foregroundStyle(Kit.ink)
                     Text("Paste the link or the code from the message.").kitType(.text).foregroundStyle(Kit.muted)

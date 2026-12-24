@@ -21,6 +21,23 @@ import XCTest
         app.descendants(matching: .any)["Maya Lin: I can, be ready at 5:40"].firstMatch.press(forDuration: 0.8)
         XCTAssertTrue(app.buttons["Report message"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["Block Maya Lin"].exists); keep("report")
     }
+    /// The invitation shows on Discover too, and Answer opens it.
+    func testAnswerFromDiscover() {
+        let app = start(["-social"])
+        let answer = app.buttons["Answer"].firstMatch; XCTAssertTrue(answer.waitForExistence(timeout: 120)); sleep(1); keep("discover line"); answer.tap()
+        let yes = app.buttons["I’m in"].firstMatch; XCTAssertTrue(yes.waitForExistence(timeout: 10)); sleep(1); keep("invited"); yes.tap()
+        XCTAssertTrue(yes.isSelected); app.buttons["Done"].firstMatch.tap(); XCTAssertTrue(answer.waitForNonExistence(timeout: 5))
+    }
+    /// An invitation's link while another sheet is open: it is still opened, then or when that sheet is closed.
+    func testLinkOverASheet() {
+        let app = start(["-social"])
+        XCTAssertTrue(app.buttons["Answer"].firstMatch.waitForExistence(timeout: 120))
+        app.buttons["Plans"].firstMatch.tap(); app.buttons["Join with a code"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Open"].firstMatch.waitForExistence(timeout: 10)); keep("code sheet")
+        app.open(URL(string: "cursive://join/zzzzzzzzzzzz")!); sleep(3); keep("link over the sheet")
+        if !app.staticTexts["This invitation is over, or the link was changed."].firstMatch.exists { app.swipeDown(velocity: .fast); sleep(2); keep("after closing it") }
+        XCTAssertTrue(app.staticTexts["This invitation is over, or the link was changed."].firstMatch.waitForExistence(timeout: 5), "the link was lost")
+    }
     func testAnswer() {
         let app = start(["-social"]); tab(app, "Plans")
         let yes = app.buttons["I’m in"].firstMatch; XCTAssertTrue(yes.waitForExistence(timeout: 10)); yes.tap()

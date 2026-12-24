@@ -24,7 +24,7 @@ final class PlanStoreTests: XCTestCase {
     /// Minutes are enough; seconds only in the last minute.
     func testCountdownSaysSecondsOnlyInTheLastMinute() {
         let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
-        let cases: [(Double, String)] = [(1_071, "In 17 min"), (11_109, "In 3 hr, 5 min"), (187_259, "In 2 days, 4 hr"), (51, "In 51 sec"), (-5, "In 0 sec")]
+        let cases: [(Double, String)] = [(1_071, "In 17 min"), (11_109, "In 3 hr, 5 min"), (187_259, "In 2 days, 4 hr"), (51, "In 51 sec"), (-5, "Started")]
         for (left, words) in cases {
             XCTAssertEqual(Plan.countdown(to: now + left, now: now), words)
         }

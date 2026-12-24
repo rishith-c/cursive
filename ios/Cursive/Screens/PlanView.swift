@@ -6,6 +6,7 @@ import SwiftUI
 struct PlanView: View {
     var plan: Plan
     var finder: Finder
+    @Environment(\.dismiss) private var dismiss
     @Environment(Social.self) private var social
     /// The place's photo, for a plan a friend sent.
     @State private var picture: Shot?
@@ -57,7 +58,7 @@ struct PlanView: View {
                 }
                 .padding(.top, 12)
                 if let shared {
-                    if shared.owner != social.me?.id { AnswerRow(plan: shared).padding(.top, Spacing.x16) }
+                    if !social.hosts(shared) { AnswerRow(plan: shared) { if $0 == .no { dismiss() } }.padding(.top, Spacing.x16) }
                     if [.yes, .maybe].contains(shared.answer(of: social.me?.id)) { ChatLine(plan: shared).padding(.top, Spacing.x8) }
                 }
                 if let meet = plan.meet { Text("Meet first at \(meet)").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, 8) }

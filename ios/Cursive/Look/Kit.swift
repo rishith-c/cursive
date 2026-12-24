@@ -261,7 +261,7 @@ struct KitChip: View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {
                 if locked { Image(systemName: "lock").kitType(.fine) }
-                Text(text).font(Kit.inter(15, on ? 700 : plain ? 500 : 400)).lineLimit(1)
+                Text(text).font(Kit.inter(15, on ? 700 : plain ? 500 : 400)).lineLimit(plain ? nil : 1).multilineTextAlignment(.leading)
             }
             .padding(.horizontal, plain ? 0 : Spacing.x16).frame(minWidth: 44, minHeight: 44)
             .foregroundStyle(on || plain ? Kit.ink : Kit.muted)

@@ -41,7 +41,8 @@ struct Plan: Codable, Sendable, Identifiable, Hashable {
 
     /// "In 2 days, 4 hr", "In 17 min"; seconds only in the last minute, "In 51 sec".
     static func countdown(to moment: Date, now: Date = .now) -> String {
-        let left = max(0, moment.timeIntervalSince(now))
+        let left = moment.timeIntervalSince(now)
+        if left <= 0 { return "Started" }
         let units: Set<Duration.UnitsFormatStyle.Unit> = left < 60 ? [.seconds] : left < 86_400 ? [.hours, .minutes] : [.days, .hours]
         return "In " + Duration.seconds(left.rounded(.down)).formatted(.units(allowed: units, width: .abbreviated, maximumUnitCount: 2, fractionalPart: .hide(rounded: .down)))
     }
@@ -242,9 +243,10 @@ enum PlanStore {
     }
     /// Plans still ahead, soonest first.
     static func upcoming(_ now: Date = .now) -> [Plan] { all().filter { $0.moment > now }.sorted { $0.moment < $1.moment } }
-    static func save(_ plan: Plan) {
+    /// A friend's plan never takes the place of your own for the same sunrise.
+    static func save(_ plan: Plan, fromFriend: Bool = false) {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(merged(all(), plan)).write(to: url, options: .atomic)
+        try? JSONEncoder().encode(fromFriend ? all().filter { $0.id != plan.id } + [plan] : merged(all(), plan)).write(to: url, options: .atomic)
     }
     static func remove(_ id: UUID) { try? JSONEncoder().encode(all().filter { $0.id != id }).write(to: url, options: .atomic) }
     /// The stored plans with this one in: a plan for the same place at the same minute replaces the old one, never a

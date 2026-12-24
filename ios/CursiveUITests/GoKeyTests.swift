@@ -13,7 +13,7 @@ import XCTest
         app.typeText(wish)
         // The software keyboard's Go key, or Return on a hardware keyboard (the same line break to the field).
         let go = app.keyboards.buttons["Go"].firstMatch
-        if go.exists { go.tap() } else { app.typeText("\n") }
+        if go.isHittable { go.tap() } else { app.typeText("\n") }
         let title = app.staticTexts.matching(identifier: "frostCaption").matching(NSPredicate(format: "label CONTAINS %@", wish)).firstMatch
         let shown = title.waitForExistence(timeout: 2)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "after Go"; shot.lifetime = .keepAlways; add(shot)

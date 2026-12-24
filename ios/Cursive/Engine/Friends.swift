@@ -1,6 +1,6 @@
 import Foundation
 
-/// Friends' plans, for the one line of news on Discover. Empty until accounts exist, so the line stays hidden;
+/// Friends' plans, for the one line of news on Discover when nobody has asked you along. Empty in the released app;
 /// the debug launch argument `-friends` shows a sample.
 enum Friends {
     struct Plan: Equatable {

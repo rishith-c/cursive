@@ -217,12 +217,11 @@ enum MapPins {
     }
 }
 
-/// The Plans tab. Plans are kept on the phone for now; with accounts they will live in the shared ticket.
+/// The Plans tab: plans on this phone and the ones shared with friends, soonest first.
 struct PlansHome: View {
     var finder: Finder
     @Binding var tab: Tab
-    /// Plans still ahead, soonest first (audit 2).
-    @State private var plans = PlanStore.upcoming()
+    @State private var plans: [Plan] = []
     @Environment(Social.self) private var social
     @State private var joining = false
     /// A chat opened from its notification.
@@ -235,8 +234,8 @@ struct PlansHome: View {
             .background(Kit.paper)
             // The list fades out in the 32 pt above the word bar, so no plan shows behind it (as on Discover).
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
-            .onAppear { plans = PlanStore.upcoming() }
-            .onChange(of: social.plans) { plans = PlanStore.upcoming() }
+            .onChange(of: social.plans, initial: true) { plans = social.listed() }
+            .onAppear { plans = social.listed() }
             .task(id: social.tapped) {
                 if let id = social.tapped {
                     if social.plans.isEmpty { await social.refresh() }

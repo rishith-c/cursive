@@ -67,6 +67,8 @@ struct PlaceView: View {
                     DayLand(place: Point(lat: gem.candidate.latitude, lon: gem.candidate.longitude), opens: lightOpens, hours: hours, height: 300,
                             unlock: FreeTier.canSlide(pro: store.pro, place: gem.id, first: lightPlace) ? nil : { paywall = true }) { if lightPlace.isEmpty, !store.pro { lightPlace = gem.id } }
                         .id(lightOpens)
+                        // The sky starts out of the paper, with no hard edge.
+                        .overlay(alignment: .top) { LinearGradient(colors: [Kit.paper, Kit.paper.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x32).allowsHitTesting(false).accessibilityHidden(true) }
                         .padding(.horizontal, -Kit.margin)
                 }
                 .padding(.top, Spacing.x32)

@@ -108,7 +108,11 @@ actor SocialAPI {
         catch let e as URLError where e.code == .cancelled { throw e }
         catch is URLError { throw SocialError.offline }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if path.hasPrefix("auth/v1/token") { gone = (400..<404).contains(status) }
+        if path.hasPrefix("auth/v1/token") {
+            // Only when the server names this account's key as dead: the Keychain has the one copy of it.
+            let said = String(decoding: data, as: UTF8.self)
+            gone = !(200..<300).contains(status) && ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "user_not_found", "user_banned"].contains { said.contains($0) }
+        }
         guard (200..<300).contains(status) else { throw Self.problem(status, String(decoding: data, as: UTF8.self)) }
         return data
     }
@@ -193,6 +197,13 @@ enum Vault {
     /// Plans you were asked to and have not answered.
     var invitations: [SharedPlan] { plans.filter { $0.answer(of: me?.id) == .invited && $0.details.moment > .now } }
     func shared(_ plan: Plan) -> SharedPlan? { plans.first { $0.id == plan.id } }
+    func hosts(_ plan: SharedPlan) -> Bool { plan.owner == me?.id }
+    /// The Plans tab: the phone's plans still ahead, and the shared ones you host or are coming to, which stay for a day
+    /// after they start so the chat is there on the way. The phone's own copy is used where there is one, for its drive.
+    func listed(_ now: Date = .now) -> [Plan] {
+        let mine = PlanStore.all(), coming = plans.filter { [.yes, .maybe].contains($0.answer(of: me?.id)) }.map { p in mine.first { $0.id == p.id } ?? p.details }
+        return (coming + mine.filter { p in p.moment > now && !coming.contains { $0.id == p.id } && !invitations.contains { $0.id == p.id } }).sorted { $0.moment < $1.moment }
+    }
 
     // MARK: You
 
@@ -311,26 +322,32 @@ enum Vault {
         guard let there = shared(plan) else { throw SocialError.server }
         return there
     }
-    func invite(_ friends: [UUID], to plan: SharedPlan) async throws {
+    /// How many were asked now; the others already were.
+    @discardableResult func invite(_ friends: [UUID], to plan: SharedPlan) async throws -> Int {
         struct New: Encodable { var plan_id: UUID, user_id: UUID }
         let new = friends.filter { f in !plan.plan_members.contains { $0.user_id == f } }
         if !new.isEmpty { try await api.call("plan_members", "POST", new.map { New(plan_id: plan.id, user_id: $0) }) }
         await refresh()
+        return new.count
     }
     /// Opens an invitation by its code; nil when there is none.
     func open(_ code: String) async throws -> SharedPlan? {
+        #if DEBUG
+        if demo { return plans.first { $0.invite_code == code } }
+        #endif
         let id = try JSONDecoder().decode(UUID?.self, from: try await api.call("rpc/join_plan", "POST", ["code": code]))
         guard let id else { return nil }
         await refresh()
         return plans.first { $0.id == id }
     }
     func answer(_ a: Member.Answer, to plan: SharedPlan) async throws {
-        guard let me else { return }
+        // The host's own plan is never answered, or replaced by the copy friends get.
+        guard let me, !hosts(plan) else { return }
         #if DEBUG
         if demo { if let i = plans.firstIndex(of: plan), let j = plan.plan_members.firstIndex(where: { $0.user_id == me.id }) { plans[i].plan_members[j].rsvp = a }; return }
         #endif
         try await api.call("plan_members?plan_id=eq.\(plan.id)&user_id=eq.\(me.id)", "PATCH", ["rsvp": a.rawValue])
-        if a == .no { PlanStore.remove(plan.id); chats[plan.id] = nil } else { PlanStore.save(plan.details) }
+        if a == .no { PlanStore.remove(plan.id); chats[plan.id] = nil } else { PlanStore.save(plan.details, fromFriend: true) }
         await refresh()
     }
 
@@ -363,6 +380,8 @@ enum Vault {
         guard let me else { return }
         try await api.call("blocks", "POST", ["blocker": me.id, "blocked": p.id])
         blocked = blocked.filter { $0.id != p.id } + [p]
+        // The server takes you out of the plans they host.
+        for plan in plans where plan.owner == p.id { PlanStore.remove(plan.id); chats[plan.id] = nil }
         await refresh()
     }
     func unblock(_ p: Profile) async throws { try await api.call("blocks?blocked=eq.\(p.id)", "DELETE"); blocked.removeAll { $0.id == p.id }; await refresh() }
@@ -417,7 +436,7 @@ enum Vault {
         let three = PlanStore.fixture()
         plans = [SharedPlan(id: three[0].id, owner: you.id, invite_code: "abcdefghijkl", details: three[0], plan_members: [.init(user_id: you.id, rsvp: .yes, profiles: you), .init(user_id: maya.id, rsvp: .yes, profiles: maya), .init(user_id: eli.id, rsvp: .maybe, profiles: eli)]),
                  SharedPlan(id: three[2].id, owner: maya.id, invite_code: "abcdefghijkm", details: three[2], plan_members: [.init(user_id: maya.id, rsvp: .yes, profiles: maya), .init(user_id: you.id, rsvp: .invited, profiles: you)])]
-        let said: [(Profile, String, Double)] = [(maya, "Forecast says fog under 1,500 feet tomorrow", 95), (maya, "We might stand right above it", 94), (you, "I’m in. Leaving at 5:50?", 61), (eli, "Can someone pick me up on the way?", 22), (you, "I’ll bring coffee for everyone", 20), (maya, "I can, be ready at 5:40", 4)]
+        let said: [(Profile, String, Double)] = [(maya, "Forecast says fog under 1,500 feet tomorrow", 95), (maya, "We might stand right above it", 94), (you, "I’m in. Leaving at 5:50?", 61), (eli, "Can someone pick me up on the way?", 22), (you, "I’ll bring coffee for everyone", 20), (maya, "I can. Be ready at 5:40", 4)]
         defaults.set(Date.now.timeIntervalSince1970 - 21 * 60, forKey: "seen \(three[0].id)")
         chats[three[0].id] = said.map { .init(id: UUID(), plan_id: three[0].id, sender: $0.0.id, body: $0.1, created_at: .now - $0.2 * 60) }
     }

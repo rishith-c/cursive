@@ -109,7 +109,7 @@ import XCTest
     /// marker. A slide to the right does not leave the page.
     func testThePageStillScrolls() {
         open("dawn", ["-flight"])
-        let first = ready(), title = app.staticTexts["East Peak"].firstMatch, top = title.frame.minY
+        let first = ready(), title = app.staticTexts["dayAndKind"].firstMatch, top = title.frame.minY
         line.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.6)).press(forDuration: 0.03, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.52, dy: -2.2)))
         sleep(1)
         XCTAssertLessThan(title.frame.minY, top - 60, "the page did not scroll from the height line"); XCTAssertEqual(flight.s, first.s, accuracy: 0.01, "scrolling moved the marker")

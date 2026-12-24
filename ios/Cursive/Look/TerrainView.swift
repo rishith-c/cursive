@@ -461,7 +461,8 @@ struct TerrainExplorer: View {
                 .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x8)
             }
             .overlay(alignment: .bottom) {
-                Text("Drag to turn · pinch to zoom").kitType(.secondary).foregroundStyle(Kit.muted).padding(.bottom, Spacing.x24)
+                Text("Drag to turn · pinch to zoom").kitType(.secondary).foregroundStyle(Kit.ink)
+                    .padding(.horizontal, Spacing.x16).padding(.vertical, Spacing.x8).background(Kit.paper, in: .capsule).padding(.bottom, Spacing.x24)
             }
     }
 }

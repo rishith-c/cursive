@@ -15,10 +15,6 @@ import XCTest
         XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 240), "the ticket never showed")
         let open = app.buttons["Turn the 3D model"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 30), "no way to open the 3D model")
-        // Its round button sits on the card's lower corner, low on the first view: scroll the card up first.
-        let page = app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        page.press(forDuration: 0.05, thenDragTo: page.withOffset(CGVector(dx: 0, dy: -300)))
-        sleep(1)
         open.tap()
         XCTAssertTrue(app.staticTexts["Drag to turn · pinch to zoom"].waitForExistence(timeout: 10), "the explorer did not open")
         sleep(8)

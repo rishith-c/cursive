@@ -325,6 +325,7 @@ struct Discover: View {
     /// A25 option 2: with no place yet, the ask large in the middle; it moves up into its place when the first card comes,
     /// but never under a finger that is typing.
     @State private var settled = false
+    @Environment(Social.self) private var social
     @Namespace private var askSpace
     private var centered: Bool { !settled && finder.feed.isEmpty }
     @State private var text = ""
@@ -360,7 +361,9 @@ struct Discover: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headHeight = $0 }
                     .coordinateSpace(.named("top"))
                     VStack(alignment: .leading, spacing: Spacing.x16) {
-                        if let news = Friends.news.first { friendsLine(news).fadesUnderBar() }
+                        if let asked = social.invitations.first {
+                            friendsLine([asked.host?.name ?? "A friend"], "\(asked.host?.name.split(separator: " ").first.map(String.init) ?? "A friend") asked you to \(asked.details.placeName), \(asked.details.moment.formatted(.dateTime.weekday(.wide)))", "Answer") { social.code = asked.invite_code }.fadesUnderBar()
+                        } else if let news = Friends.news.first { friendsLine(news.names, news.sentence, "Join") { join(news) }.fadesUnderBar() }
                         feed
                         footer.fadesUnderBar()
                     }
@@ -505,11 +508,11 @@ struct Discover: View {
     }
 
     /// One line of friends' news with their faces stacked, and a quiet Join. Nothing when no friend has a plan.
-    private func friendsLine(_ n: Friends.Plan) -> some View {
+    private func friendsLine(_ names: [String], _ sentence: String, _ word: String, action: @escaping () -> Void) -> some View {
         // Faces, sentence and Join stacked at the accessibility sizes, where the sentence broke by the letter beside them.
         (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x12))) {
             HStack(spacing: -Spacing.x8) {
-                ForEach(n.names.prefix(3), id: \.self) { name in
+                ForEach(names.prefix(3), id: \.self) { name in
                     Text(Person(id: name, name: name).initials).font(Kit.inter(13, 600)).foregroundStyle(Kit.ink)
                         .lineLimit(1).minimumScaleFactor(0.4).padding(Spacing.x4)
                         .frame(width: 36, height: 36).background(Kit.paper, in: .circle)
@@ -517,9 +520,9 @@ struct Discover: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(n.sentence).font(Kit.inter(15, 500)).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 2)
+            Text(sentence).font(Kit.inter(15, 500)).foregroundStyle(Kit.ink).lineLimit(type.isAccessibilitySize ? nil : 2)
             Spacer(minLength: 0)
-            KitButton(text: "Join", style: .quiet) { join(n) }
+            KitButton(text: word, style: .quiet, action: action)
         }
     }
 

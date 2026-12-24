@@ -34,7 +34,7 @@ struct WhosIn: View {
     var body: some View {
         HeroPage(shot: plan.shot, title: "Who's in?", subtitle: "\(plan.momentName) · \(plan.moment.formatted(.dateTime.weekday(.wide).month().day()))", height: 340) {
             VStack(alignment: .leading, spacing: 24) {
-                Text(friends.isEmpty ? "Add friends from your contacts, or send the link to anyone. Everyone who joins is in the plan’s chat." : "Tap a face to leave them out.")
+                Text(friends.isEmpty ? "Add friends from your contacts, or send the link to anyone. Everyone who joins is in the plan’s chat." : "Tap a face to add them or leave them out.")
                     .kitType(.text).foregroundStyle(Kit.muted)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], alignment: .leading, spacing: 16) {
                     ForEach(friends) { f in face(f) }
@@ -64,7 +64,8 @@ struct WhosIn: View {
         .navigationDestination(isPresented: $ticket) { if let finder { PlanView(plan: plan, finder: finder) } }
         .onAppear {
             if friends.isEmpty { friends = plan.crew.map { Friend(id: $0.id, name: $0.name, phone: $0.phone) }; chosen = Set(friends.map(\.id)) }
-            for f in social.friends where !friends.contains(where: { $0.account == f.id }) { friends.append(Friend(id: f.id.uuidString, name: f.name, account: f.id)) }
+            // The server lets only the host ask friends in the app; a guest sends the link.
+            if social.shared(plan).map(social.hosts) ?? true { for f in social.friends where !friends.contains(where: { $0.account == f.id }) { friends.append(Friend(id: f.id.uuidString, name: f.name, account: f.id)) } }
             #if DEBUG
             if Dump.screen == "ticket", finder != nil { ticket = true }
             if Dump.screen == "invite", friends.isEmpty {
@@ -132,7 +133,7 @@ struct WhosIn: View {
                 do {
                     let shared = try await social.share(plan)
                     words = plan.message(code: shared.invite_code)
-                    if way == .send, !accounts.isEmpty { try await social.invite(accounts, to: shared); note = "Asked. They see it under Plans." }
+                    if way == .send, !accounts.isEmpty { note = try await social.invite(accounts, to: shared) > 0 ? "Asked. They see it under Plans." : "They were asked before. Their answers are on the ticket." }
                 } catch {
                     note = (error as? SocialError ?? .server).words
                     if way == .send, !phones { return }
