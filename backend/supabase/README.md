@@ -19,6 +19,10 @@ stored for that version (`supabase_migrations.schema_migrations`), named `<versi
 | `20261221053924_places_database.sql` | The places table (no direct access), its scoring, `search_places`, `get_places`, the call limit |
 | `20261221060311_search_places_ranking.sql` | Search fixes from real misspellings: edit-distance word match, name match weighs 70%, common words, "mt" as mount |
 | `20261221090000_places_quality_and_aliases.sql` | Other names (`alt_names`), a lone bump no longer scores as a summit, kind words ("mt", "falls") as a hint, only the 400 closest name matches scored in detail |
+| `20261221193000_places_from_wikipedia.sql` | Places found through Wikipedia join the table |
+| `20261222000000_places_without_account.sql` | Places search works without an account |
+| `20261224051222_social_open.sql` | The free limit moves to the app; the server only stops floods (30 plans in seven days). Slurs and threats are refused in messages, names and usernames |
+| `20261224051553_social_words.sql` | One ordinary word leaves the refused list |
 
 `tests/` holds the attack tests. Each one makes three test accounts, has one of them try to break in, and
 reports what happened.
@@ -26,9 +30,13 @@ reports what happened.
 | File | What it attacks |
 |---|---|
 | `attack_1_core.sql` | Accounts, friends, plans, chat, live location, trips, patches, invite links |
-| `attack_2_saves_blocks_pro_storage.sql` | Saved places, Pro, the free plan limit, reports, file storage, blocks, account deletion |
+| `attack_2_saves_blocks_pro_storage.sql` | Saved places, Pro, reports, file storage, blocks, account deletion |
 | `attack_3_blocks_in_plans_home_area.sql` | Blocks inside plans, the home area |
 | `attack_4_places_search.sql` | The places database: no account, no direct table access, caps on radius, rows and calls, other names, kind words, a lone bump's score (25 checks) |
+| `attack_5_social.sql` | What the app does for friends and chat, as accounts without an email, and the word filter |
+
+`functions/join/` is the web address in an invitation message. It opens the app with the code and reads no data. It is
+public, so it is deployed with `verify_jwt` off.
 
 ## Running the attack tests
 
@@ -69,8 +77,8 @@ values ('<account id>', now() + interval '1 year')
 on conflict (user_id) do update set pro_until = excluded.pro_until, updated_at = now();
 ```
 
-To take Pro away again, delete the row. Free accounts can make one plan in seven days; the count survives
-deleting the plan.
+To take Pro away again, delete the row. The free limit of one plan in seven days is kept by
+the app; the server only refuses more than 30 plans in seven days, for everyone.
 
 ## Rules for every change
 

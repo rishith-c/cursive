@@ -1,4 +1,4 @@
--- Attack test 2: saved places, Pro, the free plan limit, reports, file storage, blocks, account deletion.
+-- Attack test 2: saved places, Pro, reports, file storage, blocks, account deletion.
 -- Three accounts are made (A the victim, B the attacker, C a helper), B tries to break in, and the
 -- final "raise exception" rolls everything back, so no test data stays in the database.
 -- The "error" that starts with RESULTS is the report. Every line must end with the same value before
@@ -34,9 +34,9 @@ begin
   -- Pro and the free limit
   begin insert into public.entitlements (user_id, pro_until) values (b, now() + interval '10 years'); r := r || E'\n06 B makes self Pro: ALLOWED (want blocked)'; exception when others then r := r || E'\n06 B makes self Pro: blocked (want blocked)'; end;
   begin insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (b,'z','B plan 1',1,1,now()) returning id into pb; r := r || E'\n07 free B makes a first plan this week: ok (want ok)'; exception when others then r := r || E'\n07 free B makes a first plan this week: '||sqlerrm||' (want ok)'; end;
-  begin insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (b,'z','B plan 2',1,1,now()); r := r || E'\n08 free B makes a second plan: ALLOWED (want free plan limit)'; exception when others then r := r || E'\n08 free B makes a second plan: '||sqlerrm||' (want free plan limit)'; end;
+  begin insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (b,'z','B plan 2',1,1,now()); r := r || E'\n08 free B makes a second plan: ok (want ok)'; exception when others then r := r || E'\n08 free B makes a second plan: '||sqlerrm||' (want ok)'; end;
   delete from public.plans where id=pb;
-  begin insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (b,'z','B plan 3',1,1,now()); r := r || E'\n09 B deletes the plan and makes another: ALLOWED (want free plan limit)'; exception when others then r := r || E'\n09 B deletes the plan and makes another: '||sqlerrm||' (want free plan limit)'; end;
+  begin insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (b,'z','B plan 3',1,1,now()); r := r || E'\n09 B deletes the plan and makes another: ok (want ok)'; exception when others then r := r || E'\n09 B deletes the plan and makes another: '||sqlerrm||' (want ok)'; end;
   -- Reports
   begin insert into public.reports (reporter, message_id, reason) values (b,m2,'rude'); r := r || E'\n10 B reports a message in a plan B is in: ok (want ok)'; exception when others then r := r || E'\n10 B reports a message in a plan B is in: '||sqlerrm||' (want ok)'; end;
   begin insert into public.reports (reporter, message_id, reason) values (b,m1,'fishing'); r := r || E'\n11 B reports a message from a chat B is not in: ALLOWED (want message not found)'; exception when others then r := r || E'\n11 B reports a message from a chat B is not in: '||sqlerrm||' (want message not found)'; end;
