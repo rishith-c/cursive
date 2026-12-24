@@ -6,6 +6,7 @@ private final class FakeServer: @unchecked Sendable {
     private let lock = NSLock()
     private var profiles: [String: [String: Any]] = [:], friendships: [[String: Any]] = [], plans: [[String: Any]] = [], members: [[String: Any]] = [], messages: [[String: Any]] = []
     private(set) var renewals = 0
+    private var people: [String: String] = [:]
     var reason = "refresh_token_not_found"
     var offline = false, loseAnswer = false, refuseRenewal = false
     /// Seconds a new key lasts.
@@ -26,7 +27,15 @@ private final class FakeServer: @unchecked Sendable {
         func same(_ a: Any?, _ b: String) -> Bool { (a as? String)?.uppercased() == b }
         func inside(_ plan: String) -> Bool { members.contains { same($0["plan_id"], plan) && same($0["user_id"], me) && ["in", "maybe"].contains($0["rsvp"] as? String ?? "") } }
         switch (method, path) {
-        case ("POST", "/auth/v1/signup"): return give(session(UUID().uuidString))
+        case ("POST", "/auth/v1/otp"): return give([:])
+        case ("POST", "/auth/v1/verify"):
+            guard body["token"] as? String == "123456" else { return give(["error_code": "otp_expired"], 403) }
+            let email = body["email"] as! String; if people[email] == nil { people[email] = UUID().uuidString }
+            return give(session(people[email]!))
+        case ("POST", "/auth/v1/token") where q["grant_type"] == "pkce":
+            guard body["auth_code"] as? String == "good", (body["code_verifier"] as? String)?.count == 43 else { return give([:], 400) }
+            return give(session(UUID().uuidString).merging(["user": ["id": UUID().uuidString, "user_metadata": ["full_name": "Ana Ruiz"]]]) { _, b in b })
+        case ("POST", "/auth/v1/logout"): return give([:])
         case ("POST", "/auth/v1/token"):
             renewals += 1
             return refuseRenewal ? give(["error_code": reason], 400) : give(session(String((body["refresh_token"] as! String).dropFirst())))
@@ -65,6 +74,14 @@ private final class FakeServer: @unchecked Sendable {
     }
 }
 
+private extension Social {
+    /// A new person: in by email, then a name.
+    func join(name: String, handle: String) async throws {
+        if await api.user == nil { _ = try await enter(email: UUID().uuidString + "@example.com", code: "123456") }
+        try await introduce(name: name, handle: handle)
+    }
+}
+
 @MainActor final class SocialTests: XCTestCase {
     private var vaults: [String] = [], suites: [String] = []
     override func tearDown() async throws {
@@ -76,10 +93,31 @@ private final class FakeServer: @unchecked Sendable {
         return Social(api: SocialAPI(vault: vault) { try server.answer($0) }, defaults: UserDefaults(suiteName: suite)!)
     }
 
+    /// The same email on another phone is the same person; signing out leaves the account; a wrong code says so.
+    func testEmailIsTheAccount() async throws {
+        let server = FakeServer(), old = phone(server), new = phone(server)
+        do { _ = try await old.enter(email: "ana@example.com", code: "999999"); XCTFail("a wrong code went in") } catch { XCTAssertEqual((error as? SocialError)?.words, "That code is wrong or too old.") }
+        let first = try await old.enter(email: "ana@example.com", code: "123456"); XCTAssertFalse(first)
+        try await old.introduce(name: "Ana", handle: "ana")
+        let known = try await new.enter(email: "ana@example.com", code: "123456"); XCTAssertTrue(known)
+        XCTAssertEqual(new.me, old.me)
+        await new.signOut(); XCTAssertNil(new.me); let gone = await new.api.user; XCTAssertNil(gone)
+        let back = try await new.enter(email: "ana@example.com", code: "123456"); XCTAssertTrue(back)
+    }
+    /// The answer from Google only works with the secret this phone made; the name it gives is where the name page starts.
+    func testGoogle() async throws {
+        let a = phone(FakeServer()), secret = SocialAPI.secret(), url = SocialAPI.google(base: URL(string: "https://example.test")!, secret: secret)
+        let q = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
+        XCTAssertEqual(url.path(), "/auth/v1/authorize"); XCTAssertEqual(q["redirect_to"], "cursive://signed-in"); XCTAssertEqual(q["code_challenge"]?.count, 43)
+        XCTAssertFalse(url.absoluteString.contains(secret)); XCTAssertNotEqual(secret, SocialAPI.secret())
+        let known = try await a.enter(google: "good", secret: secret); XCTAssertFalse(known)
+        let name = await a.api.givenName; XCTAssertEqual(name, "Ana Ruiz")
+    }
+
     /// The whole way: two people, a friendship, a plan, an invitation, an answer, and a chat both can read.
     func testTwoPeopleTalk() async throws {
         let server = FakeServer(), maya = phone(server), eli = phone(server)
-        try await maya.introduce(name: "Maya Lin", handle: "mayalin"); try await eli.introduce(name: "Eli Park", handle: "elipark")
+        try await maya.join(name: "Maya Lin", handle: "mayalin"); try await eli.join(name: "Eli Park", handle: "elipark")
         let found = try await maya.find("@EliPark"); XCTAssertEqual(found?.name, "Eli Park")
         try await maya.ask(try XCTUnwrap(found)); await eli.refresh()
         XCTAssertEqual(eli.asking.count, 1); XCTAssertTrue(eli.friends.isEmpty)
@@ -104,7 +142,7 @@ private final class FakeServer: @unchecked Sendable {
     /// Your own plan is never lost to a friend's: not for the same sunrise, and not by opening your own link.
     func testYourOwnPlanStays() async throws {
         let server = FakeServer(), a = phone(server), b = phone(server)
-        try await a.introduce(name: "Ana", handle: "ana"); try await b.introduce(name: "Ben", handle: "ben")
+        try await a.join(name: "Ana", handle: "ana"); try await b.join(name: "Ben", handle: "ben")
         var mine = PlanStore.fixture()[0]; mine.id = UUID(); mine.notes = ["mine"]; PlanStore.save(mine); defer { PlanStore.remove(mine.id) }
         let theirs = PlanStore.fixture()[0], shared = try await a.share(theirs)
         let opened = try await b.open(shared.invite_code); try await b.answer(.yes, to: try XCTUnwrap(opened))
@@ -117,7 +155,7 @@ private final class FakeServer: @unchecked Sendable {
 
     /// After the meeting time the plan and its chat are still listed; a plan of your own that has passed is not.
     func testTheChatStaysOnTheWay() async throws {
-        let server = FakeServer(), a = phone(server); try await a.introduce(name: "Ana", handle: "ana")
+        let server = FakeServer(), a = phone(server); try await a.join(name: "Ana", handle: "ana")
         let plan = PlanStore.fixture()[0]; PlanStore.save(plan); _ = try await a.share(plan)
         XCTAssertTrue(a.listed(plan.moment.addingTimeInterval(1_800)).contains { $0.id == plan.id })
         XCTAssertFalse(phone(server).listed(plan.moment.addingTimeInterval(1_800)).contains { $0.id == plan.id })
@@ -128,13 +166,13 @@ private final class FakeServer: @unchecked Sendable {
     /// A refusal that is not about this account's key keeps the account.
     func testAWrongAppKeyKeepsTheAccount() async throws {
         let server = FakeServer(), a = phone(server); server.lasts = 30
-        try await a.introduce(name: "Ana", handle: "ana"); server.refuseRenewal = true; server.reason = "invalid_api_key"
+        try await a.join(name: "Ana", handle: "ana"); server.refuseRenewal = true; server.reason = "invalid_api_key"
         await a.refresh(); XCTAssertNotNil(a.me); let user = await a.api.user; XCTAssertNotNil(user)
     }
 
     func testAnInvitationByCode() async throws {
         let server = FakeServer(), a = phone(server), b = phone(server)
-        try await a.introduce(name: "Ana", handle: "ana"); try await b.introduce(name: "Ben", handle: "ben")
+        try await a.join(name: "Ana", handle: "ana"); try await b.join(name: "Ben", handle: "ben")
         let shared = try await a.share(PlanStore.fixture()[0]), again = try await a.share(PlanStore.fixture()[0])
         XCTAssertEqual(shared.id, again.id)
         let text = shared.details.message(code: shared.invite_code)
@@ -148,7 +186,7 @@ private final class FakeServer: @unchecked Sendable {
     /// No connection: the message waits, marked not sent, and goes once when sent again.
     func testAMessageThatDidNotGo() async throws {
         let server = FakeServer(), a = phone(server)
-        try await a.introduce(name: "Ana", handle: "ana"); let plan = try await a.share(PlanStore.fixture()[0])
+        try await a.join(name: "Ana", handle: "ana"); let plan = try await a.share(PlanStore.fixture()[0])
         server.offline = true; await a.say("Hello", in: plan.id)
         let m = try XCTUnwrap(a.messages(plan.id).first); XCTAssertTrue(a.failed.contains(m.id))
         server.offline = false; await a.post(m)
@@ -161,28 +199,28 @@ private final class FakeServer: @unchecked Sendable {
     /// Several questions at once with an old key renew it once; a refused renewal signs out.
     func testTheKeyRenewsOnce() async throws {
         let server = FakeServer(), a = phone(server); server.lasts = 30
-        try await a.introduce(name: "Ana", handle: "ana"); let before = server.renewals
+        try await a.join(name: "Ana", handle: "ana"); let before = server.renewals
         server.lasts = 3_600; await a.refresh()
         XCTAssertEqual(server.renewals - before, 1, "each question renewed the key for itself")
         let b = phone(server); server.lasts = 30; server.refuseRenewal = true
-        do { try await b.introduce(name: "Ben", handle: "ben"); XCTFail("went on without a key") } catch {}
+        do { try await b.join(name: "Ben", handle: "ben"); XCTFail("went on without a key") } catch {}
         await b.refresh(); XCTAssertNil(b.me); let user = await b.api.user; XCTAssertNil(user)
     }
 
     func testTheAccountComesBackAndCanGo() async throws {
         let server = FakeServer(), vault = UUID().uuidString, a = phone(server, vault: vault)
-        try await a.introduce(name: "Ana", handle: "ana")
+        try await a.join(name: "Ana", handle: "ana")
         let again = phone(server, vault: vault); XCTAssertNil(again.me); await again.refresh(); XCTAssertEqual(again.me?.handle, "ana")
         try await again.deleteAccount(); XCTAssertNil(again.me); XCTAssertNil(Vault.read(vault))
-        let b = phone(server); try await b.introduce(name: "Ana", handle: "ana2")
+        let b = phone(server); try await b.join(name: "Ana", handle: "ana2")
         let c = phone(server)
-        do { try await c.introduce(name: "C", handle: "ana2"); XCTFail("two of one username") } catch { XCTAssertEqual((error as? SocialError)?.words, "That username is taken.") }
+        do { try await c.join(name: "C", handle: "ana2"); XCTFail("two of one username") } catch { XCTAssertEqual((error as? SocialError)?.words, "That username is taken.") }
     }
 
     /// The host moves the plan and the guest's copy follows; a guest cannot move it.
     func testMovingAPlan() async throws {
         let server = FakeServer(), a = phone(server), b = phone(server)
-        try await a.introduce(name: "Ana", handle: "ana"); try await b.introduce(name: "Ben", handle: "ben")
+        try await a.join(name: "Ana", handle: "ana"); try await b.join(name: "Ben", handle: "ben")
         let plan = PlanStore.fixture()[0], shared = try await a.share(plan)
         let opened = try await b.open(shared.invite_code); try await b.answer(.yes, to: try XCTUnwrap(opened))
         let later = plan.moved(to: plan.moment + 86_400, hours: [])

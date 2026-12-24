@@ -156,6 +156,7 @@ struct SettingsPage: View {
                 if let problem = store.problem { Text(problem).kitType(.secondary).padding(.vertical, Spacing.x8) }
                 row("Privacy") { privacy = true }
                 if social.signedIn {
+                    row("Sign out") { attempt { await social.signOut() } }
                     row("Delete your account") { deleting = true }
                     if let p = attempt.problem { Text(p).kitType(.secondary).padding(.vertical, Spacing.x8) }
                 }

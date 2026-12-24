@@ -37,7 +37,7 @@ PLAN IT
 GO WITH FRIENDS
 - Send a link. Friends say in, maybe or can't.
 - Every plan has its own group chat, for who drives and who brings coffee.
-- Add friends by username. No email or phone number needed.
+- Add friends by username.
 
 THE SKY, THE EVENING BEFORE
 - Turn on "Tell me when the sky is good" for a place. When its forecast is good, a message comes the evening before:
@@ -80,8 +80,9 @@ sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,r
 Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), and words already in the name or subtitle.
 
 ## Review notes (for App Review)
-- No sign-in is needed for anything but friends. For friends, the app asks a name and a username; there is no email or
-  password, so there are no demo credentials to give.
+- No sign-in is needed for anything but friends. For friends: Google, or a six-digit code sent to an email address; no
+  passwords. App Review needs an account to try it: give them one here before submitting.
+- Google sign-in means Sign in with Apple must be there too (4.8): to add once the developer account exists.
 - To try the chat: make a plan, tap "Invite friends", then "Share link". On a second device open the link, or tap Plans >
   "Join with a code", and answer "I'm in". The chat is on the plan, for both.
 - User content (guideline 1.2): the name page has the Terms and says abuse is not allowed; slurs and threats are refused by
@@ -124,6 +125,6 @@ each, in Manrope, ink on paper. No device frame. The first two decide whether so
 | 7 | Every outing on the land you crossed | A finished sample outing on its 3D land |
 
 ## Privacy answers in App Store Connect
-Collected, linked to the person, not used for tracking, for app functionality only: Name; User ID; Emails or Text
-Messages (the chat); Other User Content (shared plans, friends, reports). The same four are in `PrivacyInfo.xcprivacy`.
+Collected, linked to the person, not used for tracking, for app functionality only: Email Address; Name; User ID; Emails or Text
+Messages (the chat); Other User Content (shared plans, friends, reports). The same five are in `PrivacyInfo.xcprivacy`.
 Precise location: sent for a search and not kept, so not "collected" under Apple's meaning.

@@ -1,18 +1,15 @@
 import SwiftUI
 
-/// Asked once, by the first thing that needs an account: a name and a username. No email, no password.
-struct Introduction: View {
+/// The name and username friends see: asked after the first sign-in, and changed here later.
+struct NamePage: View {
     @Environment(Social.self) private var social
     @Environment(\.dismiss) private var dismiss
-    /// Said when it is over: whether there is an account now.
-    var done: (Bool) -> Void = { _ in }
     @State private var name = ""
     @State private var handle = ""
     /// The username follows the name until it is typed itself.
     @State private var own = false
     @State private var busy = false
     @State private var problem: String?
-    @State private var joined = false
     @FocusState private var field: Field?
     private enum Field { case name, handle }
 
@@ -24,8 +21,6 @@ struct Introduction: View {
                 line("Name", $name, .name).textContentType(.name).submitLabel(.next).onSubmit { field = .handle }
                 line("Username", $handle, .handle, before: "@").textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done).onSubmit(save)
                 if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12).accessibilityIdentifier("socialProblem") }
-                Text("By continuing you agree to the [Terms](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/). Abuse is not allowed.")
-                    .kitType(.secondary).foregroundStyle(Kit.muted).tint(Kit.ink).padding(.top, Spacing.x16)
             }
             .padding(Kit.margin).padding(.top, Spacing.x16)
         }
@@ -35,9 +30,9 @@ struct Introduction: View {
             else { KitButton(text: social.signedIn ? "Save" : "Continue", enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty && handle.count >= 3, action: save) }
         }
         .onAppear { if let me = social.me { name = me.name; handle = me.handle; own = true }; field = .name }
+        .task { if !social.signedIn, name.isEmpty, let given = await social.api.givenName { name = given } }
         .onChange(of: name) { _, n in if n.count > 40 { name = String(n.prefix(40)) }; if !own { handle = Social.handle(n) } }
         .onChange(of: handle) { _, h in let clean = Social.handle(h); if clean != h { handle = clean }; if field == .handle { own = true } }
-        .onDisappear { done(joined) }
         .interactiveDismissDisabled(busy)
     }
 
@@ -58,7 +53,7 @@ struct Introduction: View {
         guard !busy else { return }
         busy = true; problem = nil
         Task {
-            do { try await social.introduce(name: name, handle: handle); joined = true; dismiss() }
+            do { try await social.introduce(name: name, handle: handle); dismiss() }
             catch { problem = (error as? SocialError ?? .server).words }
             busy = false
         }
@@ -94,7 +89,7 @@ struct FriendsPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 if social.signedIn { page } else {
                     Text("Plan with friends, and talk about it in one place.").kitType(.text).foregroundStyle(Kit.muted)
-                    KitButton(text: "Pick a username") { editing = true }.padding(.top, Spacing.x24)
+                    KitButton(text: "Sign in") { editing = true }.padding(.top, Spacing.x24)
                 }
             }
         }

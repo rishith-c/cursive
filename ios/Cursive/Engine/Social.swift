@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 import UserNotifications
@@ -48,10 +49,14 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var created_at: Date
 }
 
-/// The connection to our server for one signed-in person. The account is made by the first thing that needs one: no
-/// email and no password; its key lives in this phone's Keychain.
+/// The connection to our server for one signed-in person. They come in by a code sent to their email or by Google, never
+/// with a password; the key they get lives in this phone's Keychain.
 actor SocialAPI {
-    struct Session: Codable, Sendable { var access_token: String, refresh_token: String, expires_at: Double, user: User; struct User: Codable, Sendable { var id: UUID } }
+    struct Session: Codable, Sendable { var access_token: String, refresh_token: String, expires_at: Double, user: User
+        struct User: Codable, Sendable { var id: UUID; var user_metadata: About? }
+        /// What Google says about them; an email alone says nothing.
+        struct About: Codable, Sendable { var full_name: String? }
+    }
     private let base: URL?, key: String?, vault: String
     private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
     private var session: Session?
@@ -67,9 +72,33 @@ actor SocialAPI {
 
     var user: UUID? { session?.user.id }
 
-    func signUp() async throws {
-        guard session == nil else { return }
-        keep(try Self.decode(Session.self, try await raw("auth/v1/signup", body: Data("{}".utf8), token: nil)))
+    /// The name Google gave, to start from.
+    var givenName: String? { session?.user.user_metadata?.full_name }
+
+    /// Sends a six-digit code; the account is made if the address is new.
+    func sendCode(to email: String) async throws {
+        struct Ask: Encodable { var email: String, create_user = true }
+        _ = try await raw("auth/v1/otp", body: try JSONEncoder().encode(Ask(email: email)), token: nil)
+    }
+    func enter(email: String, code: String) async throws {
+        keep(try Self.decode(Session.self, try await raw("auth/v1/verify", body: try JSONEncoder().encode(["type": "email", "email": email, "token": code]), token: nil)))
+    }
+    /// Google's page, through our server. Only the phone that holds `secret` can use the answer.
+    nonisolated static func google(base: URL, secret: String) -> URL {
+        base.appending(path: "auth/v1/authorize").appending(queryItems: [
+            .init(name: "provider", value: "google"), .init(name: "redirect_to", value: back),
+            .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(secret.utf8))).base64url), .init(name: "code_challenge_method", value: "s256")])
+    }
+    nonisolated static let back = "cursive://signed-in"
+    /// 32 random bytes, for one visit to Google.
+    nonisolated static func secret() -> String { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64url }
+    func enter(google code: String, secret: String) async throws {
+        keep(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=pkce", body: try JSONEncoder().encode(["auth_code": code, "code_verifier": secret]), token: nil)))
+    }
+    /// Ends this phone's key on the server too, when it can be reached.
+    func leave() async {
+        if let t = try? await token() { _ = try? await raw("auth/v1/logout?scope=local", token: t) }
+        forget()
     }
     func forget() { session = nil; Vault.delete(vault) }
     private func keep(_ s: Session) { session = s; if let d = try? JSONEncoder().encode(s) { Vault.write(vault, d) } }
@@ -108,7 +137,7 @@ actor SocialAPI {
         catch let e as URLError where e.code == .cancelled { throw e }
         catch is URLError { throw SocialError.offline }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if path.hasPrefix("auth/v1/token") {
+        if path.hasSuffix("grant_type=refresh_token") {
             // Only when the server names this account's key as dead: the Keychain has the one copy of it.
             let said = String(decoding: data, as: UTF8.self)
             gone = !(200..<300).contains(status) && ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "user_not_found", "user_banned"].contains { said.contains($0) }
@@ -123,10 +152,12 @@ actor SocialAPI {
             ("profiles_handle_key", "That username is taken."), ("profiles_handle_check", "Use 3 to 20 letters, numbers, dots or underscores."),
             ("not allowed here", "That has words we do not allow."), ("slow down", "That is a lot of messages. Wait a minute."),
             ("too many tries", "Too many tries. Wait an hour."), ("too many requests", "That is a lot of requests for one day. Try tomorrow."),
-            ("too many plans", "That is a lot of plans for one week. Try again later."), ("plan is full", "This plan is full."), ("friendships_requester_addressee", "You have already asked."),
+            ("too many plans", "That is a lot of plans for one week. Try again later."), ("plan is full", "This plan is full."),
+            ("otp_expired", "That code is wrong or too old."), ("email_address_invalid", "That email address does not work."), ("validation_failed", "That email address does not work."),
+            ("over_email_send_rate_limit", "Too many codes were sent. Try again in a few minutes."), ("over_request_rate_limit", "Too many tries. Wait a few minutes."), ("friendships_requester_addressee", "You have already asked."),
         ]
         if let hit = words.first(where: { text.contains($0.0) }) { return SocialError(words: hit.1) }
-        if text.contains("anonymous_provider_disabled") { return .closed }
+        if ["provider is not enabled", "email_provider_disabled", "signup_disabled", "email_address_not_authorized"].contains(where: text.contains) { return .closed }
         return .server
     }
 
@@ -142,6 +173,11 @@ actor SocialAPI {
         }
         do { return try d.decode(type, from: data) } catch { throw SocialError.server }
     }
+}
+
+extension Data {
+    /// Base 64 as web addresses want it.
+    var base64url: String { base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "") }
 }
 
 /// One small secret in the Keychain, on this phone only.
@@ -187,6 +223,8 @@ enum Vault {
         me = defaults.data(forKey: "me").flatMap { try? JSONDecoder().decode(Profile.self, from: $0) }
         #if DEBUG
         if Dump.args.contains("-social") { sample() }
+        // Nobody signed in, and every step answered on the phone.
+        if Dump.args.contains("-signin") { demo = true; me = nil }
         #endif
     }
 
@@ -207,15 +245,42 @@ enum Vault {
 
     // MARK: You
 
-    /// Makes the account the first time, then the profile; later it only changes the profile.
+    func sendCode(to email: String) async throws {
+        #if DEBUG
+        if demo { return }
+        #endif
+        try await api.sendCode(to: email)
+    }
+    /// True when they had an account with a name; false when the name is still to be asked.
+    func enter(email: String, code: String) async throws -> Bool {
+        #if DEBUG
+        if demo { if code == "000000" { throw SocialError(words: "That code is wrong or too old.") }; return false }
+        #endif
+        try await api.enter(email: email, code: code); return try await known()
+    }
+    func enter(google code: String, secret: String) async throws -> Bool { try await api.enter(google: code, secret: secret); return try await known() }
+    /// The account's profile, asked of the server and not guessed: a lost answer must not ask an old friend for a new name.
+    func known() async throws -> Bool {
+        guard me == nil, let id = await api.user else { return signedIn }
+        let mine: [Profile] = try await api.get("profiles?select=id,handle,name&id=eq.\(id)")
+        if let p = mine.first { remember(p); await refresh() }
+        return signedIn
+    }
+    /// This phone forgets the account; the account and its plans stay on the server.
+    func signOut() async {
+        await api.leave()
+        clear()
+    }
+    private func clear() { remember(nil); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = [] }
+
+    /// Makes the profile the first time; later it changes it.
     func introduce(name: String, handle: String) async throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines), handle = handle.lowercased()
         guard Kindness.clean(name), Kindness.clean(handle) else { throw SocialError(words: "That has words we do not allow.") }
         #if DEBUG
         if demo { me = Profile(id: me?.id ?? UUID(), handle: handle, name: name); return }
         #endif
-        try await api.signUp()
-        guard let id = await api.user else { throw SocialError.server }
+        guard let id = await api.user else { throw SocialError.closed }
         let new = Profile(id: id, handle: handle, name: name)
         await comeBack()
         if me == nil { try await api.call("profiles", "POST", new) }
@@ -236,7 +301,7 @@ enum Vault {
     func deleteAccount() async throws {
         try await api.call("rpc/delete_account")
         await api.forget()
-        remember(nil); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = []
+        clear()
     }
 
     // MARK: Reading

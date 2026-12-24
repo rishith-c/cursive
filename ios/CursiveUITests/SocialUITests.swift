@@ -21,6 +21,22 @@ import XCTest
         app.descendants(matching: .any)["Maya Lin: I can. Be ready at 5:40"].firstMatch.press(forDuration: 0.8)
         XCTAssertTrue(app.buttons["Report message"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["Block Maya Lin"].exists); keep("report")
     }
+    /// From nobody to a name: an email that is not one, a wrong code, the right one, then the name page.
+    func testSignIn() {
+        let app = start(["-signin"]); tab(app, "You")
+        let friends = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Friends'")).firstMatch; XCTAssertTrue(friends.waitForExistence(timeout: 10)); friends.tap()
+        let open = app.buttons["Sign in"].firstMatch; XCTAssertTrue(open.waitForExistence(timeout: 10)); open.tap()
+        let send = app.buttons["Email me a code"]; XCTAssertTrue(send.waitForExistence(timeout: 10)); XCTAssertFalse(send.isEnabled)
+        XCTAssertTrue(app.buttons["Continue with Google"].isHittable); sleep(1); keep("door")
+        let email = app.textFields["Email"]; email.tap(); email.typeText("ana@example"); XCTAssertFalse(send.isEnabled)
+        email.typeText(".com"); XCTAssertTrue(send.isEnabled); keep("email"); send.tap()
+        let code = app.textFields["Code"]; XCTAssertTrue(code.waitForExistence(timeout: 10)); sleep(1); keep("code")
+        code.typeText("000000"); XCTAssertTrue(app.staticTexts["That code is wrong or too old."].waitForExistence(timeout: 5)); keep("wrong")
+        code.tap(); code.typeText("123456")
+        XCTAssertTrue(app.staticTexts["What’s your name?"].waitForExistence(timeout: 5)); sleep(1); keep("name")
+        app.typeText("Ana Ruiz"); app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["You are @anaruiz"].waitForExistence(timeout: 5) || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You are @ana'")).firstMatch.exists); keep("in")
+    }
     /// The invitation shows on Discover too, and Answer opens it.
     func testAnswerFromDiscover() {
         let app = start(["-social"])
@@ -51,12 +67,14 @@ import XCTest
         XCTAssertTrue(app.buttons["Accept Noor Haddad"].waitForExistence(timeout: 10)); sleep(1); keep("friends")
         app.buttons["More for Maya Lin"].tap(); XCTAssertTrue(app.buttons["Block"].waitForExistence(timeout: 5)); keep("friend choices")
     }
-    /// A new person: the name is asked, the username follows it, and with no way to sign in the page says so.
+    /// A new person with an invitation signs in first, then says a name; the username follows it.
     func testIntroduction() {
-        let app = start(); tab(app, "Plans"); app.buttons["Join with a code"].firstMatch.tap()
+        let app = start(["-signin"]); tab(app, "Plans"); app.buttons["Join with a code"].firstMatch.tap()
         let code = app.textFields["Link or code"]; XCTAssertTrue(code.waitForExistence(timeout: 10)); keep("join")
         code.tap(); code.typeText("aB3_defghi-1"); app.buttons["Open"].firstMatch.tap()
-        let name = app.textFields["Name"]; XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Sam Ortiz")
+        let email = app.textFields["Email"]; XCTAssertTrue(email.waitForExistence(timeout: 10)); email.tap(); email.typeText("sam@example.com"); app.buttons["Email me a code"].tap()
+        let six = app.textFields["Code"]; XCTAssertTrue(six.waitForExistence(timeout: 10)); sleep(1); six.typeText("123456")
+        let name = app.textFields["Name"]; XCTAssertTrue(name.waitForExistence(timeout: 10)); sleep(1); name.tap(); name.typeText("Sam Ortiz")
         XCTAssertEqual(app.textFields["Username"].value as? String, "samortiz"); sleep(1); keep("introduction")
     }
 }
