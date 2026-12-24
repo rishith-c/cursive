@@ -46,18 +46,23 @@ most leave within the year, so the yearly plan stays the default.
 4. **The paywall promises a day-5 reminder.** The app must schedule that notification when the trial starts.
 5. **No weekly plan.** It earns fast and reads as a trap; it does not fit this app.
 
-## Free and Pro (the one list)
+## Free and Pro (the one list, updated 2026-12-24)
+What spreads the app is free. What saves a wasted early start is Pro. Limits are in `FreeTier` (ios/Cursive/Engine/Hidden.swift).
+
 | | Free | Pro |
 |---|---|---|
-| Discover, ask for a view, place pages | yes | yes |
-| Join any plan, chat, vote, seats, list | yes | yes |
-| Make a plan | 1 a week, any number of guests | unlimited |
-| Patches and passport | yes | yes, plus seasonal patches |
-| Sky alerts for saved places | no | yes |
-| Scout (three ready weekend plans, Thursday) | no | yes |
-| Trip film and share cards | with "Found with Cursive" | without the mark, all styles |
-| Skins | Sage | all, new each season |
-| Offline packs, secret spots, friends map history | no | yes |
+| Discover, ask for a view, place pages, recording, 3D replays | yes | yes |
+| Join any plan, invite any number, group chat | yes | yes |
+| Best mornings: the next 10 days ranked, near you or any town | the best one, and the days of the next three | all, with the places |
+| Trip watch: a planned trip whose forecast turned bad | said on the plan's page | a message, and a better time or place |
+| Sky alerts the evening before | 1 place | every place |
+| Weekend picks, Thursday evening | the first | all three |
+| Make a plan | 1 a week | unlimited |
+| The light all day on a place | the first place | every place |
+| Shared films | with our name | without it |
+| Land styles | Sage | all |
+
+The first run ends on the 7-day trial, right after the person has seen their own next morning. It can be closed.
 
 ## What it costs to run
 | | Cost | Note |
