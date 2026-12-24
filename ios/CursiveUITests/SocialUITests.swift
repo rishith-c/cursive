@@ -18,7 +18,7 @@ import XCTest
         app.buttons["Send"].tap()
         let said = app.descendants(matching: .any)["You: See you at the trailhead"].firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 5)); XCTAssertTrue(said.isHittable, "the new message is out of sight"); sleep(1); keep("sent")
-        app.descendants(matching: .any)["Maya Lin: I can, be ready at 5:40"].firstMatch.press(forDuration: 0.8)
+        app.descendants(matching: .any)["Maya Lin: I can. Be ready at 5:40"].firstMatch.press(forDuration: 0.8)
         XCTAssertTrue(app.buttons["Report message"].waitForExistence(timeout: 5)); XCTAssertTrue(app.buttons["Block Maya Lin"].exists); keep("report")
     }
     /// The invitation shows on Discover too, and Answer opens it.
