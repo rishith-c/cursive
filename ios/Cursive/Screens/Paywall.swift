@@ -28,19 +28,17 @@ struct Paywall: View {
                 if store.pro { Text("On. Thank you.").kitType(.text).foregroundStyle(Kit.ink).padding(.bottom, Spacing.x16) }
                 message
                 Text("Karthik Sreenivas · Unsplash").kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x8)
-                // Only what Pro does today, in the order of docs/brief-v1.md 5B.
+                // Only what Pro does today, what is worth paying for first.
                 VStack(alignment: .leading, spacing: 0) {
                     perk("Best mornings", "The next 10 days ranked, near you or anywhere you travel.")
+                    Hairline()
+                    perk("Trip watch", "If the sky turns on a trip you planned, hear about it, with a better time or place.")
                     Hairline()
                     perk("Alerts for every place", "Free watches one place. Pro watches them all.")
                     Hairline()
                     perk("Weekend picks", "Get three ideas every Thursday evening.")
                     Hairline()
-                    perk("Unlimited plans", "Make more than one plan a week.")
-                    Hairline()
-                    perk("The light, everywhere", "Slide through the coming day at every place, and share films without our name.")
-                    Hairline()
-                    perk("All land styles", "See the terrain in Clay, Snow and more.")
+                    perk("Also included", "Unlimited plans, the light all day at every place, films without our name and every land style.")
                 }
                 .padding(.top, Spacing.x16)
                 // At the accessibility sizes the foot has room for the button alone.
@@ -202,7 +200,7 @@ struct PrivacyNote: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Privacy").kitTitle(30).foregroundStyle(Kit.ink)
-                Text("Cursive keeps your outings, routes and saved places on this phone. To find places near you, your location is sent to our places search and to Apple Maps, without your name or an account. While you have sky alerts on, the place you last opened Cursive is kept on this phone, to within about 100 m, to work out when to leave.")
+                Text("Cursive keeps your outings, routes and saved places on this phone. To find places near you, your location is sent to our places search and to Apple Maps, without your name or an account. While you have sky alerts on or a trip planned, the place you last opened Cursive is kept on this phone, to within about 100 m, to work out when to leave.")
                     .kitType(.text).foregroundStyle(Kit.muted)
                 Text("If you use friends, our server keeps your name, username, friends, the plans you share and their messages, so the people in a plan can see them. Your drive, your contacts and your outings are never part of it. If you turn on “Meet here first”, that address is in the plan. Delete your account in Settings and all of it is deleted.")
                     .kitType(.text).foregroundStyle(Kit.muted)

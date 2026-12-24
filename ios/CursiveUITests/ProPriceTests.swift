@@ -46,7 +46,7 @@ import XCTest
         sleep(1); print("pro \(size): facts at \(before), then \(app.staticTexts["Alerts for every place"].firstMatch.frame.minY)")
         XCTAssertTrue(app.staticTexts["$29.99 / year"].exists); XCTAssertTrue(app.staticTexts["$4.99 / month"].exists)
         // The prices stand by the button; at the largest text they, their terms and the links are the end of the page.
-        let scroll = app.scrollViews.firstMatch, last = size == "largest" ? app.buttons["Privacy"].firstMatch : app.staticTexts["See the terrain in Clay, Snow and more."].firstMatch
+        let scroll = app.scrollViews.firstMatch, last = size == "largest" ? app.buttons["Privacy"].firstMatch : app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'every land style'")).firstMatch
         var problems: [String] = []
         for step in 0..<14 {
             let picture = XCUIScreen.main.screenshot()

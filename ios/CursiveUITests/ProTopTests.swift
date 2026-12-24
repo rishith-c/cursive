@@ -13,7 +13,7 @@ import XCTest
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "Pro first view"; a.lifetime = .keepAlways; add(a)
         let title = app.staticTexts["frostCaption"].firstMatch.frame
         let message = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'A message, for example'")).firstMatch.frame
-        let perk = app.staticTexts["Alerts for every place"].firstMatch.frame, bar = app.otherElements["actionBar"].firstMatch.frame
+        let perk = app.staticTexts["Best mornings"].firstMatch.frame, bar = app.otherElements["actionBar"].firstMatch.frame
         let yearly = app.staticTexts["Yearly"].firstMatch.frame, main = app.descendants(matching: .any)["actionMain"].firstMatch.frame
         print("pro: close \(close.frame.integral) title \(title.integral) message \(message.integral) perk \(perk.integral) bar \(bar.integral) yearly \(yearly.integral) main \(main.integral)")
         XCTAssertEqual(title.midY, close.frame.midY, accuracy: 4, "the title is not beside Close")

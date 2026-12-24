@@ -36,11 +36,11 @@ import XCTest
         let app = XCUIApplication()
         app.launchArguments = ["-screen", "pro", "-notpro"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Unlimited plans"].firstMatch.waitForExistence(timeout: 120), "no paywall")
-        // The order of docs/brief-v1.md 5B.
-        let order = ["Alerts for every place", "Weekend picks", "Unlimited plans", "All land styles"].map { app.staticTexts[$0].firstMatch.frame.minY }
-        XCTAssertEqual(order, order.sorted(), "not in the brief's order")
-        XCTAssertTrue(app.staticTexts["All land styles"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Best mornings"].firstMatch.waitForExistence(timeout: 120), "no paywall")
+        // What is worth paying for comes first.
+        let order = ["Best mornings", "Trip watch", "Alerts for every place", "Weekend picks", "Also included"].map { app.staticTexts[$0].firstMatch.frame.minY }
+        XCTAssertEqual(order, order.sorted(), "not in the order of the page")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'every land style'")).firstMatch.exists)
         for gone in ["a day", "Farther", "Search up to"] {
             XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", gone)).firstMatch.exists, "the paywall still says '\(gone)'")
         }

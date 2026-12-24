@@ -32,6 +32,7 @@ FIND A PLACE
 PLAN IT
 - Pick the hour. Cursive works out when to leave and how long the walk in takes.
 - Add it to your calendar.
+- If the forecast for your plan turns bad, its page says so.
 
 GO WITH FRIENDS
 - Send a link. Friends say in, maybe or can't.
@@ -63,8 +64,14 @@ Your routes, heart rate and photos are kept on your phone and are not sent to us
 friends, and you can delete it any time.
 
 CURSIVE PRO
-Free: sky alerts for one place, the first weekend pick, one plan a week and the Sage terrain style.
-Pro: sky alerts for all your places, all three weekend picks, unlimited plans and every terrain style.
+- Best mornings: the next 10 days ranked, near you or around any town you are travelling to.
+- Trip watch: if the forecast turns bad for a trip you planned, a message says so, with a better time or place when there
+  is one.
+- Sky alerts for every place you want to watch.
+- All three weekend picks, every Thursday evening.
+- Also: unlimited plans, the light all day at every place, films without our name and every land style.
+Free: the best of the coming mornings, sky alerts for one place, the first weekend pick and one plan a week with any
+number of friends. Joining a plan and its chat are always free.
 7 days free, then monthly or yearly. Cancel any time in Settings at least a day before the trial ends.
 
 ## Keywords (95 of 100)

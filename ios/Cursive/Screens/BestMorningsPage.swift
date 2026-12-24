@@ -79,7 +79,7 @@ import SwiftUI
 }
 
 /// "Best mornings": when and where to get up, best first. The first fills the top; the others are plain rows. Free sees
-/// the first and how many more there are.
+/// the first, the days and skies of the next three without their places, and how many more there are.
 struct BestMorningsPage: View {
     @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var type
@@ -146,11 +146,15 @@ struct BestMorningsPage: View {
                 .foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
                 ForEach(mine.dropFirst()) { m in Button { opened = m } label: { row(m, now: now, zone: centre.zone) }.buttonStyle(Pressed()) }
                 if hidden > 0 {
-                    Button { paywall = true } label: {
-                        HStack(spacing: Spacing.x8) { Text("\(hidden) more with Pro").kitType(.text, 600); Image(systemName: "chevron.right").font(Kit.inter(15, 500)) }
-                            .foregroundStyle(Kit.ink).frame(minHeight: 44)
+                    // The next ones by their real day and sky; where they are comes with Pro.
+                    VStack(alignment: .leading, spacing: Spacing.x16) {
+                        ForEach(ranked.list.dropFirst(mine.count).prefix(3)) { m in
+                            lines(m, now: now, zone: centre.zone, type: .text).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityElement(children: .combine).accessibilityIdentifier("morningHidden")
+                            Hairline()
+                        }
+                        KitButton(text: "\(hidden) more with Pro") { paywall = true }
                     }
-                    .buttonStyle(Pressed())
                 }
                 field
                 credit(mine)
