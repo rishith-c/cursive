@@ -335,6 +335,7 @@ struct Discover: View {
     @State private var open: Gem?
     @State private var asking = false
     @State private var filtering = false
+    @State private var mornings = false
     /// The town line and the top of the examples, in the header.
     @State private var town = CGRect(x: 24, y: 63, width: 200, height: 44)
     @State private var asksTop: CGFloat = 207
@@ -401,6 +402,7 @@ struct Discover: View {
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $asking) { AskResults(finder: finder) }
+            .navigationDestination(isPresented: $mornings) { BestMorningsPage(finder: finder) }
             .navigationDestination(item: $open) { gem in
                 PlaceView(gem: gem, sky: nil, wish: Wish(), finder: finder)
                     .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
@@ -562,7 +564,7 @@ struct Discover: View {
         } else {
             let shown = self.shown
             let rest = Array(shown.dropFirst())
-            VStack(alignment: .leading, spacing: Spacing.heading) {
+            VStack(alignment: .leading, spacing: Spacing.x4) {
                 // Map and Filters go under the heading at the accessibility sizes, so it never breaks by the letter.
                 (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                     Text("Today's gem").kitType(.heading).foregroundStyle(Kit.ink)
@@ -570,11 +572,20 @@ struct Discover: View {
                     tools
                 }
                 .fadesUnderBar()
+                Button { mornings = true } label: {
+                    HStack(spacing: Spacing.x8) {
+                        Text("Best mornings, next 10 days").kitType(.secondary, 550)
+                        Image(systemName: "chevron.right").font(Kit.inter(13, 500)).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).frame(minHeight: 44)
+                }
+                .buttonStyle(Pressed())
+                .fadesUnderBar()
                 if let top = shown.first {
                     // Whole above the word bar at rest: about 515 pt of header, heading and bar on every phone.
                     // Under the facts, the one thing known about it now: its sky, when there is a forecast.
                     let sky = top.id == finder.feed.first?.id ? finder.todaySky.map { "\($0.chance.rawValue.capitalized) sky \($0.when)" } : nil
-                    card(top, height: min(360, max(280, screen - 515)), titleSize: 26, subtitle: [Line.facts(top), sky].compactMap { $0 }.joined(separator: "\n"))
+                    card(top, height: min(360, max(280, screen - 551)), titleSize: 26, subtitle: [Line.facts(top), sky].compactMap { $0 }.joined(separator: "\n"))
                 } else {
                     Text("Every kind is filtered out.").kitType(.text).foregroundStyle(Kit.muted)
                 }

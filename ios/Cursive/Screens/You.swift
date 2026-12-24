@@ -17,6 +17,7 @@ struct YouHome: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("You").kitTitle().foregroundStyle(Kit.ink).padding(.bottom, Spacing.x12)
                     WeekCard().padding(.bottom, Spacing.x8)
+                    NavigationLink { BestMorningsPage(finder: finder) } label: { YouRow("Best mornings") }
                     NavigationLink { FriendsPage() } label: { YouRow("Friends", detail: social.asking.isEmpty ? nil : social.asking.count == 1 ? "\(social.asking[0].from?.name ?? "Someone") asked to be friends" : "\(social.asking.count) people asked to be friends") }
                     NavigationLink { Saved(finder: finder) } label: { YouRow("Saved", photos: saved) }
                     NavigationLink { BeenThere(finder: finder) } label: { YouRow("Been there", photos: visited) }
