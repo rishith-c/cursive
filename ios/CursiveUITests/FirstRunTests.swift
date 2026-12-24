@@ -1,7 +1,7 @@
 import CoreLocation
 import XCTest
 
-/// The first run (A23 option 1, middle step A23b option 1) on a fresh start: no system question before "Use my
+/// The first run (opening 2, 2026-12-23) on a fresh start: no system question before "Use my
 /// location"; location allowed, refused, or allowed but silent each end on a real place near (fixture places, made-up
 /// sky); finished or skipped, it never comes back. TEST_RUNNER_PERMISSIONS=1 runs them; TEST_RUNNER_BIG=1 at the
 /// largest text. Afterwards location is left undecided: `xcrun simctl privacy <id> grant location <bundle>` before tests
@@ -64,11 +64,33 @@ import XCTest
         XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15), "no first run")
         noQuestion("the first step")
         shoot("\(name)-1-promise")
-        app.buttons["Find a morning"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["firstRun.town"].waitForExistence(timeout: 5))
+        toTown(app, name)
         noQuestion("Where are you?", for: 1)
         shoot("\(name)-2-town")
         app.buttons["Use my location"].tap()
+    }
+
+    /// Through the cloud and past what they would get up for.
+    private func toTown(_ app: XCUIApplication, _ name: String) {
+        sleep(2) // the land
+        if Self.big { app.buttons["Climb"].tap() } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        }
+        let next = app.buttons["Find my morning"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "the climb did not end above the cloud")
+        sleep(2)
+        shoot("\(name)-1b-above")
+        next.tap()
+        let liked = app.buttons["Standing above the clouds"]
+        XCTAssertTrue(liked.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Surprise me"].exists)
+        liked.tap()
+        XCTAssertTrue(liked.isSelected)
+        sleep(1)
+        shoot("\(name)-1c-taste")
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["firstRun.town"].waitForExistence(timeout: 5))
+        sleep(1)
     }
 
     private func place(_ app: XCUIApplication, _ name: String, started: Date, taps: Int) {
@@ -76,10 +98,23 @@ import XCTest
         let took = Date.now.timeIntervalSince(started)
         print("FIRSTRUN \(name): first place after \(String(format: "%.1f", took)) s and \(taps) taps: \(app.descendants(matching: .any)["firstRun.placeName"].label)")
         XCTAssertTrue(app.descendants(matching: .any)["firstRun.hour"].waitForExistence(timeout: 15), "no hour")
-        sleep(3) // the photo and the leave time
+        sleep(8) // the cloud opens, and the leave time
         shoot("\(name)-3-place")
-        if name == "allowed" { XCTAssertLessThan(took, 20); XCTAssertLessThanOrEqual(taps, 3) }
-        app.buttons["View Discover"].tap()
+        if name == "allowed" {
+            XCTAssertLessThan(took, 40)
+            noQuestion("the place, before it is asked for", for: 1)
+            app.buttons["Tell me the evening before"].tap()
+            let ask = system.alerts.firstMatch
+            if ask.waitForExistence(timeout: 5) { ask.buttons["Allow"].tap() } // iOS asks only once for each install
+            XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10), "no way on after the answer")
+            sleep(1)
+            shoot("\(name)-3b-watched")
+            app.buttons["Continue"].tap()
+        } else { app.buttons["Not now"].tap() }
+        XCTAssertTrue(app.staticTexts["Cursive Pro"].waitForExistence(timeout: 5), "no Pro at the end")
+        sleep(2)
+        shoot("\(name)-3c-pro")
+        app.buttons["Close"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["firstRun.place"].waitForNonExistence(timeout: 5))
         shoot("\(name)-4-discover")
     }
@@ -205,7 +240,7 @@ import XCTest
     func testOfflineFirstRun() {
         let app = start(FirstRunTests.fresh + ["-offline"])
         XCTAssertTrue(app.descendants(matching: .any)["firstRun.promise"].waitForExistence(timeout: 15))
-        app.buttons["Find a morning"].tap()
+        toTown(app, "offline")
         let field = app.descendants(matching: .any)["firstRun.townField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()

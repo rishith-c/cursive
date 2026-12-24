@@ -2,7 +2,7 @@ import SwiftUI
 import XCTest
 @testable import Cursive
 
-/// The first run's rule, its words for a day, and its three steps drawn on the smallest and largest iPhone at normal
+/// The first run's rule, its words for a day, and its steps drawn on the smallest and largest iPhone at normal
 /// and the largest text (pictures in /tmp/fr/sizes; the UI tests run only on the one simulator's size).
 @MainActor final class FirstRunTests: XCTestCase {
     func testDueOnlyOnAFreshInstall() {
@@ -20,6 +20,31 @@ import XCTest
         XCTAssertTrue(FirstRun.when(later).hasPrefix(later.formatted(.dateTime.weekday(.wide)) + " at "))
     }
 
+    func testLikedKindsLeadAndNothingIsLost() {
+        func gem(_ id: String, _ k: Kind, photo: String? = "x.jpg") -> Gem {
+            var c = Candidate(id: id, name: id, kind: k, metres: 1_000, latitude: 37, longitude: -122); c.photoFile = photo
+            return Gem(candidate: c)
+        }
+        let found = Feed.Found(cards: [gem("a", .cafe), gem("b", .peak), gem("c", .beach), gem("d", .view)], rows: [gem("e", .waterfall), gem("f", .park, photo: nil)])
+        XCTAssertEqual(Taste.lead(found, liked: []), found)
+        let high = Taste.lead(found, liked: [.clouds])
+        XCTAssertEqual(high.cards.map(\.id), ["b", "d", "a", "c"]); XCTAssertEqual(high.rows, found.rows)
+        // None among the cards: the liked row with a photo leads.
+        let wet = Taste.lead(found, liked: [.water])
+        XCTAssertEqual(wet.cards.map(\.id), ["e", "a", "b", "c", "d"]); XCTAssertEqual(wet.rows.map(\.id), ["f"])
+        // A liked row without a photo stays where it is.
+        XCTAssertEqual(Taste.lead(found, liked: [.trails]).cards, found.cards)
+    }
+
+    /// The first screen's mountain is in the app: its land is drawn with no network.
+    func testTheFirstMountainNeedsNoNetwork() async {
+        for (z, xs, ys) in [(10, 182...183, 342...344), (12, 731...733, 1372...1374)] {
+            for x in xs { for y in ys { XCTAssertNotNil(Bundle.main.url(forResource: "\(z)-\(x)-\(y)", withExtension: "tile"), "\(z) \(x) \(y)") } }
+        }
+        let m = Mountain(Mountain.first); await m.load()
+        XCTAssertNotNil(m.land?.ground.fine); XCTAssertGreaterThan(m.rise, 400)
+    }
+
     /// About a minute of windows and live sky; run alone with TEST_RUNNER_SIZES=1 (in the full suite it made the
     /// StoreKit tests' test App Store time out).
     func testDrawnOnSmallestAndLargestPhone() async throws {
@@ -34,8 +59,8 @@ import XCTest
         let phones: [(String, CGSize)] = [("se", CGSize(width: 375, height: 667)), ("promax", CGSize(width: 440, height: 956))]
         for (phone, size) in phones {
             for (text, type) in [("normal", DynamicTypeSize.large), ("largest", .accessibility5)] {
-                for step in [FirstRun.Step.promise, .town, .place] {
-                    let view = FirstRun(finder: finder, start: step) {}.dynamicTypeSize(type)
+                for step in [FirstRun.Step.promise, .taste, .town, .place] {
+                    let view = FirstRun(finder: finder, start: step) {}.dynamicTypeSize(type).environment(SkyAlerts()).environment(Store())
                     let host = UIHostingController(rootView: view)
                     let window = UIWindow(windowScene: scene)
                     window.frame = CGRect(origin: .zero, size: size)

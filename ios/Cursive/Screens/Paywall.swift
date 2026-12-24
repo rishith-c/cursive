@@ -12,6 +12,8 @@ struct Paywall: View {
     @Environment(\.dynamicTypeSize) private var type
     /// Not in this look, which has its own photo; the callers keep giving it while the look is unconfirmed.
     var shot: Shot?
+    /// The person's own next morning, from the first run, in place of the example.
+    var mine: (title: String, words: String)?
     @State private var choice = Store.yearly
     @State private var manage = false
     @State private var privacy = false
@@ -94,12 +96,12 @@ struct Paywall: View {
                 if !type.isAccessibilitySize { Spacer() }
                 Text("7:00 PM").kitType(.secondary)
             }
-            Text("Mount Tam, tomorrow 7:05").kitType(.text, 600)
-            Text("Fog below, clear above. Leave by 5:50.").kitType(.text)
+            Text(mine?.title ?? "Mount Tam, tomorrow 7:05").kitType(.text, 600)
+            Text(mine?.words ?? "Fog below, clear above. Leave by 5:50.").kitType(.text)
         }
         .foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("A message, for example: Mount Tam, tomorrow 7:05. Fog below, clear above. Leave by 5:50.")
+        .accessibilityLabel("A message, for example: \(mine?.title ?? "Mount Tam, tomorrow 7:05"). \(mine?.words ?? "Fog below, clear above. Leave by 5:50.")")
         let photo = RoundedRectangle(cornerRadius: Kit.radiusSmall, style: .continuous)
         if type.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Spacing.x16) {
