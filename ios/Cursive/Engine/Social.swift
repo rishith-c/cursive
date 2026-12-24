@@ -252,7 +252,7 @@ enum Vault {
         let day = Date.now.addingTimeInterval(-86_400).formatted(.iso8601)
         async let p: [SharedPlan]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(id,handle,name))&starts_at=gt.\(day)&order=starts_at")
         if let f = await f { friendships = f }
-        if let p = await p { plans = p }
+        if let p = await p { plans = p; follow() }
         if await api.user == nil { remember(nil); friendships = []; plans = []; return }
         for plan in plans where [.yes, .maybe].contains(plan.answer(of: me?.id)) { await read(plan.id) }
     }
@@ -321,6 +321,35 @@ enum Vault {
         // Refused, but there from an earlier try: fine. Not there: it really failed.
         guard let there = shared(plan) else { throw SocialError.server }
         return there
+    }
+    /// False for a friend's plan, also while the server's list is not loaded.
+    func mayMove(_ plan: Plan) -> Bool { shared(plan).map(hosts) ?? (defaults.object(forKey: "host \(plan.id)") as? Bool ?? true) }
+    /// A plan at its new time: on this phone, and for a shared one on the server, where everyone reads it. Only the
+    /// host can move a shared plan.
+    func move(_ plan: Plan) async throws {
+        if let there = shared(plan) {
+            guard hosts(there) else { return }
+            struct New: Encodable { var starts_at: Date, details: Plan }
+            var changed = there; changed.details = plan.forFriends
+            #if DEBUG
+            if demo { if let i = plans.firstIndex(of: there) { plans[i] = changed }; PlanStore.save(plan); return }
+            #endif
+            try await api.call("plans?id=eq.\(there.id)", "PATCH", New(starts_at: plan.moment, details: changed.details))
+            if let i = plans.firstIndex(of: there) { plans[i] = changed }
+        } else if let host = defaults.object(forKey: "host \(plan.id)") as? Bool {
+            // Shared, but the server's list is not here: moving it only on this phone would tell the friends nothing.
+            if host { throw SocialError.offline }
+            return
+        }
+        PlanStore.save(plan)
+    }
+    /// A friend's plan the host has moved: this phone's copy moves with it.
+    private func follow() {
+        for p in plans { defaults.set(hosts(p), forKey: "host \(p.id)") }
+        let mine = PlanStore.all()
+        for p in plans where !hosts(p) && [.yes, .maybe].contains(p.answer(of: me?.id)) {
+            if let have = mine.first(where: { $0.id == p.id }), abs(have.moment.timeIntervalSince(p.details.moment)) > 60 { PlanStore.save(p.details, fromFriend: true) }
+        }
     }
     /// How many were asked now; the others already were.
     @discardableResult func invite(_ friends: [UUID], to plan: SharedPlan) async throws -> Int {
@@ -433,9 +462,12 @@ enum Vault {
         me = you
         friendships = [.init(id: UUID(), requester: you.id, addressee: maya.id, status: "accepted", from: you, to: maya), .init(id: UUID(), requester: eli.id, addressee: you.id, status: "accepted", from: eli, to: you),
                        .init(id: UUID(), requester: noor.id, addressee: you.id, status: "pending", from: noor, to: you)]
-        let three = PlanStore.fixture()
+        var three = PlanStore.fixture()
+        // -tripfixture: the first plan is the trip one; -tripguest: Maya's, and you are coming.
+        if Dump.args.contains("-tripfixture") { three[0] = PlanStore.tripFixture() }
         plans = [SharedPlan(id: three[0].id, owner: you.id, invite_code: "abcdefghijkl", details: three[0], plan_members: [.init(user_id: you.id, rsvp: .yes, profiles: you), .init(user_id: maya.id, rsvp: .yes, profiles: maya), .init(user_id: eli.id, rsvp: .maybe, profiles: eli)]),
                  SharedPlan(id: three[2].id, owner: maya.id, invite_code: "abcdefghijkm", details: three[2], plan_members: [.init(user_id: maya.id, rsvp: .yes, profiles: maya), .init(user_id: you.id, rsvp: .invited, profiles: you)])]
+        if Dump.args.contains("-tripguest") { plans[0].owner = maya.id }
         let said: [(Profile, String, Double)] = [(maya, "Forecast says fog under 1,500 feet tomorrow", 95), (maya, "We might stand right above it", 94), (you, "I’m in. Leaving at 5:50?", 61), (eli, "Can someone pick me up on the way?", 22), (you, "I’ll bring coffee for everyone", 20), (maya, "I can. Be ready at 5:40", 4)]
         defaults.set(Date.now.timeIntervalSince1970 - 21 * 60, forKey: "seen \(three[0].id)")
         chats[three[0].id] = said.map { .init(id: UUID(), plan_id: three[0].id, sender: $0.0.id, body: $0.1, created_at: .now - $0.2 * 60) }

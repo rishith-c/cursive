@@ -39,7 +39,7 @@ struct DiscoverPlaces: NearbyPlaces {
     nonisolated static let task = "app.cursive.sky"
     static var file: URL { URL.applicationSupportDirectory.appending(path: "sky-alerts.json") }
 
-    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]?, near: [Watched]? }
+    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]?, near: [Watched]?, trips: [TripWatch.Note]? }
     private var kept: Kept { didSet { save() } }
     /// Every watched place, the first watched first, also those waiting for Pro.
     var watched: [Watched] { kept.watched }
@@ -55,14 +55,17 @@ struct DiscoverPlaces: NearbyPlaces {
     @ObservationIgnored private let nearby: NearbyPlaces?
     @ObservationIgnored private let findHome: @MainActor () async -> Home?
     @ObservationIgnored private let travel: @MainActor (Gem, Home) async -> Legs
+    /// The plans this person made or joined that are still ahead.
+    @ObservationIgnored private let coming: @MainActor () -> [Plan]
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var checked: Date?
     @ObservationIgnored private var pro = false
 
     /// `file` nil keeps nothing; `sky` nil is the app's own forecast.
     init(file: URL? = SkyAlerts.file, messages: Messages = PhoneMessages(), sky: SkySource? = nil, nearby: NearbyPlaces? = nil,
-         home: @escaping @MainActor () async -> Home? = SkyAlerts.here, travel: @escaping @MainActor (Gem, Home) async -> Legs = SkyAlerts.drive) {
-        url = file; self.messages = messages; self.sky = sky; self.nearby = nearby; findHome = home; self.travel = travel
+         home: @escaping @MainActor () async -> Home? = SkyAlerts.here, travel: @escaping @MainActor (Gem, Home) async -> Legs = SkyAlerts.drive,
+         coming: @escaping @MainActor () -> [Plan] = { [] }) {
+        url = file; self.messages = messages; self.sky = sky; self.nearby = nearby; findHome = home; self.travel = travel; self.coming = coming
         kept = file.flatMap { try? JSONDecoder().decode(Kept.self, from: Data(contentsOf: $0)) } ?? Kept()
         #if DEBUG
         tapped = Dump.weekend
@@ -101,7 +104,7 @@ struct DiscoverPlaces: NearbyPlaces {
         kept.watched.removeAll { $0.id == id }
         // At once, also with no network: what was scheduled for it goes; the rest is worked out by the next check.
         settle([:])
-        if watched.isEmpty { kept.home = nil; kept.near = nil; Self.cancelRefresh() } else { start(pro: pro) }
+        if watched.isEmpty && coming().isEmpty { kept.home = nil; kept.near = nil; Self.cancelRefresh() } else { start(pro: pro) }
     }
 
     // MARK: The check.
@@ -114,7 +117,8 @@ struct DiscoverPlaces: NearbyPlaces {
     @discardableResult
     private func start(pro: Bool, background: Bool = false) -> Task<Void, Never>? {
         self.pro = pro
-        guard !watched.isEmpty else { return nil }
+        // With nothing watched, only Pro's trip messages need a forecast; without them what waited for a plan goes.
+        guard !watched.isEmpty || FreeTier.tripWatch(pro: pro) && !coming().isEmpty else { settleTrips([:], tell: FreeTier.tripWatch(pro: pro)); return nil }
         let before = running
         let work = Task { await before?.value; await check(background: background) }
         running = work
@@ -130,7 +134,7 @@ struct DiscoverPlaces: NearbyPlaces {
     /// iOS background refresh. The next one is asked for first, so a run cut short does not end the chain; then at most
     /// 20 of the about 30 seconds iOS gives.
     func backgroundRefresh(_ store: Store) async {
-        guard !watched.isEmpty else { return }
+        guard !watched.isEmpty || !coming().isEmpty else { return }
         Self.askForRefresh()
         await store.refresh()
         let pro = store.pro
@@ -138,12 +142,13 @@ struct DiscoverPlaces: NearbyPlaces {
     }
 
     private func check(background: Bool) async {
-        guard !watched.isEmpty else { return }
+        let trips = FreeTier.tripWatch(pro: pro) ? coming() : []
+        guard !watched.isEmpty || !trips.isEmpty else { return }
         if !background { Self.askForRefresh() }
         let allowed = await messages.allowed()
         refused = allowed == false
         // Refused: nothing could be shown, so no forecast is fetched.
-        guard allowed == true else { settle([:]); return }
+        guard allowed == true else { settle([:]); settleTrips([:], tell: false); return }
         // In the background the position is the one the app was last open at.
         if !background, let home = await findHome() { kept.home = home }
         if !background, let home = kept.home {
@@ -157,16 +162,15 @@ struct DiscoverPlaces: NearbyPlaces {
             kept.near = found.map { p in var p = p; if let b = before.first(where: { $0.id == p.id }) { p.legs = b.legs; p.from = b.from }; return p }
         }
         let source = sky ?? Sky.live
-        let places = FreeTier.active(watched, pro: pro) + (kept.near ?? [])
-        let forecasts = await withTaskGroup(of: (String, [SkyHour]?).self) { group in
-            for p in places { group.addTask { (p.id, try? await source.hours(at: CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon))) } }
-            var out: [String: [SkyHour]] = [:]
-            for await (id, hours) in group { out[id] = hours }
-            return out
-        }
+        var places: [String: (lat: Double, lon: Double)] = [:]
+        for p in FreeTier.active(watched, pro: pro) + (kept.near ?? []) { places[p.id] = (p.lat, p.lon) }
+        // A week is as far as a forecast reaches.
+        for p in trips where p.moment < Clock.now + 8 * 86_400 { places[p.placeID] = (p.lat, p.lon) }
+        let forecasts = await Self.forecasts(places, source)
         // What iOS no longer holds (removed with the app's data, or never accepted) is scheduled again.
         let present = await messages.present()
         kept.alerts.removeAll { $0.send > Clock.now && !present.contains($0.id) }
+        for i in (kept.trips ?? []).indices where (kept.trips![i].waiting?.send ?? .distantPast) > Clock.now && !present.contains(TripWatch.id(kept.trips![i].plan)) { kept.trips![i].waiting = nil }
         settle(forecasts)
         // A nearby place's drive is measured only once it is a pick, so its message can say when to leave.
         if !background, let home = kept.home {
@@ -177,6 +181,7 @@ struct DiscoverPlaces: NearbyPlaces {
             }
             settle(forecasts)
         }
+        settleTrips(forecasts, tell: FreeTier.tripWatch(pro: pro))
         if !forecasts.isEmpty { checked = Clock.now }
     }
 
@@ -192,9 +197,50 @@ struct DiscoverPlaces: NearbyPlaces {
         kept.alerts = c.applied(to: alerts)
     }
 
+    // MARK: Trip watch.
+
+    /// A plan was moved, deleted or left: its waiting message goes at once, with no network.
+    func tripsChanged() { settleTrips([:], tell: true) }
+
+    private func settleTrips(_ forecasts: [String: [SkyHour]], tell: Bool) {
+        let near = (kept.near ?? []).compactMap { p in forecasts[p.id].map { TripWatch.Near(place: p, hours: $0) } }
+        let zone = TimeZone.current
+        let c = TripWatch.changes(plans: coming(), notes: kept.trips ?? [], forecasts: forecasts, near: near, home: kept.home, now: Clock.now, zone: zone, tell: tell)
+        if !c.remove.isEmpty { messages.remove(c.remove) }
+        for a in c.add { messages.add(a, zone: zone) }
+        if c.notes != kept.trips ?? [] { kept.trips = c.notes }
+    }
+
+    /// What the plan's page says: the change, judged against the verdict when it was planned; with Pro, what is better.
+    func news(_ plan: Plan, pro: Bool) async -> TripWatch.News? {
+        let source = sky ?? Sky.live
+        guard plan.moment > Clock.now, let hours = try? await source.hours(at: CLLocationCoordinate2D(latitude: plan.lat, longitude: plan.lon)) else { return nil }
+        let note = kept.trips?.first { $0.plan == plan.id && abs($0.moment.timeIntervalSince(plan.moment)) <= 60 }
+        let baseline = note.map(\.baseline) ?? plan.chance
+        var near: [TripWatch.Near] = []
+        if FreeTier.tripWatch(pro: pro), baseline == .good, TripWatch.verdict(plan, hours: hours) == .poor, let places = kept.near {
+            let found = await Self.forecasts(Dictionary(places.map { ($0.id, ($0.lat, $0.lon)) }) { a, _ in a }, source)
+            near = places.compactMap { p in found[p.id].map { TripWatch.Near(place: p, hours: $0) } }
+        }
+        return TripWatch.news(plan, baseline: baseline, hours: hours, near: near, home: kept.home, now: Clock.now, calendar: .current)
+    }
+
+    private static func forecasts(_ places: [String: (lat: Double, lon: Double)], _ source: SkySource) async -> [String: [SkyHour]] {
+        await withTaskGroup(of: (String, [SkyHour]?).self) { group in
+            for (id, p) in places { let at = CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon); group.addTask { (id, try? await source.hours(at: at)) } }
+            var out: [String: [SkyHour]] = [:]
+            for await (id, hours) in group { out[id] = hours }
+            return out
+        }
+    }
+
     // MARK: A tapped message.
 
-    func tap(_ id: String) { tapped = alerts.first { $0.id == id } }
+    /// A trip message opens its plan the way an evening's message does.
+    func tap(_ id: String) {
+        guard let trip = TripWatch.plan(of: id) else { tapped = alerts.first { $0.id == id }; return }
+        tapped = coming().first { $0.id == trip }.map { SkyAlert(id: id, send: Clock.now, title: "", body: "", picks: [SkyPick(event: .sunrise, words: "", score: 0, plan: $0)]) }
+    }
 
     /// The plan judged by the newest forecast; itself when there is none.
     func check(_ plan: Plan) async -> Plan {
@@ -291,6 +337,6 @@ final class AlertTaps: NSObject, UNUserNotificationCenterDelegate, Sendable {
     /// With the app open a sky message still shows; the others stay quiet there, as before.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         let id = notification.request.identifier
-        done(id.hasPrefix("sky-") || id.hasPrefix("weekend-") ? [.banner, .list, .sound] : [])
+        done(id.hasPrefix("sky-") || id.hasPrefix("weekend-") || id.hasPrefix(TripWatch.prefix) ? [.banner, .list, .sound] : [])
     }
 }

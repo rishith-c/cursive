@@ -4,8 +4,19 @@ import SwiftUI
 
 /// Screen 14: the plan as a ticket. Photo, the day, the route flown in 3D, the timeline, the sky, what to bring, who is in.
 struct PlanView: View {
-    var plan: Plan
     var finder: Finder
+    /// The plan as it was opened, and as it is once moved here.
+    private let given: Plan
+    @State private var mine: Plan?
+    private var plan: Plan { mine ?? given }
+    init(plan: Plan, finder: Finder) { given = plan; self.finder = finder }
+    /// What the newest forecast says, when it has turned bad since the plan was made.
+    @State private var news: TripWatch.News?
+    @State private var paywall = false
+    @State private var moving = false
+    @State private var problem: String?
+    @Environment(Store.self) private var store
+    @Environment(SkyAlerts.self) private var alerts
     @Environment(\.dismiss) private var dismiss
     @Environment(Social.self) private var social
     /// The place's photo, for a plan a friend sent.
@@ -25,6 +36,7 @@ struct PlanView: View {
                     Text([plan.leave.map { "Leave at \($0.formatted(time))" }, plan.driveMinutes.map { "\($0) min drive" }].compactMap { $0 }.joined(separator: " · "))
                         .kitType(.text).foregroundStyle(Kit.ink)
                 }
+                if let news { change(news).padding(.top, Spacing.x16) }
                 Perforation().padding(.vertical, 24)
                 if plan.drive.count > 1 || plan.walk.count > 1 {
                     RouteFlight(plan: plan).frame(height: 260).clipShape(.rect(cornerRadius: Kit.radius))
@@ -34,11 +46,11 @@ struct PlanView: View {
                 timeline
                 VStack(alignment: .leading, spacing: 4) {
                     // One verdict on the ticket: the planned hour's, as in the header (audit 1).
-                    if let sky = plan.sky, let chance = plan.chance ?? (sameHour ? sky.chance : nil) {
+                    if news == nil, let sky = plan.sky, let chance = plan.chance ?? (sameHour ? sky.chance : nil) {
                         KitFact(icon: "cloud", title: chance.cloudsBelow,
                                 detail: sameHour ? sky.reason : "For \(plan.moment.formatted(.dateTime.weekday(.wide).hour().minute())). A chance, not a promise.")
                     }
-                    if let weather = plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
+                    if let weather = news?.weather ?? plan.weather { KitFact(icon: "wind", title: "Weather then", detail: weather) }
                     KitFact(icon: "backpack", title: "Bring along", detail: bring)
                     if let parking = plan.parking { KitFact(icon: "parkingsign", title: "Parking", detail: parking) }
                 }
@@ -88,10 +100,48 @@ struct PlanView: View {
             await social.refresh()
             if plan.shot == nil, let row = try? await PlacesAPI.live.get([plan.placeID]).first { picture = await Photos.fetch(Candidate(row), width: 1280) }
         }
+        // Judged again for each hour the plan is at, and again once Pro is bought.
+        .task(id: "\(plan.moment) \(store.pro)") { news = await alerts.news(plan, pro: store.pro) }
+        .kitSheet(isPresented: $paywall) { Paywall(shot: plan.shot ?? picture) }
         .navigationDestination(isPresented: $invite) { WhosIn(plan: plan) }
         .navigationDestination(isPresented: $go) { TrackingView(plan: plan) }
         .sheet(isPresented: $everyone) { Composer(recipients: plan.crew.compactMap(\.phone), body: plan.message).ignoresSafeArea() }
         .sheet(isPresented: $calendar) { CalendarSheet(plan: plan).ignoresSafeArea() }
+    }
+
+    /// One calm line under the time: what changed, and with Pro what is better. Only the host can move a shared plan.
+    private func change(_ news: TripWatch.News) -> some View {
+        let pro = FreeTier.tripWatch(pro: store.pro)
+        let better = !pro ? nil : news.time.map { "\(TripWatch.say($0, zone: .current)) looks better." } ?? news.place.map { "\($0) looks better at the same time." }
+        return VStack(alignment: .leading, spacing: Spacing.x4) {
+            Text([news.words, better].compactMap { $0 }.joined(separator: " "))
+                .kitType(.text).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("tripNews")
+            if !pro {
+                Button { paywall = true } label: {
+                    Text("Get told, and see a better time, with Pro").kitType(.secondary).foregroundStyle(Kit.muted)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                }
+                .buttonStyle(Pressed())
+            } else if let time = news.time, let moved = news.moved, social.mayMove(plan) {
+                // The quiet button's look, with every line of it: at the largest text KitButton's two cut the time off.
+                Button { move(moved) } label: {
+                    Text(moving ? "One moment…" : "Move to \(TripWatch.say(time, zone: .current))")
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).modifier(PillLook(main: false))
+                }
+                .buttonStyle(Pressed()).disabled(moving)
+            }
+            if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
+        }
+    }
+
+    private func move(_ to: Plan) {
+        moving = true; problem = nil
+        Task {
+            defer { moving = false }
+            do { try await social.move(to); news = nil; mine = to; alerts.tripsChanged() }
+            catch { problem = (error as? SocialError ?? .server).words }
+        }
     }
 
     private var shared: SharedPlan? { social.shared(plan) }
@@ -103,7 +153,7 @@ struct PlanView: View {
 
     /// The day, and a summit's chance of clouds below, under the title.
     private var subtitle: String {
-        let chance = plan.sky.flatMap { sky in plan.chance ?? (sameHour ? sky.chance : nil) }
+        let chance = plan.sky.flatMap { sky in news != nil ? .poor : plan.chance ?? (sameHour ? sky.chance : nil) }
         return [plan.moment.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), chance?.cloudsBelow].compactMap { $0 }.joined(separator: " · ")
     }
 

@@ -161,6 +161,13 @@ struct Unfinished: Codable, Sendable {
         return run
     }
 
+    /// The plan was gone on and finished: an outing of a minute or more, recorded for it around its own time. One made
+    /// days ahead (a look round the place) leaves the plan coming.
+    func finished(_ plan: Plan) -> Bool {
+        let id: UUID? = plan.id, from = plan.moment - 12 * 3600
+        return ((try? outings.context.fetch(FetchDescriptor<Outing>(predicate: #Predicate { $0.planID == id && $0.start > from }))) ?? []).contains { $0.elapsed >= 60 }
+    }
+
     // MARK: From the Lock Screen
 
     /// After the app was closed the outing is on disk: Pause leaves it paused there, Resume goes on with it, and the time
