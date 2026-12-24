@@ -21,9 +21,9 @@ FONT = Path(__file__).resolve().parent.parent / "Cursive/Resources/Fonts/Manrope
 # Line breaks are chosen by hand so they follow the sense of the sentence.
 HEADLINES = [
     "Know which morning\nis worth it",
+    "The next 10 days,\nranked for you",
     "Ask for the view\nyou want",
     "See where the sun\nwill be",
-    "Leave at the\nright time",
     "Plan it together\nin one group chat",
     "Your walk, with\nthe screen off",
     "Every outing on\nthe land you crossed",

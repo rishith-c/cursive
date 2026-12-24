@@ -108,22 +108,20 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
 - Weather data: Apple Weather (WeatherKit). Its attribution is on You > About.
 - Place data: OpenStreetMap and Apple Maps; photos: Wikimedia Commons, each with its author and licence on screen.
 
-## The six screenshots
-Made from the real app on the largest iPhone (6.9 inch, 1320 x 2868), with photos whose licence allows commercial use
-and that are listed in `docs/media.md`. One short line of text above each, in Manrope, ink on paper. No device frame,
-no invented numbers: each screen shows what the app showed for that place on that day.
+## The seven screenshots
+Made from the real app on the largest iPhone (6.9 inch, 1320 x 2868) with live places, photos and forecasts, by
+`CursiveUITests/StoreShots.swift` and `LockScreenUITests`, then framed by `ios/scripts/store-shots.py`. One short line above
+each, in Manrope, ink on paper. No device frame. The first two decide whether someone downloads.
 
 | # | Line above it | What the screen shows |
 |---|---|---|
-| 1 | Know which morning is worth it | Discover: a real place near San Francisco, its photo melting into its colours, its next good hour |
-| 2 | Ask for the view you want | "Above the clouds" asked in words, and the one place and hour it gives, with the reason |
-| 3 | See where the sun will be | A place page with the sun path under a finger, the hour and the sky for that hour |
-| 4 | Leave at the right time | The plan: when to leave, the walk in, the moment, and "Add to calendar" |
-| 5 | Your walk, with the screen off | The Lock Screen card during an outing: distance, time, the land with the route, Pause |
-| 6 | Every outing on the land you crossed | A finished outing: the route on 3D land, the numbers, the patch |
-
-Screenshot 5 must come from a real phone or the simulator's real Lock Screen, not a drawing. Screenshots 1 to 4 depend
-on the places database (slice A); they are made after it ships.
+| 1 | Know which morning is worth it | The first run's reveal: Mount Tamalpais at its next sunrise, and when to leave |
+| 2 | The next 10 days, ranked for you | Best mornings near San Francisco (Pro) |
+| 3 | Ask for the view you want | "A peak above the clouds", asked in words |
+| 4 | See where the sun will be | A place's land in the light of the coming day |
+| 5 | Plan it together in one group chat | The chat of a plan (sample friends) |
+| 6 | Your walk, with the screen off | The simulator's real Lock Screen during a sample outing |
+| 7 | Every outing on the land you crossed | A finished sample outing on its 3D land |
 
 ## Privacy answers in App Store Connect
 Collected, linked to the person, not used for tracking, for app functionality only: Name; User ID; Emails or Text

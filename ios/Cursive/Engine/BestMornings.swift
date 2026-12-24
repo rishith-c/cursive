@@ -1,6 +1,6 @@
 import Foundation
 
-/// "Best mornings": when and where to get up. Ranks (place, sunrise, sunset or above the clouds) pairs over the days the
+/// "Best mornings": when and where to get up. Ranks (place, sunrise or above the clouds) pairs, all before noon, over the days the
 /// forecast reaches. A pure function of what is passed in: no clock, network or settings.
 enum BestMornings {
     /// The forecast asked for, in days, today included; the answer says how many it really got.
@@ -55,11 +55,10 @@ enum BestMornings {
             let first = now + PlanMath.lead(nil, metres: gem.candidate.metres)
             for d in 0..<reach {
                 let start = cal.date(byAdding: .day, value: d, to: today)!
-                for event in SkyEvent.allCases where event != .aboveClouds || relief != nil {
+                for event in [SkyEvent.sunrise, .aboveClouds] where event != .aboveClouds || relief != nil {
                     let day = SkyDay(start: start, lat: lat, lon: lon, relief: event == .aboveClouds ? relief : nil, hours: hours, first: first, calendar: cal)
-                    guard let m = day.moment(event), m.date >= first else { continue }
+                    guard let m = day.moment(event), m.date >= first, cal.component(.hour, from: m.date) < 12 else { continue }
                     let h = m.hour, cover = max(h.low, h.mid, h.high)
-                    let at = event == .sunset ? "at sunset" : "at sunrise"
                     let judged: (Sight, Double, String)
                     if event == .aboveClouds {
                         guard m.good else { continue }
@@ -67,9 +66,9 @@ enum BestMornings {
                     } else if m.good {
                         judged = (.colour, SkyColour.broken(low: h.low, mid: h.mid, high: h.high) - h.rain, "Some cloud to catch the light")
                     } else if h.low < 0.3, Sky.open(h, lat: lat, lon: lon) == .good {
-                        judged = (.clear, 1 - cover - h.rain, "Clear sky \(at)")
+                        judged = (.clear, 1 - cover - h.rain, "Clear sky at sunrise")
                     } else {
-                        let words = h.rain >= 0.2 && h.rain < 0.4 ? "Rain possible \(at)"
+                        let words = h.rain >= 0.2 && h.rain < 0.4 ? "Rain possible at sunrise"
                             : Sky.openVerdict(Sky.open(h, lat: lat, lon: lon), h, sunAltitude: Sun.altitude(at: m.date, lat: lat, lon: lon), morning: event == .sunrise, place: gem.name)
                         judged = (.none, -cover - h.rain, words)
                     }

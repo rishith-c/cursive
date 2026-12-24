@@ -56,6 +56,9 @@ struct FirstLand: View, @preconcurrency Animatable {
                 Kit.paper
                 if let photo {
                     Photo(shot: photo).frame(width: g.size.width, height: g.size.height * 0.62).clipped()
+                    // The clock, Back and Skip stay readable on any photo.
+                    LinearGradient(stops: [.init(color: Kit.paper.opacity(0.82), location: 0), .init(color: Kit.paper.opacity(0.6), location: 0.6), .init(color: Kit.paper.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: g.size.height * 0.17)
                 } else if let mountain, let land = mountain.land {
                     let camera = LandCamera.fit(mountain.held, yaw: Float(0.6 + turn), pitch: 0.16, aspect: Float(g.size.width / max(1, g.size.height)),
                                                 room: .init(x: -0.25...1.25, y: 0.24...0.62), nearest: 1)

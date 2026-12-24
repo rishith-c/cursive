@@ -52,21 +52,21 @@ final class BestMorningsTests: XCTestCase {
         XCTAssertLessThanOrEqual(days.values.map(\.count).max()!, 2)
     }
 
-    func testSunriseIsNotSunset() {
+    func testOnlyMornings() {
         let morning = rank([gem("A")], ["A": hours(la) { d, h in d == 1 && h < 12 ? self.clear : nil }])!.list[0]
         XCTAssertEqual(morning.event, .sunrise); XCTAssertEqual(morning.reason, "Clear sky at sunrise")
         XCTAssertLessThan(cal(la).component(.hour, from: morning.date), 9)
-        let evening = rank([gem("A")], ["A": hours(la) { d, h in d == 1 && h >= 12 ? self.clear : nil }])!.list[0]
-        XCTAssertEqual(evening.event, .sunset); XCTAssertEqual(evening.reason, "Clear sky at sunset")
-        XCTAssertGreaterThan(cal(la).component(.hour, from: evening.date), 15)
+        // A clear evening, or fog under a summit only after noon, is no morning.
+        XCTAssertTrue(rank([gem("A")], ["A": hours(la) { d, h in d == 1 && h >= 12 ? self.clear : nil }])!.poor)
+        let late = rank([gem("P", ele: 800, kind: .peak)], ["P": hours(la) { d, h in d == 1 && h >= 13 ? self.fog : nil }])!
+        XCTAssertTrue(late.poor); XCTAssertLessThan(cal(la).component(.hour, from: late.list[0].date), 12)
     }
 
     func testNothingPastOrTooSoonToReach() {
-        // Today clear: at 4 pm only the sunset (about 5 pm) is left, and a place three hours off cannot be reached.
+        // Only today clear: at 4 pm its sunrise is gone.
         let f = hours(la) { d, _ in d == 0 ? self.clear : nil }
         let close = rank([gem("A")], ["A": f])!
-        XCTAssertEqual(close.list[0].event, .sunset); XCTAssertTrue(cal(la).isDate(close.list[0].date, inSameDayAs: now(la)))
-        XCTAssertTrue(rank([gem("A", metres: 140_000)], ["A": f])!.poor)
+        XCTAssertTrue(close.poor); XCTAssertGreaterThan(close.list[0].date, now(la))
     }
 
     func testAboveCloudsNeedsKnownGroundAndAHighSummit() {

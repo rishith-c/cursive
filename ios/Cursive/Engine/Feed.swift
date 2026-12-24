@@ -27,6 +27,10 @@ enum Feed {
         }
         async let pictured = ask(near, photo: true)
         async let any = ask(near, photo: false)
+        // Who gets up for the clouds is asked for a summit too: the photo places may hold none, or only a low one.
+        let liked = Taste.chosen
+        async let summits = liked.contains(.clouds) ? try? api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: Taste.hour / 1_000,
+                                                                           kinds: Kind.peak.server + Kind.volcano.server, hidden_first: false, photo_only: true, lim: 30)) : nil
         let t0 = Date.now, log = Logger(subsystem: "app.cursive.prototype", category: "feed")
         let photos = try await pictured
         log.debug("find near photos \(photos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
@@ -41,7 +45,18 @@ enum Feed {
         if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
         var found = split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
         found.cards = order(found.cards, here: here)
-        return Taste.lead(found, liked: Taste.chosen)
+        found = Taste.lead(found, liked: liked)
+        if let top = await summit(summits ?? []) { found.cards = [top] + found.cards.filter { $0.id != top.id }; found.rows.removeAll { $0.id == top.id } }
+        return found
+    }
+
+    /// The summit to stand on above the clouds: worth seeing, near, and high, though past 900 m more height counts for
+    /// nothing: it only finds harder climbs. Checked for eleven cities (2026-12-24): Mount Tamalpais, Green Mountain,
+    /// Camelback, Ensign Peak, East Tiger.
+    static func summit(_ rows: [PlaceRow]) -> Gem? {
+        func worth(_ r: PlaceRow) -> Double { min(900, r.ele_m ?? 0) * (r.quality ?? 0) / (1 + (r.distance_km ?? 0) / 40) }
+        let easy = rows.filter { r in (r.ele_m ?? 0) <= Taste.alpine && worth(r) > 0 && !indoors(r.name) }
+        return easy.max { worth($0) < worth($1) }.map(gem)
     }
 
     /// Outdoors with a wide view: the lead and the second card are these when any is there (coordinator, 2026-12-21:
@@ -51,7 +66,7 @@ enum Feed {
     /// A bar, a terrace or a private room, even when the map calls it a view: never a card.
     static func indoors(_ name: String) -> Bool {
         let n = " " + name.lowercased() + " "
-        return [" bar ", " bar,", " lounge", " terrace", " room ", " restaurant", " hotel", " club ", " suite", " rooftop", " cafe", " café"].contains { n.contains($0) }
+        return [" bar ", " bar,", " lounge", " terrace", " room ", " restaurant", " hotel", " club ", " suite", " rooftop", " cafe", " café", " observation deck", " skydeck", " top of the mark "].contains { n.contains($0) }
     }
 
     /// Discover's order: the places chosen by eye for this area first (picks.json), then two wide views, then the rest.

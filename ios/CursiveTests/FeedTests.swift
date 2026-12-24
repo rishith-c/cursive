@@ -73,6 +73,15 @@ final class FeedTests: XCTestCase {
     }
 
     /// Houston: Tranquility Park, a downtown plaza, led. A park never leads while another kind is there.
+    /// A taste left on this simulator by a first run would ask for more.
+    override func setUp() { UserDefaults.standard.removeObject(forKey: Taste.key) }
+
+    func testTheSummitIsHighWorthItAndNoAlpineClimb() {
+        func row(_ name: String, _ ele: Double?, _ q: Double, _ km: Double = 20) -> PlaceRow { PlaceRow(id: name, kind: "peak", name: name, lat: 37, lon: -122, ele_m: ele, quality: q, distance_km: km) }
+        XCTAssertEqual(Feed.summit([row("Hill", 240, 0.9), row("Black", 849, 0.72, 56), row("Constance", 2_360, 0.95, 65), row("Tam", 784, 0.95), row("Grays", 4_352, 0.95), row("Unknown", nil, 1)])?.name, "Tam")
+        XCTAssertNil(Feed.summit([row("Grays", 4_352, 0.95), row("Unknown", nil, 1)])); XCTAssertNil(Feed.summit([]))
+    }
+
     func testAParkDoesNotLead() {
         func g(_ id: String, _ k: Kind) -> Gem { Gem(candidate: Candidate(id: id, name: id, kind: k, metres: 0, latitude: 0, longitude: 0)) }
         XCTAssertEqual(Feed.lead([g("plaza", .park), g("garden", .garden), g("falls", .waterfall)]).map(\.id), ["falls", "plaza", "garden"])

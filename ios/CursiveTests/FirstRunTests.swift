@@ -20,6 +20,13 @@ import XCTest
         XCTAssertTrue(FirstRun.when(later).hasPrefix(later.formatted(.dateTime.weekday(.wide)) + " at "))
     }
 
+    func testAboveTheCloudsLeadsWithTheHighestSummit() {
+        func gem(_ id: String, _ kind: Kind, _ ele: Double?, _ km: Double = 10) -> Gem { Gem(candidate: Candidate(id: id, name: id, kind: kind, metres: km * 1_000, latitude: 0, longitude: 0, ele: ele)) }
+        let cards = [gem("bar", .view, nil), gem("hill", .peak, 280), gem("beach", .beach, 2), gem("alp", .peak, 4_350, 60), gem("far", .peak, 1_300, 90), gem("mountain", .peak, 784), gem("bump", .peak, nil)]
+        XCTAssertEqual(Taste.lead(.init(cards: cards, rows: []), liked: [.clouds]).cards.map(\.id), ["mountain", "hill", "bump", "alp", "far", "bar", "beach"])
+        XCTAssertTrue(Feed.indoors("Top of the Mark")); XCTAssertFalse(Feed.indoors("Top of the World"))
+    }
+
     func testLikedKindsLeadAndNothingIsLost() {
         func gem(_ id: String, _ k: Kind, photo: String? = "x.jpg") -> Gem {
             var c = Candidate(id: id, name: id, kind: k, metres: 1_000, latitude: 37, longitude: -122); c.photoFile = photo

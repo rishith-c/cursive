@@ -24,11 +24,11 @@ struct MorningsSource: Sendable {
     /// At most this many places are asked about in one search: each needs its own forecast.
     static let most = 12
 
-    /// Places with a wide view and a photograph, within Discover's near step, hidden ones first.
+    /// Places with a wide view (a waterfall has none of the sky) and a photograph, within Discover's near step, hidden ones first.
     static func best(around here: CLLocation, api: PlacesAPI) async throws -> [Gem] {
         func ask(photo: Bool) async throws -> [Gem] {
             let rows = try await api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: Feed.near,
-                                                  kinds: Feed.wide.flatMap(\.server).sorted(), hidden_first: true, photo_only: photo, lim: 30))
+                                                  kinds: Feed.wide.subtracting([.waterfall]).flatMap(\.server).sorted(), hidden_first: true, photo_only: photo, lim: 30))
             return Feed.order(rows.map(Feed.gem).filter { !Feed.indoors($0.name) }, here: here)
         }
         var found = try await ask(photo: true)
