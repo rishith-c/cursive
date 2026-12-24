@@ -93,6 +93,8 @@ import SwiftData
             let light = Sun.altitude(at: date + 1800, lat: 37.93, lon: -122.58) > -3
             let (low, mid, high): (Double, Double, Double) = switch kind {
             case "overcast": (0.5, 0.95, 0.9)
+            // -tripfixture's day is poor and the one after it good.
+            case "trip": d == 3 && (7...8).contains(h) ? (0.9, 0.05, 0.1) : (0.3, 0.6, 0.4)
             case "clear": (0.05, 0.05, 0.1)
             case "jumpy": ([0, 0.9, 0.1, 0.8][h % 4], [0, 0.9, 0.1, 0.8][h % 4], 0)
             case "weekend": !cal.isDateInWeekend(date) ? (0.3, 0.6, 0.4) : (7...8).contains(h) ? (0.9, 0.05, 0.1) : (0.1, 0.1, 0.1)

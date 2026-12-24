@@ -235,6 +235,7 @@ enum PlanStore {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-noplans") { return [] }
         if ProcessInfo.processInfo.arguments.contains("-planfixture") { return fixture() }
+        if ProcessInfo.processInfo.arguments.contains("-tripfixture") { return [tripFixture()] }
         #endif
         return (try? read(Data(contentsOf: url))) ?? []
     }
@@ -256,6 +257,17 @@ enum PlanStore {
         return plans.filter { $0.id != plan.id && !($0.placeID == plan.placeID && minute($0.moment) == minute(plan.moment)) } + [plan]
     }
     #if DEBUG
+    /// -tripfixture, with `-skyfixture trip`: a summit plan two days out that was good when made, and no longer is. It
+    /// has the first screenshot plan's id, so `-social` shares it.
+    static func tripFixture(_ now: Date = .now) -> Plan {
+        let moment = Calendar.current.date(bySettingHour: 7, minute: 20, second: 0, of: now + 2 * 86_400)!
+        var plan = fixture(now)[0]
+        plan.ele = 784; plan.moment = moment; plan.momentName = "Clouds below"; plan.chance = .good
+        plan.sky = SkyCall(chance: .good, hour: moment, reason: "Fog below, clear above", relief: 764)
+        plan.driveMinutes = 45; plan.bring = ["Water", "A warm layer"]
+        plan.steps = [.init(time: moment - 75 * 60, title: "Leave", detail: "45 min drive"), .init(time: moment - 20 * 60, title: "Arrive", detail: "Look for parking near East Peak"), .init(time: moment, title: "Clouds below", detail: "East Peak")]
+        return plan
+    }
     /// Three different plans for screenshots: other places, days and countdowns.
     static func fixture(_ now: Date = .now) -> [Plan] {
         let cal = Calendar.current

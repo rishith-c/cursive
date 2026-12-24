@@ -51,6 +51,7 @@ private final class FakeServer: @unchecked Sendable {
             guard let p = plans.first(where: { $0["invite_code"] as? String == body["code"] as? String }) else { return give(NSNull()) }
             members.append(["plan_id": p["id"]!, "user_id": me, "rsvp": "invited"]); return give(p["id"]!)
         case ("POST", "plan_members"): for m in any as! [[String: Any]] { members.append(m.merging(["rsvp": "invited"]) { a, _ in a }) }; return give([:], 201)
+        case ("PATCH", "plans"): for i in plans.indices where same(plans[i]["id"], eq("id")) && members.contains(where: { same($0["plan_id"], eq("id")) && same($0["user_id"], me) }) && same(members.first { same($0["plan_id"], eq("id")) }?["user_id"], me) { plans[i].merge(body) { _, new in new } }; return give([:])
         case ("PATCH", "plan_members"): for i in members.indices where same(members[i]["plan_id"], eq("plan_id")) && same(members[i]["user_id"], eq("user_id")) && eq("user_id") == me { members[i]["rsvp"] = body["rsvp"] }; return give([:])
         case ("POST", "messages"):
             guard inside((body["plan_id"] as! String).uppercased()), !messages.contains(where: { same($0["id"], (body["id"] as! String).uppercased()) }) else { return give(["message": "refused"], 403) }
@@ -176,6 +177,20 @@ private final class FakeServer: @unchecked Sendable {
         let b = phone(server); try await b.introduce(name: "Ana", handle: "ana2")
         let c = phone(server)
         do { try await c.introduce(name: "C", handle: "ana2"); XCTFail("two of one username") } catch { XCTAssertEqual((error as? SocialError)?.words, "That username is taken.") }
+    }
+
+    /// The host moves the plan and the guest's copy follows; a guest cannot move it.
+    func testMovingAPlan() async throws {
+        let server = FakeServer(), a = phone(server), b = phone(server)
+        try await a.introduce(name: "Ana", handle: "ana"); try await b.introduce(name: "Ben", handle: "ben")
+        let plan = PlanStore.fixture()[0], shared = try await a.share(plan)
+        let opened = try await b.open(shared.invite_code); try await b.answer(.yes, to: try XCTUnwrap(opened))
+        let later = plan.moved(to: plan.moment + 86_400, hours: [])
+        try await b.move(later); await a.refresh()
+        XCTAssertEqual(a.shared(plan)?.details.moment.timeIntervalSince(plan.moment) ?? 99, 0, accuracy: 1, "a guest moved it")
+        try await a.move(later); await b.refresh()
+        XCTAssertEqual(b.shared(plan)?.details.moment.timeIntervalSince(later.moment) ?? 99, 0, accuracy: 1)
+        XCTAssertEqual(PlanStore.all().first { $0.id == plan.id }?.moment.timeIntervalSince(later.moment) ?? 99, 0, accuracy: 1)
     }
 
     func testWhatFriendsGet() {
