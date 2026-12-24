@@ -1,11 +1,11 @@
 import SwiftUI
 import WeatherKit
 
-/// Where the support and privacy pages will be. Not decided yet: empty, their rows are not shown, and the release check
-/// (`scripts/release-check.sh`) fails until both are set.
+/// Where the support and privacy pages are: docs/web, on Vercel (project cursive-app). The release check
+/// (`scripts/release-check.sh`) fails unless both are https addresses.
 enum About {
-    static let support = "mailto:cursive-support@googlegroups.com"
-    static let privacy = ""
+    static let support = "https://gocursive.vercel.app/support.html"
+    static let privacy = "https://gocursive.vercel.app/privacy.html"
     static var version: String {
         let info = Bundle.main.infoDictionary
         return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
