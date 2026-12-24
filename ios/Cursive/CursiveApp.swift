@@ -34,7 +34,7 @@ import UserNotifications
         }
         #endif
         let idle = testing
-        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces(), coming: { idle ? [] : PlanStore.upcoming(Clock.now) })
+        let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces(), coming: { idle ? [] : PlanStore.upcoming(Clock.now).filter { !tracker.finished($0) } })
         _alerts = State(initialValue: alerts)
         // Before launch ends, or the tap that starts the app is lost.
         let social = Social()
@@ -75,6 +75,8 @@ import UserNotifications
                 }
                 // Left or deleted through friends: its waiting message goes.
                 .onChange(of: social.plans) { alerts.tripsChanged() }
+                // A finished outing takes its plan's waiting message with it.
+                .onChange(of: tracker.live == nil) { alerts.tripsChanged() }
                 .onChange(of: store.pro) { _, pro in if store.checked { Task { await alerts.refresh(pro: pro) } } }
             }
         }

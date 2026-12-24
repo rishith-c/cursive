@@ -1,4 +1,5 @@
 import CoreLocation
+import SwiftData
 import XCTest
 @testable import Cursive
 
@@ -142,6 +143,23 @@ import XCTest
         p.moment = at(27, 7); p.sky?.hour = p.moment
         let moved = run([p], nil, notes: night.notes, now: at(22, 23))
         XCTAssertEqual(moved.remove, [TripWatch.id(p.id)]); XCTAssertNil(moved.notes[0].waiting); XCTAssertEqual(moved.notes[0].moment, at(27, 7))
+    }
+
+    /// Finishing the outing of a plan ends its watch, and takes the waiting message.
+    func testFinished() async throws {
+        let folder = Fake.folder()
+        let t = Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: FakeHealth())
+        let p = plan(.now + 3600), m = SkyAlertTests.FakeMessages(true)
+        m.waiting[TripWatch.id(p.id)] = SkyAlert(id: TripWatch.id(p.id), send: .now + 60, title: "", body: "", picks: [])
+        let a = SkyAlerts(file: nil, messages: m, coming: { [p].filter { !t.finished($0) } })
+        XCTAssertFalse(t.finished(p))
+        await t.start(p)
+        t.finish()
+        XCTAssertTrue(t.finished(p))
+        var far = p; far.moment = .now + 5 * 86_400
+        XCTAssertFalse(t.finished(far), "a look round days ahead")
+        a.tripsChanged()
+        XCTAssertTrue(m.waiting.isEmpty)
     }
 
     // MARK: Through SkyAlerts.

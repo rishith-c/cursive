@@ -115,7 +115,7 @@ struct PlanView: View {
         let better = !pro ? nil : news.time.map { "\(TripWatch.say($0, zone: .current)) looks better." } ?? news.place.map { "\($0) looks better at the same time." }
         return VStack(alignment: .leading, spacing: Spacing.x4) {
             Text([news.words, better].compactMap { $0 }.joined(separator: " "))
-                .kitType(.text, 550).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("tripNews")
+                .kitType(.text).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("tripNews")
             if !pro {
                 Button { paywall = true } label: {
                     Text("Get told, and see a better time, with Pro").kitType(.secondary).foregroundStyle(Kit.muted)
