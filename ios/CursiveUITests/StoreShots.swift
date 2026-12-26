@@ -33,7 +33,7 @@ import XCTest
         XCTAssertTrue(app.descendants(matching: .any)["morningRow"].firstMatch.waitForExistence(timeout: 120) || text(app, "Nothing looks good").exists); sleep(15); try keep("mornings")
     }
     func testAsk() throws {
-        let app = start(["-open", "A peak above the clouds"])
+        let app = start(["-open", ProcessInfo.processInfo.environment["ASK"] ?? "A peak for sunset"])
         XCTAssertTrue(text(app, "ft high").waitForExistence(timeout: 90)); sleep(6); try keep("ask")
         text(app, "ft high").tap(); XCTAssertTrue(app.buttons["Plan it"].firstMatch.waitForExistence(timeout: 30)); sleep(10); try keep("place")
         app.swipeUp(velocity: .slow); sleep(5); try keep("light")

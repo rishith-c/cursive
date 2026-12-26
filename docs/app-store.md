@@ -74,6 +74,9 @@ Free: the best of the coming mornings, sky alerts for one place, the first weeke
 number of friends. Joining a plan and its chat are always free.
 7 days free, then monthly or yearly. Cancel any time in Settings at least a day before the trial ends.
 
+Terms: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy: https://gocursive.vercel.app/privacy.html
+
 ## Keywords (95 of 100)
 sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,run,ride,lookout
 
@@ -115,6 +118,7 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
 - Place data: OpenStreetMap and Apple Maps; photos: Wikimedia Commons, each with its author and licence on screen.
 
 ## The seven screenshots
+The finished files are `docs/store/1.jpg` to `7.jpg`.
 Made from the real app on the largest iPhone (6.9 inch, 1320 x 2868) with live places, photos and forecasts, by
 `CursiveUITests/StoreShots.swift` and `LockScreenUITests`, then framed by `ios/scripts/store-shots.py`. One short line above
 each, in Manrope, ink on paper. No device frame. The first two decide whether someone downloads.
@@ -123,7 +127,7 @@ each, in Manrope, ink on paper. No device frame. The first two decide whether so
 |---|---|---|
 | 1 | Know which morning is worth it | The first run's reveal: Mount Tamalpais at its next sunrise, and when to leave |
 | 2 | The next 10 days, ranked for you | Best mornings near San Francisco (Pro) |
-| 3 | Ask for the view you want | "A peak above the clouds", asked in words |
+| 3 | Ask for the view you want | "A peak for sunset", asked in words |
 | 4 | See where the sun will be | A place's land in the light of the coming day |
 | 5 | Plan it together in one group chat | The chat of a plan (sample friends) |
 | 6 | Your walk, with the screen off | The simulator's real Lock Screen during a sample outing |
@@ -133,3 +137,23 @@ each, in Manrope, ink on paper. No device frame. The first two decide whether so
 Collected, linked to the person, not used for tracking, for app functionality only: Email Address; Name; User ID; Emails or Text
 Messages (the chat); Photos (a profile photo, optional); Other User Content (shared plans, friends, reports). The same six are in `PrivacyInfo.xcprivacy`.
 Precise location: sent for a search and not kept, so not "collected" under Apple's meaning.
+
+## Submitting, in order
+On App Store Connect, by the owner of the developer account:
+1. **Business:** Paid Apps agreement accepted, bank and tax filled in, status Active. Subscriptions do not sell before that.
+2. **Developer site, Identifiers:** `app.cursive` with HealthKit, WeatherKit (Capabilities and App Services) and Sign in with Apple;
+   `app.cursive.widgets` with nothing extra.
+3. **App:** iOS, bundle `app.cursive`, SKU `cursive`, category Travel, second Health & Fitness. Support address
+   https://gocursive.vercel.app/support.html, privacy address https://gocursive.vercel.app/privacy.html.
+4. **Subscriptions:** group "Cursive Pro"; `app.cursive.pro.monthly` $4.99 and `app.cursive.pro.yearly` $29.99, each with a 7-day
+   free introductory offer, a name, a description and a picture of the Pro page for review. On the version page, add both under
+   "In-App Purchases and Subscriptions": the first ones must go in with the app.
+5. **Texts, pictures, App Privacy, age rating:** from this file. Say yes to chat and user content in the age questions.
+6. **Sign-in for review:** review@gocursive.vercel.app and its password, and the review notes above.
+7. **Build:** Xcode, Settings, Accounts: the developer account. Target Cursive and the widgets, Signing: that team. Any iOS Device, Product,
+   Archive, Distribute App, App Store Connect. `ios/Config/Backend.xcconfig` must be on that Mac (it is not in git).
+8. **Supabase:** Apple provider on, client IDs `app.cursive,app.cursive.prototype`. For deletions: a Sign in with Apple key from the
+   developer site, saved as the secrets APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_KEY of the Edge Functions.
+9. **Google:** Google Cloud, Audience: publish, or only test accounts can use Google.
+10. **TestFlight on a real iPhone, before Submit:** all three ways in, buy and restore Pro in the sandbox, the forecast, a real walk
+    with the screen locked, a chat between two phones, delete the account.
