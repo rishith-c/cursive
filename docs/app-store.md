@@ -60,8 +60,7 @@ REMEMBER IT
 - A patch for each place you reach, and a card to share.
 
 YOUR OUTINGS STAY ON YOUR PHONE
-Your routes, heart rate and photos are kept on your phone and are not sent to us. You need a name only to plan with
-friends, and you can delete it any time.
+The routes, heart rate and photos of your outings are kept on your phone and are not sent to us. You sign in with Apple, Google or your email, and you can delete your account any time.
 
 CURSIVE PRO
 - Best mornings: the next 10 days ranked, near you or around any town you are travelling to.
@@ -138,22 +137,5 @@ Collected, linked to the person, not used for tracking, for app functionality on
 Messages (the chat); Photos (a profile photo, optional); Other User Content (shared plans, friends, reports). The same six are in `PrivacyInfo.xcprivacy`.
 Precise location: sent for a search and not kept, so not "collected" under Apple's meaning.
 
-## Submitting, in order
-On App Store Connect, by the owner of the developer account:
-1. **Business:** Paid Apps agreement accepted, bank and tax filled in, status Active. Subscriptions do not sell before that.
-2. **Developer site, Identifiers:** `app.cursive` with HealthKit, WeatherKit (Capabilities and App Services) and Sign in with Apple;
-   `app.cursive.widgets` with nothing extra.
-3. **App:** iOS, bundle `app.cursive`, SKU `cursive`, category Travel, second Health & Fitness. Support address
-   https://gocursive.vercel.app/support.html, privacy address https://gocursive.vercel.app/privacy.html.
-4. **Subscriptions:** group "Cursive Pro"; `app.cursive.pro.monthly` $4.99 and `app.cursive.pro.yearly` $29.99, each with a 7-day
-   free introductory offer, a name, a description and a picture of the Pro page for review. On the version page, add both under
-   "In-App Purchases and Subscriptions": the first ones must go in with the app.
-5. **Texts, pictures, App Privacy, age rating:** from this file. Say yes to chat and user content in the age questions.
-6. **Sign-in for review:** review@gocursive.vercel.app and its password, and the review notes above.
-7. **Build:** Xcode, Settings, Accounts: the developer account. Target Cursive and the widgets, Signing: that team. Any iOS Device, Product,
-   Archive, Distribute App, App Store Connect. `ios/Config/Backend.xcconfig` must be on that Mac (it is not in git).
-8. **Supabase:** Apple provider on, client IDs `app.cursive,app.cursive.prototype`. For deletions: a Sign in with Apple key from the
-   developer site, saved as the secrets APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_KEY of the Edge Functions.
-9. **Google:** Google Cloud, Audience: publish, or only test accounts can use Google.
-10. **TestFlight on a real iPhone, before Submit:** all three ways in, buy and restore Pro in the sandbox, the forecast, a real walk
-    with the screen locked, a chat between two phones, delete the account.
+## Submitting
+Every step, in order, is in [APPSTORE.md](../APPSTORE.md).
