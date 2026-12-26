@@ -4,3 +4,5 @@ node_modules/
 .claude/worktrees/
 .claude/settings.local.json
 ios/shots/
+ios/Config/Backend.xcconfig
+*.p8
