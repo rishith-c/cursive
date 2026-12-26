@@ -1,8 +1,8 @@
-Last updated December 24, 2026. This is about the Cursive app for iPhone.
+Last updated December 25, 2026. This is about the Cursive app for iPhone.
 Cursive has no ads and no tracking, and we never sell what we know about you. Your outings, routes, heart rate and saved places stay on your phone. We cannot see them.
 # Your account
-Cursive needs an account. You sign in with a code sent to your email, or with Google. There is no password to lose. Our server keeps:
-- your email address. With Google, also the name, the photo address and the account number Google gives us. We never see your Google password, and we cannot read your mail, contacts or files;
+Cursive needs an account. You sign in with a code sent to your email, with Apple or with Google. There is no password to lose. Our server keeps:
+- your email address. With Apple, the address Apple gives us, which can be a private one that hides yours, and your account number there. With Google, also the name, the photo address and the account number Google gives us. We never see your Google password, and we cannot read your mail, contacts or files;
 - your name and username, and your profile photo and home area if you add them;
 - the phones you are signed in on, when you last used each, and their internet addresses, so you can sign one out;
 - your friends, and the people you blocked;

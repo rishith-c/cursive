@@ -80,10 +80,14 @@ sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,r
 Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), and words already in the name or subtitle.
 
 ## Review notes (for App Review)
-- The whole app needs an account (Rishith's decision, 2026-12-24): Google, or a six-digit code sent to an email address; no
+- The whole app needs an account (Rishith's decision, 2026-12-24): Apple, Google, or a six-digit code sent to an email address; no
   passwords. Risk: 5.1.1(v) lets Apple reject a required sign-in when the main features do not need one, and it costs
-  downloads. `Gate.needed` in `ios/Cursive/Screens/Door.swift` is the one switch to loosen it. App Review needs an account to try it: give them one here before submitting.
-- Google sign-in means Sign in with Apple must be there too (4.8): to add once the developer account exists.
+  downloads. `Gate.needed` in `ios/Cursive/Screens/Door.swift` is the one switch to loosen it. App Review signs in with the account below.
+- **Sign-in for App Review:** under "Or use your email" type review@gocursive.vercel.app and tap Continue. This one address asks for a
+  password instead of sending a code; the password is in App Store Connect's sign-in fields and nowhere in this repo. It is an ordinary
+  account, made by hand in Supabase.
+- Sign in with Apple is first on the sign-in page (4.8). Deleting an account made with it asks Apple for a fresh code and our server tells
+  Apple to end Cursive's access (`leave-apple`, needs its three secrets).
 - To try the chat: make a plan, tap "Invite friends", then "Share link". On a second device open the link, or tap Plans >
   "Join with a code", and answer "I'm in". The chat is on the plan, for both.
 - User content (guideline 1.2): the name page has the Terms and says abuse is not allowed; slurs and threats are refused by

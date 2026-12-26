@@ -61,13 +61,13 @@ struct ChatMessage: Codable, Identifiable, Hashable, Sendable {
     var created_at: Date
 }
 
-/// The connection to our server for one signed-in person. They come in by a code sent to their email or by Google, never
-/// with a password; the key they get lives in this phone's Keychain.
+/// The connection to our server for one signed-in person. They come in by a code sent to their email, by Apple or by
+/// Google, never with a password (but App Review, `Review`); the key they get lives in this phone's Keychain.
 actor SocialAPI {
     struct Session: Codable, Sendable { var access_token: String, refresh_token: String, expires_at: Double, user: User
         struct User: Codable, Sendable { var id: UUID; var email: String?; var user_metadata: About?; var app_metadata: How? }
         struct How: Codable, Sendable { var provider: String? }
-        /// What Google says about them; an email alone says nothing.
+        /// What Google or Apple says about them; an email alone says nothing.
         struct About: Codable, Sendable { var full_name: String? }
     }
     private let base: URL?, key: String?, vault: String
@@ -85,7 +85,7 @@ actor SocialAPI {
 
     var user: UUID? { session?.user.id }
 
-    /// The name Google gave, to start from.
+    /// The name Google or Apple gave, to start from.
     var givenName: String? { session?.user.user_metadata?.full_name }
 
     /// Sends a six-digit code; the account is made if the address is new.
@@ -95,6 +95,21 @@ actor SocialAPI {
     }
     func enter(email: String, code: String) async throws {
         keep(try Self.decode(Session.self, try await raw("auth/v1/verify", body: try JSONEncoder().encode(["type": "email", "email": email, "token": code]), token: nil)))
+    }
+    /// Apple gives this phone a signed note of who they are; our server checks the signature and the nonce. The name comes
+    /// only the first time, and not in the note.
+    func enter(apple note: String, nonce: String, name: String?) async throws {
+        var s = try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=id_token", body: try JSONEncoder().encode(["provider": "apple", "id_token": note, "nonce": nonce]), token: nil))
+        if let name, !name.isEmpty { s.user.user_metadata = .init(full_name: name) }
+        keep(s)
+    }
+    /// What Apple wants in its request: the visit's secret, hashed.
+    nonisolated static func hashed(_ nonce: String) -> String { SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined() }
+    /// Before an account made with Apple is deleted: our server tells Apple that Cursive no longer has it (Apple's rule).
+    func leaveApple(_ code: String) async throws { _ = try await raw("functions/v1/leave-apple", body: try JSONEncoder().encode(["code": code]), token: try await token()) }
+    /// App Review's way in (docs/app-store.md): one account, with a password kept in App Store Connect.
+    func enter(review password: String) async throws {
+        keep(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=password", body: try JSONEncoder().encode(["email": Review.email, "password": password]), token: nil)))
     }
     /// The app's own public id at Google, for this bundle; the release build gets its own when it exists.
     nonisolated static let googleID = "153808833977-7apatp23iv8cvl42n6amu3j7of26k14k"
@@ -107,7 +122,7 @@ actor SocialAPI {
         URL(string: "https://accounts.google.com/o/oauth2/v2/auth")!.appending(queryItems: [
             .init(name: "client_id", value: googleClient), .init(name: "redirect_uri", value: googleBack), .init(name: "response_type", value: "code"),
             .init(name: "scope", value: "openid email profile"), .init(name: "state", value: state), .init(name: "prompt", value: "select_account"),
-            .init(name: "nonce", value: SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()),
+            .init(name: "nonce", value: hashed(nonce)),
             .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(secret.utf8))).base64url), .init(name: "code_challenge_method", value: "S256")])
     }
     /// 32 random bytes, for one visit to Google.
@@ -126,7 +141,8 @@ actor SocialAPI {
         keep(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=id_token", body: try JSONEncoder().encode(["provider": "google", "id_token": note.id_token, "nonce": nonce]), token: nil)))
     }
     /// How they sign in, from what the server last said.
-    var account: (email: String?, google: Bool) { (session?.user.email, session?.user.app_metadata?.provider == "google") }
+    var account: (email: String?, way: Way) { (session?.user.email, Way(rawValue: session?.user.app_metadata?.provider ?? "") ?? .email) }
+    enum Way: String, Sendable { case email, apple, google }
     /// Ends every other phone's key; this one stays.
     func leaveOthers() async throws { _ = try await raw("auth/v1/logout?scope=others", token: try await token()) }
 
@@ -199,7 +215,7 @@ actor SocialAPI {
             ("not allowed here", "That has words we do not allow."), ("slow down", "That is a lot of messages. Wait a minute."),
             ("too many tries", "Too many tries. Wait an hour."), ("too many requests", "That is a lot of requests for one day. Try tomorrow."),
             ("too many plans", "That is a lot of plans for one week. Try again later."), ("plan is full", "This plan is full."),
-            ("otp_expired", "That code is wrong or too old."), ("email_address_invalid", "That email address does not work."), ("validation_failed", "That email address does not work."),
+            ("otp_expired", "That code is wrong or too old."), ("invalid_credentials", "That password is wrong."), ("email_address_invalid", "That email address does not work."), ("validation_failed", "That email address does not work."),
             ("over_email_send_rate_limit", "Too many codes were sent. Try again in a few minutes."), ("over_request_rate_limit", "Too many tries. Wait a few minutes."), ("friendships_requester_addressee", "You have already asked."),
         ]
         if let hit = words.first(where: { text.contains($0.0) }) { return SocialError(words: hit.1) }
@@ -220,6 +236,10 @@ actor SocialAPI {
         do { return try d.decode(type, from: data) } catch { throw SocialError.server }
     }
 }
+
+/// Apple's reviewers cannot read a mailbox of ours, so this one address asks for its password instead of sending a code.
+/// The account is made by hand in Supabase; it is an ordinary one and sees nothing of anyone else's.
+enum Review { static let email = "review@gocursive.vercel.app" }
 
 extension Data {
     /// Base 64 as web addresses want it.
@@ -305,6 +325,8 @@ enum Vault {
         try await api.enter(email: email, code: code); return try await known()
     }
     func enter(google code: String, secret: String, nonce: String) async throws -> Bool { try await api.enter(google: code, secret: secret, nonce: nonce); return try await known() }
+    func enter(apple note: String, nonce: String, name: String?) async throws -> Bool { try await api.enter(apple: note, nonce: nonce, name: name); return try await known() }
+    func enter(review password: String) async throws -> Bool { try await api.enter(review: password); return try await known() }
     /// The account's profile, asked of the server and not guessed: a lost answer must not ask an old friend for a new name.
     func known() async throws -> Bool {
         guard me == nil, let id = await api.user else { return signedIn }
@@ -344,10 +366,13 @@ enum Vault {
     }
 
     /// The account and everything tied to it, gone from the server; what is on the phone stays.
-    func deleteAccount() async throws {
+    /// `apple`: a fresh code from Apple, when that is how they sign in.
+    func deleteAccount(apple: String? = nil) async throws {
         #if DEBUG
         if demo { clear(); return }
         #endif
+        // A failure here must not keep the account alive; Cursive can still be taken off in the iPhone's Settings.
+        if let apple { try? await api.leaveApple(apple) }
         // The photo first: its file does not go with the account's rows.
         if let old = me?.avatar_path { try await api.erase(old) }
         try await api.call("rpc/delete_account")

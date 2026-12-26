@@ -7,6 +7,8 @@ private final class FakeServer: @unchecked Sendable {
     private let lock = NSLock()
     private var profiles: [String: [String: Any]] = [:], friendships: [[String: Any]] = [], plans: [[String: Any]] = [], members: [[String: Any]] = [], messages: [[String: Any]] = []
     private(set) var renewals = 0
+    /// Codes sent on to Apple as an account was deleted.
+    private(set) var left: [String] = []
     private var people: [String: String] = [:]
     var reason = "refresh_token_not_found"
     var offline = false, loseAnswer = false, refuseRenewal = false
@@ -37,8 +39,13 @@ private final class FakeServer: @unchecked Sendable {
             let form = Dictionary(uniqueKeysWithValues: (URLComponents(string: "?" + String(decoding: r.httpBody ?? Data(), as: UTF8.self))?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
             return form["code"] == "good" && form["code_verifier"]?.count == 43 && form["client_secret"] == nil ? give(["id_token": "note"]) : give([:], 400)
         case ("POST", "/auth/v1/token") where q["grant_type"] == "id_token":
-            guard body["id_token"] as? String == "note", (body["nonce"] as? String)?.count == 43 else { return give([:], 400) }
+            guard body["id_token"] as? String == (body["provider"] as? String == "apple" ? "apple note" : "note"), (body["nonce"] as? String)?.count == 43 else { return give([:], 400) }
+            if body["provider"] as? String == "apple" { return give(session(UUID().uuidString).merging(["user": ["id": UUID().uuidString, "app_metadata": ["provider": "apple"]]]) { _, b in b }) }
             return give(session(UUID().uuidString).merging(["user": ["id": UUID().uuidString, "user_metadata": ["full_name": "Ana Ruiz"]]]) { _, b in b })
+        case ("POST", "/auth/v1/token") where q["grant_type"] == "password":
+            guard body["email"] as? String == Review.email, body["password"] as? String == "right" else { return give(["error_code": "invalid_credentials"], 400) }
+            return give(session(UUID().uuidString))
+        case ("POST", "/functions/v1/leave-apple"): left.append(body["code"] as? String ?? ""); return give([:], 502)
         case ("POST", "/auth/v1/logout"): return give([:])
         case ("POST", "/auth/v1/token"):
             renewals += 1
@@ -122,6 +129,22 @@ private extension Social {
         do { _ = try await a.enter(google: "good", secret: secret, nonce: "short"); XCTFail("another visit's note went in") } catch {}
         let known = try await a.enter(google: "good", secret: secret, nonce: nonce); XCTAssertFalse(known)
         let given = await a.api.givenName; XCTAssertEqual(given, "Ana Ruiz")
+    }
+    /// Apple's note and its name go in; deleting tells Apple first, and a refusal there does not keep the account alive.
+    func testApple() async throws {
+        let server = FakeServer(), a = phone(server), nonce = SocialAPI.secret()
+        do { _ = try await a.enter(apple: "forged", nonce: nonce, name: nil); XCTFail("a wrong note went in") } catch {}
+        let known = try await a.enter(apple: "apple note", nonce: nonce, name: "Ana Ruiz"); XCTAssertFalse(known)
+        let given = await a.api.givenName, way = await a.api.account.way; XCTAssertEqual(given, "Ana Ruiz"); XCTAssertEqual(way, .apple)
+        XCTAssertEqual(SocialAPI.hashed("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        try await a.introduce(name: "Ana Ruiz", handle: "ana"); try await a.deleteAccount(apple: "fresh")
+        XCTAssertEqual(server.left, ["fresh"]); XCTAssertNil(a.me); let gone = await a.api.user; XCTAssertNil(gone)
+    }
+    /// App Review goes in with a password; a wrong one says so.
+    func testReview() async throws {
+        let a = phone(FakeServer())
+        do { _ = try await a.enter(review: "wrong"); XCTFail("a wrong password went in") } catch { XCTAssertEqual((error as? SocialError)?.words, "That password is wrong.") }
+        let known = try await a.enter(review: "right"); XCTAssertFalse(known)
     }
     /// A photo leaves the phone small, square and with nothing the camera wrote into it.
     func testPhotoIsPlain() throws {

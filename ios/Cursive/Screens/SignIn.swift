@@ -1,7 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 
-/// Opened by the first thing that needs an account: Google, or a code to an email address; then a name, if it is new.
+/// Opened by the first thing that needs an account: Apple, Google, or a code to an email address; then a name, if it is new.
 /// Signed in already, it is the page that changes the name.
 struct Introduction: View {
     /// Said when it is over: whether there is an account now.
@@ -16,6 +16,10 @@ struct Introduction: View {
     @State private var step = Step.door
     @State private var email = ""
     @State private var code = ""
+    @State private var password = ""
+    /// This visit's secret for Apple.
+    @State private var nonce = ""
+    private var review: Bool { address == Review.email }
     /// What is under way, in words.
     @State private var busy: String?
     @State private var problem: String?
@@ -44,6 +48,8 @@ struct Introduction: View {
                 if step == .door {
                     Text(!gate ? "Go with friends" : "Sign in to Cursive").kitTitle(!gate ? 30 : 40).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                     Text(!gate ? "Sign in to share plans and chat. Your friends stay with you on any phone." : "Your profile, friends and plans, on any phone.").kitType(.text).foregroundStyle(!gate ? Kit.muted : Kit.ink).padding(.top, Spacing.x8)
+                    SignInWithAppleButton(.continue) { r in nonce = SocialAPI.secret(); r.requestedScopes = [.fullName, .email]; r.nonce = SocialAPI.hashed(nonce); typing = false } onCompletion: { apple($0) }
+                        .signInWithAppleButtonStyle(.black).frame(height: Pill.height).clipShape(Pill.shape).disabled(busy != nil).padding(.top, Spacing.x24)
                     Button(action: google) {
                         HStack(spacing: Spacing.x12) { Image("google").resizable().frame(width: 20, height: 20); Text("Continue with Google") }
                             .font(Kit.inter(17, 550)).foregroundStyle(Kit.ink).padding(.vertical, Spacing.x8)
@@ -51,12 +57,16 @@ struct Introduction: View {
                             .background { Pill.shape.fill(Kit.paper); Pill.shape.strokeBorder(Kit.line) }
                             .contentShape([.interaction, .accessibility], Pill.shape)
                     }
-                    .buttonStyle(Pressed()).disabled(busy != nil).padding(.top, Spacing.x32)
+                    .buttonStyle(Pressed()).disabled(busy != nil).padding(.top, Spacing.x12)
                     line("Or use your email") {
                         TextField("", text: $email, prompt: Text("name@example.com").foregroundStyle(Kit.muted)).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never)
                             .autocorrectionDisabled().submitLabel(.continue).onSubmit { if looksRight { send() } }.accessibilityLabel("Email")
                     }
                     .padding(.top, Spacing.x16)
+                } else if review {
+                    Text("App Review").kitTitle(30).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                    Text("The password is in the review notes.").kitType(.text).foregroundStyle(Kit.muted).padding(.top, Spacing.x8)
+                    line("Password") { SecureField("", text: $password).textContentType(.password).submitLabel(.continue).onSubmit(check).accessibilityLabel("Password") }.padding(.top, Spacing.x24)
                 } else {
                     Text("Check your email").kitTitle(30).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                     Text("We sent a code to \(address).").kitType(.text).foregroundStyle(Kit.muted).padding(.top, Spacing.x8)
@@ -70,7 +80,7 @@ struct Introduction: View {
                     Text("By continuing you agree to the [Terms](cursive://terms) and [Privacy](cursive://privacy). No password, ever.")
                         .kitType(.secondary).foregroundStyle(Kit.muted).tint(Kit.ink).padding(.top, Spacing.x16)
                         .environment(\.openURL, OpenURLAction { url in reading = WordsPage.Page(rawValue: url.host() ?? ""); return .handled })
-                } else {
+                } else if !review {
                     TimelineView(.periodic(from: .now, by: 1)) { t in
                         let left = Int(again.timeIntervalSince(t.date).rounded(.up))
                         if left > 0 { Text("You can ask for another in \(left) s.").kitType(.secondary).foregroundStyle(Kit.muted).monospacedDigit().frame(minHeight: 44) }
@@ -84,13 +94,13 @@ struct Introduction: View {
         .actionBar {
             if step != .door || !gate {
                 KitButton(text: step == .door ? "Not now" : "Change email", style: .quiet, enabled: busy == nil) {
-                    if step == .door { dismiss() } else { step = .door; code = ""; problem = nil }
+                    if step == .door { dismiss() } else { step = .door; code = ""; password = ""; problem = nil }
                 }
             }
         } main: {
             if let busy { KitWaiting(text: busy) }
-            else if step == .door { KitButton(text: "Email me a code", enabled: looksRight, action: send) }
-            else { KitButton(text: "Continue", enabled: code.count == 6, action: check) }
+            else if step == .door { KitButton(text: review ? "Continue" : "Email me a code", enabled: looksRight, action: send) }
+            else { KitButton(text: "Continue", enabled: review ? !password.isEmpty : code.count == 6, action: check) }
         }
         .onChange(of: code) { _, c in
             let digits = String(c.filter(\.isWholeNumber).prefix(6))
@@ -119,6 +129,7 @@ struct Introduction: View {
         }
     }
     private func send() {
+        if review { problem = nil; step = .code; return }
         run("Sending the code") {
             try await social.sendCode(to: address)
             again = .now + 60; code = ""; step = .code
@@ -126,10 +137,19 @@ struct Introduction: View {
         }
     }
     private func check() {
+        if review { return run("Signing in") { finish(try await social.enter(review: password)) } }
         run("Checking the code") {
             do { finish(try await social.enter(email: address, code: code)) }
             // The code was right and only the look-up of the name failed: the code works once, so go on from the account.
             catch { if await social.api.user != nil { finish(try await social.known()) } else { code = ""; throw error } }
+        }
+    }
+    private func apple(_ answer: Result<ASAuthorization, any Error>) {
+        if case .failure(let e as ASAuthorizationError) = answer, e.code == .canceled { return }
+        run("Signing in") {
+            guard let one = try? answer.get().credential as? ASAuthorizationAppleIDCredential, let note = one.identityToken.map({ String(decoding: $0, as: UTF8.self) })
+            else { throw SocialError(words: "Apple could not sign you in. Try again, or use your email.") }
+            finish(try await social.enter(apple: note, nonce: nonce, name: one.fullName?.formatted()))
         }
     }
     private func google() {

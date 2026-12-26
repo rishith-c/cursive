@@ -133,7 +133,7 @@ struct SettingRow: View {
 struct SecurityPage: View {
     @Environment(Social.self) private var social
     @Environment(Lock.self) private var lock
-    @State private var account: (email: String?, google: Bool) = (nil, false)
+    @State private var account: (email: String?, way: SocialAPI.Way) = (nil, .email)
     @State private var devices: [SignedIn] = []
     @State private var attempt = Try()
     @State private var file: URL?
@@ -144,8 +144,8 @@ struct SecurityPage: View {
         HeroPage(title: "Account and security") {
             VStack(alignment: .leading, spacing: 0) {
                 heading("Sign in", first: true)
-                SettingRow(account.google ? "Google" : "A code by email", detail: account.email)
-                Text("There is no password, so there is none to steal. Whoever can open \(account.google ? "this Google account" : "this mailbox") can open your Cursive, so keep it safe.")
+                SettingRow(account.way == .email ? "A code by email" : account.way == .apple ? "Apple" : "Google", detail: account.email)
+                Text("There is no password, so there is none to steal. Whoever can open \(account.way == .email ? "this mailbox" : account.way == .apple ? "this Apple Account" : "this Google account") can open your Cursive, so keep it safe.")
                     .kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x12)
 
                 heading("Privacy")
@@ -192,7 +192,7 @@ struct SecurityPage: View {
         }
         .task { await load() }
         .confirmationDialog("Your name, photo, friends, shared plans and messages are deleted for good. Outings and saved places on this phone stay. A Pro subscription is cancelled in the iPhone’s Settings.", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) { attempt { guard await Lock.ask("Delete your Cursive account.") else { return }; try await social.deleteAccount(); lock.forget() } }
+            Button("Delete account", role: .destructive) { attempt { guard await Lock.ask("Delete your Cursive account.") else { return }; try await social.deleteAccount(apple: account.way == .apple ? await AppleCode.fresh() : nil); lock.forget() } }
         }
         .confirmationDialog("It can take up to an hour before that phone is out.", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible, presenting: leaving) { d in
             Button("Sign out \(d.device)", role: .destructive) { attempt { try await social.signOut(d); await load() } }

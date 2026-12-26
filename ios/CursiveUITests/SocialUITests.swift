@@ -37,10 +37,18 @@ import XCTest
         app.typeText("Ana Ruiz"); app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["You are @anaruiz"].waitForExistence(timeout: 5) || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You are @ana'")).firstMatch.exists); keep("in")
     }
+    /// App Review's address asks for its password and sends nothing.
+    func testReviewDoor() {
+        let app = start(["-signin", "-account"])
+        let email = app.textFields["Email"]; XCTAssertTrue(email.waitForExistence(timeout: 20)); email.tap(); email.typeText("review@gocursive.vercel.app"); app.buttons["Continue"].tap()
+        let word = app.secureTextFields["Password"]; XCTAssertTrue(word.waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["Continue"].isEnabled); XCTAssertFalse(app.buttons["Send another code"].exists)
+        word.tap(); word.typeText("x"); XCTAssertTrue(app.buttons["Continue"].isEnabled); sleep(1); keep("review door")
+    }
     /// The app waits for an account: the door, a code, a name, then the app.
     func testDoor() {
         let app = start(["-signin", "-account"])
         XCTAssertTrue(app.staticTexts["Sign in to Cursive"].waitForExistence(timeout: 20)); XCTAssertFalse(app.buttons["Not now"].exists); XCTAssertFalse(app.buttons["Discover"].exists)
+        XCTAssertTrue(app.buttons["Continue with Apple"].isHittable)
         XCTAssertTrue(app.buttons["Continue with Google"].isHittable); sleep(3); keep("gate")
         let email = app.textFields["Email"]; email.tap(); sleep(1); keep("door typing"); email.typeText("ana@example.com"); app.buttons["Email me a code"].tap()
         let code = app.textFields["Code"]; XCTAssertTrue(code.waitForExistence(timeout: 10)); sleep(1); keep("door code"); code.typeText("123456")
