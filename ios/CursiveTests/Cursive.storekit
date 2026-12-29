@@ -1,7 +1,23 @@
 {
   "identifier": "C5A1E000-0000-4000-8000-000000000001",
   "nonRenewingSubscriptions": [],
-  "products": [],
+  "products": [
+    {
+      "displayPrice": "79.00",
+      "familyShareable": false,
+      "internalID": "21000004",
+      "localizations": [
+        {
+          "description": "Pay once. Everything in Cursive, for good.",
+          "displayName": "Cursive Lifetime",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "app.cursive.lifetime",
+      "referenceName": "Cursive Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
   "settings": {
     "_applicationInternalID": "app.cursive.prototype",
     "_locale": "en_US",
@@ -12,36 +28,31 @@
       "id": "21000001",
       "localizations": [
         {
-          "description": "Unlimited gems, plans and friends.",
-          "displayName": "Cursive Pro",
+          "description": "Best mornings, trip watch and every alert",
+          "displayName": "Cursive",
           "locale": "en_US"
         }
       ],
-      "name": "Cursive Pro",
+      "name": "Cursive",
       "subscriptions": [
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "29.99",
+          "displayPrice": "49.00",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "21000003",
-          "introductoryOffer": {
-            "internalID": "21000013",
-            "numberOfPeriods": 1,
-            "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
-          },
+          "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Unlimited gems, plans and friends.",
-              "displayName": "Cursive Pro Yearly",
+              "description": "Best mornings, trip watch and every alert",
+              "displayName": "Cursive Yearly",
               "locale": "en_US"
             }
           ],
-          "productID": "app.cursive.pro.yearly",
+          "productID": "app.cursive.yearly",
           "recurringSubscriptionPeriod": "P1Y",
-          "referenceName": "Cursive Pro Yearly",
+          "referenceName": "Cursive Yearly",
           "subscriptionGroupID": "21000001",
           "type": "RecurringSubscription",
           "winbackOffers": []
@@ -49,26 +60,21 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "4.99",
+          "displayPrice": "9.00",
           "familyShareable": false,
           "groupNumber": 2,
           "internalID": "21000002",
-          "introductoryOffer": {
-            "internalID": "21000012",
-            "numberOfPeriods": 1,
-            "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
-          },
+          "introductoryOffer": null,
           "localizations": [
             {
-              "description": "Unlimited gems, plans and friends.",
-              "displayName": "Cursive Pro Monthly",
+              "description": "Best mornings, trip watch and every alert",
+              "displayName": "Cursive Monthly",
               "locale": "en_US"
             }
           ],
-          "productID": "app.cursive.pro.monthly",
+          "productID": "app.cursive.monthly",
           "recurringSubscriptionPeriod": "P1M",
-          "referenceName": "Cursive Pro Monthly",
+          "referenceName": "Cursive Monthly",
           "subscriptionGroupID": "21000001",
           "type": "RecurringSubscription",
           "winbackOffers": []

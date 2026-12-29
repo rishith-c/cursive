@@ -14,6 +14,8 @@ struct PlaceRow: Decodable, Equatable, Sendable {
     var photo_author: String?
     var photo_license: String?
     var distance_km: Double?
+    /// How well its name goes with the words asked for.
+    var score: Double?
 }
 
 /// Why places could not be had. Said to no one as it stands: the screens choose their own words.

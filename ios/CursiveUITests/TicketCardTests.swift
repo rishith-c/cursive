@@ -1,55 +1,46 @@
 import XCTest
 
-/// The ticket (coordinator's look check, 2026-12-21): "Your plan" was white on pale blue, and the route card showed a
-/// peach band of the hour's sky over a pale cloud-sea render. Now there is no bar title at rest, and the card is the
-/// land and the route on paper: across its top fifth, 95 % of pixels are within 6/255 of paper #FFFEFA, at 2 s and
-/// after the 6 s flight; and the land below, above the action bar, has real contrast (the darkest 5 % at least 40/255
-/// darker than paper; under a cloud sea it was a pale wash).
+/// The ticket was a card with the route on paper; since 2026-12-28 the place's own picture stands behind its name. What can
+/// go wrong there now: the name or the time cannot be read on the picture, the name runs under the clock or the round
+/// buttons, or the way there is told in the wrong order.
 @MainActor final class TicketCardTests: XCTestCase {
-    func testNoTitleAndNoBandOnTheCard() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "ticket"]
-        app.launch()
-        XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 240), "no ticket")
+    func testTheWordsStandClearOnThePicture() {
+        let app = Trip.open(Trip.ticket), name = app.staticTexts["ticketName"].firstMatch, when = app.staticTexts["ticketWhen"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 60), "no ticket"); XCTAssertTrue(when.exists, "no time on it")
         XCTAssertFalse(app.staticTexts["Your plan"].exists, "the bar title is back")
-        // The card itself, not one of its round buttons.
-        let route = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Route to'"))
-        XCTAssertTrue(route.firstMatch.waitForExistence(timeout: 10), "no route card")
-        guard let card = route.allElementsBoundByIndex.first(where: { $0.frame.width > 200 }) else { XCTFail("no route card wider than a button"); return }
-        for wait in [2, 8] {
-            sleep(UInt32(wait == 2 ? 2 : 6))
-            let f = card.frame
-            print("ticket card frame \(f)")
-            let shot = XCUIScreen.main.screenshot()
-            let a = XCTAttachment(screenshot: shot); a.name = "ticket card at \(wait) s"; a.lifetime = .keepAlways; add(a)
-            let cg = shot.image.cgImage!
-            let k = CGFloat(cg.width) / app.windows.firstMatch.frame.width
-            var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-            let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-            func px(_ x: CGFloat, _ y: CGFloat) -> (Int, Int, Int) {
-                let o = (min(cg.height - 1, Int(y * k)) * cg.width + min(cg.width - 1, Int(x * k))) * 4
-                return (Int(bytes[o]), Int(bytes[o + 1]), Int(bytes[o + 2]))
+        let back = app.buttons["Back"].firstMatch.frame
+        XCTAssertGreaterThanOrEqual(back.minY, 40, "Back is under the clock"); XCTAssertGreaterThanOrEqual(name.frame.minY, back.maxY, "the name runs under the round buttons")
+        XCTAssertGreaterThanOrEqual(when.frame.minY, name.frame.maxY - 1, "the time stands on the name")
+        // On the drawn land at once, and on the photograph, which may fade in later.
+        for wait in [1, 4] {
+            sleep(UInt32(wait))
+            let shot = XCUIScreen.main.screenshot(), a = XCTAttachment(screenshot: shot); a.name = "ticket after \(wait) s more"; a.lifetime = .keepAlways; add(a)
+            for (what, e) in [("name", name), ("time", when)] {
+                let c = Self.contrast(shot, e.frame, wide: app.windows.firstMatch.frame.width)
+                XCTAssertGreaterThanOrEqual(c, 4.5, "the \(what) is hard to read: \(c) to 1")
             }
-            var n = 0, paper = 0
-            for y in stride(from: f.minY + 2, to: f.minY + f.height / 5, by: 1) {
-                for x in stride(from: f.minX + 24, to: f.maxX - 24, by: 1) {
-                    let p = px(x, y); n += 1
-                    if abs(p.0 - 0xFF) <= 6, abs(p.1 - 0xFE) <= 6, abs(p.2 - 0xFA) <= 6 { paper += 1 }
-                }
-            }
-            var land: [Int] = []
-            // The land above the action bar (the card runs under it at rest).
-            let barTop = app.buttons["Go"].firstMatch.frame.minY - 24
-            for y in stride(from: f.minY + f.height / 5, to: min(f.maxY - 8, barTop), by: 2) {
-                for x in stride(from: f.minX + 8, to: f.maxX - 8, by: 2) { let p = px(x, y); land.append((p.0 + p.1 + p.2) / 3) }
-            }
-            land.sort()
-            let share = Double(paper) / Double(max(1, n)), dark = land.isEmpty ? 255 : land[land.count / 20]
-            print("ticket card at \(wait) s: top \(String(format: "%.3f", share)) paper, land darkest 5 % \(dark)")
-            XCTAssertGreaterThanOrEqual(share, 0.95, "a band over the card at \(wait) s")
-            XCTAssertLessThanOrEqual(dark, 0xFE - 40, "no land to see on the card at \(wait) s")
         }
+    }
+
+    /// Leave, be there, then the light, from left to right and one after the other.
+    func testTheWayInItsOrder() {
+        let app = Trip.open(Trip.ticket), leave = Trip.text(app, "Leave "), there = Trip.text(app, "Arrive ")
+        XCTAssertTrue(leave.waitForExistence(timeout: 60), "it does not say when to leave"); XCTAssertTrue(there.exists, "it does not say when you are there")
+        XCTAssertLessThan(leave.frame.maxX, there.frame.minX + 1)
+        guard let a = Trip.minutes(leave.label), let b = Trip.minutes(there.label) else { return XCTFail("no times: \(leave.label), \(there.label)") }
+        // The drive is 68 minutes, give or take the rounding; a walk from the road may come on top.
+        XCTAssertGreaterThanOrEqual((b - a + 1_440) % 1_440, 67, "\(leave.label), \(there.label)")
+    }
+
+    /// The darkest in a frame, its type, against the ground around it.
+    static func contrast(_ shot: XCUIScreenshot, _ r: CGRect, wide: CGFloat) -> Double {
+        let cg = shot.image.cgImage!, k = CGFloat(cg.width) / wide
+        guard let part = cg.cropping(to: CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k)) else { return 0 }
+        var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+        CGContext(data: &bytes, width: part.width, height: part.height, bitsPerComponent: 8, bytesPerRow: part.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        func linear(_ c: UInt8) -> Double { let v = Double(c) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let l = stride(from: 0, to: bytes.count, by: 4).map { 0.2126 * linear(bytes[$0]) + 0.7152 * linear(bytes[$0 + 1]) + 0.0722 * linear(bytes[$0 + 2]) }.sorted()
+        return (l[l.count / 2] + 0.05) / (l[l.count / 100] + 0.05)
     }
 }

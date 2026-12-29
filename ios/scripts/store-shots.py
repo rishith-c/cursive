@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn raw iPhone screenshots into App Store pictures (1320 x 2868, RGB).
 
-Use: store-shots.py IN_DIR OUT_DIR     (IN_DIR holds 1.png ... 7.png)
+Use: store-shots.py IN_DIR OUT_DIR     (IN_DIR holds the pages CursiveUITests/StoreShots.swift took, by name)
 """
 import sys
 from pathlib import Path
@@ -18,15 +18,16 @@ RADIUS = 110
 TRACK, LEADING = -0.04, 1.1      # both in em
 FONT = Path(__file__).resolve().parent.parent / "Cursive/Resources/Fonts/Manrope.ttf"
 
-# Line breaks are chosen by hand so they follow the sense of the sentence.
-HEADLINES = [
-    "Know which morning\nis worth it",
-    "The next 10 days,\nranked for you",
-    "Ask for the view\nyou want",
-    "See where the sun\nwill be",
-    "Plan it together\nin one group chat",
-    "Your walk, with\nthe screen off",
-    "Every outing on\nthe land you crossed",
+# The pages in the App Store's order, each with the line above it. Line breaks are chosen by hand so they follow the sense
+# of the sentence.
+PAGES = [
+    ("home", "Know which morning\nis worth it"),
+    ("place", "See the best hour\nbefore you go"),
+    ("search", "Find your next\nplace outdoors"),
+    ("map", "See the way up\nin 3D"),
+    ("live", "Follow your way\nas you go"),
+    ("friends", "Bring friends.\nThey join free"),
+    ("badges", "Badges for\nreal outings"),
 ]
 
 
@@ -49,7 +50,7 @@ def line_width(f, line):
 
 def headline_size():
     """One size for the whole set: the largest at which every line fits."""
-    lines = [line for h in HEADLINES for line in h.split("\n")]
+    lines = [line for _, h in PAGES for line in h.split("\n")]
     size = 140
     while any(line_width(font(size), line) > TEXT_W for line in lines):
         size -= 1
@@ -121,14 +122,14 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     size = headline_size()
     made = 0
-    for n, headline in enumerate(HEADLINES, 1):
-        path = src / f"{n}.png"
+    for n, (page, headline) in enumerate(PAGES, 1):
+        path = src / f"{page}.png"
         if not path.exists():
-            print(f"{n}.png: missing, skipped")
+            print(f"{page}.png: missing, skipped")
             continue
         with Image.open(path) as shot:
             if SHOT_TOP + shot.height * TEXT_W / shot.width < H + 1.528 * RADIUS:
-                print(f"{n}.png: warning, {shot.width}x{shot.height} is too short to run off the bottom cleanly")
+                print(f"{page}.png: warning, {shot.width}x{shot.height} is too short to run off the bottom cleanly")
             render(shot, headline, size).save(out / f"{n}.png")
         with Image.open(out / f"{n}.png") as done:
             assert done.size == (W, H) and done.mode == "RGB", (done.size, done.mode)
@@ -136,7 +137,7 @@ def main():
             print(f"{n}.png: {done.width}x{done.height} {done.mode}, headline {size} px, widest line {widest:.0f}/{TEXT_W}")
         made += 1
     if not made:
-        sys.exit("no 1.png ... 7.png found")
+        sys.exit("no pictures found: " + ", ".join(f"{page}.png" for page, _ in PAGES))
 
 
 if __name__ == "__main__":

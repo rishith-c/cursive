@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// Whether the app is paid for before it opens. There is no free version (docs/pricing.md): a new person sees their own
+/// first morning, then the prices.
+@MainActor enum PayGate {
+    static let needed: Bool = {
+        #if DEBUG
+        // UI tests start with switches and are let in; -paywall asks for the gate all the same.
+        Dump.args.contains("-paywall") || Dump.byHand
+        #else
+        true
+        #endif
+    }()
+    /// What the purchases said last time, so someone who has paid never waits, or sees a price, while they are read again.
+    static var paid: Bool {
+        get { UserDefaults.standard.bool(forKey: "paid") }
+        set { UserDefaults.standard.set(newValue, forKey: "paid") }
+    }
+}
+
 /// Whether the app waits for an account. One place to loosen it, should App Review ask.
 @MainActor enum Gate {
     static let needed: Bool = {
@@ -22,23 +40,23 @@ extension EnvironmentValues {
     @Entry var door = false
 }
 
-/// Where the words begin, in points from the top of the screen; the cloud comes up to them.
+/// Where the words begin, in points from the top of the screen; the land goes into paper there.
 private struct WordsTop: PreferenceKey {
     static var defaultValue: CGFloat { .infinity }
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
 }
 
-/// The way in, on the first run's own mountain above the cloud.
+/// The way in, on the first screen's own mountain.
 struct Door: View {
     @State private var mountain = Mountain(Mountain.first)
-    @State private var words = 520.0
+    @State private var words = 440.0
     @State private var height = 874.0
-    private var top: Double { max(0.08, words / max(1, height)) }
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
+        let top = max(0.1, words / max(1, height))
         ZStack {
-            FirstLand(mountain: mountain, photo: nil, minute: 30, cloud: min(1.25, max(0.3, (1.30 - top) / 1.35)), under: 0, turn: 0.22)
-                .animation(still ? nil : .easeInOut(duration: 0.6), value: top)
+            FirstLand(mountain: mountain, minute: 30, turn: 0.22, words: top)
+                .animation(still ? nil : .easeInOut(duration: 0.4), value: top)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.ignoresSafeArea()
             Introduction().environment(\.door, true).onPreferenceChange(WordsTop.self) { [$words] y in if y.isFinite { $words.wrappedValue = y } }
         }
@@ -46,7 +64,7 @@ struct Door: View {
     }
 }
 
-/// The words of a sign-in step: from the top in a sheet, at the foot of the screen at the door.
+/// The words of a sign-in step: from the top in a sheet, under a morning's sky; at the foot of the screen at the door.
 struct Standing<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.door) private var door
@@ -57,6 +75,7 @@ struct Standing<Content: View>: View {
                     .background { GeometryReader { Color.clear.preference(key: WordsTop.self, value: $0.frame(in: .global).minY) } }
                     .padding(Kit.margin).padding(.top, Spacing.x16)
                     .frame(minHeight: door ? g.size.height : 0, alignment: .bottom)
+                    .background(alignment: .top) { if !door { SkyGround().frame(height: 320) } }
             }
             .scrollBounceBehavior(.basedOnSize)
         }

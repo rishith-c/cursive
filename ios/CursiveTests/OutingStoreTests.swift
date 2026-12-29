@@ -150,4 +150,29 @@ enum Fake {
         try s.save(Fake.run(), plan: Fake.plan())
         XCTAssertEqual(s.all().count, 1, "the migrated store does not take outings")
     }
+
+    // into a test class of CursiveTests/OutingStoreTests.swift
+    /// Run on Tuesday morning in Tokyo, looked at from anywhere: it stays Tuesday morning.
+    @MainActor func testAnOutingKeepsTheClockOfWhereItWasMade() throws {
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo")), start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-05-12T07:00:00+09:00"))
+        let o = try Outing(Run(start: start, name: "", samples: [Sample(t: 0, d: 0), Sample(t: 600, d: 1000)]), plan: nil, reached: false)
+        o.zone = "Asia/Tokyo"
+        XCTAssertEqual(o.local, tokyo); XCTAssertEqual(o.run?.local, tokyo)
+        XCTAssertEqual(Say.day(o.start, weekday: false, zone: o.local), Say.day(start + 3600, weekday: false, zone: tokyo))
+        o.zone = nil
+        XCTAssertEqual(o.local, .current); XCTAssertEqual(o.run?.local, .current)
+    }
+
+    /// Run on 1 January in Tokyo and on Kiritimati, looked at from Pago Pago where it was still December: History counts it in January, as This week and the badges do.
+    func testATotalGoesByTheDateWhereItWasMade() throws {
+        var c = Calendar(identifier: .gregorian); c.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Pago_Pago"))
+        let december = try XCTUnwrap(c.date(from: DateComponents(year: 2026, month: 12, day: 10))), january = try XCTUnwrap(c.date(from: DateComponents(year: 2027, month: 1, day: 10)))
+        for (time, zone) in [("2027-01-01T08:00:00+09:00", "Asia/Tokyo"), ("2027-01-01T00:30:00+14:00", "Pacific/Kiritimati")] {
+            let s = try outings(), start = try XCTUnwrap(ISO8601DateFormatter().date(from: time))
+            let o = try s.save(Fake.run(start: start), plan: Fake.plan())
+            o.zone = zone
+            XCTAssertEqual(s.total(.month, now: january, calendar: c).count, 1, zone); XCTAssertEqual(s.total(.month, now: december, calendar: c).count, 0, zone)
+            XCTAssertEqual(s.total(.year, now: january, calendar: c).metres, 2000, zone)
+        }
+    }
 }

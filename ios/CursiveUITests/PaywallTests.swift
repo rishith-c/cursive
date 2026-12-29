@@ -1,36 +1,39 @@
 import XCTest
 
-/// Audit findings 3 and 16 on the paywall (`-screen pro`, default text).
-/// 3: at rest both prices stand in the foot, at least 16 pt above the button.
-/// 16: an old problem line is gone when the sheet opens; nothing ever says "Loading" or shows a dash as a price; within 10 s the main button has
-/// an answer, and with no products it is a retry beside a plain line; the trial is named only from a loaded product.
+/// The prices open from inside the app (`-screen pro`, normal text): an old problem line is gone as they open, nothing
+/// ever says "Loading" or shows a dash as a price, and within 10 s the button has an answer. With no products it is a
+/// retry beside a plain line, and no price or saving is named that the App Store did not give. Nothing is ever free first,
+/// and the old name of the membership, "Pro", is gone.
 @MainActor final class PaywallTests: XCTestCase {
-    func testLoadsOrSaysSoAndTilesClearTheBar() {
+    private static func has(_ s: String, _ e: any XCUIElementSnapshot) -> Bool { e.identifier == s || e.label == s || e.children.contains { has(s, $0) } }
+
+    func testLoadsOrSaysSo() {
         let app = XCUIApplication()
-        app.launchArguments = ["-screen", "pro", "-notpro"]
+        app.launchArguments = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-screen", "pro", "-notpro"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 120), "no paywall")
-        XCTAssertFalse(app.staticTexts["storeProblem"].exists, "a problem line is showing as the sheet opens")
-        let main = app.buttons["actionMain"].firstMatch
+        XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 30), "no prices")
+        // Of one moment: an answer may come at once, but no problem is told while the prices are still being fetched.
+        if let now = try? app.snapshot(), Self.has("Getting the prices", now) { XCTAssertFalse(Self.has("storeProblem", now), "a problem line is showing as the page opens") }
+        let main = app.descendants(matching: .any)["actionMain"].firstMatch
         let deadline = Date().addingTimeInterval(10)
         while Date() < deadline && main.label == "Getting the prices" {
             XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Loading' OR label == '—'")).firstMatch.exists, "a dash or Loading while the prices are fetched")
-            usleep(250_000)
+            moment(0.25)
         }
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "paywall after 10 s"; shot.lifetime = .keepAlways; add(shot)
+        picture("prices after 10 s")
         XCTAssertNotEqual(main.label, "Getting the prices", "no answer after 10 s")
-        let loaded = app.staticTexts["$4.99 / month"].exists
-        if loaded {
-            XCTAssertTrue(["Start 7 days free", "Subscribe"].contains(main.label), "main button '\(main.label)'")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plan.'")).allElementsBoundByIndex
+        XCTAssertEqual(rows.map(\.identifier), ["plan.monthly", "plan.yearly", "plan.lifetime"], "not the three plans in their order")
+        if rows.contains(where: { $0.label.contains("$") }) {
+            XCTAssertEqual(main.label, "Get Cursive for life")
+            for r in rows { XCTAssertTrue(r.label.contains("$"), "a plan with no price: \(r.label)") }
         } else {
             XCTAssertEqual(main.label, "Try again")
             XCTAssertTrue(app.staticTexts["storeProblem"].exists, "no line saying the prices did not load")
-            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'days free'")).firstMatch.exists, "the trial is named with no product loaded")
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '% off'")).firstMatch.exists, "a saving is named with no product loaded")
         }
-        for name in ["Yearly", "Monthly"] {
-            let tile = app.buttons.containing(.staticText, identifier: name).firstMatch
-            XCTAssertTrue(tile.exists, "no \(name) row")
-            XCTAssertLessThanOrEqual(tile.frame.maxY, main.frame.minY - 16, "\(name) ends at \(tile.frame.maxY), the button starts at \(main.frame.minY)")
-        }
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'free' OR label CONTAINS[c] 'trial'")).firstMatch.exists, "something is promised for free")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "(?s).*\\bPro\\b.*")).firstMatch.exists, "the membership is called Pro")
+        for r in rows { XCTAssertLessThanOrEqual(r.frame.maxY, main.frame.minY - 16, "\(r.label) ends at \(r.frame.maxY), the button starts at \(main.frame.minY)") }
     }
 }

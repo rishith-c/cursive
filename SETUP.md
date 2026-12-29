@@ -41,6 +41,9 @@ Needs git, python3 and openssl, plus Claude Code and Codex signed in to his own 
        python3 .team/team.py join JOIN_CODE --name mario
 
    It should say `Connected as mario`.
+
+   On Mario's Mac the project has since moved to `~/Developer/Projects/cursive`: use that folder wherever `~/duo-app` stands
+   below. The `duo-app` folders still in his home folder are old copies.
 3. Open a terminal:
 
        cd ~/duo-app && claude

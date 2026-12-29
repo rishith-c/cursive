@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive pokazuje twoje tętno podczas treningu i zapisuje je razem z aktywnością. Nigdy go nie widzimy.";
+"NSHealthUpdateUsageDescription" = "Cursive dodaje każdy zakończony trening do aplikacji Zdrowie razem z trasą, więc liczy się on z resztą twojej aktywności.";
+"NSLocationWhenInUseUsageDescription" = "Cursive używa twojej lokalizacji, aby mierzyć pokonany dystans i rysować trasę, także przy opuszczonym nadgarstku.";
+"NSMotionUsageDescription" = "Dane o ruchu służą do liczenia kroków i mierzenia przewyższenia.";
+"Outing" = "Twoje dokładne położenie jest potrzebne, aby zmierzyć dystans i narysować trasę.";

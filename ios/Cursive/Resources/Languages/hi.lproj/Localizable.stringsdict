@@ -1,0 +1,774 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%@ of %lld dates</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$lld में से %1$@ तारीख़</string>
+			<key>other</key>
+			<string>%2$lld में से %1$@ तारीख़ें</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$lld में से %1$@ दिन</string>
+			<key>other</key>
+			<string>%2$lld में से %1$@ दिन</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$lld में से %1$@ जगह</string>
+			<key>other</key>
+			<string>%2$lld में से %1$@ जगहें</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld sports</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$lld में से %1$@ ऐक्टिविटी</string>
+			<key>other</key>
+			<string>%2$lld में से %1$@ ऐक्टिविटी</string>
+		</dict>
+	</dict>
+	<key>%@, %lld new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@, %2$lld नया संदेश</string>
+			<key>other</key>
+			<string>%1$@, %2$lld नए संदेश</string>
+		</dict>
+	</dict>
+	<key>%@, %lld places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@, %2$lld जगह</string>
+			<key>other</key>
+			<string>%1$@, %2$lld जगहें</string>
+		</dict>
+	</dict>
+	<key>%lld asked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld को न्योता</string>
+			<key>other</key>
+			<string>%lld को न्योता</string>
+		</dict>
+	</dict>
+	<key>%lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld दिन</string>
+			<key>other</key>
+			<string>%lld दिन</string>
+		</dict>
+	</dict>
+	<key>%lld days a week</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>हफ़्ते में %lld दिन</string>
+			<key>other</key>
+			<string>हफ़्ते में %lld दिन</string>
+		</dict>
+	</dict>
+	<key>%lld hikes on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$@ के एक ही रूट पर %1$lld हाइक</string>
+			<key>other</key>
+			<string>%2$@ के एक ही रूट पर %1$lld हाइक</string>
+		</dict>
+	</dict>
+	<key>%lld hours</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld घंटा</string>
+			<key>other</key>
+			<string>%lld घंटे</string>
+		</dict>
+	</dict>
+	<key>%lld in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld शामिल</string>
+			<key>other</key>
+			<string>%lld शामिल</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld किलोमीटर</string>
+			<key>other</key>
+			<string>%lld किलोमीटर</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld किलोमीटर प्रति घंटा</string>
+			<key>other</key>
+			<string>%lld किलोमीटर प्रति घंटा</string>
+		</dict>
+	</dict>
+	<key>%lld maybe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld शायद</string>
+			<key>other</key>
+			<string>%lld शायद</string>
+		</dict>
+	</dict>
+	<key>%lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मीटर</string>
+			<key>other</key>
+			<string>%lld मीटर</string>
+		</dict>
+	</dict>
+	<key>%lld miles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मील</string>
+			<key>other</key>
+			<string>%lld मील</string>
+		</dict>
+	</dict>
+	<key>%lld miles an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मील प्रति घंटा</string>
+			<key>other</key>
+			<string>%lld मील प्रति घंटा</string>
+		</dict>
+	</dict>
+	<key>%lld minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मिनट</string>
+			<key>other</key>
+			<string>%lld मिनट</string>
+		</dict>
+	</dict>
+	<key>%lld more on the map</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>नक़्शे पर %lld और</string>
+			<key>other</key>
+			<string>नक़्शे पर %lld और</string>
+		</dict>
+	</dict>
+	<key>%lld more this weekend</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>इस वीकेंड %lld और</string>
+			<key>other</key>
+			<string>इस वीकेंड %lld और</string>
+		</dict>
+	</dict>
+	<key>%lld new badges</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld नया बैज</string>
+			<key>other</key>
+			<string>%lld नए बैज</string>
+		</dict>
+	</dict>
+	<key>%lld outings</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld आउटिंग</string>
+			<key>other</key>
+			<string>%lld आउटिंग</string>
+		</dict>
+	</dict>
+	<key>%lld outings, %@. Only you see this.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld आउटिंग, %2$@। यह सिर्फ़ आपको दिखता है।</string>
+			<key>other</key>
+			<string>%1$lld आउटिंग, %2$@। यह सिर्फ़ आपको दिखता है।</string>
+		</dict>
+	</dict>
+	<key>%lld outings. Only you see this.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld आउटिंग। यह सिर्फ़ आपको दिखता है।</string>
+			<key>other</key>
+			<string>%lld आउटिंग। यह सिर्फ़ आपको दिखता है।</string>
+		</dict>
+	</dict>
+	<key>%lld people asked to be friends</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld व्यक्ति की दोस्ती की रिक्वेस्ट</string>
+			<key>other</key>
+			<string>%lld लोगों की दोस्ती की रिक्वेस्ट</string>
+		</dict>
+	</dict>
+	<key>%lld rides on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$@ के एक ही रूट पर %1$lld राइड</string>
+			<key>other</key>
+			<string>%2$@ के एक ही रूट पर %1$lld राइड</string>
+		</dict>
+	</dict>
+	<key>%lld rounds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld राउंड</string>
+			<key>other</key>
+			<string>%lld राउंड</string>
+		</dict>
+	</dict>
+	<key>%lld runs on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$@ के एक ही रूट पर %1$lld दौड़</string>
+			<key>other</key>
+			<string>%2$@ के एक ही रूट पर %1$lld दौड़ें</string>
+		</dict>
+	</dict>
+	<key>%lld seconds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld सेकंड</string>
+			<key>other</key>
+			<string>%lld सेकंड</string>
+		</dict>
+	</dict>
+	<key>%lld visits</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld विज़िट</string>
+			<key>other</key>
+			<string>%lld विज़िट</string>
+		</dict>
+	</dict>
+	<key>%lld visits on different routes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>अलग रूट पर %lld विज़िट</string>
+			<key>other</key>
+			<string>अलग-अलग रूट पर %lld विज़िट</string>
+		</dict>
+	</dict>
+	<key>%lld visits, no two on the same recorded route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld विज़िट, एक ही रिकॉर्ड किए रूट पर कोई दो नहीं</string>
+			<key>other</key>
+			<string>%lld विज़िट, एक ही रिकॉर्ड किए रूट पर कोई दो नहीं</string>
+		</dict>
+	</dict>
+	<key>%lld walks on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$@ के एक ही रूट पर %1$lld वॉक</string>
+			<key>other</key>
+			<string>%2$@ के एक ही रूट पर %1$lld वॉक</string>
+		</dict>
+	</dict>
+	<key>%lld workouts added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld वर्कआउट जोड़ा गया</string>
+			<key>other</key>
+			<string>%lld वर्कआउट जोड़े गए</string>
+		</dict>
+	</dict>
+	<key>%lld workouts found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld वर्कआउट मिला</string>
+			<key>other</key>
+			<string>%lld वर्कआउट मिले</string>
+		</dict>
+	</dict>
+	<key>Been here %lld times</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>यहाँ %lld बार आना हुआ</string>
+			<key>other</key>
+			<string>यहाँ %lld बार आना हुआ</string>
+		</dict>
+	</dict>
+	<key>Chat, %lld new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>चैट, %lld नया संदेश</string>
+			<key>other</key>
+			<string>चैट, %lld नए संदेश</string>
+		</dict>
+	</dict>
+	<key>Filters hide all %lld places.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld जगह फ़िल्टर से छिपी है।</string>
+			<key>other</key>
+			<string>सभी %lld जगहें फ़िल्टर से छिपी हैं।</string>
+		</dict>
+	</dict>
+	<key>Left in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld फ़ुट बाद बाएँ मुड़ें</string>
+			<key>other</key>
+			<string>%lld फ़ुट बाद बाएँ मुड़ें</string>
+		</dict>
+	</dict>
+	<key>Left in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मीटर बाद बाएँ मुड़ें</string>
+			<key>other</key>
+			<string>%lld मीटर बाद बाएँ मुड़ें</string>
+		</dict>
+	</dict>
+	<key>Next %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>अगला %lld दिन</string>
+			<key>other</key>
+			<string>अगले %lld दिन</string>
+		</dict>
+	</dict>
+	<key>Right in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld फ़ुट बाद दाएँ मुड़ें</string>
+			<key>other</key>
+			<string>%lld फ़ुट बाद दाएँ मुड़ें</string>
+		</dict>
+	</dict>
+	<key>Right in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मीटर बाद दाएँ मुड़ें</string>
+			<key>other</key>
+			<string>%lld मीटर बाद दाएँ मुड़ें</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld फ़ुट बाद सीधे जाएँ</string>
+			<key>other</key>
+			<string>%lld फ़ुट बाद सीधे जाएँ</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld मीटर बाद सीधे जाएँ</string>
+			<key>other</key>
+			<string>%lld मीटर बाद सीधे जाएँ</string>
+		</dict>
+	</dict>
+	<key>You’ve been here %lld times</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>यहाँ आपका %lld बार आना हुआ है</string>
+			<key>other</key>
+			<string>यहाँ आपका %lld बार आना हुआ है</string>
+		</dict>
+	</dict>
+	<key>in %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld दिन बाक़ी</string>
+			<key>other</key>
+			<string>%lld दिन बाक़ी</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

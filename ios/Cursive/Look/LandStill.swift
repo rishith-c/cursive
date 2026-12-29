@@ -5,13 +5,18 @@ import SwiftUI
 /// A small picture of the land, made once: for a patch, a row of a list, a card shared as an image. `LandView` draws the
 /// same land live.
 @MainActor enum LandStill {
-    private static let kept = NSCache<NSString, UIImage>()
+    private static let kept: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.totalCostLimit = 60_000_000; return c }()
+    /// The light is that day's sunrise, so one picture serves the whole day. Two outings from one door on one day are two.
+    static func key(_ place: Point, on day: Date, route: [Point], side: CGFloat) -> String {
+        "\(place) \(route.isEmpty ? (dawn(day, place).timeIntervalSince1970 / 3_600).rounded(.down) : day.timeIntervalSince1970) \(route.count) \(side)"
+    }
 
     /// The place in the middle of a square, in its dawn light; with a route, the route across it. Nil where the land is not known.
     static func image(of place: Point, on day: Date, route: [Point] = [], side: CGFloat) async -> UIImage? {
-        let key = "\(place) \(day.timeIntervalSince1970) \(route.count) \(side)" as NSString
+        let key = key(place, on: day, route: route, side: side) as NSString
         if let image = kept.object(forKey: key) { return image }
         guard let land = try? await Land.load(around: place.coordinate, span: Land.span(of: route + [place]), route: route, fine: side > 100), let top = land.point(place) else { return nil }
+        await land.photograph()
         let way = route.compactMap(land.point), all = way + [top], from = way.first ?? top
         let far = all.max { simd_distance($0, from) < simd_distance($1, from) } ?? top
         let room: LandCamera.Room = way.count > 1 ? .init(x: 0.14...0.86, y: 0.36...0.76) : .init(x: 0.5...0.5, y: 0.46...0.46)
@@ -27,9 +32,10 @@ import SwiftUI
                 if i == 0 { line.move(to: q) } else { line.addLine(to: q) }
             }
             UIColor(Kit.accent).setStroke(); line.lineWidth = side / 14; line.stroke()
-            UIColor(LandView.route).setStroke(); line.lineWidth = side / 24; line.stroke()
+            UIColor(Kit.sea).setStroke(); line.lineWidth = side / 24; line.stroke()
         }
-        kept.setObject(image, forKey: key)
+        // Still painted where there are photos from the air: made again next time, when they may have come.
+        if land.photos != nil || !Aerial.covers(place.coordinate) { kept.setObject(image, forKey: key, cost: Int(side * side) * 36) }
         return image
     }
 
@@ -73,29 +79,5 @@ extension LandGPU {
                                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), let bytes = ctx.data else { return nil }
         out.getBytes(bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
         return ctx.makeImage()
-    }
-}
-
-/// The small picture of an outing in a list: a photo the person took on it, if they let Cursive read those, otherwise its
-/// route on the land. Nothing where there is neither.
-struct OutingPicture: View {
-    var outing: Outing, side: CGFloat
-    @State private var image: UIImage?
-    /// Looked for, and there is none: then it takes no room, with the gap after it.
-    @State private var none = false
-    var body: some View {
-        ZStack {
-            if let image { Image(uiImage: image).resizable().scaledToFill().frame(width: side, height: side).clipShape(.rect(cornerRadius: Spacing.x16)) }
-        }
-        .frame(width: none ? 0 : side, height: none ? 0 : side).padding(.trailing, none ? 0 : Spacing.x12)
-        .accessibilityHidden(true)
-        .task(id: outing.id) {
-            let o = outing, data = o.track?.run
-            let run = await Task.detached { data.flatMap { try? Packed.decode(Run.self, from: $0) } }.value
-            guard let run else { none = true; return }
-            if let mine = await OutingPhotos.first(run) { image = mine; return }
-            image = await LandStill.image(of: Point(lat: o.latitude, lon: o.longitude), on: o.start, route: run.way().compactMap { run.samples[$0].point }, side: side)
-            none = image == nil
-        }
     }
 }

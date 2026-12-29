@@ -1,0 +1,774 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%@ of %lld dates</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@ από %2$lld ημερομηνία</string>
+			<key>other</key>
+			<string>%1$@ από %2$lld ημερομηνίες</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@ από %2$lld μέρα</string>
+			<key>other</key>
+			<string>%1$@ από %2$lld μέρες</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@ από %2$lld μέρος</string>
+			<key>other</key>
+			<string>%1$@ από %2$lld μέρη</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld sports</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@ από %2$lld άθλημα</string>
+			<key>other</key>
+			<string>%1$@ από %2$lld αθλήματα</string>
+		</dict>
+	</dict>
+	<key>%@, %lld new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@, %2$lld νέο</string>
+			<key>other</key>
+			<string>%1$@, %2$lld νέα</string>
+		</dict>
+	</dict>
+	<key>%@, %lld places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$@, %2$lld μέρος</string>
+			<key>other</key>
+			<string>%1$@, %2$lld μέρη</string>
+		</dict>
+	</dict>
+	<key>%lld asked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld χωρίς απάντηση</string>
+			<key>other</key>
+			<string>%lld χωρίς απάντηση</string>
+		</dict>
+	</dict>
+	<key>%lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld μέρα</string>
+			<key>other</key>
+			<string>%lld μέρες</string>
+		</dict>
+	</dict>
+	<key>%lld days a week</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld μέρα την εβδομάδα</string>
+			<key>other</key>
+			<string>%lld μέρες την εβδομάδα</string>
+		</dict>
+	</dict>
+	<key>%lld hikes on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Πεζοπορία: %1$lld φορά στην ίδια διαδρομή, %2$@</string>
+			<key>other</key>
+			<string>Πεζοπορία: %1$lld φορές στην ίδια διαδρομή, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld hours</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ώρα</string>
+			<key>other</key>
+			<string>%lld ώρες</string>
+		</dict>
+	</dict>
+	<key>%lld in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld έρχεται</string>
+			<key>other</key>
+			<string>%lld έρχονται</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld χιλιόμετρο</string>
+			<key>other</key>
+			<string>%lld χιλιόμετρα</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld χιλιόμετρο την ώρα</string>
+			<key>other</key>
+			<string>%lld χιλιόμετρα την ώρα</string>
+		</dict>
+	</dict>
+	<key>%lld maybe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ίσως</string>
+			<key>other</key>
+			<string>%lld ίσως</string>
+		</dict>
+	</dict>
+	<key>%lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld μέτρο</string>
+			<key>other</key>
+			<string>%lld μέτρα</string>
+		</dict>
+	</dict>
+	<key>%lld miles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld μίλι</string>
+			<key>other</key>
+			<string>%lld μίλια</string>
+		</dict>
+	</dict>
+	<key>%lld miles an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld μίλι την ώρα</string>
+			<key>other</key>
+			<string>%lld μίλια την ώρα</string>
+		</dict>
+	</dict>
+	<key>%lld minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld λεπτό</string>
+			<key>other</key>
+			<string>%lld λεπτά</string>
+		</dict>
+	</dict>
+	<key>%lld more on the map</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ακόμα στον χάρτη</string>
+			<key>other</key>
+			<string>%lld ακόμα στον χάρτη</string>
+		</dict>
+	</dict>
+	<key>%lld more this weekend</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ακόμα %lld αυτό το Σαββατοκύριακο</string>
+			<key>other</key>
+			<string>Ακόμα %lld αυτό το Σαββατοκύριακο</string>
+		</dict>
+	</dict>
+	<key>%lld new badges</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld νέο μετάλλιο</string>
+			<key>other</key>
+			<string>%lld νέα μετάλλια</string>
+		</dict>
+	</dict>
+	<key>%lld outings</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld βόλτα</string>
+			<key>other</key>
+			<string>%lld βόλτες</string>
+		</dict>
+	</dict>
+	<key>%lld outings, %@. Only you see this.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld βόλτα, %2$@. Τη βλέπεις μόνο εσύ.</string>
+			<key>other</key>
+			<string>%1$lld βόλτες, %2$@. Τις βλέπεις μόνο εσύ.</string>
+		</dict>
+	</dict>
+	<key>%lld outings. Only you see this.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld βόλτα. Τη βλέπεις μόνο εσύ.</string>
+			<key>other</key>
+			<string>%lld βόλτες. Τις βλέπεις μόνο εσύ.</string>
+		</dict>
+	</dict>
+	<key>%lld people asked to be friends</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld αίτημα φιλίας</string>
+			<key>other</key>
+			<string>%lld αιτήματα φιλίας</string>
+		</dict>
+	</dict>
+	<key>%lld rides on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ποδηλασία: %1$lld φορά στην ίδια διαδρομή, %2$@</string>
+			<key>other</key>
+			<string>Ποδηλασία: %1$lld φορές στην ίδια διαδρομή, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld rounds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld γύρος</string>
+			<key>other</key>
+			<string>%lld γύροι</string>
+		</dict>
+	</dict>
+	<key>%lld runs on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Τρέξιμο: %1$lld φορά στην ίδια διαδρομή, %2$@</string>
+			<key>other</key>
+			<string>Τρέξιμο: %1$lld φορές στην ίδια διαδρομή, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld seconds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld δευτερόλεπτο</string>
+			<key>other</key>
+			<string>%lld δευτερόλεπτα</string>
+		</dict>
+	</dict>
+	<key>%lld visits</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld επίσκεψη</string>
+			<key>other</key>
+			<string>%lld επισκέψεις</string>
+		</dict>
+	</dict>
+	<key>%lld visits on different routes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld επίσκεψη σε άλλη διαδρομή</string>
+			<key>other</key>
+			<string>%lld επισκέψεις σε διαφορετικές διαδρομές</string>
+		</dict>
+	</dict>
+	<key>%lld visits, no two on the same recorded route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld επίσκεψη, καμία άλλη στην ίδια καταγεγραμμένη διαδρομή</string>
+			<key>other</key>
+			<string>%lld επισκέψεις, όλες σε διαφορετική καταγεγραμμένη διαδρομή</string>
+		</dict>
+	</dict>
+	<key>%lld walks on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Περπάτημα: %1$lld φορά στην ίδια διαδρομή, %2$@</string>
+			<key>other</key>
+			<string>Περπάτημα: %1$lld φορές στην ίδια διαδρομή, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld workouts added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Προστέθηκε %lld προπόνηση</string>
+			<key>other</key>
+			<string>Προστέθηκαν %lld προπονήσεις</string>
+		</dict>
+	</dict>
+	<key>%lld workouts found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Βρέθηκε %lld προπόνηση</string>
+			<key>other</key>
+			<string>Βρέθηκαν %lld προπονήσεις</string>
+		</dict>
+	</dict>
+	<key>Been here %lld times</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Έχεις έρθει %lld φορά</string>
+			<key>other</key>
+			<string>Έχεις έρθει %lld φορές</string>
+		</dict>
+	</dict>
+	<key>Chat, %lld new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Συζήτηση, %lld νέο</string>
+			<key>other</key>
+			<string>Συζήτηση, %lld νέα</string>
+		</dict>
+	</dict>
+	<key>Filters hide all %lld places.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Τα φίλτρα κρύβουν το %lld μέρος.</string>
+			<key>other</key>
+			<string>Τα φίλτρα κρύβουν και τα %lld μέρη.</string>
+		</dict>
+	</dict>
+	<key>Left in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Αριστερά σε %lld πόδι</string>
+			<key>other</key>
+			<string>Αριστερά σε %lld πόδια</string>
+		</dict>
+	</dict>
+	<key>Left in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Αριστερά σε %lld μέτρο</string>
+			<key>other</key>
+			<string>Αριστερά σε %lld μέτρα</string>
+		</dict>
+	</dict>
+	<key>Next %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Επόμενη %lld μέρα</string>
+			<key>other</key>
+			<string>Επόμενες %lld μέρες</string>
+		</dict>
+	</dict>
+	<key>Right in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Δεξιά σε %lld πόδι</string>
+			<key>other</key>
+			<string>Δεξιά σε %lld πόδια</string>
+		</dict>
+	</dict>
+	<key>Right in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Δεξιά σε %lld μέτρο</string>
+			<key>other</key>
+			<string>Δεξιά σε %lld μέτρα</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ευθεία σε %lld πόδι</string>
+			<key>other</key>
+			<string>Ευθεία σε %lld πόδια</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Ευθεία σε %lld μέτρο</string>
+			<key>other</key>
+			<string>Ευθεία σε %lld μέτρα</string>
+		</dict>
+	</dict>
+	<key>You’ve been here %lld times</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Έχεις έρθει εδώ %lld φορά</string>
+			<key>other</key>
+			<string>Έχεις έρθει εδώ %lld φορές</string>
+		</dict>
+	</dict>
+	<key>in %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>σε %lld μέρα</string>
+			<key>other</key>
+			<string>σε %lld μέρες</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

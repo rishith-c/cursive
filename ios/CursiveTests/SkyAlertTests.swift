@@ -151,7 +151,7 @@ import XCTest
         let p = place("Far", drive: 14 * 60)
         let a = try XCTUnwrap(evenings(run([p], ["Far": fog(23)])).first)
         XCTAssertEqual(a.picks[0].plan.leave, at(22, 17, 3)); XCTAssertEqual(a.send, at(22, 16, 3))
-        XCTAssertEqual(plain(a.body), "Fog below, clear above. Leave by today 5:03 PM.")
+        XCTAssertEqual(plain(a.body), "Fog below, clear above. Leave by 5:03 PM today.")
         // Once that time has passed there is no message at all, not a late one.
         XCTAssertEqual(evenings(run([p], ["Far": fog(23)], now: at(22, 16, 30))), [])
         for a in run([p, place("Near")], ["Far": fog(23), "Near": fog(22)]).add { XCTAssertLessThan(a.send, a.picks[0].plan.leave!) }
@@ -401,5 +401,12 @@ import XCTest
         let a = try XCTUnwrap(evenings(run([place("Mount Tam")], ["Mount Tam": hours])).first)
         XCTAssertEqual(a.picks[0].plan.moment, day.date(day.best)); XCTAssertEqual(day.window?.word, "Good")
         XCTAssertEqual(SkyMoment.at(a.picks[0].plan.moment, lat: 37.929, lon: -122.578, hours: hours, relief: 764).verdict, .good)
+    }
+
+    /// Whoever makes or joins a plan is asked about notifications, once.
+    func testAskedOnceForAPlan() async {
+        let m = FakeMessages(nil), a = alerts(m, CountingSky([]))
+        await a.askOnce(); await a.askOnce(); XCTAssertEqual(m.asked, 1); XCTAssertFalse(a.refused)
+        let n = FakeMessages(false); await alerts(n, CountingSky([])).askOnce(); XCTAssertEqual(n.asked, 0, "asked after a no")
     }
 }

@@ -1,0 +1,3 @@
+"Start a ${sport} in ${applicationName}" = "${applicationName}で${sport}をスタート";
+"Start a ${sport} with ${applicationName}" = "${applicationName}で${sport}を開始";
+"Start a workout with ${applicationName}" = "${applicationName}でワークアウトを開始";

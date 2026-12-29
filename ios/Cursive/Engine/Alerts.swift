@@ -24,28 +24,31 @@ struct Watched: Codable, Equatable, Sendable, Identifiable {
     /// The drive and walk, and where they were measured from.
     var legs: Legs?
     var from: Home?
+    /// The name of its time zone, where a map said it.
+    var zone: String? = nil
 
     init(_ gem: Gem) {
         id = gem.id; name = gem.name; kind = gem.kind; lat = gem.candidate.latitude; lon = gem.candidate.longitude
-        ele = gem.candidate.ele; area = gem.area; shot = gem.shot
+        ele = gem.candidate.ele; area = gem.area; shot = gem.shot; zone = gem.candidate.zone
     }
     /// What it is watched for: only above the clouds where it can stand well above them, else a colourful sunrise or
     /// sunset. Worked out each time, since it depends on how high the person's home is.
     func events(relief: Double?) -> [SkyEvent] { (relief ?? 0) >= Sky.goodRelief ? [.aboveClouds] : [.sunrise, .sunset] }
     func gem(from home: Home?) -> Gem {
-        Gem(candidate: Candidate(id: id, name: name, kind: kind, metres: home?.metres(lat: lat, lon: lon) ?? 0, latitude: lat, longitude: lon, ele: ele), area: area, shot: shot)
+        Gem(candidate: Candidate(id: id, name: name, kind: kind, metres: home?.metres(lat: lat, lon: lon) ?? 0, latitude: lat, longitude: lon, ele: ele, zone: zone), area: area, shot: shot)
     }
     /// The measured drive, while the person is still about where it was measured from.
     func legs(from home: Home?) -> Legs? {
         guard let home, let from, from.metres(lat: home.lat, lon: home.lon) < 2_000 else { return nil }
         return legs
     }
-    /// The place's own day, for finding its sunrise and sunset. The phone's clock serves nearby; far away, the clock
-    /// that fits the longitude. Times are always shown on the phone's clock, as on every other screen.
+    /// The place's own day, for finding its sunrise and sunset. Where its clock is not known, the phone's serves nearby;
+    /// far away, the clock that fits the longitude.
     func calendar(_ phone: Calendar, at t: Date) -> Calendar {
+        if let there = Zones.sure(zone, lat: lat, lon: lon) { var c = phone; c.timeZone = there; return c }
         let solar = Int((lon / 15).rounded()) * 3600
         guard abs(phone.timeZone.secondsFromGMT(for: t) - solar) > 3 * 3600 else { return phone }
-        var c = phone; c.timeZone = TimeZone(secondsFromGMT: solar)!; return c
+        var c = phone; c.timeZone = TimeZone(secondsFromGMT: solar) ?? phone.timeZone; return c
     }
 }
 
@@ -172,10 +175,10 @@ enum AlertPlanner {
             return place.events(relief: relief).compactMap { event in
                 let day = SkyDay(start: start, lat: place.lat, lon: place.lon, relief: event == .aboveClouds ? relief : nil, hours: hours, calendar: cal)
                 guard let m = day.moment(event), m.good, m.date > now else { return nil }
-                let sky = event == .aboveClouds ? relief.map { Sky.aboveClouds([m.hour], relief: $0, now: .distantPast) } : nil
+                let sky = event == .aboveClouds ? relief.map { Sky.aboveClouds([m.hour], relief: $0, lat: place.lat, lon: place.lon, now: .distantPast) } : nil
                 let name = PlanMath.name(for: m.date, gem: gem, sky: sky, hours: hours, lat: place.lat, lon: place.lon, calendar: cal)
                 let plan = PlanMath.make(place: gem, wish: Wish(), moment: m.date, momentName: name, legs: legs ?? Legs(), sky: sky, hours: hours)
-                let words = event == .aboveClouds ? "Fog below, clear above" : "Some cloud to catch the light, clear horizon"
+                let words = event == .aboveClouds ? tr("Fog below, clear above") : tr("Some cloud to catch the light, clear horizon")
                 let score = event == .aboveClouds ? Sky.clouds(m.hour) : SkyColour.broken(low: m.hour.low, mid: m.hour.mid, high: m.hour.high) - m.hour.rain
                 return SkyPick(event: event, words: words, score: score, plan: plan)
             }
@@ -225,19 +228,22 @@ enum AlertPlanner {
     /// weekend's: "Then Rodeo Beach, Saturday 4:58 PM."
     private static func message(_ id: String, send: Date, picks: [SkyPick], calendar cal: Calendar) -> SkyAlert {
         let first = picks[0], zone = cal.timeZone
-        func when(_ p: SkyPick) -> String {
-            let days = cal.dateComponents([.day], from: cal.startOfDay(for: send), to: cal.startOfDay(for: p.plan.moment)).day!
-            var f = Date.FormatStyle().weekday(.wide); f.timeZone = zone
-            return "\(days == 0 ? "today" : days == 1 ? "tomorrow" : p.plan.moment.formatted(f)) \(clock(p.plan.moment, zone))"
+        func weekday(_ t: Date, _ zone: TimeZone) -> String { t.formatted(Date.FormatStyle().weekday(.wide).at(zone)) }
+        // The time there on the place's own clock; when to leave, on the phone's.
+        func there(_ p: SkyPick) -> TimeZone { Zones.sure(p.plan.zone, lat: p.plan.lat, lon: p.plan.lon) ?? zone }
+        func title(_ p: SkyPick) -> String {
+            var cal = cal; cal.timeZone = there(p)
+            let days = cal.days(from: send, to: p.plan.moment), name = p.plan.placeName, time = clock(p.plan.moment, there(p))
+            return days == 0 ? tr("\(name), today \(time)") : days == 1 ? tr("\(name), tomorrow \(time)") : "\(name)\(Tongue.comma)\(weekday(p.plan.moment, there(p))) \(time)"
         }
-        var body = first.words + "."
+        var body = [first.event == .aboveClouds ? tr("Fog below, clear above.") : tr("Some cloud to catch the light, clear horizon.")]
         if let leave = first.plan.leave {
-            let sameDay = cal.isDate(leave, inSameDayAs: first.plan.moment)
-            var f = Date.FormatStyle().weekday(.wide); f.timeZone = zone
-            body += " Leave by \(sameDay ? "" : cal.isDate(leave, inSameDayAs: send) ? "today " : leave.formatted(f) + " ")\(clock(leave, zone))."
+            let time = clock(leave, zone)
+            body.append(cal.isDate(leave, inSameDayAs: first.plan.moment) ? tr("Leave by \(time).") : cal.isDate(leave, inSameDayAs: send) ? tr("Leave by today \(time).") : tr("Leave by \(weekday(leave, zone)) \(time)."))
         }
-        if picks.count > 1, cal.component(.weekday, from: first.plan.moment) == 6 { body += " Then \(picks[1].plan.placeName), \(when(picks[1]))." }
-        return SkyAlert(id: id, send: send, title: "\(first.plan.placeName), \(when(first))", body: body, picks: picks)
+        // The next one is on the weekend, two days or more after the message.
+        if picks.count > 1, cal.component(.weekday, from: first.plan.moment) == 6 { let p = picks[1].plan, z = there(picks[1]); body.append(tr("Then \(p.placeName), \(weekday(p.moment, z)) \(clock(p.moment, z)).")) }
+        return SkyAlert(id: id, send: send, title: title(first), body: body.joined(separator: " "), picks: picks)
     }
 }
 
@@ -250,8 +256,8 @@ extension Plan {
         p.weather = PlanMath.weather(hour)
         // Above the clouds has its verdict; a sunrise or sunset is judged on its colour, as it was for the message.
         if sky != nil ? p.chance != .good : !Sky.colourful(hour, lat: lat, lon: lon) {
-            p.weather = "The forecast has changed. " + PlanMath.weather(hour)
-            p.sky?.reason = "The forecast has changed since the message."
+            p.weather = tr("The forecast has changed.") + " " + PlanMath.weather(hour)
+            p.sky?.reason = tr("The forecast has changed since the message.")
         }
         return p
     }

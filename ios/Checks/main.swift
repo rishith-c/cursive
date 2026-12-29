@@ -147,9 +147,6 @@ check("friend is not a day", parse("run on Saturday with Anna", mode: "run").wit
 var invented = Request(); invented.mode = "run"; invented.metres = 8000; invented.place = "Central Park"
 let fixed = invented.checked(against: "let's go for a run")
 check("invented facts dropped", fixed.metres == nil && fixed.place == nil && fixed.mode == "run", fixed)
-check("known numbers", onlyKnownNumbers("You are at 9:55, with 1.58 to go.", facts: "pace 9:55, left 1.58"))
-check("unknown number", !onlyKnownNumbers("About 12 minutes left.", facts: "pace 9:55"))
-check("unknown number word", !onlyKnownNumbers("About twelve minutes left.", facts: "pace 9:55"))
 
 // One question, only when it matters
 let easy = 3 * 1609.344

@@ -18,60 +18,41 @@ struct AboutPage: View {
     @State private var weatherLegal: URL?
 
     var body: some View {
-        HeroPage(title: "About") {
-            VStack(alignment: .leading, spacing: 0) {
-                fact("Version", About.version)
-                if let url = URL(string: About.support), !About.support.isEmpty { link("Support", url) }
-                if let url = URL(string: About.privacy), !About.privacy.isEmpty { link("Privacy policy", url) }
-
-                heading("Places and maps")
-                credit("© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License.")
-                link("OpenStreetMap copyright", URL(string: "https://www.openstreetmap.org/copyright")!)
-                credit("Search, addresses, Look Around and directions from Apple Maps.")
-
-                heading("Land")
-                credit("\(Relief.credit). Shaded on this phone.")
-
-                heading("Weather")
-                credit("Forecasts from Apple Weather.")
-                if let weatherLegal { link("Weather data sources", weatherLegal) }
-
-                heading("Photos")
-                credit("Place photos come from Wikimedia Commons. Each one shows its author and licence under it, and links to its page.")
-                credit("The sky on Discover: \u{201C}Warm Clouds\u{201D} by Chaste Fabrice, CC BY-SA 4.0, Wikimedia Commons.")
-                ForEach(SkyPhotos.all, id: \.file) { s in
-                    if let page = s.page { link("\(s.credit ?? ""), Unsplash License", page) }
-                }
-
-                heading("Type")
-                credit("Inter and Manrope, under the SIL Open Font License 1.1.")
+        PaperPage(title: tr("About"), under: "Cursive \(About.version)") {
+            SignGroup {
+                if let url = URL(string: About.support), !About.support.isEmpty { link("questionmark.circle", tr("Support"), url) }
+                if let url = URL(string: About.privacy), !About.privacy.isEmpty { link("checkmark.shield", tr("Privacy policy"), url) }
             }
-            .kitType(.text).foregroundStyle(Kit.ink)
+
+            part(tr("Places and maps")) {
+                credit(tr("© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License."))
+                credit(tr("Search, addresses, Look Around and directions from Apple Maps."))
+                link("map", tr("OpenStreetMap copyright"), URL(string: "https://www.openstreetmap.org/copyright")!)
+            }
+            part(tr("Land")) {
+                credit("\(Relief.credit). \(Aerial.credit). " + tr("Shaded on this phone."))
+                // Several countries' surveys ask to be named wherever their heights are used; this is the whole list of them.
+                link("mountain.2", tr("Elevation data sources"), URL(string: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md")!)
+            }
+            part(tr("Weather")) {
+                credit(tr("Forecasts from Apple Weather."))
+                if let weatherLegal { link("cloud.sun", tr("Weather data sources"), weatherLegal) }
+            }
+            part(tr("Photos")) {
+                credit(tr("Place photos come from Wikimedia Commons. Tap the small i on a photo to see who took it, its licence and the original."))
+            }
+            part(tr("Type##the fonts")) { credit(tr("Inter and Manrope, under the SIL Open Font License 1.1.")) }
         }
         .task { weatherLegal = try? await WeatherService.shared.attribution.legalPageURL }
     }
 
-    private func heading(_ s: String) -> some View {
-        Text(s).kitType(.heading).padding(.top, Spacing.section).padding(.bottom, Spacing.x8)
+    private func part(_ name: String, @ViewBuilder _ what: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 0) { PartHead(name); what() }.padding(.top, Spacing.x16)
     }
     private func credit(_ s: String) -> some View {
         Text(s).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.bottom, Spacing.x8)
     }
-    private func fact(_ name: String, _ value: String) -> some View {
-        HStack { Text(name); Spacer(minLength: Spacing.x12); Text(value).foregroundStyle(Kit.muted) }
-            .frame(minHeight: Spacing.rowHeight).overlay(alignment: .bottom) { Hairline() }
-            .accessibilityElement(children: .combine)
-    }
-    private func link(_ title: String, _ url: URL) -> some View {
-        Link(destination: url) {
-            HStack {
-                Text(title).kitType(.text).multilineTextAlignment(.leading)
-                Spacer(minLength: Spacing.x12)
-                Image(systemName: "arrow.up.right").font(Kit.inter(15, 500)).accessibilityHidden(true)
-            }
-            .frame(minHeight: Spacing.rowHeight).contentShape(.rect)
-            .overlay(alignment: .bottom) { Hairline() }
-        }
-        .buttonStyle(Pressed())
+    private func link(_ icon: String, _ title: String, _ url: URL, under: String? = nil) -> some View {
+        Link(destination: url) { SignLine(icon, title, under: under, end: .outside, tall: 56) }
     }
 }

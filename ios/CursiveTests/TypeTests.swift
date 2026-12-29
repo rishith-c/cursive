@@ -62,4 +62,12 @@ import CoreText
             XCTAssertEqual(v, weight, accuracy: 1, "\(family) \(weight) renders as \(scaled.fontName)")
         }
     }
+
+    /// In TypeTests: Bold Text in Settings makes our own fonts bolder too.
+    @MainActor func testBoldTextIsHeard() {
+    let before = Kit.bolder; defer { Kit.bolder = before }
+    Kit.bolder = 0; let normal = ink(drawn(Text("Weather in the morning").font(Kit.style(.text))))
+    Kit.bolder = 150; let bold = ink(drawn(Text("Weather in the morning").font(Kit.style(.text))))
+    XCTAssertGreaterThan(bold / normal, 1.08)
+    }
 }

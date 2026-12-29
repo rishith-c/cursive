@@ -5,7 +5,8 @@
 # It lists every web host found in the app and its widget, then fails on any of:
 #   - a debug host: a local address, a tunnel, or a service used only in debug builds (Open-Meteo, non-commercial) or
 #     one the brief takes out of release builds (Overpass, brief-v1.md slice A item 2)
-#   - a test switch: the debug-only types that read launch arguments, or a long switch or test variable left in as text
+#   - a test switch: the debug-only types that read launch arguments, or a long switch or test variable left in as text;
+#     and the test build's pretend purchase
 #   - a key other than the publishable one (secret, service-role, private or live payment keys). Keys are never printed.
 #   - an empty support or privacy address in Cursive/Screens/About.swift
 # Swift keeps strings under 16 bytes inside the code, not as text, so short switches are checked through their types.
@@ -43,7 +44,7 @@ for h in ${(f)hosts}; do
 done
 
 print "\nTest switches:"
-for t in OutingFixture Dump OpenMeteoSky FixedSky XCTestConfigurationFilePath -osmfixture -planfixture -skyfixture; do
+for t in OutingFixture Dump OpenMeteoSky OpenMeteoTrail FixedSky FixedTrail XCTestConfigurationFilePath -osmfixture -planfixture -skyfixture "Nothing is charged"; do
   if print -r -- "$text" | grep -q -- "$t"; then bad "test switch or debug type '$t' is in the build"; else print "  none: $t"; fi
 done
 
@@ -69,6 +70,13 @@ for jwt in ${(f)"$(print -r -- "$text" | grep -oE 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-
 done
 n=$(print -r -- "$text" | grep -cE 'sb_publishable_')
 (( n > 0 )) && print "  publishable key: allowed"
+
+print "\nLanguages:"
+# The first page offers every code in Tongue.all; without its folder a language would silently stay English.
+codes=(${(f)"$(sed -n '/static let all = \[/,/\]/p' Cursive/Core/Tongue.swift | grep -oE '"[A-Za-z0-9-]+"' | tr -d '"')"})
+gone=(); for c in $codes; do [[ -s $APP/$c.lproj/Localizable.strings ]] || gone+=$c; done
+(( $#codes )) || bad "no languages found in Cursive/Core/Tongue.swift"
+if (( $#gone )); then bad "languages that are offered but have no texts: $gone"; else print "  all $#codes are there"; fi
 
 print "\nAddresses:"
 for name in support privacy; do

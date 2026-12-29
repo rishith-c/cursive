@@ -1,25 +1,33 @@
+import StoreKitTest
 import XCTest
 
-/// The first view of Pro, without scrolling: the title beside Close, the message, the first thing Pro does, both prices
-/// and the button, in that order and clear of each other.
+/// The first view of the prices, without scrolling: the way out, the heading, what the money buys, all three plans, the
+/// button and what will be charged, in that order and clear of each other, and beside the way out the demo. Whoever only glances sees everything there is to know.
 @MainActor final class ProTopTests: XCTestCase {
-    func testTheMessageAndThePricesInTheFirstView() {
+    func testEverythingInTheFirstView() throws {
+        let session = try ProPriceTests.shop(); defer { session.clearTransactions() }
         let app = XCUIApplication()
-        app.launchArguments = ["-screen", "pro", "-notpro"]
+        app.launchArguments = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-screen", "pro", "-notpro"]
         app.launch()
-        let close = app.buttons["Close"].firstMatch
-        XCTAssertTrue(close.waitForExistence(timeout: 120), "no Pro sheet")
-        sleep(3)
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "Pro first view"; a.lifetime = .keepAlways; add(a)
-        let title = app.staticTexts["frostCaption"].firstMatch.frame
-        let message = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'A message, for example'")).firstMatch.frame
-        let perk = app.staticTexts["Best mornings"].firstMatch.frame, bar = app.otherElements["actionBar"].firstMatch.frame
-        let yearly = app.staticTexts["Yearly"].firstMatch.frame, main = app.descendants(matching: .any)["actionMain"].firstMatch.frame
-        print("pro: close \(close.frame.integral) title \(title.integral) message \(message.integral) perk \(perk.integral) bar \(bar.integral) yearly \(yearly.integral) main \(main.integral)")
-        XCTAssertEqual(title.midY, close.frame.midY, accuracy: 4, "the title is not beside Close")
-        XCTAssertLessThanOrEqual(title.maxX, close.frame.minX)
-        XCTAssertGreaterThanOrEqual(message.minY, title.maxY); XCTAssertGreaterThan(perk.minY, message.maxY)
-        XCTAssertLessThanOrEqual(perk.maxY, bar.minY, "the first thing Pro does is under the foot")
-        XCTAssertGreaterThanOrEqual(yearly.minY, bar.minY); XCTAssertLessThan(yearly.maxY, main.minY)
+        let out = app.buttons["notNow"].firstMatch
+        XCTAssertTrue(out.waitForExistence(timeout: 30), "no way out")
+        ProPriceTests.waitForPrices(app)
+        moment(); picture("prices first view")
+        let screen = app.windows.firstMatch.frame
+        var order = [("Not now", out.frame), ("the heading", app.staticTexts["prices"].firstMatch.frame)]
+        // The three stand side by side.
+        let gifts = ["Best mornings", "Plans with friends", "Every workout"].map { app.descendants(matching: .any)[$0].firstMatch }
+        for g in gifts { XCTAssertTrue(g.exists, "\(g) is not said") }
+        if gifts.allSatisfy(\.exists) { order.append(("what it buys", gifts.map(\.frame).reduce(.null) { $0.union($1) })) }
+        for plan in ["monthly", "yearly", "lifetime"] { order.append((plan, app.buttons["plan.\(plan)"].firstMatch.frame)) }
+        order.append(("the button", app.descendants(matching: .any)["actionMain"].firstMatch.frame))
+        order.append(("what is charged", app.staticTexts["$79 today. No renewals."].firstMatch.frame))
+        order.append(("Restore", app.buttons["Restore"].firstMatch.frame))
+        print("prices: " + order.map { "\($0.0) \($0.1.integral)" }.joined(separator: " · "))
+        for ((above, a), (below, b)) in zip(order, order.dropFirst()) { XCTAssertLessThanOrEqual(a.maxY, b.minY + 1, "\(below) starts above the end of \(above)") }
+        for (name, f) in order { XCTAssertTrue(screen.contains(f) && f.height > 0, "\(name) is not in the first view: \(f)"); XCTAssertGreaterThanOrEqual(f.minX, 23, name); XCTAssertLessThanOrEqual(f.maxX, screen.width - 23, name) }
+        let demo = app.buttons["seeDemo"].firstMatch
+        XCTAssertTrue(demo.exists && demo.isHittable, "no demo"); XCTAssertGreaterThanOrEqual(demo.frame.height, 44)
+        XCTAssertTrue(app.buttons["plan.lifetime"].firstMatch.isSelected, "Lifetime is not chosen from the start")
     }
 }

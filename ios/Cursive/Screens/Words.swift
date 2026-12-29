@@ -4,7 +4,7 @@ import SwiftUI
 /// heading, "- " a point, anything else is a paragraph.
 struct WordsPage: View {
     enum Page: String, Identifiable { case privacy, terms; var id: String { rawValue }
-        var title: String { self == .privacy ? "Privacy" : "Terms" }
+        var title: String { self == .privacy ? tr("Privacy") : tr("Terms") }
         var lines: [String] {
             guard let url = Bundle.main.url(forResource: rawValue, withExtension: "txt") ?? Bundle.main.url(forResource: rawValue, withExtension: "txt", subdirectory: "Words"),
                   let s = try? String(contentsOf: url, encoding: .utf8) else { return [] }
@@ -16,7 +16,7 @@ struct WordsPage: View {
     var closes = true
 
     var body: some View {
-        HeroPage(title: page.title, closes: closes) {
+        PaperPage(title: page.title, closes: closes) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(page.lines.enumerated()), id: \.offset) { _, line in
                     if line.hasPrefix("# ") {
@@ -29,7 +29,8 @@ struct WordsPage: View {
                     } else { words(line) }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // These words are English in every language.
+            .frame(maxWidth: .infinity, alignment: .leading).environment(\.layoutDirection, .leftToRight)
         }
     }
     private func words(_ s: String) -> some View {

@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive shows your heart rate during a workout and keeps it with your outing. We never see it.";
+"NSHealthUpdateUsageDescription" = "Cursive adds each workout you finish to Health with its route, so it counts with your other activity.";
+"NSLocationWhenInUseUsageDescription" = "Cursive uses your location to measure how far you go and to draw your route, also with your wrist down.";
+"NSMotionUsageDescription" = "Motion counts your steps and measures how far you climb.";
+"Outing" = "Your exact position is needed to measure how far you go and to draw your route.";

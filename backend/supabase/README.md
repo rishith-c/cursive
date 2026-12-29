@@ -23,6 +23,7 @@ stored for that version (`supabase_migrations.schema_migrations`), named `<versi
 | `20261222000000_places_without_account.sql` | Places search works without an account |
 | `20261224051222_social_open.sql` | The free limit moves to the app; the server only stops floods (30 plans in seven days). Slurs and threats are refused in messages, names and usernames |
 | `20261224051553_social_words.sql` | One ordinary word leaves the refused list |
+| `20261224190000_profile_and_security.sql` | Whether a username search finds you, a photo only from its owner's folder, where you are signed in and ending one of them, the people you blocked by name, everything the server has about you. **On the server this version is called `20261224180322`**: do not run `supabase db push`, it would stop or try to run it again |
 
 `tests/` holds the attack tests. Each one makes three test accounts, has one of them try to break in, and
 reports what happened.
@@ -32,11 +33,16 @@ reports what happened.
 | `attack_1_core.sql` | Accounts, friends, plans, chat, live location, trips, patches, invite links |
 | `attack_2_saves_blocks_pro_storage.sql` | Saved places, Pro, reports, file storage, blocks, account deletion |
 | `attack_3_blocks_in_plans_home_area.sql` | Blocks inside plans, the home area |
-| `attack_4_places_search.sql` | The places database: no account, no direct table access, caps on radius, rows and calls, other names, kind words, a lone bump's score (25 checks) |
+| `attack_4_places_search.sql` | The places database: no account, no direct table access, caps on radius, rows and calls, other names, kind words, a lone bump's score (29 checks) |
 | `attack_5_social.sql` | What the app does for friends and chat, as accounts without an email, and the word filter |
+| `attack_6_profile_security.sql` | Photos in another person's folder, ending another person's session, being found while hidden, the copy of one's own data, the list of blocked people |
 
 `functions/join/` is the web address in an invitation message. It opens the app with the code and reads no data. It is
 public, so it is deployed with `verify_jwt` off.
+
+`functions/leave-apple/` tells Apple when someone who signed in with Apple deletes their account (guideline 5.1.1(v)). It asks
+our own server who is calling, so it too is deployed with `verify_jwt` off. Its secrets, `APPLE_TEAM_ID`, `APPLE_KEY_ID` and
+`APPLE_KEY`, are set in the dashboard and never stand in this folder.
 
 ## Running the attack tests
 
@@ -66,10 +72,11 @@ because a table or column it uses was renamed. Update the test in the same chang
 When a migration adds a table, a function or a storage bucket, add lines for it to a test: what a stranger,
 a blocked person and a signed-out caller can do with it, and that the owner can still use it.
 
-## Giving a test account Pro
+## Marking an account as a member
 
-Pro is one row in `public.entitlements`, written only by the server. People cannot write it themselves
-(attack test 2, line 06). For a test account, run this in the SQL editor with the account's id:
+The app asks Apple whether someone has paid (StoreKit) and does not read this table. The row in `public.entitlements` is
+written only by the server; people cannot write it themselves (attack test 2, line 06). In the SQL editor, with the
+account's id:
 
 ```sql
 insert into public.entitlements (user_id, pro_until)
@@ -77,8 +84,7 @@ values ('<account id>', now() + interval '1 year')
 on conflict (user_id) do update set pro_until = excluded.pro_until, updated_at = now();
 ```
 
-To take Pro away again, delete the row. The free limit of one plan in seven days is kept by
-the app; the server only refuses more than 30 plans in seven days, for everyone.
+To take it away again, delete the row. The server refuses more than 30 plans in seven days, for everyone.
 
 ## Rules for every change
 

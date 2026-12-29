@@ -1,0 +1,3 @@
+"Start a ${sport} in ${applicationName}" = "Start en ${sport} i ${applicationName}";
+"Start a ${sport} with ${applicationName}" = "Start en ${sport} med ${applicationName}";
+"Start a workout with ${applicationName}" = "Start en økt med ${applicationName}";

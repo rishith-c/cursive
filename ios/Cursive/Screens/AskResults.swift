@@ -2,316 +2,156 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-/// Screen 7 (A21): on plain paper your sentence and where and when, then the places as a compact list (photo, name,
-/// facts, its forecast on a line of its own), and Filters.
-/// "None fit" offers to look farther.
+/// What was asked for and every place that fits: the best one is the page, with its picture under the clock and the sky over it
+/// once that is known; the others stand under it. "None fit" offers to look farther.
 struct AskResults: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.setUp) private var setUp
     @Environment(\.dynamicTypeSize) private var type
     var finder: Finder
     @State private var open: Gem?
     @State private var dealt = 0
     @State private var filtering = false
+    @State private var searching = false
     @State private var widenNote: String?
-    @State private var town = ""
-    /// The same kinds switch as Discover's Filters.
+    @State private var town: Towns.Town?
+    @FocusState private var typing: Bool
+    /// The same kinds switch as Home's Filters.
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Namespace private var zoom
 
-    private var three: [Gem] { finder.answer.map { ([$0.pick].compactMap { $0 } + $0.others).prefix(3).map { $0 } } ?? [] }
-    private var shown: [Gem] { three.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
-
-    private func chooseTown() {
-        let t = town.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !t.isEmpty { Task { await finder.choose(t) } }
-    }
+    private var all: [Gem] { finder.answer?.gems ?? [] }
+    private var shown: [Gem] { all.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
+    /// The place the page opens with.
+    private var top: Gem? { finder.busy || finder.followUp != nil ? nil : shown.first }
+    private var fade: Animation { still ? .linear(duration: 0.08) : .easeOut(duration: 0.15) }
+    private var sky: SkyCall? { top?.id == finder.answer?.pick?.id ? finder.answer?.sky : nil }
 
     var body: some View {
-        HeroPage(title: finder.sentence, subtitle: subline, quoted: true) {
-            VStack(alignment: .leading, spacing: 24) {
-                if let q = finder.followUp {
-                    Text(q.text).font(Kit.headline).foregroundStyle(Kit.ink)
-                    HStack(spacing: 8) { ForEach(q.options, id: \.self) { o in KitChip(text: o) { Task { await finder.reply(o) } } } }
-                } else if finder.busy {
-                    // The page's real words at once; a quiet line only after 4 s; no grey or beige boxes (brief 6).
-                    Slow(text: "Looking for places near you")
-                } else if finder.answer == nil, finder.needTown {
-                    // The phone's place never came and none is known: one line, and the field ready for a town.
-                    Text(finder.status ?? Finder.townLine).kitType(.text).foregroundStyle(Kit.ink)
-                    KitField(text: $town, prompt: "Your town", ready: true) { chooseTown() }
-                    if finder.status == Finder.noConnection { KitButton(text: "Try again", style: .quiet) { chooseTown() } }
-                    LocationWayBack(finder: finder)
-                } else if finder.answer == nil {
-                    // Location off, offline or something else stopped the ask: say what; the bar tries again.
-                    Text(finder.status ?? "Something went wrong before any places came back.").kitType(.text).foregroundStyle(Kit.muted)
-                } else if let a = finder.answer {
-                    if three.isEmpty { none(a) }
-                    else if shown.isEmpty {
-                        Text("Filters hide all \(three.count) places.").kitType(.text).foregroundStyle(Kit.muted)
-                    } else {
-                        VStack(spacing: Spacing.x24) {
-                            ForEach(Array(shown.enumerated()), id: \.element.id) { i, gem in
-                                GemRow(gem: gem, sky: gem.id == a.pick?.id ? a.sky : nil, pictured: true, zoom: zoom) { open = gem }
-                                    .accessibilityIdentifier("resultRow")
-                                    .opacity(dealt > i ? 1 : 0).offset(y: dealt > i || still ? 0 : 40)
-                            }
-                        }
-                        ForEach(a.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted) }
-                    }
-                }
+        ScenePage(tall: top == nil ? 400 : 540, words: top == nil ? nil : 332) {
+            ZStack {
+                SkyGround()
+                if let top { Melt { Scenery(gem: top, at: sky?.hour) }.id(top.id).transition(.opacity) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(still ? nil : .easeOut(duration: 0.3), value: top?.id)
+        } signs: {
+            BackSign()
+            Button { withAnimation(fade) { searching = true } } label: {
+                HStack(spacing: Spacing.x8) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).accessibilityHidden(true)
+                    Text(Finder.word(finder.sentence)).kitType(.secondary, 550).multilineTextAlignment(.leading).lineLimit(type.isAccessibilitySize ? 2 : 1).padding(.vertical, Spacing.x4)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(FrostPill()).accessibilityHint(tr("Search again")).accessibilityIdentifier("asked")
+            if !all.isEmpty { RoundSign("slider.horizontal.3", Filters.word(hiddenKinds)) { filtering = true } }
+        } content: {
+            VStack(alignment: .leading, spacing: 0) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
         }
-        .background(Kit.paper)
-        .actionBar {
-            if !three.isEmpty { KitButton(text: Filters.word(hiddenKinds), style: .quiet) { filtering = true } }
-        } main: {
+        .actionBar { EmptyView() } main: {
             // With places, the rows are the action: no button repeats a tap on the first (coordinator, a97094c).
             if !shown.isEmpty { EmptyView() }
-            else if !three.isEmpty { KitButton(text: "Show every kind") { hiddenKinds = "" } }
-            else if finder.answer != nil, finder.followUp == nil { KitButton(text: "Look farther") { farther() } }
+            else if !all.isEmpty { KitButton(text: tr("Show every kind")) { hiddenKinds = "" } }
+            else if finder.answer != nil, finder.followUp == nil { KitButton(text: tr("Look farther"), busy: finder.busy) { farther() } }
             else if finder.answer == nil, !finder.busy, finder.followUp == nil, !finder.needTown {
-                KitButton(text: "Try again") { Task { await finder.ask(finder.sentence) } }
+                KitButton(text: tr("Try again")) { Task { await finder.ask(finder.sentence) } }
+            }
+        }
+        .accessibilityHidden(searching)
+        .overlay {
+            if searching {
+                SearchPage(finder: finder, picture: top, zoom: zoom, open: { open = $0 }, results: { withAnimation(fade) { searching = false } }, workout: { setUp() }) { withAnimation(fade) { searching = false } }.transition(.opacity)
             }
         }
         .navigationDestination(item: $open) { gem in
-            PlaceView(gem: gem, sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : nil, wish: finder.answer?.wish ?? Wish(), finder: finder)
+            PlaceView(gem: gem, sky: finder.answer?.pick?.id == gem.id ? finder.answer?.sky : finder.answer?.skies[gem.id], wish: finder.answer?.wish ?? Wish(), finder: finder)
                 .navigationTransition(.zoom(sourceID: gem.id, in: zoom))
         }
         .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
         .onChange(of: shown.map(\.id), initial: true) { _, ids in deal(ids.count) }
         .task {
             #if DEBUG
-            guard ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) else { return }
+            guard ["place", "sky", "builder", "ticket", "invite", "weather", "walk", "drive"].contains(Dump.screen) else { return }
             for _ in 0..<300 where finder.answer == nil || finder.filling { try? await Task.sleep(for: .milliseconds(200)) }
-            if ["place", "sky", "builder", "ticket", "invite"].contains(Dump.screen) { open = finder.answer?.pick }
+            open = finder.answer?.pick
             #endif
         }
     }
 
+    @ViewBuilder private var content: some View {
+        if let q = finder.followUp {
+            PageTitle(q.text).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).padding(.bottom, Spacing.x16)
+            ForEach(q.options, id: \.self) { o in Button { Task { await finder.reply(o) } } label: { SignRow(icon: "arrow.turn.down.right", text: FollowUp.word(o)) }.buttonStyle(Pressed()) }
+        } else if finder.busy {
+            // Nothing drawn in the shape of what is not there yet; a quiet line only after 4 s (brief 6).
+            Slow(text: tr("Looking for places near you"))
+        } else if finder.answer == nil, finder.needTown {
+            // The phone's place never came and none is known: one line, and the field ready for a town.
+            VStack(alignment: .leading, spacing: Spacing.x16) {
+                Text(finder.status ?? Finder.townLine).kitType(.heading).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                TownField(prompt: tr("Your town"), icon: "magnifyingglass", town: town?.short ?? "", typing: $typing) { town = $0; chooseTown() }.onAppear { typing = true }
+                if finder.trouble == .offline { KitButton(text: tr("Try again"), style: .quiet) { chooseTown() } }
+                LocationWayBack(finder: finder)
+            }
+        } else if let a = finder.answer {
+            if let top { found(a, top) }
+            else if all.isEmpty {
+                VStack(alignment: .leading, spacing: Spacing.x8) {
+                    PageTitle(tr("Nothing yet")).foregroundStyle(Kit.ink)
+                    ForEach(a.notes, id: \.self) { Text($0).kitType(.text).foregroundStyle(Kit.soft) }
+                    if let widenNote { Text(widenNote).kitType(.secondary).foregroundStyle(Kit.soft) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } else { Text(all.count == 1 ? tr("Filters hide the only place.") : tr("Filters hide all \(all.count) places.")).kitType(.heading).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true) }
+        } else {
+            // Location off, offline or something else stopped the ask: say what; the bar tries again.
+            Text(finder.status ?? tr("Something went wrong before any places came back.")).kitType(.heading).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The best one large, then the others.
+    @ViewBuilder private func found(_ a: Answer, _ top: Gem) -> some View {
+        Button { open = top } label: {
+            SceneWords(name: top.name, when: sky?.hour.map { BestMornings.brief($0, now: Clock.now, zone: top.zone) } ?? top.reach, icon: SkyLook.fog.icon, line: sky?.chance.fog).matchedTransitionSource(id: top.id, in: zoom)
+        }
+        .buttonStyle(Pressed()).accessibilityIdentifier("resultRow")
+        ForEach(a.notes, id: \.self) { Text($0).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x12) }
+        let others = Array(shown.dropFirst()), fog = others.map { a.skies[$0.id]?.chance.fog }
+        // Said once, over all of them, where it is true of every one; else each says its own, or nothing.
+        let said = Set(fog).count == 1 ? fog[0] : nil
+        VStack(alignment: .leading, spacing: Spacing.x4) {
+            if let said { Text(said).kitType(.text, 650).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).opacity(dealt > 1 ? 1 : 0).accessibilityAddTraits(.isHeader) }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(others.enumerated()), id: \.element.id) { i, gem in
+                    Button { open = gem } label: { PlaceLine(gem: gem, line: [said == nil ? fog[i] : nil, gem.reach].compactMap { $0 }.joined(separator: " · ")).matchedTransitionSource(id: gem.id, in: zoom) }
+                        .buttonStyle(Pressed()).accessibilityIdentifier("resultRow")
+                        .opacity(dealt > i + 1 ? 1 : 0).offset(y: dealt > i + 1 || still ? 0 : 24)
+                }
+            }
+        }
+        .padding(.top, Spacing.x24)
+        Sources(weather: a.sky != nil)
+    }
+
+    private func chooseTown() {
+        if let town { Task { await finder.choose(town.whole) } }
+    }
     private func deal(_ n: Int) {
         dealt = 0
         guard n > 0 else { return }
-        for i in 1...n {
-            withAnimation(still ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.85).delay(Double(i - 1) * 0.09)) { dealt = i }
-        }
+        for i in 1...n { withAnimation(still ? .easeInOut(duration: 0.12) : .timingCurve(0.22, 0.65, 0.30, 1, duration: 0.26).delay(Double(min(i, 7) - 1) * 0.05)) { dealt = i } }
     }
+    private func farther() { Task { if await !finder.widen() { widenNote = tr("That is as far as Cursive looks.") } } }
 
-    private func farther() {
-        Task { if await !finder.widen() { widenNote = "That is as far as Cursive looks." } }
-    }
-
-    /// Where and when: "Near San Francisco · Saturday morning".
-    private var subline: String {
-        let near = finder.city.map { "Near \($0)" } ?? "Near you"
-        if let hour = finder.answer?.sky?.hour, !finder.busy { return "\(near) · \(Self.moment(hour))" }
-        guard let wish = finder.answer?.wish ?? (finder.sentence.isEmpty ? nil : Wish.template(finder.sentence)) else { return near }
-        let when: [Wish.When: String] = [.today: "Today", .tomorrow: "Tomorrow", .weekend: "This weekend", .week: "This week"]
-        return "\(near) · \(when[wish.when] ?? "This week")"
-    }
-
-    /// "This morning", "Tomorrow evening", "Saturday afternoon".
+    /// Inside a sentence: "this morning", "tomorrow evening", "Saturday afternoon".
     static func moment(_ date: Date, calendar: Calendar = .current) -> String {
         let h = calendar.component(.hour, from: date)
-        let part = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"
-        if calendar.isDateInToday(date) { return "This \(part)" }
-        if calendar.isDateInTomorrow(date) { return "Tomorrow \(part)" }
-        return "\(date.formatted(.dateTime.weekday(.wide))) \(part)"
-    }
-
-    private func none(_ a: Answer) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("None fit yet").kitType(.heading).foregroundStyle(Kit.ink)
-            ForEach(a.notes, id: \.self) { Text($0).kitType(.text).foregroundStyle(Kit.muted) }
-            if let widenNote { Text(widenNote).kitType(.secondary).foregroundStyle(Kit.muted) }
-        }
+        if calendar.isDateInToday(date) { return h < 12 ? tr("this morning") : h < 17 ? tr("this afternoon") : tr("this evening") }
+        if calendar.isDateInTomorrow(date) { return h < 12 ? tr("tomorrow morning") : h < 17 ? tr("tomorrow afternoon") : tr("tomorrow evening") }
+        let day = date.formatted(.dateTime.weekday(.wide).at(calendar.timeZone))
+        return h < 12 ? tr("\(day) morning") : h < 17 ? tr("\(day) afternoon") : tr("\(day) evening")
     }
 }
-
-/// The map: the places found near you as photo pins on 3D terrain. Pins that would touch are one pin with a count, and a
-/// tap on it zooms in until they part (audit 28).
-struct GemMap: View {
-    var finder: Finder
-    @Binding var tab: Tab
-    @State private var open: Gem?
-    /// The places under each pin, for the zoom shown.
-    @State private var pins: [[Gem]] = []
-    @State private var camera = MapCameraPosition.automatic
-    @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        NavigationStack {
-            MapReader { map in
-                Map(position: $camera) {
-                    ForEach(pins, id: \.first?.id) { places in
-                        if let gem = places.first {
-                            Annotation(places.count == 1 ? gem.name : "\(gem.name) and \(places.count - 1) more", coordinate: gem.coordinate) {
-                                Button { if places.count == 1 { open = gem } else { withAnimation(still ? nil : .default) { camera = .region(MapPins.region(places)) } } }
-                                    label: { pin(gem, count: places.count) }
-                                    .buttonStyle(Pressed()).accessibilityIdentifier("pin")
-                                    .accessibilityLabel(places.count == 1 ? gem.name : "\(gem.name), \(places.count) places")
-                            }
-                        }
-                    }
-                    UserAnnotation()
-                }
-                .onMapCameraChange(frequency: .continuous) { group(map) }
-                .onChange(of: finder.feed.map(\.id), initial: true) { group(map) }
-            }
-            .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .overlay(alignment: .top) {
-                if finder.feed.isEmpty {
-                    Text("Places show here once Discover has found some.").kitType(.secondary).foregroundStyle(Kit.ink)
-                        .padding(.horizontal, 16).padding(.vertical, 12).background(.ultraThinMaterial, in: .capsule).padding(.top, 64)
-                }
-            }
-            .floatingBar { TabBar(tab: $tab) }
-            .navigationDestination(item: $open) { PlaceView(gem: $0, finder: finder) }
-            .toolbarVisibility(.hidden, for: .navigationBar)
-        }
-    }
-
-    private func group(_ map: MapProxy) {
-        let new = MapPins.groups(finder.feed) { map.convert($0.coordinate, to: .local) }
-        if new.map({ $0.map(\.id) }) != pins.map({ $0.map(\.id) }) { pins = new }
-    }
-
-    /// A place with no photo of its own gets a plain pin, not a stand-in photo.
-    private func pin(_ gem: Gem, count: Int = 1) -> some View {
-        Group {
-            if let shot = Shot.pin(gem.shot) { Photo(shot: shot).frame(width: 44, height: 44) }
-            else { Circle().fill(Kit.ink).frame(width: count == 1 ? 16 : 44, height: count == 1 ? 16 : 44) }
-        }
-        .clipShape(.circle).overlay(Circle().strokeBorder(Kit.paper, lineWidth: 2.5)).shadow(color: Kit.ink.opacity(0.25), radius: 3, y: 1)
-        .frame(width: 44, height: 44)
-        .overlay(alignment: .topTrailing) {
-            if count > 1 {
-                Text("\(count)").font(Font(Kit.uiFont("Inter", 13, 700))).foregroundStyle(Kit.ink).frame(minWidth: 20, minHeight: 20)
-                    .background(Kit.paper, in: .circle).offset(x: Spacing.x4, y: -Spacing.x4)
-            }
-        }
-        .contentShape(.circle)
-    }
-}
-
-/// Which places share a pin.
-enum MapPins {
-    /// A pin and the least gap beside it, count badge included.
-    static let apart: CGFloat = 52
-    /// Each place joins the first pin it would touch, in the feed's order, so the best place leads its pin.
-    static func groups(_ gems: [Gem], at point: (Gem) -> CGPoint?) -> [[Gem]] {
-        var pins: [(at: CGPoint, places: [Gem])] = []
-        for g in gems {
-            guard let p = point(g) else { pins.append((CGPoint(x: CGFloat.infinity, y: 0), [g])); continue }
-            if let i = pins.firstIndex(where: { hypot($0.at.x - p.x, $0.at.y - p.y) < apart }) { pins[i].places.append(g) }
-            else { pins.append((p, [g])) }
-        }
-        return pins.map(\.places)
-    }
-    /// The places of one pin, spread over the middle of the map.
-    static func region(_ places: [Gem]) -> MKCoordinateRegion {
-        let lat = places.map(\.coordinate.latitude), lon = places.map(\.coordinate.longitude)
-        let a = lat.min() ?? 0, b = lat.max() ?? 0, c = lon.min() ?? 0, d = lon.max() ?? 0
-        return .init(center: .init(latitude: (a + b) / 2, longitude: (c + d) / 2),
-                     span: .init(latitudeDelta: max(0.0005, (b - a) * 2.5), longitudeDelta: max(0.0005, (d - c) * 2.5)))
-    }
-}
-
-/// The Plans tab: plans on this phone and the ones shared with friends, soonest first.
-struct PlansHome: View {
-    var finder: Finder
-    @Binding var tab: Tab
-    @State private var plans: [Plan] = []
-    @Environment(Social.self) private var social
-    @State private var joining = false
-    /// A chat opened from its notification.
-    @State private var chat: SharedPlan?
-    var body: some View {
-        NavigationStack {
-            Group {
-                if plans.isEmpty, social.invitations.isEmpty { empty } else { list }
-            }
-            .background(Kit.paper)
-            // The list fades out in the 32 pt above the word bar, so no plan shows behind it (as on Discover).
-            .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
-            .onChange(of: social.plans, initial: true) { plans = social.listed() }
-            .onAppear { plans = social.listed() }
-            .task(id: social.tapped) {
-                if let id = social.tapped {
-                    if social.plans.isEmpty { await social.refresh() }
-                    if let p = social.plans.first(where: { $0.id == id }), p.answer(of: social.me?.id) != .invited { chat = p }
-                    social.tapped = nil
-                }
-                while !Task.isCancelled { await social.refresh(); try? await Task.sleep(for: .seconds(20)) }
-            }
-            .navigationDestination(item: $chat) { ChatPage(plan: $0) }
-            .kitSheet(isPresented: $joining) { JoinSheet() }
-        }
-    }
-
-    private var empty: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Plans").kitTitle(34).foregroundStyle(Kit.ink)
-            Spacer()
-            Image(systemName: "ticket").font(.system(size: 40, weight: .ultraLight)).foregroundStyle(Kit.icon)
-            Text("No plans yet").kitType(.heading).foregroundStyle(Kit.ink)
-            Text("Find a place, tap Plan it, and your plan shows here with a countdown.").kitType(.text).foregroundStyle(Kit.muted)
-            KitButton(text: "Find a place") { tab = .discover }.padding(.top, 8)
-            KitButton(text: "Join with a code", style: .quiet) { joining = true }.frame(maxWidth: .infinity)
-            Spacer(); Spacer()
-        }
-        .padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Each plan: the place, when, and the time left; a tap opens its ticket.
-    private var list: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Plans").kitTitle(34).foregroundStyle(Kit.ink).padding(.bottom, Spacing.x24)
-                ForEach(social.invitations) { plan in
-                    VStack(alignment: .leading, spacing: Spacing.x12) {
-                        Text("\(plan.host?.name ?? "A friend") asked you along").kitType(.text, 550).foregroundStyle(Kit.ink)
-                        PlanWords(plan: plan.details)
-                        AnswerRow(plan: plan)
-                    }
-                    .padding(.bottom, Spacing.x24)
-                }
-                ForEach(plans) { plan in
-                    NavigationLink { PlanView(plan: plan, finder: finder) } label: {
-                        PlanWords(plan: plan)
-                        .frame(maxWidth: .infinity, minHeight: Spacing.rowHeight, alignment: .leading)
-                        .padding(.vertical, Spacing.x12)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    if let shared = social.shared(plan) { ChatLine(plan: shared) }
-                }
-                KitButton(text: "Join with a code", style: .quiet) { joining = true }.padding(.top, Spacing.x16)
-            }
-            .padding(Kit.margin)
-        }
-        .scrollEdgeEffectHidden(true, for: .bottom)
-        .fadesUnderClock()
-        .fadesUnderBar()
-    }
-}
-
-/// Ticks on the minutes still left before a time, then each second of the last minute.
-struct Countdown: TimelineSchedule {
-    var moment: Date
-    func entries(from start: Date, mode: TimelineScheduleMode) -> AnyIterator<Date> {
-        var next: Date? = start
-        return AnyIterator {
-            guard let t = next else { return nil }
-            let left = moment.timeIntervalSince(t)
-            // Just under a whole minute left, so the text shown is the new one.
-            if left > 60 { next = moment.addingTimeInterval(-(ceil(left / 60) - 1) * 60 + 0.01) }
-            else { next = left > 0 ? t.addingTimeInterval(1) : nil }
-            return t
-        }
-    }
-}
-extension TimelineSchedule where Self == Countdown { static func countdown(to moment: Date) -> Countdown { Countdown(moment: moment) } }
 
 /// Words that appear only when a wait has run past 4 seconds; before that, nothing.
 struct Slow: View {

@@ -35,6 +35,8 @@ enum TripWatch {
         struct Waiting: Codable, Equatable, Sendable { var send: Date; var bad: Bool; var title: String; var body: String }
         var plan: UUID
         var moment: Date
+        /// The place's id: once the plan is gone, this and the moment are all that is left of it.
+        var place: String?
         /// The verdict when it was planned.
         var baseline: SkyCall.Chance?
         /// Messages that have gone, and whether the last said it was bad.
@@ -49,9 +51,12 @@ enum TripWatch {
 
     /// Which of the things a good hour needs has gone.
     static func why(_ plan: Plan, _ h: SkyHour) -> String {
-        if h.rain >= (plan.sky == nil ? 0.4 : 0.2) { return "Rain is now forecast." }
-        if plan.sky == nil { return "Cloud is now forecast to cover the sky." }
-        return h.low < 0.6 ? "The clouds below are no longer forecast." : "Higher cloud is now forecast over the top."
+        let rain = tr("Rain is now forecast.")
+        // It ends as this language ends a sentence.
+        if let danger = h.danger { return danger.expected + (rain.last.flatMap { $0.isPunctuation ? String($0) : nil } ?? "") }
+        if h.rain >= (plan.sky == nil ? 0.4 : 0.2) { return rain }
+        if plan.sky == nil { return tr("Cloud is now forecast to cover the sky.") }
+        return h.low < 0.6 ? tr("The clouds below are no longer forecast.") : tr("Higher cloud is now forecast over the top.")
     }
 
     /// Nil unless it was good when planned and is now poor. `baseline` is the verdict when planned.
@@ -91,7 +96,7 @@ enum TripWatch {
             guard p.id != plan.placeID, let h = Sky.hour(near: plan.moment, in: n.hours),
                   plan.moment - PlanMath.lead(p.legs(from: home), metres: home?.metres(lat: p.lat, lon: p.lon) ?? 0) > now else { return false }
             if plan.sky == nil { return Sky.open(h, lat: p.lat, lon: p.lon) == .good }
-            return p.ele.map { Sky.chance(h, relief: $0 - (home?.ground ?? 0)) == .good } ?? false
+            return p.ele.map { Sky.chance(h, relief: $0 - (home?.ground ?? 0), lat: p.lat, lon: p.lon) == .good } ?? false
         }
         .min { from.metres(lat: $0.place.lat, lon: $0.place.lon) < from.metres(lat: $1.place.lat, lon: $1.place.lon) }?.place.name
     }
@@ -118,13 +123,14 @@ enum TripWatch {
     struct Changes: Equatable, Sendable { var notes: [Note] = [], add: [SkyAlert] = [], remove: [String] = [] }
 
     /// Brings the waiting messages in step. `plans` are the coming ones; `forecasts` are by place id; `tell` is false
-    /// without Pro or without notifications, and then nothing waits.
+    /// without a membership or without notifications, and then nothing waits.
     static func changes(plans: [Plan], notes: [Note], forecasts: [String: [SkyHour]], near: [Near], home: Home?, now: Date, zone: TimeZone, tell: Bool) -> Changes {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
         var out = Changes()
         out.remove = notes.filter { n in !plans.contains { $0.id == n.plan && $0.moment > now } }.map { id($0.plan) }
         for plan in plans where plan.moment > now {
             var note = notes.first { $0.plan == plan.id } ?? Note(plan: plan.id, moment: plan.moment, baseline: plan.chance)
+            note.place = plan.placeID
             if let w = note.waiting, w.send <= now { note.sent += 1; note.toldBad = w.bad; note.waiting = nil }
             func drop() { if note.waiting != nil { note.waiting = nil; out.remove.append(id(plan.id)) } }
             // Moved: a new hour is judged afresh, and what was said of the old one goes. The count stays.
@@ -137,15 +143,15 @@ enum TripWatch {
             let bad = verdict == .poor
             let going = leave(plan, home: home)
             guard bad != note.toldBad, note.sent < most, let at = send(leave: going, now: now, calendar: cal) else { drop(); continue }
-            var body = "The forecast is good again."
+            let there = Zones.sure(plan.zone, lat: plan.lat, lon: plan.lon) ?? zone
+            var body = tr("The forecast is good again.")
             if bad {
                 guard let news = news(plan, baseline: note.baseline, hours: hours, near: near, home: home, now: now, calendar: cal) else { drop(); continue }
                 body = news.words
-                if let t = news.time { body += " \(say(t, zone: zone)) looks better." }
-                else if let place = news.place { body += " \(place) looks better at the same time." }
+                if let t = news.time { body += " " + tr("\(say(t, zone: there)) looks better.") }
+                else if let place = news.place { body += " " + tr("\(place) looks better at the same time.") }
             }
-            var day = Date.FormatStyle().weekday(.wide); day.timeZone = zone
-            let title = "\(plan.placeName), \(plan.moment.formatted(day))"
+            let title = plan.placeName + Tongue.comma + plan.moment.formatted(Date.FormatStyle().weekday(.wide).at(there))
             // Already waiting with the same words: left alone, so its time never slides.
             if let w = note.waiting, w.bad == bad, w.body == body, w.title == title, w.send < going { continue }
             note.waiting = .init(send: at, bad: bad, title: title, body: body)
@@ -156,7 +162,7 @@ enum TripWatch {
 }
 
 extension FreeTier {
-    /// Trip watch is Pro: the messages, and a better time or place. That the forecast changed is said to everyone.
+    /// Trip watch is for members: the messages, and a better time or place. That the forecast changed is said to everyone.
     static func tripWatch(pro: Bool) -> Bool { pro }
 }
 

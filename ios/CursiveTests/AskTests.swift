@@ -100,6 +100,32 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(Sky.aboveClouds(hours, relief: 600).chance, .good)
     }
 
+    /// Every peak asked about keeps its own forecast for its row, and one whose forecast did not come leaves the others theirs.
+    @MainActor func testEveryPeakKeepsItsOwnForecast() async {
+        struct Skies: SkySource {
+            var list: [Double: [SkyHour]]
+            func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] {
+                guard let hours = list[place.latitude] else { throw URLError(.timedOut) }
+                return hours
+            }
+        }
+        func gem(_ id: String, _ lat: Double, ele: Double? = 1_100) -> Gem {
+            Gem(candidate: Candidate(id: id, name: id, kind: .peak, metres: 9_000, latitude: lat, longitude: -122, ele: ele))
+        }
+        // Nine in the morning there: at five nothing could be seen.
+        let above = [hour(9, low: 0.95, mid: 0.05, high: 0.1)], cloudy = [hour(9, low: 0.95, mid: 0.9, high: 0.9)]
+        let here = CLLocation(coordinate: .init(latitude: 37, longitude: -122), altitude: 10, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: t0)
+        var a = Answer(wish: Wish.template("a peak above the clouds"), byModel: false, pick: gem("first", 1))
+        a.others = [gem("silent", 2), gem("cloudy", 3), gem("second", 4), gem("no height", 5, ele: nil)]
+        await Asker.sky(&a, here: here, source: Skies(list: [1: above, 3: cloudy, 4: above, 5: above]))
+        XCTAssertEqual(a.sky?.chance, .good)
+        XCTAssertEqual(a.skies.mapValues(\.chance), ["first": .good, "cloudy": .poor, "second": .good])
+        XCTAssertNotNil(a.skies["second"]?.chance.fog); XCTAssertNil(a.skies["cloudy"]?.chance.fog, "a poor sky is not praised in its row")
+        // No other wish asks for these forecasts.
+        var b = Answer(wish: Wish.template("a quiet beach"), byModel: false, pick: gem("first", 1))
+        await Asker.sky(&b, here: here, source: Skies(list: [1: above])); XCTAssertTrue(b.skies.isEmpty)
+    }
+
     // MARK: Photos
 
     func testCommonsChoice() throws {
@@ -212,6 +238,36 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(hours[0].date, Date(timeIntervalSince1970: 1766300400))
     }
 
+    /// Open-Meteo's sky brings the danger with it, from the same answer: ice rain, a gust, a feels-like temperature.
+    func testOpenMeteoSkyKnowsTheDanger() throws {
+        func danger(_ temp: String = "10", feels: String = "10", gust: String = "5", code: String = "3") throws -> Trail.Cause? {
+            let json = """
+            {"hourly":{"time":[1766300400],"cloud_cover_low":[5],"cloud_cover_mid":[5],"cloud_cover_high":[5],"precipitation_probability":[0],"wind_speed_10m":[3],"is_day":[1],
+            "temperature_2m":[\(temp)],"apparent_temperature":[\(feels)],"wind_gusts_10m":[\(gust)],"weather_code":[\(code)]}}
+            """
+            return try OpenMeteoSky.parse(Data(json.utf8), now: Date(timeIntervalSince1970: 1_766_300_400))[0].danger
+        }
+        XCTAssertNil(try danger()); XCTAssertEqual(try danger(code: "95"), .storm); XCTAssertEqual(try danger(code: "66"), .ice)
+        XCTAssertEqual(try danger(gust: "23"), .violentWind); XCTAssertEqual(try danger("40", feels: "42"), .extremeHeat); XCTAssertEqual(try danger("-15", feels: "-24"), .extremeCold)
+        XCTAssertNil(try danger("null", feels: "null", gust: "null", code: "null"), "an unknown hour is not a danger")
+    }
+
+    /// The last two days come with it: they tell of ice on the ground and are not hours one could choose.
+    func testOpenMeteoSkyKnowsTheGround() throws {
+        let now = Date(timeIntervalSince1970: 1_766_300_400)
+        func sky(rain: Double, temp: Double) throws -> [SkyHour] {
+            func all(_ v: (Int) -> String) -> String { "[" + (0..<120).map(v).joined(separator: ",") + "]" }
+            let json = """
+            {"hourly":{"time":\(all { "\(1_766_300_400 + ($0 - 48) * 3_600)" }),"cloud_cover_low":\(all { _ in "5" }),"cloud_cover_mid":\(all { _ in "5" }),"cloud_cover_high":\(all { _ in "5" }),
+            "precipitation_probability":\(all { _ in "0" }),"wind_speed_10m":\(all { _ in "3" }),"is_day":\(all { _ in "1" }),"temperature_2m":\(all { _ in "\(temp)" }),"rain":\(all { $0 < 48 ? "\(rain)" : "0" })}}
+            """
+            return try OpenMeteoSky.parse(Data(json.utf8), past: 48, now: now)
+        }
+        let icy = try sky(rain: 0.2, temp: -2)
+        XCTAssertEqual(icy.count, 72); XCTAssertEqual(icy[0].date, now); XCTAssertEqual(icy[20].danger, .icyGround); XCTAssertNil(icy[60].danger, "after two days nobody knows")
+        XCTAssertNil(try sky(rain: 0.2, temp: 6)[20].danger); XCTAssertNil(try sky(rain: 0, temp: -2)[20].danger)
+    }
+
     /// The Sky Dial colours each hour with the same rule the "above the clouds" answer uses.
     func testSkyDialChancePerHour() {
         let t = Date(timeIntervalSince1970: 1_766_300_400)
@@ -239,7 +295,15 @@ final class AskTests: XCTestCase {
         let gem = Gem(candidate: Candidate(id: "x", name: "East Peak", kind: .peak, metres: 0, latitude: 37.9293, longitude: -122.5776, ele: 784), shot: nil)
         let day = cal.date(from: DateComponents(year: 2026, month: 12, day: 27, hour: 12))!
         let rise = Sun.rise(on: day, lat: 37.9293, lon: -122.5776, calendar: cal)!
-        XCTAssertEqual(PlanMath.name(for: rise + 600, gem: gem, sky: nil, hours: [], lat: 37.9293, lon: -122.5776, calendar: cal), "Sunrise")
+        func name(_ t: Date) -> String { PlanMath.name(for: t, gem: gem, sky: nil, hours: [], lat: 37.9293, lon: -122.5776, calendar: cal) }
+        XCTAssertEqual(name(rise), "Sunrise"); XCTAssertEqual(name(rise + 600), "Golden hour")
+        // The time offered without a summit is the start of golden hour, some 40 minutes before the sunset: never "Sunset".
+        let set = Sun.set(on: day, lat: 37.9293, lon: -122.5776, calendar: cal)!, golden = Sun.golden(on: day, lat: 37.9293, lon: -122.5776, calendar: cal).evening!.lowerBound
+        XCTAssertGreaterThan(set.timeIntervalSince(golden), 35 * 60)
+        XCTAssertEqual(name(set - 60), "Sunset"); XCTAssertEqual(name(golden), "Golden hour"); XCTAssertEqual(name(golden - 59), "Golden hour")
+        // After it the way back is dark, whatever the hour is called.
+        let late = PlanMath.make(place: gem, wish: Wish(), moment: set + 1_500, momentName: name(set + 1_500), legs: Legs(), sky: nil, hours: [])
+        XCTAssertTrue(late.bring.contains("A headlamp"))
         XCTAssertEqual(PlanMath.name(for: day + 3600, gem: gem, sky: nil, hours: [], lat: 37.9293, lon: -122.5776, calendar: cal), "Afternoon")
     }
 
@@ -259,6 +323,13 @@ final class AskTests: XCTestCase {
         XCTAssertLessThan(good, fair); XCTAssertLessThan(fair, 784); XCTAssertGreaterThan(poor, 784)
         XCTAssertNil(Relief.cloudTop(chance: .good, low: 0.1, ground: 0, summit: 784), "no low cloud, no sea")
     }
+
+    func testLongNumbersAndHoursWithMinutes() {
+    XCTAssertEqual(Request.workout("1,500 meter run")?.metres, 1_500); XCTAssertEqual(Request.workout("10,000 meter run")?.metres, 10_000)
+    for s in ["1h 30m run", "1h30 run", "1 hour 30 min run"] { XCTAssertEqual(Request.workout(s)?.seconds, 5_400, s) }
+    XCTAssertEqual(Request.workout("eighty minute run")?.seconds, 4_800); XCTAssertEqual(Request.workout("seventy five minute ride")?.seconds, 4_500)
+    XCTAssertEqual(Request.workout("2 hours 10 km run")?.metres, 10_000)
+    }
 }
 
 final class OSMRemarkTests: XCTestCase {
@@ -266,12 +337,6 @@ final class OSMRemarkTests: XCTestCase {
         let busy = #"{"elements":[],"remark":"runtime error: Query timed out in \"query\" at line 1 after 26 seconds."}"#
         XCTAssertThrowsError(try OSM.parse(Data(busy.utf8), from: CLLocation(latitude: 0, longitude: 0)))
         XCTAssertEqual(try OSM.parse(Data(#"{"elements":[]}"#.utf8), from: CLLocation(latitude: 0, longitude: 0)).count, 0)
-    }
-
-    /// Tomorrow's light is free at the first place slid, and everywhere with Pro.
-    func testTheLightIsFreeOnce() {
-        XCTAssertTrue(FreeTier.canSlide(pro: false, place: "a", first: "")); XCTAssertTrue(FreeTier.canSlide(pro: false, place: "a", first: "a"))
-        XCTAssertFalse(FreeTier.canSlide(pro: false, place: "b", first: "a")); XCTAssertTrue(FreeTier.canSlide(pro: true, place: "b", first: "a"))
     }
 
     /// Words that name a kind of place never wait for the phone's language model.

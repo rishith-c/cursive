@@ -1,0 +1,8 @@
+"NSFaceIDUsageDescription" = "Cursive 會在三種情況下要求 Face ID 驗證：開啟鎖定後打開 App 時、更改兩步驗證前，以及你刪除帳户前。";
+"NSHealthShareUsageDescription" = "Cursive 會在活動期間顯示你的心率，根據你的年齡和靜止心率評估心率高低，並在你要求時匯入過去的體能訓練。我們永遠看不到其中任何資料。";
+"NSHealthUpdateUsageDescription" = "Cursive 會將你完成的每次活動連同路線加入「健康」，存為體能訓練，與你的其他活動一起計算。";
+"NSLocationWhenInUseUsageDescription" = "Cursive 會使用你的位置來尋找附近的地點，並記錄你的活動，螢幕關閉時也會記錄。";
+"NSMotionUsageDescription" = "動作資料用於計算你的步數，並測量你的爬升高度。";
+"NSPhotoLibraryAddUsageDescription" = "Cursive 會將你製作的影片和圖片儲存到你的相片圖庫。";
+"NSPhotoLibraryUsageDescription" = "Cursive 會將你在活動中拍的相片，顯示在路線上的拍攝位置。相片只留在這部手機上。";
+"Outing" = "需要你的精確位置，才能測量你的移動距離並畫出路線。";

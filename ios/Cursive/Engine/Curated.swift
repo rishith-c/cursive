@@ -23,9 +23,9 @@ enum Curated {
         Hero(name: "Corona Heights", lat: 37.7652, lon: -122.4380, file: "File:Corona Heights - San Francisco, CA.jpg"),
     ]
 
-    /// Discover's header: a calm sky with nothing busy behind the search field, never a place's own photo
-    /// (docs/white-base-approved.jpg, phone 1). "Warm Clouds" by Chaste Fabrice, CC BY-SA 4.0, Wikimedia Commons;
-    /// the credit is read from Commons and shown at the foot of Discover.
+    /// Discover's old header: a calm sky with nothing busy behind the search field, never a place's own photo. No screen
+    /// shows it any more; only `GemFinder.header`, in debug builds, can still load it. "Warm Clouds" by Chaste Fabrice,
+    /// CC BY-SA 4.0, Wikimedia Commons.
     static let sky = "File:Warm Clouds.jpg"
 
     /// The curated hero for a place, if there is one: its own name, or that name with more after or before it ("Corona

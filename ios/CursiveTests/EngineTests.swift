@@ -1,3 +1,4 @@
+import os
 import StoreKit
 import StoreKitTest
 import XCTest
@@ -6,17 +7,6 @@ import XCTest
 final class EngineTests: XCTestCase {
     func place(_ name: String, _ kind: Kind = .park, metres: Double = 1_000, lat: Double = 37.77, lon: Double = -122.45, look: Bool = false, id: String? = nil) -> Candidate {
         Candidate(id: id ?? name + "\(lat)\(lon)", name: name, kind: kind, metres: metres, latitude: lat, longitude: lon, lookAround: look)
-    }
-
-    func testChainsAreLeftOut() {
-        for chain in ["Starbucks", "STARBUCKS RESERVE", "Peet's Coffee & Tea", "Chick-fil-A", "P.F. Chang's", "7-Eleven", "Goodwill", "Target", "Café Dunkin’"] {
-            XCTAssertEqual(Hidden.isChain(chain), chain != "Café Dunkin’", chain)
-        }
-        for small in ["Target Range Park", "Subway Terrace Overlook", "Columbia Park", "Andytown Coffee Roasters", "Tartine Bakery", "Starbucked Hill"] {
-            XCTAssertFalse(Hidden.isChain(small), small)
-        }
-        let ranked = Hidden.rank([place("Starbucks", .cafe), place("Andytown Coffee Roasters", .cafe)], radius: 5_000, count: 5)
-        XCTAssertEqual(ranked.map(\.name), ["Andytown Coffee Roasters"])
     }
 
     func testScoringPrefersViewsLookAroundAndNearness() {
@@ -51,6 +41,31 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(g.ask("c", at: now + 700)); XCTAssertTrue(g.ask("c", at: now + 722), "ten minutes when Commons names no time")
     }
 
+    /// Ten photos measured at once all come back: Vision held every shared thread, and none did (iPhone 17 Pro, 2026-12-25).
+    func testManyPhotosMeasuredAtOnce() async throws {
+        let ctx = CGContext(data: nil, width: 960, height: 640, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        ctx.setFillColor(CGColor(red: 1, green: 0.3, blue: 0, alpha: 1)); ctx.fill(CGRect(x: 380, y: 220, width: 200, height: 200))
+        let cg = try XCTUnwrap(ctx.makeImage()), start = Date.now
+        let n = await withTaskGroup(of: Void.self) { g in
+            for _ in 0..<24 { g.addTask { _ = await Photos.focus(cg) } }
+            var n = 0; for await _ in g { n += 1 }; return n
+        }
+        XCTAssertEqual(n, 24); XCTAssertLessThan(Date.now.timeIntervalSince(start), 6, "two seconds is the most any photo waits")
+    }
+
+    /// Commons allows two downloads at a time, and what is on screen goes first.
+    func testTwoAtATimeAndTheScreenFirst() async {
+        let line = Photos.Line(), order = OSAllocatedUnfairLock(initialState: [String]())
+        await line.enter(ahead: false); await line.enter(ahead: false)
+        let below = Task { await line.enter(ahead: false); order.withLock { $0.append("below") }; await line.leave() }
+        try? await Task.sleep(for: .milliseconds(100))
+        let screen = Task { await line.enter(ahead: true); order.withLock { $0.append("screen") }; await line.leave() }
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(order.withLock { $0 }, [], "a third waits")
+        await line.leave(); await below.value; await screen.value
+        XCTAssertEqual(order.withLock { $0 }, ["screen", "below"])
+    }
+
     /// The widest copy on the phone is the one drawn, whichever screen fetched it.
     func testTheWidestCopyIsShown() throws {
         let dir = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -63,12 +78,6 @@ final class EngineTests: XCTestCase {
         s.file = "db-12ab-small.jpg"; s.tiny = s.file; s.width = nil
         XCTAssertTrue(s.waiting); XCTAssertFalse(Photos.widest(s, in: dir).waiting)
         XCTAssertEqual(Photos.base("sky-fog.jpg"), "sky-fog.jpg")
-    }
-
-    /// Most of every card is the sharp photo: the frost starts close above the words.
-    func testTheFrostLeavesThePhotoSharp() {
-        XCTAssertLessThanOrEqual(CardFrost.style(CGSize(width: 345, height: 360)).ramp, 56)
-        XCTAssertLessThanOrEqual(CardFrost.style(CGSize(width: 170, height: 200)).ramp, 40)
     }
 
     func testVarietyBeatsFivePlacesOfOneKind() {
@@ -91,8 +100,6 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(FreeTier.canPlan(pro: false, plansThisWeek: 0))
         XCTAssertFalse(FreeTier.canPlan(pro: false, plansThisWeek: 1))
         XCTAssertTrue(FreeTier.canPlan(pro: true, plansThisWeek: 9))
-        XCTAssertNil(FreeTier.people(pro: false), "free plans take any number of guests")
-        XCTAssertNil(FreeTier.people(pro: true))
         let calendar = Calendar(identifier: .gregorian)
         let night = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(FreeTier.week(night, calendar: calendar), FreeTier.week(night + 60, calendar: calendar))
@@ -120,26 +127,47 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(quick, 7)
     }
 
-    @MainActor func testSevenDayTrialPurchase() async throws {
+    /// The year is paid for on the day it is bought: nothing is free first, here or in the test App Store.
+    @MainActor func testYearlyIsPaidToday() async throws {
         let session = try await Self.shop()
         let store = Store()
         await store.load()
         XCTAssertNil(store.problem)
-        XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
-        let yearly = try XCTUnwrap(store.products.first)
-        XCTAssertEqual(yearly.trial, "7 days")
-        XCTAssertTrue(store.trialAvailable)
+        XCTAssertEqual(store.products.map(\.id), [Store.monthly, Store.yearly, Store.lifetime])
+        XCTAssertEqual(store.offers.map(\.shown), ["$9", "$49", "$79"])
+        XCTAssertTrue(store.products.allSatisfy { $0.subscription?.introductoryOffer == nil }, "a plan starts free")
         XCTAssertFalse(store.pro)
-        let began = await store.buy(yearly)
-        XCTAssertTrue(began, "a trial began: the page asks to remind")
-        XCTAssertTrue(store.pro)
-        XCTAssertFalse(store.trialAvailable)
-        let t = try XCTUnwrap(session.allTransactions().first)
-        XCTAssertEqual(t.productIdentifier, Store.yearly)
-        var offer: Transaction.Offer?
-        for await e in Transaction.currentEntitlements { if case .verified(let v) = e { offer = v.offer } }
-        XCTAssertEqual(offer?.type, .introductory)
-        XCTAssertEqual(offer?.paymentMode, .freeTrial)
+        await store.buy(try XCTUnwrap(store.offers[.yearly]))
+        XCTAssertTrue(store.pro); XCTAssertEqual(store.plan, .yearly); XCTAssertTrue(PayGate.paid, "the next start would wait at the gate")
+        XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Store.yearly])
+        var paid: [Transaction] = []
+        for await e in Transaction.currentEntitlements { if case .verified(let v) = e { paid.append(v) } }
+        XCTAssertEqual(paid.map(\.price), [Decimal(49)]); XCTAssertNil(paid.first?.offer)
+    }
+
+    /// Paid once: Cursive is on for good, until the money is given back.
+    @MainActor func testLifetimeIsBoughtOnce() async throws {
+        let session = try await Self.shop()
+        let store = Store(); await store.load()
+        await store.buy(try XCTUnwrap(store.offers[.lifetime]))
+        XCTAssertTrue(store.pro); XCTAssertEqual(store.plan, .lifetime); XCTAssertFalse(store.payingTwice); XCTAssertNil(store.problem)
+        XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Store.lifetime])
+        // Given back, it is off again.
+        try session.refundTransaction(identifier: XCTUnwrap(session.allTransactions().first).identifier)
+        for _ in 0..<40 where store.pro { try await Task.sleep(for: .milliseconds(250)); await store.refresh() }
+        XCTAssertFalse(store.pro); XCTAssertNil(store.plan); XCTAssertFalse(PayGate.paid)
+    }
+
+    /// Lifetime bought over a subscription that still renews: the page says so until that one is stopped.
+    @MainActor func testLifetimeOverASubscriptionThatRenews() async throws {
+        let session = try await Self.shop()
+        let store = Store(); await store.load()
+        await store.buy(try XCTUnwrap(store.offers[.monthly])); XCTAssertEqual(store.plan, .monthly); XCTAssertFalse(store.payingTwice)
+        await store.buy(try XCTUnwrap(store.offers[.lifetime]))
+        XCTAssertEqual(store.plan, .lifetime); XCTAssertTrue(store.payingTwice, "nobody is told they would pay twice")
+        try session.disableAutoRenewForTransaction(identifier: XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Store.monthly }).identifier)
+        for _ in 0..<40 where store.payingTwice { try await Task.sleep(for: .milliseconds(250)); await store.refresh() }
+        XCTAssertFalse(store.payingTwice, "still told so after stopping it"); XCTAssertEqual(store.plan, .lifetime)
     }
 
     /// The paywall opened while the App Store cannot be reached, then "Try again": the second load brings the prices and
@@ -154,22 +182,28 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(store.busy, "Try again stays off")
         try await session.setSimulatedError(nil, forAPI: .loadProducts)
         await store.load()
-        XCTAssertEqual(store.products.map(\.id), [Store.yearly, Store.monthly])
+        XCTAssertEqual(store.products.map(\.id), [Store.monthly, Store.yearly, Store.lifetime])
         XCTAssertNil(store.problem)
-        XCTAssertTrue(store.trialAvailable)
     }
 
-    /// The simulator's test App Store, once it answers for both products: on a simulator's first launch it starts late.
+    /// The simulator's test App Store, once it answers for all three products: on a simulator's first launch it starts late.
     /// Asks StoreKit itself, so a store that never starts is not read as a fault in the app's own loading.
     @MainActor static func shop() async throws -> SKTestSession {
         let session = try SKTestSession(configurationFileNamed: "Cursive")
         session.resetToDefaultState(); session.clearTransactions(); session.disableDialogs = true
         try await session.setSimulatedError(nil, forAPI: .loadProducts)
         let start = Date.now
-        while (try? await Product.products(for: [Store.yearly, Store.monthly]))?.count != 2 {
+        while (try? await Product.products(for: Offer.Plan.allCases.map(\.id)))?.count != 3 {
             guard Date.now.timeIntervalSince(start) < 120 else { throw NSError(domain: "The simulator's test App Store never started", code: 0) }
             try await Task.sleep(for: .milliseconds(250))
         }
         return session
+    }
+
+    func testNoAnswerDoesNotCountAsATry() {
+    var g = Photos.Gate(); let now = Date(timeIntervalSince1970: 1_000_000)
+    for _ in 0..<5 { XCTAssertTrue(g.ask("a", at: now), "no signal: asked again later"); g.unheard("a") }
+    for _ in 0..<3 { XCTAssertTrue(g.ask("a", at: now)) }
+    XCTAssertFalse(g.ask("a", at: now))
     }
 }

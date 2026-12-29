@@ -6,7 +6,8 @@ import Foundation
 /// its widget extension. iOS takes at most 4 KB of it, and it never leaves the phone.
 struct OutingActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
-        enum Mode: String, Codable { case going, resting, paused, lost, arrived }
+        /// `done`: a workout with no place has reached what it was for. It goes on until it is finished.
+        enum Mode: String, Codable { case going, resting, paused, lost, arrived, done }
         var mode: Mode
         /// "1.82", as the app shows it. Nil before the first GPS reading.
         var distance: String?
@@ -15,11 +16,19 @@ struct OutingActivity: ActivityAttributes {
         var moving: Double, read: Date
         /// Finish was tapped once; it wants a second tap.
         var sure = false
+        /// The step of a workout under way ("Fast · 3 of 6"), when it ends if it is timed and running, else what is left of
+        /// it ("0.25 mi"), and the one after it ("Easy · 1 min").
+        var step: String?
+        var ends: Date?
+        var left: String?
+        var next: String?
         /// A picture of the land, and on it the recorded way and the planned one: two bytes a point, 0 to 255 across and down.
         var land: Data?
         var way = Data(), planned = Data()
     }
     var place: String, kind: String
+    /// The language of the app: the card is drawn by another program, which asks `Tongue` for its own words.
+    var tongue: String = "en"
 
     /// Without news for this long the app was closed: the card then says so and stops its clock.
     static let silence = 60.0

@@ -25,7 +25,7 @@ struct SkyMoment: Equatable {
 
     /// The words for the verdict.
     var words: String {
-        switch verdict { case .good: "Good sky"; case .fair: "Fair sky"; case .poor: "Poor sky"; case nil: "No forecast" }
+        switch verdict { case .good: tr("Good sky"); case .fair: tr("Fair sky"); case .poor: tr("Poor sky"); case nil: tr("No forecast") }
     }
 
     /// The top of the cloud sea in metres above sea level over ground that rises from `ground` to `summit`;
@@ -44,7 +44,7 @@ struct SkyMoment: Equatable {
         let colour: SIMD3<Float> = !day ? [0.55, 0.63, 0.85] : low ? [1, 0.74, 0.52] : [1, 0.97, 0.92]
         let sky = skyColours(altitude: sun.altitude)
         let hour = Sky.hour(near: date, in: hours)
-        let verdict = hour.map { h in relief.map { Sky.chance(h, relief: $0) } ?? Sky.open(h, lat: lat, lon: lon) }
+        let verdict = hour.map { h in relief.map { Sky.chance(h, at: date, relief: $0, lat: lat, lon: lon) } ?? Sky.open(h, at: date, lat: lat, lon: lon) }
         return SkyMoment(date: date, sunAltitude: sun.altitude, sunAzimuth: sun.azimuth, light: -simd_normalize(toSun), lightStrength: strength,
                          lightColour: colour, skyTop: sky.top, skyBottom: sky.bottom, low: hour?.low, verdict: verdict)
     }
@@ -54,34 +54,6 @@ struct SkyMoment: Equatable {
         var m = at(call.hour ?? .now, lat: lat, lon: lon, hours: [], relief: nil)
         m.verdict = call.chance; m.low = 0.8
         return m
-    }
-
-    /// How the hour grades a photo: a colour laid over it (soft light), how strongly, and how much darker.
-    /// Dawn blue, sunrise orange, noon neutral, night dim navy.
-    var grade: (colour: Color, strength: Double, dim: Double) {
-        let a = sunAltitude
-        switch a {
-        case ..<(-8): return (Color(red: 0.10, green: 0.16, blue: 0.32), 0.85, 0.45)
-        case ..<(-1): return (Color(red: 0.25, green: 0.38, blue: 0.66), 0.7, 0.18)
-        case ..<10: return (Color(red: 1.0, green: 0.55, blue: 0.22), 0.6 - 0.02 * max(0, a), 0.04)
-        case ..<25: return (Color(red: 1.0, green: 0.82, blue: 0.6), 0.35 * (25 - a) / 15, 0)
-        default: return (.white, 0, 0)
-        }
-    }
-
-    /// The strip's colour for an hour, by the sun's height: navy night, dusty dawn, orange sunrise, peach, pale, then
-    /// a deepening day blue.
-    static func stripColour(altitude a: Double) -> SIMD3<Float> {
-        let stops: [(Double, SIMD3<Float>)] = [
-            (-12, [0.18, 0.23, 0.33]), (-6, [0.36, 0.40, 0.51]), (-2, [0.62, 0.53, 0.52]), (2, [0.89, 0.60, 0.38]),
-            (7, [0.98, 0.78, 0.50]), (13, [0.93, 0.83, 0.73]), (22, [0.73, 0.83, 0.91]), (35, [0.56, 0.73, 0.87]), (55, [0.37, 0.58, 0.79]),
-        ]
-        guard a > stops[0].0 else { return stops[0].1 }
-        for n in 1..<stops.count where a <= stops[n].0 {
-            let u = Float((a - stops[n - 1].0) / (stops[n].0 - stops[n - 1].0))
-            return stops[n - 1].1 + (stops[n].1 - stops[n - 1].1) * u
-        }
-        return stops[stops.count - 1].1
     }
 
     /// Night, twilight, golden, day: by the sun's height, so it follows the real sunrise and sunset.

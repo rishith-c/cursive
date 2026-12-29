@@ -23,7 +23,7 @@ final class BestMorningsTests: XCTestCase {
         let c = cal(zone), today = c.startOfDay(for: now(zone))
         return (0..<days * 24).map { n in
             let date = c.date(byAdding: .hour, value: n, to: today)!, s = good(n / 24, n % 24) ?? poor
-            return SkyHour(date: date, low: s.0, mid: s.1, high: s.2, rain: rain, wind: 3, daylight: Sun.altitude(at: date + 1800, lat: lat, lon: lon) > -3)
+            return SkyHour(date: date, low: s.0, mid: s.1, high: s.2, rain: rain, wind: 3, daylight: Sun.altitude(at: date, lat: lat, lon: lon) > -0.833)
         }
     }
 
@@ -42,6 +42,41 @@ final class BestMorningsTests: XCTestCase {
         XCTAssertFalse(out.poor); XCTAssertEqual(out.days, 10)
     }
 
+    /// Fog nine days ahead is a guess: it doesn't open Home before a clear sunrise of this week.
+    func testTheComingWeekComesFirst() {
+        let places = [gem("Clear"), gem("Fog", ele: 800, kind: .peak)]
+        let sky = ["Clear": hours(la) { d, _ in d == 6 ? self.clear : nil }, "Fog": hours(la) { d, h in d == 7 && (4...10).contains(h) ? self.fog : nil }]
+        let out = rank(places, sky)!
+        XCTAssertEqual(out.list.map(\.gem.name), ["Clear", "Fog"]); XCTAssertFalse(out.poor)
+        XCTAssertEqual(out.each[6].gem.name, "Fog", "its day still has it")
+        // With nothing good this week the later one is what there is.
+        XCTAssertEqual(rank(places, ["Clear": hours(la) { _, _ in nil }, "Fog": sky["Fog"]!])!.list.map(\.gem.name), ["Fog"])
+    }
+
+    /// The rarest sight is not worth lightning: another day and another place lead, and its own day says why.
+    func testADangerousMorningIsNeverTheBest() {
+        let places = [gem("Clear"), gem("Fog", ele: 800, kind: .peak)]
+        var fog = hours(la) { d, h in d == 3 && (4...10).contains(h) ? self.fog : nil }
+        let clear = hours(la) { d, _ in d == 2 ? self.clear : nil }
+        XCTAssertEqual(rank(places, ["Clear": clear, "Fog": fog])!.list.map(\.gem.name), ["Fog", "Clear"])
+        for i in fog.indices { fog[i].danger = .ice }
+        let out = rank(places, ["Clear": clear, "Fog": fog])!
+        XCTAssertEqual(out.list.map(\.gem.name), ["Clear"]); XCTAssertFalse(out.poor)
+        // Nothing good anywhere: what is shown is not the one to stay at home for, and a danger is said.
+        let none = rank(places, ["Clear": hours(la) { _, _ in nil }, "Fog": fog])!
+        XCTAssertTrue(none.poor); XCTAssertEqual(none.list.map(\.gem.name), ["Clear"])
+        let only = rank([places[1]], ["Fog": fog])!
+        XCTAssertTrue(only.poor); XCTAssertEqual(only.list.first?.reason, "Ice expected")
+    }
+
+    /// Ten days hold two Mondays: the later one says its date, in a sentence and in the row.
+    func testADayPastAWeekSaysItsDate() {
+        let us = Locale(identifier: "en_US"), at = { (day: Int) in self.cal(self.la).date(from: DateComponents(year: 2027, month: 1, day: day, hour: 7))! }
+        XCTAssertTrue(BestMornings.brief(at(10), now: now(la), zone: la, locale: us).hasPrefix("Sun, 7:00"))
+        XCTAssertTrue(BestMornings.brief(at(11), now: now(la), zone: la, locale: us).hasPrefix("Mon, Jan 11, 7:00"))
+        XCTAssertEqual([at(10), at(11)].map { BestMornings.weekday($0, now: now(la), zone: la, locale: us) }, ["Sun", "Mon 11"])
+    }
+
     func testOnePerPlaceTwoPerDayAndSevenAtMost() {
         let places = (0..<12).map { gem("P\($0)", metres: Double($0) * 100) }
         // Every place clear every day.
@@ -50,6 +85,30 @@ final class BestMorningsTests: XCTestCase {
         XCTAssertEqual(Set(all.map(\.gem.id)).count, all.count)
         let days = Dictionary(grouping: all) { cal(la).startOfDay(for: $0.date) }
         XCTAssertLessThanOrEqual(days.values.map(\.count).max()!, 2)
+    }
+
+    /// The row of small skies has one morning for every day of the forecast, in their order, also for a day with nothing
+    /// good; and where two places are good on two days, each gets one.
+    func testEveryDayHasItsBest() {
+        let c = cal(la), out = rank([gem("A"), gem("B")], ["A": hours(la) { d, _ in d == 2 || d == 3 ? self.clear : nil }, "B": hours(la) { d, _ in d == 2 ? self.colour : nil }])!
+        // Today's sunrise is long over: nine days are left of ten.
+        let days = out.each.map { c.dateComponents([.day], from: c.startOfDay(for: self.now(la)), to: c.startOfDay(for: $0.date)).day! }
+        XCTAssertEqual(days, Array(1...9))
+        XCTAssertEqual(out.each[1].gem.name, "B"); XCTAssertEqual(out.each[1].sight, .colour)
+        XCTAssertEqual(out.each[2].gem.name, "A"); XCTAssertEqual(out.each[2].sight, .clear)
+        XCTAssertEqual(out.each[0].sight, .none); XCTAssertFalse(out.each[0].reason.isEmpty)
+        // All good mornings, not only the short list: A twice, B once.
+        XCTAssertEqual(out.all.map(\.gem.name).sorted(), ["A", "A", "B"]); XCTAssertEqual(out.list.count, 2)
+    }
+
+    /// Saturday and Sunday on the place's clock: the coming ones on a Monday, the ones it is on a Saturday.
+    func testTheWeekend() {
+        let c = cal(la), out = rank([gem("A")], ["A": hours(la) { _, _ in self.clear }])!
+        let week = BestMornings.weekend(out.each, now: now(la), zone: la)
+        XCTAssertEqual(week.map { c.component(.day, from: $0.date) }, [9, 10])
+        let saturday = c.date(from: DateComponents(year: 2027, month: 1, day: 9, hour: 5))!
+        XCTAssertEqual(BestMornings.weekend(out.each, now: saturday, zone: la).map { c.component(.day, from: $0.date) }, [9, 10])
+        XCTAssertTrue(BestMornings.weekend([], now: now(la), zone: la).isEmpty)
     }
 
     func testOnlyMornings() {
@@ -127,5 +186,35 @@ final class BestMorningsTests: XCTestCase {
         _ = await store.hours(for: places, from: sky, now: t + 1_900)
         n = await count.n
         XCTAssertEqual(n, 12)
+    }
+
+    @MainActor func testWithoutASunriseThereIsNothingToTryAgain() async {
+    let polar = Gem(candidate: Candidate(id: "polar", name: "Pole", kind: .view, metres: 0, latitude: 89.99, longitude: 0)), at = CLLocation(latitude: 89.99, longitude: 0)
+    let start = Clock.now, hours = (0..<240).map { SkyHour(date: start + Double($0) * 3_600, low: 0, mid: 0, high: 0, rain: 0, wind: 1, daylight: false) }
+    let m = Mornings(source: MorningsSource(here: { at }, town: { _ in nil }, places: { _ in [polar] }, ground: { _ in 0 }, sky: { FixedSky(list: hours) }, online: { true }))
+    await m.load()
+    XCTAssertEqual(m.state, .stopped(tr("Nothing stands out"), again: false))
+    }
+
+    // In CursiveTests/BestMorningsTests.swift, inside the class that has gem(_:), before testWithoutASunriseThereIsNothingToTryAgain
+    /// The app left open for days, then no answer: mornings that have passed are never shown as the coming ones.
+    func testAnAnswerLeftOpenLosesWhatHasPassed() {
+        let t = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        func morning(_ id: String, _ hours: Double) -> BestMornings.Morning { BestMornings.Morning(gem: gem(id), date: t + hours * 3_600, event: .sunrise, sight: .clear, score: 1, reason: "Clear sky") }
+        let both = [morning("a", 2), morning("b", 26)], ranked = BestMornings.Ranked(list: both, all: both, each: both, poor: false, days: 3)
+        XCTAssertEqual(ranked.standing(since: t, now: t + 3_600), ranked)
+        XCTAssertEqual(ranked.standing(since: t, now: t + 3 * 3_600)?.list.map(\.gem.id), ["b"])
+        XCTAssertEqual(ranked.standing(since: t, now: t + 3 * 3_600)?.each.map(\.gem.id), ["b"])
+        XCTAssertNil(ranked.standing(since: t, now: t + Mornings.worth), "an answer too old still stands")
+        XCTAssertNil(ranked.standing(since: t + 40 * 3_600, now: t + 41 * 3_600), "nothing is left, and something is shown")
+    }
+
+    /// Home opens on the answer of the last time: what was written reads back the same, with its photo.
+    func testAnAnswerComesBackFromTheFile() throws {
+        var place = gem("Kept", ele: 784, kind: .peak)
+        place.shot = Shot(file: "a.jpg", source: .commons, credit: "Photo: Jane Doe, CC BY-SA 4.0", page: URL(string: "https://commons.example/1"), colours: ["#86E4D5"], quality: 0.8)
+        let m = BestMornings.Morning(gem: place, date: Date(timeIntervalSinceReferenceDate: 820_000_000.25), event: .sunrise, sight: .clear, score: 0.9, reason: "Clear sky", relief: 700, rain: false)
+        let r = BestMornings.Ranked(list: [m], all: [m], each: [m], poor: false, days: 3)
+        XCTAssertEqual(try JSONDecoder().decode(BestMornings.Ranked.self, from: JSONEncoder().encode(r)), r)
     }
 }

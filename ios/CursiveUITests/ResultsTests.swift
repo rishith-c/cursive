@@ -1,32 +1,29 @@
 import XCTest
 
-/// Audit finding 19: the results as drawn in docs/white-base-approved.jpg. At the default size every place row is
-/// above the action bar, three of them as on the approved screen, the
-/// page has no filled action that repeats a row's tap, and every row's sentence starts at the same left edge.
+/// Audit finding 19: the places for an ask. The best one is the page, the others are rows under it from one left edge; four
+/// places are in the first view; no filled button repeats a row's tap; what was asked and Filters stand at the top.
 @MainActor final class ResultsTests: XCTestCase {
     func testCompactListOneFilledActionOneEdge() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-peaks", "-screen", "results"]
-        app.launch()
-        let rows = app.buttons.matching(identifier: "resultRow")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 180), "no result rows")
-        sleep(2)
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "results"; shot.lifetime = .keepAlways; add(shot)
-        let bar = app.otherElements["actionBar"].firstMatch.frame
-        let frames = rows.allElementsBoundByIndex.map(\.frame)
-        XCTAssertEqual(frames.count, 3, "the approved screen shows three places")
-        for (i, f) in frames.enumerated() {
-            XCTAssertLessThanOrEqual(f.maxY, bar.minY, "row \(i + 1) ends at \(f.maxY), under the bar at \(bar.minY)")
-        }
-        let filled = app.buttons.matching(identifier: "actionMain").allElementsBoundByIndex.filter { $0.isHittable }
+        let app = XCUIApplication(); app.launchArguments = FloatingBarTests.peak + ["-screen", "results"]; app.launch()
+        let rows = app.buttons.matching(identifier: "resultRow"), first = rows.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 30), "no places")
+        // The sky of the best one is said in its place once it is known.
+        expectation(for: NSPredicate(format: "label CONTAINS 'Fog likely below'"), evaluatedWith: first); waitForExpectations(timeout: 10)
+        picture("results")
+        XCTAssertTrue(first.label.hasPrefix("East Peak"), "the highest does not lead: \(first.label)")
+        let foot = app.windows.firstMatch.frame.maxY - 34, frames = rows.allElementsBoundByIndex.map(\.frame)
+        XCTAssertGreaterThanOrEqual(frames.filter { $0.maxY <= foot }.count, 4, "places in the first view: \(frames)")
+        for f in frames { XCTAssertGreaterThanOrEqual(f.height, 44); XCTAssertEqual(f.minX, frames[0].minX, accuracy: 1, "a row starts elsewhere") }
+        for (a, b) in zip(frames, frames.dropFirst()) { XCTAssertLessThanOrEqual(a.maxY, b.minY + 0.5, "two rows overlap") }
+        let filled = app.buttons.matching(identifier: "actionMain").allElementsBoundByIndex.filter(\.isHittable)
         XCTAssertEqual(filled.count, 0, "filled actions: \(filled.map(\.label))")
-        XCTAssertTrue(app.buttons["Filters"].firstMatch.exists, "no Filters")
-        let edges = app.staticTexts.matching(identifier: "resultLine").allElementsBoundByIndex.map(\.frame.minX)
-        XCTAssertEqual(edges.count, frames.count)
-        XCTAssertLessThanOrEqual((edges.max() ?? 0) - (edges.min() ?? 0), 1, "sentences start at \(edges)")
-        // The first row opens its place.
-        let first = rows.firstMatch.label
-        rows.firstMatch.tap()
-        XCTAssertTrue(app.buttons["Plan it"].firstMatch.waitForExistence(timeout: 10), "the first row did not open \(first)")
+        XCTAssertEqual(app.buttons["asked"].firstMatch.label, "A peak above the clouds")
+        for top in ["Filters", "asked"] {
+            let b = app.buttons[top].firstMatch
+            XCTAssertTrue(b.exists, "no \(top)"); XCTAssertLessThan(b.frame.maxY, frames[0].minY, "\(top) is not above the places"); XCTAssertGreaterThanOrEqual(b.frame.height, 43.9)
+        }
+        first.tap()
+        XCTAssertTrue(app.buttons["Plan it"].firstMatch.waitForExistence(timeout: 10), "the first row opened nothing")
+        XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.exists, "it opened another place")
     }
 }

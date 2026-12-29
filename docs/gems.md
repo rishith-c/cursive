@@ -8,8 +8,8 @@ Newest brief (2026-12-20). It replaces modes.md, worlds.md, onboarding.md and th
 - The hook: open the app, and within 3 seconds see five beautiful, little-known places near you. Tap one, tap "Plan it", and your friends get a ready plan in Messages.
 
 ## Core loop
-1. **Discover.** A feed of nearby gems: viewpoints, tide pools, swimming holes, quiet trails, forests, secret beaches, plus the cool local stops (independent cafés, bakeries, thrift and gear shops, record stores). Chains are left out. Every card shows a big real photo, its distance and one honest line.
-2. **Plan it.** One tap builds the outing: best time from WeatherKit (golden hour, low wind, no rain), driving time, a coffee stop on the way, sunset time, what to bring (layers, water, headlamp), and parking.
+1. **Discover.** A feed of nearby gems: viewpoints, tide pools, swimming holes, quiet trails, forests, secret beaches. Outdoor places only: no food, no shops (Mario, 2026-12-29). Every card shows a big real photo, its distance and one honest line.
+2. **Plan it.** One tap builds the outing: best time from WeatherKit (golden hour, low wind, no rain), driving time, sunset time, what to bring (layers, water, headlamp), and parking.
 3. **Invite.** Send the plan to friends through Messages (link plus a rich preview). Friends tap In or Out, and the plan updates for everyone.
 4. **Go.** Directions in Apple Maps, a Live Activity with the countdown to golden hour, offline details.
 5. **Field log.** After the outing, a photo check-in. You earn a **patch** for the place, like a hiking patch. Patches build a collection and a map of where you have been. Friends see each other's logs.
@@ -23,7 +23,7 @@ Example: *"I want a peak so I can post on my Insta, I want to be above the cloud
 1. **Understands it.** The on-device Apple model turns the sentence into a request: kind of place (peak, view, water, forest), mood (above the clouds, sunset, quiet), effort (easy, medium, hard), how far to drive, when, and how many people. It may ask one short question back, for example "Sunrise or sunset?".
 2. **Finds real places.** Peaks, viewpoints, waterfalls, hot springs and beaches come from OpenStreetMap (name, exact position, summit height) and Apple Maps. Chains and famous crowded spots rank lower.
 3. **Checks the sky.** For "above the clouds", it looks for a day and hour when low cloud is thick below and the summit is higher than the cloud layer (Apple WeatherKit gives cloud by height, and the summit height comes from the map data). It gives a **chance** (good, fair, poor) and never a promise. If no day this week works, it says so and offers the best other view.
-4. **Builds the plan.** When to leave, the drive, parking, the walk up (distance, climb, time), where to stand for the photo, sunrise or sunset to the minute, a stop for coffee or food after, and what to bring.
+4. **Builds the plan.** When to leave, the drive, parking, the walk up (distance, climb, time), where to stand for the photo, sunrise or sunset to the minute, and what to bring.
 5. **Makes the chat and invites.** One tap opens Messages with the chosen friends already added and the plan card attached. Sending it creates the group chat. Friends tap In or Out on the card, and the plan page shows who is coming. Apple does not let an app send messages by itself, so the user taps Send once.
 6. **After.** A photo check-in earns the patch, and a share card sized for Instagram Stories.
 
@@ -129,7 +129,7 @@ New ideas (Sky Dial, 3D terrain, friends map, trip film, patch) are drawn in thi
 
 ## Premium pass (Rishith, 2026-12-20 evening, wins over everything above where they differ)
 
-Goal: $5K a month (Rishith, corrected). At $29.99 a year that is about 2,000 paying members (about 95,000 installs at the 2.1% benchmark; see `pricing.md`), so the app must spread through friends and look worth paying for at first sight.
+Goal: $5K a month (Rishith, corrected; the sums are in `pricing.md`), so the app must spread through friends and look worth paying for at first sight.
 
 ### Look: his references (pictures in `.concepts/refs/` of duo-app-codex)
 - **Real, high-quality photos with soft blur.** Text and controls sit on blurred, tinted photo (ref-photo-blur-overlay, ref-blur-dial). Round frosted buttons.
@@ -166,12 +166,10 @@ Project `cursive` (ref hkcdejhruhvtzzsunhnr, us-west-1, free plan) in Rishith's 
 - CloudKit: a public database for profiles and friend codes, and shared zones for plans and logs. No server for us to run or pay for.
 - Add friends from contacts, by friend code or by link.
 
-## Free and Pro
-**Superseded 2026-12-20: `docs/pricing.md` is the one list of what is free, what is Pro and the price.**
-- **Free:** 3 gems a day, 1 plan a week, 2 people per plan.
-- **Pro:** unlimited gems, auto-plan with weather, groups of any size, all categories, offline packs, the full patch collection, and early access to new spots.
-- **Price:** 7-day free trial, then $4.99 a month or $29.99 a year. The yearly plan is the default and is shown as $2.50 a month. Rishith decides the final prices.
-- **Paywall:** shown after the first "Plan it", the moment of highest intent, never before the first feed. Copy follows Apple guideline 3.1.2: price, trial length, renewal, cancel anytime, restore, terms and privacy.
+## What it costs
+**`docs/pricing.md` is the one place for this.** Since 2026-12-28 (Mario, to be agreed with Rishith) there is no free
+version: a new person sees their own next sunrise, then the prices. The one exception is the plan a member asks a friend to:
+the friend opens that plan and its chat free, until a day after it starts (`docs/business-plan.md`).
 
 ## Look: quiet outdoor
 - Big, vivid, real photos. Behind them, faded gradients taken from each photo's own colours, so every place has its own tint.

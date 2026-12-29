@@ -15,6 +15,8 @@ struct SunPath: View {
     var elevation: (Double) -> Double
     /// How much of the sky is covered at a minute, 0…1.
     var cover: (Double) -> Double
+    /// The minute at which the clock reads an hour: on the day the clocks change that is not sixty for each.
+    var clock: (Int) -> Int?
     /// Sunrise and sunset in minutes: the drag snaps to them within 4 minutes.
     var snaps: [Int] = []
     /// The good (or fair) window in minutes, underlined.
@@ -49,13 +51,9 @@ struct SunPath: View {
                 }
                 .contentShape(.rect)
                 .animation(.easeOut(duration: 0.15), value: dragging)
-                .gesture(DragGesture(minimumDistance: 0).onEnded { _ in dragging = false }.onChanged { v in
-                    dragging = true
-                    let t = span.lowerBound + Int((max(0, min(1, v.location.x / w)) * Double(span.count - 1)).rounded())
-                    let snapped = snaps.first { abs($0 - t) < 4 } ?? t
-                    let m = max(earliest, min(span.upperBound, snapped))
-                    minute = m
-                })
+                // A finger that goes up or down scrolls the page and leaves the time as it is.
+                .gesture(Sideways(on: { dragging = true; pick($0.x / w) }, off: { dragging = false }))
+                .onTapGesture { pick($0.x / w) }
             }
             .frame(height: Self.height)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -70,9 +68,9 @@ struct SunPath: View {
             GeometryReader { g in
                 ZStack(alignment: .topLeading) {
                     let gw = g.size.width
-                    ForEach(labels, id: \.self) { m in
-                        let cx = x(m, gw)
-                        Text(Self.hour(m / 60)).kitType(.fine).foregroundStyle(Kit.ink).fixedSize()
+                    ForEach(labels, id: \.self) { h in
+                        let cx = x(clock(h) ?? h * 60, gw)
+                        Text(Self.hour(h)).kitType(.fine).foregroundStyle(Kit.ink).fixedSize()
                             .alignmentGuide(.leading) { d in -max(0, min(cx - d.width / 2, gw - d.width)) }
                     }
                 }
@@ -89,14 +87,21 @@ struct SunPath: View {
             .frame(height: 2)
             .accessibilityHidden(true)
         }
+        // Time runs from left to right in every language, like the picture and the drag.
+        .environment(\.layoutDirection, .leftToRight)
         .onChange(of: minute / 60) { Haptics.play(.tick) }
         .accessibilityElement()
-        .accessibilityLabel("Time")
+        .accessibilityLabel(tr("Time##of day"))
         .accessibilityValue(spoken)
         .accessibilityAdjustableAction { d in
             let m = minute + (d == .increment ? 15 : -15)
             minute = max(earliest, min(span.upperBound, m))
         }
+    }
+
+    private func pick(_ x: Double) {
+        let t = span.lowerBound + Int((max(0, min(1, x)) * Double(span.count - 1)).rounded())
+        minute = max(earliest, min(span.upperBound, snaps.first { abs($0 - t) < 4 } ?? t))
     }
 
     /// One moment for each column of pixels.
@@ -130,9 +135,15 @@ struct SunPath: View {
 
     /// Every third hour on the panel; every sixth at the accessibility sizes, where five labels ran into each other.
     private var labels: [Int] {
-        Array(stride(from: (span.lowerBound + 59) / 60, through: span.upperBound / 60, by: 1)).filter { $0 % (type.isAccessibilitySize ? 6 : 3) == 0 }.map { $0 * 60 }
+        stride(from: 0, through: 24, by: type.isAccessibilitySize ? 6 : 3).filter { clock($0).map(span.contains) ?? false }
     }
 
-    /// "6 am", "Noon", "3 pm".
-    static func hour(_ h: Int) -> String { h == 12 ? "Noon" : h == 0 || h == 24 ? "Midnight" : "\(h % 12) \(h < 12 ? "am" : "pm")" }
+    /// "6 am", "Noon", "3 pm"; in another language as its clock writes the hour.
+    static func hour(_ h: Int) -> String {
+        if h == 12 { return tr("Noon") }
+        if h == 0 || h == 24 { return tr("Midnight") }
+        if Tongue.code.hasPrefix("en") { return "\(h % 12) \(h < 12 ? "am" : "pm")" }
+        var f = Date.FormatStyle.dateTime.hour(); f.timeZone = .gmt
+        return Date(timeIntervalSince1970: Double(h) * 3_600).formatted(f)
+    }
 }

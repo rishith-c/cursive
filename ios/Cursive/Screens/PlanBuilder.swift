@@ -1,189 +1,198 @@
 import CoreLocation
 import SwiftUI
 
-/// Screen 13: the time comes from the sky screen (09); here who is coming and where to meet. Main action: Make the plan.
+/// Plan it: the time with its sky, the way there joined from one sign to the next, where to meet first if you like, and one
+/// button. Friends are asked once there is a plan.
 struct PlanBuilder: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(Social.self) private var social
+    @Environment(SkyAlerts.self) private var alerts
     var gem: Gem
     var sky: SkyCall?
     var wish: Wish
     var finder: Finder
-    /// The time from the sky screen, whether the person chose it (else it is the best time, a default), and the drive
-    /// and forecast that screen had.
+    /// The time, whether the person chose it (else it is the best time, a default), and the drive and forecast the place's
+    /// page had.
     var moment: Date
     var chance: SkyCall.Chance?
     var chose = false
     var legs: Legs?
     var hours: [SkyHour] = []
-    @State private var crew: [Person] = []
     @State private var meet: String?
     /// Where you are now, in words.
     @State private var address: String?
-    @State private var picking = false
-    @State private var paywall = false
+    @State private var trail = TrailModel()
+    @State private var changing = false
     @State private var making = false
+    /// The plan being made: let go of when the page is left.
+    @State private var work: Task<Void, Never>?
     @State private var plan: Plan?
     @State private var problem: String?
     @State private var now = Clock.now
-    /// The drive as last measured here.
+    /// The drive as last measured here, and whether it has been asked for.
     @State private var measured: Legs?
-    /// The time this page moved to, once the one it opened with could not be made.
+    @State private var asked = false
+    /// The time moved to that the drive has been measured for.
+    @State private var timed: Date?
+    /// The time this page moved to, once the one it opened with could not be made, or another one was chosen.
     @State private var moved: Date?
+    /// The person chose the time moved to in Daylight.
+    @State private var picked = false
     /// The person took the next time offered: from then on it is a default.
     @State private var accepted = false
 
     private var lat: Double { gem.candidate.latitude }
     private var lon: Double { gem.candidate.longitude }
+    private var known: Legs? { measured ?? legs }
     private var when: Date { moved ?? moment }
-    private var lead: TimeInterval { PlanMath.lead(measured ?? legs, metres: gem.candidate.metres) }
-    private var next: Date { PlanMath.reachable(now: now, lead: lead, lat: lat, lon: lon) }
+    private var lead: TimeInterval { PlanMath.lead(known, metres: gem.candidate.metres) }
+    private var next: Date { PlanMath.reachable(now: now, lead: lead, lat: lat, lon: lon, calendar: gem.calendar) }
     private var late: Bool { when < PlanMath.earliest(now: now, lead: lead) }
     /// Where a default goes when it can no longer be made: the best time that still fits the wish.
-    private var fitting: Date { PlanMath.fitting(wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, lead: lead) }
+    private var fitting: Date { PlanMath.fitting(wish, sky: sky, hours: hours, lat: lat, lon: lon, now: now, lead: lead, calendar: gem.calendar) }
     /// The verdict for the hour shown: the sky screen's, or the same judgement at the time moved to.
     private var verdict: SkyCall.Chance? {
         moved == nil ? chance : SkyMoment.at(when, lat: lat, lon: lon, hours: hours, relief: sky.map { $0.relief ?? gem.candidate.ele ?? 0 }).verdict
     }
 
     var body: some View {
-        HeroPage(shot: gem.shot, title: gem.name, subtitle: sky != nil ? "Above the clouds" : "Make a plan", height: 300) {
-            VStack(alignment: .leading, spacing: Spacing.section) {
-                section("When") {
-                    // Change goes under the time at the accessibility sizes, so neither breaks by the letter.
-                    (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
-                        VStack(alignment: .leading, spacing: Spacing.x4) {
-                            Text("\(when.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) · \(when.formatted(date: .omitted, time: .shortened))").kitType(.text, 550).foregroundStyle(Kit.ink)
-                            Text(chanceLine).kitType(.secondary).foregroundStyle(Kit.muted)
-                        }
-                        Spacer()
-                        KitButton(text: "Change", style: .quiet) { dismiss() }
-                    }
-                    if late {
-                        Text(PlanMath.lateLine(when, next: next, legs: measured ?? legs, now: now)).kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("late")
-                    } else if moved != nil, !accepted {
-                        Text("Moved to the best time you can still get there.").kitType(.secondary).foregroundStyle(Kit.ink).accessibilityIdentifier("moved")
-                    }
-                }
-                section("Who's coming") {
-                    HRow {
-                        HStack(spacing: Spacing.x16) {
-                            Face(text: "You", filled: true)
-                            ForEach(crew) { p in Face(text: p.initials, caption: p.name.split(separator: " ").first.map(String.init)).onTapGesture { crew.removeAll { $0 == p } } }
-                            Button { picking = true } label: { Face.add }.buttonStyle(Pressed()).accessibilityLabel("Add a friend")
-                        }
-                    }
-                    if let limit = FreeTier.people(pro: store.pro) { Text("Free plans are for \(limit) people, you included.").kitType(.fine).foregroundStyle(Kit.muted) }
-                }
+        ScenePage(tall: 348, words: 230) { Melt { Scenery(gem: gem, at: when) } } signs: { BackSign(); Spacer(minLength: 0) } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                OpenName(name: gem.name).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) { CreditMark(shot: gem.shot).aside(CreditMark.room, y: -Spacing.x48) }
+                time.padding(.top, Spacing.x12)
+                if late { note(PlanMath.lateLine(when, next: next, legs: known, now: now, calendar: gem.calendar)).accessibilityIdentifier("late") }
+                else if moved != nil, !accepted, !picked { note(tr("Moved to the best time you can still get there.")).accessibilityIdentifier("moved") }
+                // Today's, without hours: they say nothing about a morning further off.
+                let warnings = Trail.soon(when, now: now) ? known?.notices?.compactMap(TrailWarning.init(notice:)) ?? [] : []
+                if !warnings.isEmpty { WarningLines(all: warnings).padding(.top, Spacing.x8) }
+                if let local = gem.localTime { note(local).accessibilityIdentifier("localTime") }
+                Hairline().padding(.top, Spacing.x12).padding(.bottom, Spacing.x24)
+                Stops(all: stops).padding(.bottom, Spacing.x24)
                 // "Here" is said: the address you are at (audit 22). With no address there is nowhere to name, so no row.
                 if let address {
-                    Toggle(isOn: Binding(get: { meet != nil }, set: { meet = $0 ? address : nil })) {
-                        VStack(alignment: .leading, spacing: Spacing.x4) {
-                            Text("Meet here first").kitType(.text).foregroundStyle(Kit.ink)
-                            Text(address).kitType(.secondary).foregroundStyle(Kit.muted)
-                        }
-                    }
-                    .toggleStyle(KitSwitch()).frame(minHeight: Spacing.rowHeight)
+                    Hairline().padding(.bottom, Spacing.x8)
+                    SwitchLine(icon: "person.2", text: tr("Meet here first"), on: Binding { meet != nil } set: { on in withAnimation(.easeOut(duration: 0.2)) { meet = on ? address : nil } }).accessibilityHint(address)
+                    if meet != nil { Text(address).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).transition(.opacity) }
                 }
-                if let problem { Text(problem).kitType(.secondary).foregroundStyle(Kit.ink) }
+                if let problem { note(problem) }
+                if weather != nil { WeatherMark() }
             }
+            .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x16)
         }
-        .actionBar {
-            EmptyView()
-        } main: {
-            if late, !making { KitButton(text: "Change to \(PlanMath.say(next, now: now))") { moved = next; accepted = true } }
-            else if making { KitButton(text: "Make the plan", busy: true) {} }
-            else { HoldButton(text: "Make the plan") { Task { await make() } } }
+        .actionBar { EmptyView() } main: {
+            if late, !making { KitButton(text: tr("Change to \(PlanMath.say(next, now: now, calendar: gem.calendar))")) { moved = next; accepted = true; picked = false } }
+            else if making { KitWaiting(text: tr("Making the plan")) }
+            else { KitButton(text: tr("Make plan")) { Haptics.play(.click); work = Task { await make() } } }
         }
-        // Made: the invite is the next screen, with the ticket one tap away (the Luma way).
-        .navigationDestination(item: $plan) { WhosIn(plan: $0, finder: finder) }
-        .sheet(isPresented: $picking) { ContactPicker { add($0) }.ignoresSafeArea() }
-        .kitSheet(isPresented: $paywall) { Paywall(shot: gem.shot) }
+        .navigationDestination(isPresented: $changing) { SkyScreen(gem: gem, sky: sky, at: when, wish: wish) { moved = $0; picked = true; accepted = false } }
+        // Made: the ticket, where friends are asked.
+        .navigationDestination(item: $plan) { PlanView(plan: $0, finder: finder) }
         .task {
             #if DEBUG
-            // -crew: two friends already in, for the ticket's crew rows.
-            if Dump.args.contains("-crew") { crew = [Person(id: "a", name: "Maya Lin"), Person(id: "b", name: "Eli Park")] }
             if ["ticket", "invite"].contains(Dump.screen) { await make() }
             #endif
         }
-        .task { if let here = await Here.now() { address = await Here.address(here) } }
+        .task { if let here = await Here.now(), Here.exact(here) { address = await Here.address(here) } }
+        .task { await trail.load(gem.coordinate) }
+        .task(id: moved) { await measure() }
+        .onDisappear { if plan == nil { work?.cancel() } }
         // The page can stay open while the clock runs, or open before the drive is known.
         .task {
             tick()
-            if legs == nil, measured == nil, let here = await Here.now() { measured = await Planner.travel(to: gem, from: here) }
+            // Also when the place's page had no answer about the drive, as without a connection.
+            if known?.driveSeconds == nil, let here = await Here.now() {
+                let new = await Planner.travel(to: gem, from: here)
+                if known == nil || new.driveSeconds != nil && known?.driveSeconds == nil { measured = new }
+            }
+            asked = true
             while !Task.isCancelled { tick(); try? await Task.sleep(for: .seconds(2)) }
         }
     }
-
-    private var chanceLine: String {
-        switch verdict {
-        case .good?: sky != nil ? "Good chance above the clouds" : "Good sky"
-        case .fair?: sky != nil ? "Fair chance above the clouds" : "Fair sky"
-        case .poor?: sky != nil ? "Poor chance above the clouds" : "Poor sky"
-        case nil: "No forecast for this hour yet"
+    /// The drive for the hour you would leave for the new time, as the plan will measure it.
+    private func measure() async {
+        guard let t = moved else { return }
+        if let here = await Here.now() {
+            let new = await Planner.travel(to: gem, from: here, leaving: Planner.leaving(for: t, gem))
+            if Task.isCancelled { return }
+            if new.driveSeconds != nil { measured = new }
         }
+        timed = t; tick()
+    }
+    private func note(_ s: String) -> some View { Text(s).kitType(.secondary, 500).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x8) }
+
+    /// The sky of the hour shown, as far as it is known.
+    private var weather: PlanSky? { PlanSky(chance: verdict, hour: trail.weather?.hour(at: when), at: gem.spot) }
+
+    /// The time and its sky; it opens the light of the day, where every other time can be chosen.
+    private var time: some View {
+        let at = BestMornings.when(when, now: now, zone: gem.zone), sky = weather
+        return Button { changing = true } label: {
+            HStack(spacing: Spacing.x16) {
+                if !type.isAccessibilitySize { SkyDisc(look: sky?.look ?? .clear, size: 60) }
+                VStack(alignment: .leading, spacing: Spacing.x4) {
+                    Text(at).font(Kit.font("Manrope", 20, 720, .title3)).tracking(-0.8).contentTransition(.numericText()).animation(.easeOut(duration: 0.25), value: at)
+                    if let sky { Text([sky.words, sky.degrees].compactMap { $0 }.joined(separator: " · ")).kitType(.secondary).foregroundStyle(Kit.muted) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).contentShape(.rect)
+        }
+        .buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityHint(tr("Change the day or the time")).accessibilityIdentifier("planTime")
     }
 
-    private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.heading) { Text(title).kitType(.heading).foregroundStyle(Kit.ink); content() }
-    }
-
-    private func add(_ picked: [WhosIn.Friend]) {
-        for f in picked where !crew.contains(where: { $0.id == f.id }) { crew.append(Person(id: f.id, name: f.name, phone: f.phone)) }
-        if let limit = FreeTier.people(pro: store.pro), crew.count + 1 > limit { crew = Array(crew.prefix(limit - 1)); paywall = true }
+    /// When to leave, to be there, and the light, as the plan will have them.
+    private var stops: [Stop] {
+        let looking = known == nil && !asked, waits = looking || moved != nil && moved != timed
+        let arrive = PlanMath.arrive(known, for: when), drive = known?.driveSeconds, walk = known?.walkMetres.flatMap { $0 > 80 ? $0 : nil }
+        var all: [Stop] = []
+        if waits || drive != nil, !late {
+            all.append(.init(icon: "car", name: tr("Leave"), at: when - lead, said: PlanMath.leaving(when - lead, for: when, there: gem.zone), waits: waits, way: waits ? nil : drive.map { .drive(DrivePage.length($0)) }))
+        }
+        all.append(.init(icon: "mappin.and.ellipse", name: tr("Arrive"), at: arrive, zone: gem.zone, waits: looking, way: walk.map { .walk(Say.distance($0)) }))
+        if let sun = Sun.near(when, lat: lat, lon: lon), sun.at >= arrive { all.append(.init(icon: sun.icon, name: sun.name, at: sun.at, zone: gem.zone, light: true)) }
+        else { all.append(.init(icon: "flag", name: tr("Start##a time"), at: when, zone: gem.zone)) }
+        return all
     }
 
     /// A default that can no longer be made moves forward by itself; a time the person chose stays, and the page says so.
     private func tick() {
         let minute = Date(timeIntervalSinceReferenceDate: (Clock.now.timeIntervalSinceReferenceDate / 60).rounded(.up) * 60)
         if now != minute { now = minute }
-        if late, !chose || accepted { moved = fitting; accepted = false }
+        if late, !(picked || chose && moved == nil) || accepted { moved = fitting; accepted = false; picked = false }
     }
 
     private func make() async {
         making = true; defer { making = false }
-        guard let here = await Here.now() else { problem = "Location is off. Turn it on in Settings to plan the drive."; return }
+        guard let here = await Here.now() else { problem = tr("Location is off. Turn it on in Settings to plan the drive."); return }
         // Twice: the drive measured now can be longer than the one the time was picked with.
         for _ in 0..<2 {
-            guard case .plan(var p) = await build(from: here) else { if late { return } else { continue } }
-            p.crew = crew; p.meet = meet; p.people = crew.count + 1; p.chance = verdict
-            Planned.add(); PlanStore.save(p); plan = p
+            let out = await build(from: here)
+            // The page was left meanwhile: nothing is made behind the person's back.
+            if Task.isCancelled { return }
+            guard case .plan(var p) = out else { if late { return } else { continue } }
+            p.meet = meet; p.people = 1; p.chance = verdict
+            #if DEBUG
+            // -crew: two friends already in, for the ticket's crew rows.
+            if Dump.args.contains("-crew") { p.crew = [Person(id: "a", name: "Maya Lin"), Person(id: "b", name: "Eli Park")]; p.people = 3 }
+            #endif
+            // Made before for the same place and minute: it stays that plan, with the friends in it.
+            let old = PlanStore.kept(for: p).flatMap { social.mayMove($0) ? $0 : nil }
+            if let old { p.id = old.id }
+            do { try await social.move(p) } catch { problem = (error as? SocialError ?? .server).words; return }
+            if old == nil { Planned.add() }
+            plan = p
+            await alerts.askOnce()
             return
         }
-        problem = "The drive time changed while the plan was made. Try again."
+        problem = tr("The drive time changed while the plan was made. Try again.")
     }
 
     private func build(from here: CLLocation) async -> Planner.Outcome {
         let out = await Planner.build(gem, wish: wish, sky: sky, from: here, at: when)
-        if case .late(let l) = out { measured = l; tick() }
+        if case .late(let l) = out, !Task.isCancelled { measured = l; tick() }
         return out
     }
 }
-
-/// A face: initials in a circle, with a name under it.
-struct Face: View {
-    var text: String
-    var caption: String?
-    var filled = false
-    /// The Add circle: the avatars' size and baseline, white with a 15 % ink hairline and a 20 pt plus in ink.
-    var add = false
-    static let add = Face(text: "", caption: "Add", add: true)
-    var body: some View {
-        VStack(spacing: 8) {
-            Group {
-                if add { Image(systemName: "plus").font(.system(size: 20, weight: .medium)) }
-                // Two letters in a 52 pt circle: they shrink at the largest sizes instead of turning into "...".
-                else { Text(text).font(Kit.inter(15, 600)).lineLimit(1).minimumScaleFactor(0.4) }
-            }
-            .foregroundStyle(filled ? Kit.paper : Kit.ink)
-                .frame(width: 52, height: 52)
-                .background(filled ? Kit.ink : add ? Color.white : Kit.control, in: .circle)
-                .overlay(Circle().strokeBorder(filled ? .clear : add ? Kit.ink.opacity(0.15) : Kit.line, lineWidth: 1))
-            if let caption { Text(caption).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.5) }
-            else if filled { Text("Host").kitType(.fine).foregroundStyle(Kit.muted) }
-        }
-        .frame(minWidth: 56)
-    }
-}
-

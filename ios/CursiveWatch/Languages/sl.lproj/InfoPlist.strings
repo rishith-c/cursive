@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive med vadbo prikazuje tvoj srčni utrip in ga shrani z aktivnostjo. Mi ga nikoli ne vidimo.";
+"NSHealthUpdateUsageDescription" = "Cursive vsako končano vadbo doda v Zdravje skupaj s traso, da šteje z drugimi tvojimi dejavnostmi.";
+"NSLocationWhenInUseUsageDescription" = "Cursive uporablja tvojo lokacijo za merjenje razdalje in izris tvoje trase, tudi ko je zapestje spuščeno.";
+"NSMotionUsageDescription" = "Podatki o gibanju omogočajo štetje tvojih korakov in merjenje vzpona.";
+"Outing" = "Tvoj točni položaj je potreben za merjenje razdalje in izris tvoje trase.";

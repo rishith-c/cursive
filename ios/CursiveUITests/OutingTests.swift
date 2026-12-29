@@ -1,25 +1,40 @@
 import CoreLocation
 import XCTest
 
-/// The recording through the real screens: the clock, Back, and an app killed in the middle.
+/// An outing from its plan to its place in History: the clock, Back, an app killed in the middle, the land that is turned by
+/// hand and follows again, and what the finished pages say. What is made here lives in a store that is thrown away.
 @MainActor final class OutingTests: XCTestCase {
-    private func ticket() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-planfixture", "-notpro"]
-        app.launch()
-        OutingTests.open(app)
-        return app
+    override func setUp() async throws { continueAfterFailure = false }
+
+    // MARK: What the other classes use too
+
+    /// Fixed places, East Peak planned for tomorrow, an empty store, and Health that has been answered.
+    static let planned = Trip.places + ["-pro", "-planfixture", "-places", "0", "-health", "connected"]
+    /// San Francisco's city hall, 14 miles from East Peak.
+    static func stand() { XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193)) }
+    static func any(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// The app is there, and nothing an earlier test left behind asks to be saved.
+    static func ready(_ app: XCUIApplication) {
+        allowLocation(1)
+        let bar = app.otherElements["tabBar"].firstMatch, left = app.alerts["Unfinished outing"].firstMatch, end = Date.now + 40
+        while !bar.exists, !left.exists, Date.now < end {}
+        if left.exists { left.buttons["Save"].tap(); XCTAssertTrue(left.waitForNonExistence(timeout: 5)) }
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "the app did not open")
     }
-    /// From the fixture's East Peak plan to its Start button. The simulator stands in San Francisco, 14 miles away.
+    /// From the plan for East Peak to its Start button.
     static func open(_ app: XCUIApplication, starts: Bool = true) {
-        allowLocation(4)
-        XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 60), "no Plans tab")
-        app.buttons["Plans"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 10), "no plan")
-        OutingTests.tap(app.staticTexts["East Peak"].firstMatch, in: app)
-        XCTAssertTrue(app.buttons["Go"].firstMatch.waitForExistence(timeout: 10), "no ticket")
-        app.buttons["Go"].firstMatch.tap()
-        if starts { XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "no Start trip") }
+        ready(app)
+        Trip.tab(app, "Plans")
+        let line = Trip.line(app, "East Peak")
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no plan"); line.tap()
+        let go = app.buttons["Go"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "no ticket"); go.tap()
+        if starts { XCTAssertTrue(sign(app).waitForExistence(timeout: 10), "no Start") }
+    }
+    /// Start, wherever it stands.
+    static func sign(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier IN {'start', 'actionMain'} AND label ENDSWITH 'Start'")).firstMatch
     }
     /// Answers iOS's location question as a person would, if it is asked within so many seconds. Without this XCTest answers
     /// it by itself, and may refuse.
@@ -27,269 +42,315 @@ import XCTest
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: wait), ask.buttons["Allow While Using App"].exists { ask.buttons["Allow While Using App"].tap() }
     }
+    /// Taps Start and answers what iOS asks before the first recording, until something is there.
+    static func start(_ app: XCUIApplication, until there: (XCUIApplication) -> Bool = { on($0) }) {
+        sign(app).tap()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch, end = Date.now + 20
+        while !there(app), Date.now < end {
+            if let yes = ["Allow While Using App", "Allow", "OK"].map({ ask.buttons[$0].firstMatch }).first(where: \.exists) { yes.tap() }
+        }
+        XCTAssertTrue(there(app), "nothing began")
+    }
+    /// Something is recorded: Pause stands there, or Finish once it rests, by hand or by standing still.
+    static func on(_ app: XCUIApplication) -> Bool { app.buttons["Pause"].firstMatch.exists || app.buttons["finish"].firstMatch.exists }
+    /// Pauses, and holds Finish, as a person does. A moving outing has no Finish.
+    static func finish(_ app: XCUIApplication) {
+        let hold = app.buttons["finish"].firstMatch
+        if !hold.exists { app.buttons["Pause"].firstMatch.tap() }
+        XCTAssertTrue(hold.waitForExistence(timeout: 5), "no Finish on a paused outing")
+        hold.press(forDuration: 1.1)
+    }
     /// Taps a row of a page with the floating bar: scrolls it clear of the bar first, as a person would. `isHittable` says
     /// yes also under the bar.
     static func tap(_ row: XCUIElement, in app: XCUIApplication) {
         let bar = app.otherElements["tabBar"].firstMatch
-        for _ in 0..<6 where bar.exists && row.frame.maxY > bar.frame.minY {
-            app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.65)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.1)
-        }
+        for _ in 0..<6 where bar.exists && row.frame.maxY > bar.frame.minY { up(app) }
         XCTAssertFalse(bar.exists && row.frame.maxY > bar.frame.minY, "the row stays under the bar")
         row.tap()
     }
-    /// Holds Start and answers the Health page if iOS shows it (once per install), as a person would.
-    static func start(_ app: XCUIApplication, health: Bool = true) {
-        app.staticTexts["Start trip"].firstMatch.press(forDuration: 1.2)
-        allowLocation(1)
-        let all = app.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch
-        if all.waitForExistence(timeout: 5) {
-            if health { all.tap() }
-            // The buttons are below the list.
-            func press(_ name: String) { for _ in 0..<4 where !(app.buttons[name].firstMatch.exists && app.buttons[name].firstMatch.isHittable) { app.swipeUp() }; app.buttons[name].firstMatch.tap() }
-            if !health { press("Don’t Allow") } else {
-                app.swipeUp()
-                if app.buttons["Continue"].firstMatch.waitForExistence(timeout: 2) {
-                    press("Continue")
-                    let past = app.staticTexts["Past 30 Days and Future Data"].firstMatch
-                    if past.waitForExistence(timeout: 5) { past.tap() }
-                }
-                press("Allow")
-            }
-        }
-        XCTAssertTrue(app.buttons["finish"].firstMatch.waitForExistence(timeout: 20), "the recording did not start")
+    /// Scrolls until it stands in the upper three quarters of the screen, above any button at the foot.
+    static func show(_ e: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(e.waitForExistence(timeout: 10), "\(e) is not on the page")
+        var was = CGFloat.infinity
+        // At its end the page moves no more.
+        while e.frame.maxY > app.frame.height * 0.76, e.frame.maxY < was - 2 { was = e.frame.maxY; up(app) }
     }
-    /// Holds Finish, as a person does.
-    static func finish(_ app: XCUIApplication) { app.buttons["finish"].firstMatch.press(forDuration: 1.1) }
-    private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
-    private func elapsed(_ app: XCUIApplication) -> Int {
-        let label = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moving time'")).firstMatch.label
-        let s = label.split(whereSeparator: { " ,".contains($0) }).last!.split(separator: ":").compactMap { Int($0) }
-        return s.reduce(0) { $0 * 60 + $1 }
+    private static func up(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+    /// Turns the land by hand until the sign to go back stands there. A hand moves it only once Apple's pictures have come,
+    /// and those need the network once: without them there is nothing to turn.
+    static func turn(_ app: XCUIApplication, at y: Double, sign: String) throws -> XCUIElement {
+        let land = any(app, "world"), back = app.buttons[sign].firstMatch
+        XCTAssertTrue(land.waitForExistence(timeout: 20), "no land")
+        for _ in 0..<12 {
+            land.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: y)).press(forDuration: 0.05, thenDragTo: land.coordinate(withNormalizedOffset: .init(dx: 0.6, dy: y)))
+            if back.waitForExistence(timeout: 1) { return back }
+            if (land.value as? String)?.contains("needs a connection") == true { throw XCTSkip("the pictures of the land did not come") }
+        }
+        XCTFail("a hand does not turn the land"); return back
+    }
+    /// How much of the screen is orange, strong and between red and yellow: none of it may be. Every fourth pixel each way.
+    static func orange(_ shot: XCUIScreenshot) -> Double {
+        let cg = shot.image.cgImage!, w = cg.width / 4, h = cg.height / 4
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let c = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        c.interpolationQuality = .none; c.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let n = stride(from: 0, to: bytes.count, by: 4).count { i in
+            let r = Double(bytes[i]), g = Double(bytes[i + 1]), b = Double(bytes[i + 2])
+            return r > 128 && r > g && g > b && (r - b) / r > 0.55 && (g - b) / (r - b) > 0.15 && (g - b) / (r - b) < 0.7
+        }
+        return Double(n) / Double(w * h)
     }
 
-    func testClockBackAndAKilledApp() {
-        var app = ticket()
-        sleep(12)   // reading the screen before starting
-        OutingTests.start(app)
-        XCTAssertLessThan(elapsed(app), 10, "the clock ran before Start")
-        shot("recording")
+    // MARK: Its own
+
+    private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    private func ticket() -> XCUIApplication { let app = Trip.open(Self.planned); Self.open(app); return app }
+    private func fixture(_ name: String, _ more: [String] = []) -> XCUIApplication { Trip.open(["-noaccount", "-outing", name, "-clock", "7:08"] + more) }
+    /// The moving seconds the page shows.
+    private func elapsed(_ app: XCUIApplication) -> Int {
+        let time = Trip.text(app, "Moving time")
+        XCTAssertTrue(time.waitForExistence(timeout: 5), "no moving time")
+        return time.label.split(separator: " ").first { $0.contains(":") }.map { $0.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) } } ?? -1
+    }
+
+    /// The clock runs from Start and not before, and leaving the page leaves the recording alone.
+    func testTheClockAndBack() {
+        Self.stand()
+        let app = ticket()
+        Thread.sleep(forTimeInterval: 10)   // someone reads the page before they start: the one wait that is the test
+        Self.start(app)
+        XCTAssertLessThan(elapsed(app), 8, "the clock ran before Start"); shot("recording")
         app.buttons["Back"].firstMatch.tap()
         let strip = app.buttons["recording"].firstMatch
-        XCTAssertTrue(strip.waitForExistence(timeout: 10), "no way back to the recording")
-        shot("after Back")
+        XCTAssertTrue(strip.waitForExistence(timeout: 10), "no way back to the recording"); shot("after Back")
+        XCTAssertTrue(strip.label.contains("East Peak"), strip.label)
         XCTAssertTrue(app.buttons["Back"].firstMatch.isHittable, "the line covers the page's Back")
-        sleep(2)
+        XCTAssertGreaterThanOrEqual(strip.frame.height, 44)
         strip.tap()
-        XCTAssertTrue(app.buttons["finish"].firstMatch.waitForExistence(timeout: 10), "Back threw the recording away")
-        XCTAssertGreaterThanOrEqual(elapsed(app), 4)
-        app.terminate()   // as iOS or a crash would
-
-        app = XCUIApplication(); app.launchArguments = ["-notpro"]; app.launch()
-        let alert = app.alerts["Unfinished outing"].firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 30), "the outing was lost")
-        shot("offer")
-        alert.buttons["Resume"].tap()
-        XCTAssertTrue(app.buttons["finish"].firstMatch.waitForExistence(timeout: 10), "Resume did not open the recording")
-        shot("resumed")
-        OutingTests.finish(app)
+        XCTAssertTrue(app.buttons["Splits and details"].firstMatch.waitForExistence(timeout: 10), "the line does not open the recording")
+        XCTAssertTrue(Self.on(app), "Back threw the recording away"); XCTAssertGreaterThanOrEqual(elapsed(app), 1)
+        Self.finish(app)
         XCTAssertTrue(app.staticTexts["notReached"].firstMatch.waitForExistence(timeout: 10))
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Plans"].firstMatch.waitForExistence(timeout: 10))
-        app.terminate(); app.launch()
-        XCTAssertFalse(app.alerts["Unfinished outing"].waitForExistence(timeout: 5), "offered again after Finish")
     }
 
-    /// One finger on the line looks back along it, one finger beside it turns the land. Drawn from a made-up recording.
-    func testLookingBackAndTurning() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-outing", "live", "-clock", "7:08"]
-        app.launch()
-        let land = app.descendants(matching: .any)["land"].firstMatch
-        XCTAssertTrue(land.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Your route on the land'")).firstMatch.waitForExistence(timeout: 30), "no land")
-        sleep(1)
-        func at(_ x: Double, _ y: Double) -> XCUICoordinate { land.coordinate(withNormalizedOffset: .init(dx: x, dy: y)) }
-        let before = XCUIScreen.main.screenshot().pngRepresentation
-        at(0.2, 0.85).press(forDuration: 0.05, thenDragTo: at(0.5, 0.85))
+    /// Killed in the middle, as iOS or a crash would: the outing is offered, goes on, and is not offered again once finished.
+    func testAKilledApp() {
+        var app = Trip.open(["-noaccount", "-outing", "live", "-real"])
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 20), "nothing is recorded")
+        let far = app.staticTexts["reading"].firstMatch.label
+        app.terminate()
+
+        // In the app's own store: an empty one has no outing to go on with.
+        let again = Trip.places + ["-pro", "-health", "connected"]
+        app = Trip.open(again)
+        let alert = app.alerts["Unfinished outing"].firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 30), "the outing was lost"); shot("offer")
+        XCTAssertTrue(alert.buttons["Save"].exists)
+        alert.buttons["Resume"].tap()
+        XCTAssertTrue(app.buttons["Splits and details"].firstMatch.waitForExistence(timeout: 10), "Resume did not open the recording"); shot("resumed")
+        XCTAssertEqual(app.staticTexts["reading"].firstMatch.label.prefix(3), far.prefix(3), "the way so far is gone")
+        Self.finish(app)
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10)); XCTAssertTrue(app.staticTexts["dayAndKind"].firstMatch.waitForExistence(timeout: 5)); done.tap()
+        XCTAssertTrue(app.otherElements["tabBar"].firstMatch.waitForExistence(timeout: 10), "Done does not lead home")
+        app.terminate(); app = Trip.open(again)
+        XCTAssertTrue(app.otherElements["tabBar"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertFalse(app.alerts["Unfinished outing"].waitForExistence(timeout: 3), "offered again after Finish")
+    }
+
+    /// On the way a hand turns the land. By itself it follows the person again after 14 seconds, also when one plain tap came
+    /// after the turn: hands are busy out there. Looking back along the way is on the finished page, no longer here.
+    func testTurningTheLandOnTheWay() throws {
+        let app = fixture("live"), land = Self.any(app, "world")
+        XCTAssertTrue(land.waitForExistence(timeout: 20)); XCTAssertEqual(land.label, "Your route on a map of the land")
+        let back = try Self.turn(app, at: 0.5, sign: "Back to you")
+        XCTAssertGreaterThanOrEqual(min(back.frame.width, back.frame.height), 44); shot("turned")
         XCTAssertFalse(app.buttons["Back to live"].exists, "turning the land looked back")
-        XCTAssertNotEqual(before, XCUIScreen.main.screenshot().pngRepresentation)
-        shot("turned")
-        at(0.5, 0.85).press(forDuration: 0.05, thenDragTo: at(0.2, 0.85))
-        at(0.7, 0.565).press(forDuration: 0.05, thenDragTo: at(0.4, 0.62))
-        XCTAssertTrue(app.buttons["Back to live"].waitForExistence(timeout: 3), "looking back did not start")
-        XCTAssertTrue(app.staticTexts["At this point"].exists)
-        let there = app.staticTexts["spot"].firstMatch.label
-        XCTAssertTrue(there.contains(" ft high") && there.contains("/mi"), "height and pace at that place: \(there)")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Earlier · '")).firstMatch.exists, "no time")
-        shot("looking back")
-        app.buttons["Back to live"].tap()
-        XCTAssertTrue(app.staticTexts["At this point"].waitForNonExistence(timeout: 3))
-        app.buttons["Splits and details"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Hike details"].waitForExistence(timeout: 5))
-        shot("details")
+        // An orange way, four points wide, would be more than this.
+        XCTAssertLessThan(Self.orange(XCUIScreen.main.screenshot()), 0.0015, "orange on the land")
+        land.coordinate(withNormalizedOffset: .init(dx: 0.8, dy: 0.5)).tap()
+        XCTAssertTrue(back.exists, "one tap already went back")
+        XCTAssertTrue(back.waitForNonExistence(timeout: 18), "after a plain tap it never follows again"); shot("follows again")
     }
 
-    /// Hike, run or ride is chosen in one tap, kept for next time, leads the live page and stays with the outing.
+    /// Everything measured so far, from the button beside Pause.
+    func testDetailsOnTheWay() {
+        let app = fixture("live"), list = app.buttons["Splits and details"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 20))
+        let pause = app.buttons["Pause"].firstMatch.frame
+        XCTAssertGreaterThanOrEqual(min(pause.width, pause.height), 88, "Pause is small for a hand on the move")
+        for b in [list, app.buttons["Spoken cues"].firstMatch] { XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 44, b.label) }
+        XCTAssertTrue(app.staticTexts["cue"].firstMatch.label.hasPrefix("To the top"), "what is ahead: \(app.staticTexts["cue"].firstMatch.label)")
+        list.tap()
+        XCTAssertTrue(app.staticTexts["Hike details"].firstMatch.waitForExistence(timeout: 5)); shot("details")
+        for name in ["Distance", "Moving time", "Elapsed", "Splits"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.exists, "no \(name)")
+        }
+    }
+
+    /// Without a network the numbers and Pause are all there, and the page says why there is no land. Before, during and at
+    /// rest nothing is orange: the way is sea glass and white.
+    func testWithoutANetworkAndWithoutOrange() {
+        for name in ["start", "paused", "live"] {
+            let app = fixture(name, ["-offline"]), land = Self.any(app, "world")
+            XCTAssertTrue(land.waitForExistence(timeout: 20), name)
+            if name == "live" {
+                XCTAssertTrue(Trip.until(land, "value CONTAINS 'needs a connection'", 20), "nothing says why there is no land")
+                XCTAssertTrue(app.staticTexts["reading"].firstMatch.exists); XCTAssertTrue(app.buttons["Pause"].firstMatch.isHittable)
+            }
+            shot("offline \(name)")
+            XCTAssertLessThan(Self.orange(XCUIScreen.main.screenshot()), 0.0005, "orange on \(name)")
+        }
+    }
+
+    /// A run leads with its pace, a hike with how far it is.
+    func testWhatLeads() {
+        for (name, end) in [("run", "/mi now"), ("live", " mi")] {
+            let app = fixture(name), big = app.staticTexts["reading"].firstMatch
+            XCTAssertTrue(big.waitForExistence(timeout: 20))
+            XCTAssertTrue(big.label.hasSuffix(end), "\(name) leads with \(big.label)"); shot("leads \(name)")
+        }
+    }
+
+    /// Hike, run or ride is chosen in one tap, stays with the outing, and is kept for next time. Finish has to be held. Done
+    /// leads to You, where History has it.
     func testARun() {
-        func at(_ north: Double) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(
-            coordinate: .init(latitude: 37.9235 + north / 111_195, longitude: -122.5965), altitude: 700, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: .now)) }
-        at(-300)
+        Self.stand()
         var app = ticket()
-        app.buttons["Run"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Run"].firstMatch.isSelected)
-        shot("start a run")
-        OutingTests.start(app)
-        let from = Date.now
-        for k in 0..<40 { at(-300 + Double(k) * 3); Thread.sleep(until: from + Double(k + 1)) }
-        let reading = app.staticTexts["reading"].firstMatch.label
-        XCTAssertTrue(reading.contains("/mi now"), "a run leads with its pace, not: \(reading)")
-        shot("running")
-        // A tap is not a hold.
-        app.buttons["finish"].firstMatch.tap()
-        XCTAssertFalse(app.buttons["Done"].waitForExistence(timeout: 2), "one tap ended the outing")
-        OutingTests.finish(app)
-        XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["dayAndKind"].firstMatch.label.hasSuffix("Run"), "the outing forgot that it was a run")
-        shot("finished run")
-        // Done leads to the You tab with this outing on top; History under it keeps the bar.
+        let run = app.buttons["Run"].firstMatch
+        run.tap(); XCTAssertTrue(run.isSelected); shot("start a run")
+        Self.start(app)
+        if !app.buttons["finish"].firstMatch.exists { app.buttons["Pause"].firstMatch.tap() }
+        let hold = app.buttons["finish"].firstMatch
+        XCTAssertTrue(hold.waitForExistence(timeout: 5)); hold.tap()
+        XCTAssertFalse(app.buttons["Done"].waitForExistence(timeout: 1.5), "one tap ended the outing"); XCTAssertTrue(app.buttons["Resume"].firstMatch.exists)
+        Self.finish(app)
+        let kind = app.staticTexts["dayAndKind"].firstMatch
+        XCTAssertTrue(kind.waitForExistence(timeout: 10)); XCTAssertTrue(kind.label.hasSuffix("Run"), "the outing forgot that it was a run: \(kind.label)"); shot("finished run")
         app.buttons["Done"].firstMatch.tap()
-        let card = app.descendants(matching: .any)["weekCard"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 10), "no week card on the You tab"); sleep(3); shot("You")
-        OutingTests.tap(card, in: app)
-        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5)); sleep(2); shot("History under You")
-        XCTAssertTrue(app.buttons["You"].firstMatch.isSelected)
-        app.buttons["Plans"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["East Peak"].firstMatch.waitForExistence(timeout: 5), "the bar on History does not lead to Plans")
-        XCTAssertFalse(app.staticTexts["History"].exists)
+        let history = Self.any(app, "history")
+        XCTAssertTrue(history.waitForExistence(timeout: 10), "Done does not lead to You"); XCTAssertTrue(app.buttons["You"].firstMatch.isSelected)
+        Self.tap(history, in: app)
+        XCTAssertTrue(app.staticTexts["History"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["outing"].firstMatch.label.contains("East Peak"), "History does not have it"); shot("History")
+
         app.terminate(); app = ticket()
         XCTAssertTrue(app.buttons["Run"].firstMatch.isSelected, "the last choice was not kept")
-        app.buttons["Hike"].firstMatch.tap()
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193))
+        app.buttons["Hike"].firstMatch.tap(); XCTAssertTrue(app.buttons["Hike"].firstMatch.isSelected)
     }
 
-    /// A real walk through the whole app: the simulator is moved 400 m up to East Peak, a public summit.
+    /// Through the whole app with a GPS that moves: 207 metres up to East Peak, a public summit, at nine a second.
     func testAWalkToThePlace() {
         func at(_ north: Double) { XCUIDevice.shared.location = XCUILocation(location: CLLocation(
             coordinate: .init(latitude: 37.9235 + north / 111_195, longitude: -122.5965), altitude: 700, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: .now)) }
-        at(-400)
+        defer { Self.stand() }
+        at(-212)
         let app = ticket()
-        OutingTests.start(app)
+        app.buttons["Hike"].firstMatch.tap()
+        Self.start(app)
         let from = Date.now
-        for k in 0...50 { at(-400 + Double(k) * 8); Thread.sleep(until: from + Double(k + 1)) }
+        for k in 0...23 { at(-212 + Double(k) * 9); Thread.sleep(until: from + Double(k + 1)) }
         shot("at the place")
-        Thread.sleep(until: from + 65)
-        OutingTests.finish(app)
-        XCTAssertTrue(app.buttons["Collect your patch"].firstMatch.waitForExistence(timeout: 10), "reached the place, and no patch")
-        sleep(2)
-        shot("walked")
+        Self.finish(app)
+        XCTAssertTrue(app.buttons["Collect your patch"].firstMatch.waitForExistence(timeout: 10), "reached the place, and no patch"); shot("walked")
         let line = app.staticTexts["summary"].firstMatch.label
-        XCTAssertTrue(["0.24 mi", "0.25 mi", "0.26 mi"].contains { line.hasPrefix($0) }, "400 m is 0.25 mi, not: \(line)")
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193))
+        XCTAssertTrue(["0.12 mi", "0.13 mi", "0.14 mi"].contains { line.hasPrefix($0) }, "207 m is 0.13 mi, not: \(line)")
     }
 
-    private func fixture(_ name: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-outing", name, "-clock", "7:08"]
-        app.launch()
-        return app
-    }
-
-    /// The You card opens History; History opens an outing; its height line and its route show the same place; deleting it
-    /// says what stays, and the list and the totals follow.
+    /// You opens History; History opens an outing; its height line and its route show the same place; deleting it is asked
+    /// once more, and the list and the totals follow.
     func testHistory() {
-        let app = fixture("you")
-        let card = app.descendants(matching: .any)["weekCard"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
-        XCTAssertTrue(card.label.contains("this week"), card.label)
-        sleep(4); shot("the You card")
-        OutingTests.tap(card, in: app)
-        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["been"].label, "You’ve been here 3 times")
-        XCTAssertTrue(app.staticTexts["Fastest East Peak hike · 28:31"].waitForExistence(timeout: 10))
-        app.buttons["Year"].tap()
-        XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("4 outings"), app.staticTexts["sums"].label)
-        sleep(2); shot("history")
-        OutingTests.tap(app.buttons.matching(identifier: "outing").element(boundBy: 0), in: app)
-        XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 10))
-        let line = app.descendants(matching: .any)["heightLine"].firstMatch, end = app.staticTexts["spot"].label
+        let app = fixture("you"), history = Self.any(app, "history")
+        XCTAssertTrue(history.waitForExistence(timeout: 20)); shot("You")
+        XCTAssertTrue(app.buttons["latestRoute"].firstMatch.label.contains("East Peak"))
+        Self.tap(history, in: app)
+        XCTAssertTrue(app.staticTexts["History"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(Self.any(app, "compare").label.contains("You’ve been here 3 times"), Self.any(app, "compare").label)
+        let fastest = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Fastest East Peak hike' AND label CONTAINS '28:31'")).firstMatch
+        XCTAssertTrue(fastest.waitForExistence(timeout: 10), "no record")
+        app.buttons["Year"].firstMatch.tap()
+        // The fixture's are 30, 17, 1 and 0 days old: early in a year some belong to the year before.
+        let year = [30, 17, 1, 0].count { Calendar.current.isDate(Calendar.current.date(byAdding: .day, value: -$0, to: .now)!, equalTo: .now, toGranularity: .year) }
+        let sums = app.staticTexts["sums"].firstMatch
+        XCTAssertTrue(sums.label.hasPrefix("\(year) outing"), sums.label); shot("history")
+        app.buttons["outing"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["summary"].firstMatch.waitForExistence(timeout: 10))
+        let line = Self.any(app, "heightLine"), spot = app.staticTexts["spot"].firstMatch, end = spot.label
+        Self.show(spot, in: app)
         line.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).press(forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.45, dy: 0.5)))
-        let there = app.staticTexts["spot"].label
-        XCTAssertNotEqual(there, end)
-        XCTAssertEqual(app.descendants(matching: .any)["land"].firstMatch.value as? String, there, "the land and the height line show two places")
-        sleep(2); shot("an outing")
-        for _ in 0..<5 where !app.buttons["Delete outing"].isHittable { app.staticTexts["summary"].swipeUp() }
-        shot("its end")
-        app.buttons["Delete outing"].tap()
+        XCTAssertNotEqual(spot.label, end, "the height line shows no other place")
+        // Without its pictures the land also says so, after the place.
+        XCTAssertTrue((Self.any(app, "world").value as? String)?.hasPrefix(spot.label) == true, "the land and the height line show two places"); shot("an outing")
+        let delete = app.buttons["Delete outing"].firstMatch
+        Self.show(delete, in: app); delete.tap()
         let alert = app.alerts["Delete this outing?"].firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5)); shot("delete")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5)); XCTAssertTrue(alert.buttons["Keep it"].exists); shot("delete")
         alert.buttons["Delete"].tap()
-        XCTAssertTrue(app.staticTexts["been"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["sums"].label.hasPrefix("3 outings"), app.staticTexts["sums"].label)
+        XCTAssertTrue(sums.waitForExistence(timeout: 5), "deleted, and its page stays")
+        XCTAssertTrue(Trip.until(sums, "label BEGINSWITH '\(year - 1) outing' OR label BEGINSWITH 'No outings'"), sums.label)
     }
 
-    /// Two visits on one route: the difference is of the one chosen, and its splits add up to its total.
+    /// Visits on one route: the difference is of the one chosen, and a split chosen is the place shown.
     func testCompareAndSplits() {
         var app = fixture("history")
-        OutingTests.tap(app.buttons["Compare"].firstMatch, in: app)
-        XCTAssertTrue(app.staticTexts["comparing"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts["comparing"].label, "3 hikes on the same 1.12 mi route")
+        let compare = Self.any(app, "compare")
+        Self.show(compare, in: app); compare.tap()
+        let words = app.staticTexts["comparing"].firstMatch, versus = app.staticTexts["versus"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10)); XCTAssertEqual(words.label, "3 hikes on the same 1.12 mi route")
         func visit(_ i: Int) -> XCUIElement { app.buttons.matching(identifier: "visit").element(boundBy: i) }
-        XCTAssertTrue(visit(0).label.contains("Personal best"), visit(0).label)
-        XCTAssertTrue(visit(1).isSelected); let first = app.staticTexts["versus"].label
+        XCTAssertTrue(visit(0).label.contains("Personal best"), visit(0).label); XCTAssertTrue(visit(2).label.contains("slower"), visit(2).label)
+        XCTAssertTrue(visit(1).isSelected); let first = versus.label
         visit(2).tap()
-        XCTAssertTrue(visit(2).isSelected); let second = app.staticTexts["versus"].label
+        XCTAssertTrue(visit(2).isSelected); let second = versus.label
         XCTAssertNotEqual(first, second)
         visit(0).tap()
-        XCTAssertEqual(app.staticTexts["versus"].label, second, "the best keeps the visit it was set against")
-        sleep(2); shot("compare")
+        XCTAssertEqual(versus.label, second, "the best keeps the visit it was set against"); shot("compare")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Splits of'")).firstMatch.tap()
-        let rows = app.buttons.matching(identifier: "split")
+        let rows = app.buttons.matching(identifier: "split"), spot = app.staticTexts["spot"].firstMatch
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(rows.element(boundBy: 1).isSelected)
-        let there = app.staticTexts["spot"].label
+        XCTAssertTrue(rows.element(boundBy: 1).isSelected); let there = spot.label
         rows.element(boundBy: 0).tap()
-        XCTAssertTrue(rows.element(boundBy: 0).isSelected); XCTAssertNotEqual(app.staticTexts["spot"].label, there)
-        sleep(1); shot("splits")
+        XCTAssertTrue(rows.element(boundBy: 0).isSelected); XCTAssertNotEqual(spot.label, there); shot("splits")
         // The end of the height line belongs to the last split.
-        let line = app.descendants(matching: .any)["heightLine"].firstMatch
+        let line = Self.any(app, "heightLine")
         line.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.5)).press(forDuration: 0.05, thenDragTo: line.coordinate(withNormalizedOffset: .init(dx: 0.98, dy: 0.5)))
         XCTAssertTrue(rows.element(boundBy: 1).isSelected)
 
+        // Different routes are listed and never ranked.
         app = fixture("different")
-        XCTAssertTrue(app.staticTexts["comparing"].waitForExistence(timeout: 20))
-        for name in ["versus", "gain", "change"] { XCTAssertFalse(app.staticTexts[name].exists, "\(name) between different routes") }
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'slower' OR label CONTAINS 'best'")).firstMatch.exists)
-        shot("different routes")
+        let apart = app.staticTexts["comparing"].firstMatch
+        XCTAssertTrue(apart.waitForExistence(timeout: 20)); XCTAssertTrue(apart.label.hasPrefix("3 visits"), apart.label); shot("different routes")
+        XCTAssertFalse(app.staticTexts["versus"].exists, "a difference between different routes")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'slower' OR label CONTAINS 'Personal best' OR label CONTAINS ' gained'")).firstMatch.exists)
     }
 
-    /// The share sheet opens with the route's file in it.
+    /// The phone's share sheet opens with the route in it, as a file that can be kept.
     func testShareRoute() {
-        let app = fixture("finished")
-        XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 20))
-        let share = app.buttons["Share route as GPX"].firstMatch
-        for _ in 0..<6 where !share.isHittable { app.staticTexts["summary"].exists ? app.swipeUp(velocity: .slow) : () }
-        share.tap()
-        sleep(5); shot("share sheet")
-        let save = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 10)); save.tap()
-        sleep(4); shot("save to files")
-        let done = app.buttons["Save"].firstMatch
-        if done.waitForExistence(timeout: 5) { done.tap(); sleep(2) }
-        shot("saved")
+        let app = fixture("finished"), share = app.buttons["Share route as GPX"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 20)); XCTAssertTrue(share.isHittable); share.tap()
+        // It begins and ends at a door: without them is the first choice.
+        let part = app.buttons["Hide start and end"].firstMatch, whole = app.buttons["Whole route"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 5), "it does not ask how much of it"); XCTAssertTrue(whole.exists); XCTAssertLessThan(part.frame.midY, whole.frame.midY); shot("how much"); part.tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: 10), "no share sheet"); shot("share sheet")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch.waitForExistence(timeout: 10), "it holds no file")
     }
 
-    func testFinishedLeadsToHistoryAndHome() {
+    /// What a finished outing offers: its patch and Done, and no way back into the recording. Without GPS it says so and
+    /// shows no number it does not have. With nothing recorded History says how it fills.
+    func testFinishedPages() {
         var app = fixture("finished")
-        XCTAssertTrue(app.buttons["Collect your patch"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.buttons["Back"].exists, "Back after Finish reopens the recording")
-        app.buttons["View history"].tap()
-        XCTAssertTrue(app.staticTexts["History"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["been"].label, "You’ve been here once")
+        let patch = app.buttons["Collect your patch"].firstMatch
+        XCTAssertTrue(patch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Back"].exists, "Back after Finish reopens the recording"); XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
+        patch.tap()
+        XCTAssertTrue(app.switches["Hide place name"].firstMatch.waitForExistence(timeout: 10), "the patch does not open"); shot("patch")
         app = fixture("nogps")
-        XCTAssertTrue(app.staticTexts["noGPS"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["noGPS"].firstMatch.waitForExistence(timeout: 20)); XCTAssertTrue(app.staticTexts["notReached"].firstMatch.exists)
         for name in ["summary", "spot"] { XCTAssertFalse(app.staticTexts[name].exists, "\(name) without a track") }
         app = fixture("empty")
-        XCTAssertTrue(app.staticTexts["Your first route"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Finish an outing to see it here."].firstMatch.waitForExistence(timeout: 20))
     }
 
     /// Photos are asked for only by the person's own tap, and a refusal is taken without another word. It changes the
@@ -297,16 +358,15 @@ import XCTest
     func testPhotosAskedThenRefused() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PERMISSIONS"] == "1", "set TEST_RUNNER_PERMISSIONS=1")
         XCUIApplication().resetAuthorizationStatus(for: .photos)
-        let app = fixture("finished"), ask = app.buttons["Show photos you took on this outing"]
+        let app = fixture("finished"), ask = app.buttons["Show your photos"].firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 20))
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         XCTAssertFalse(system.waitForExistence(timeout: 3), "asked before the tap")
-        ask.tap()
+        Self.show(ask, in: app); ask.tap()
         XCTAssertTrue(system.waitForExistence(timeout: 10)); shot("photos question")
         system.buttons.element(boundBy: system.buttons.count - 1).tap()
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "still asking after a no")
-        XCTAssertTrue(app.staticTexts["summary"].exists)
-        shot("photos refused")
+        XCTAssertTrue(app.staticTexts["summary"].exists); shot("photos refused")
     }
 
     /// Refused location, then allowed in Settings: the screen says what is wrong, and Start comes back.
@@ -315,15 +375,15 @@ import XCTest
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PERMISSIONS"] == "1", "set TEST_RUNNER_PERMISSIONS=1")
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .location)
-        app.launchArguments = ["-planfixture", "-notpro"]
-        app.launch()
+        app.launchArguments = Self.planned; app.launch()
+        // Whether Home asks or Start does, the answer is no.
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        XCTAssertTrue(ask.waitForExistence(timeout: 20)); ask.buttons.element(boundBy: ask.buttons.count - 1).tap()
-        OutingTests.open(app, starts: false)
-        XCTAssertTrue(app.staticTexts["locationProblem"].waitForExistence(timeout: 5), "nothing says that location is off")
-        shot("refused")
-        XCTAssertFalse(app.staticTexts["Start trip"].exists, "a Start that cannot start")
-        XCTAssertEqual(app.buttons["actionMain"].firstMatch.label, "Open Settings"); XCTAssertTrue(app.buttons["actionMain"].firstMatch.isHittable)
+        func refuse(_ wait: Double) -> Bool { guard ask.waitForExistence(timeout: wait) else { return false }; ask.buttons.element(boundBy: ask.buttons.count - 1).tap(); return true }
+        let early = refuse(5)
+        Self.open(app, starts: !early)
+        if !early { Self.sign(app).tap(); XCTAssertTrue(refuse(10), "Start asks for nothing") }
+        XCTAssertTrue(app.staticTexts["locationProblem"].firstMatch.waitForExistence(timeout: 5), "nothing says that location is off"); shot("refused")
+        XCTAssertFalse(Self.sign(app).exists, "a Start that cannot start"); XCTAssertTrue(app.buttons["Open Settings"].firstMatch.isHittable)
         // By hand from the first page: in the simulator "Open Settings" does not land on Cursive's own page.
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
@@ -332,12 +392,10 @@ import XCTest
             for _ in 0..<8 where !(row.exists && row.isHittable) { settings.swipeUp(); _ = row.waitForExistence(timeout: 1) }
             row.tap()
         }
-        shot("settings")
         app.activate()
-        XCTAssertTrue(app.staticTexts["Start trip"].firstMatch.waitForExistence(timeout: 10), "allowed, and Start did not come back")
-        OutingTests.start(app)
-        XCTAssertFalse(app.staticTexts["locationProblem"].exists)
-        shot("allowed")
-        OutingTests.finish(app)
+        // Pressed before the no, Start may begin by itself now; else it stands there again.
+        XCTAssertTrue(app.staticTexts["locationProblem"].firstMatch.waitForNonExistence(timeout: 10), "allowed, and it still says no")
+        if !Self.on(app) { XCTAssertTrue(Self.sign(app).waitForExistence(timeout: 5) || Self.on(app), "Start did not come back"); if Self.sign(app).exists { Self.start(app) } }
+        shot("allowed"); Self.finish(app)
     }
 }

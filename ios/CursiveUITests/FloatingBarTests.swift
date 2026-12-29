@@ -1,50 +1,135 @@
 import Vision
 import XCTest
 
-/// The floating bar (A18 option 3): icon over word, a grey pill on the selected one. Photos pass behind it, page text
-/// does not; its words read at 4.5:1 whatever passes; and at rest the last thing on a page clears it by 24 pt.
+/// What is really on the screen: a picture of it, kept with the test and read in points.
+@MainActor struct Drawn {
+    let cg: CGImage, k: CGFloat
+    private let bytes: [UInt8]
+
+    init(_ app: XCUIApplication, _ name: String, in test: XCTestCase) {
+        let shot = XCUIScreen.main.screenshot(), a = XCTAttachment(screenshot: shot)
+        a.name = name; a.lifetime = .keepAlways; test.add(a)
+        let image = shot.image.cgImage!
+        self.init(image, k: CGFloat(image.width) / app.windows.firstMatch.frame.width)
+    }
+    init(_ cg: CGImage, k: CGFloat) {
+        var b = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+        CGContext(data: &b, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        self.cg = cg; self.k = k; bytes = b
+    }
+
+    func colour(_ x: CGFloat, _ y: CGFloat) -> SIMD3<Int> {
+        let o = (max(0, min(cg.height - 1, Int(y * k))) * cg.width + max(0, min(cg.width - 1, Int(x * k)))) * 4
+        return SIMD3(Int(bytes[o]), Int(bytes[o + 1]), Int(bytes[o + 2]))
+    }
+    static func near(_ a: SIMD3<Int>, _ b: SIMD3<Int>, _ by: Int) -> Bool { let d = a &- b; return max(abs(d.x), abs(d.y), abs(d.z)) <= by }
+    static let paper = SIMD3(0xFF, 0xFE, 0xFA), ink = SIMD3(0x0B, 0x0C, 0x0E)
+
+    /// 0…255, as bright as the eye takes it.
+    func light(_ x: CGFloat, _ y: CGFloat) -> Double { let c = colour(x, y); return 0.2126 * Double(c.x) + 0.7152 * Double(c.y) + 0.0722 * Double(c.z) }
+    private func points(_ r: CGRect) -> [CGPoint] {
+        stride(from: r.minY, to: r.maxY, by: 1 / k).flatMap { y in stride(from: r.minX, to: r.maxX, by: 1 / k).map { CGPoint(x: $0, y: y) } }
+    }
+    /// How well dark words read in a frame: the darkest hundredth, which is the type, against the darker part of its ground
+    /// (the 30th percentile), so that a line over dark land counts.
+    func reads(_ r: CGRect) -> Double {
+        func linear(_ v: Int) -> Double { let c = Double(v) / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        let l = points(r).map { p in let c = colour(p.x, p.y); return 0.2126 * linear(c.x) + 0.7152 * linear(c.y) + 0.0722 * linear(c.z) }.sorted()
+        return l.isEmpty ? 0 : (l[l.count * 3 / 10] + 0.05) / (l[l.count / 100] + 0.05)
+    }
+    /// How much of a frame is paper, leaving out what stands on it.
+    func paper(_ r: CGRect, but things: [CGRect] = [], within by: Int = 6) -> Double {
+        let all = points(r).filter { p in !things.contains { $0.contains(p) } }
+        return all.isEmpty ? 0 : Double(all.count { Self.near(colour($0.x, $0.y), Self.paper, by) }) / Double(all.count)
+    }
+    /// How much a frame changes along its rows, 0…255: a photo does, a wash of colour changes only from top to bottom.
+    func varies(_ r: CGRect) -> Double {
+        let rows = stride(from: r.minY, to: r.maxY, by: 1).map { y -> Double in
+            let row = stride(from: r.minX, to: r.maxX, by: 1).map { light($0, y) }, mean = row.reduce(0, +) / Double(row.count)
+            return (row.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(row.count)).squareRoot()
+        }
+        return rows.reduce(0, +) / Double(max(1, rows.count))
+    }
+}
+
+extension XCTestCase {
+    /// A moment for what cannot be waited for by name: a picture that fades in, a map that settles.
+    @MainActor func moment(_ seconds: Double = 1) { _ = XCTWaiter().wait(for: [XCTestExpectation()], timeout: seconds) }
+    /// A picture of the screen, kept with the test.
+    @MainActor func picture(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+}
+
+/// The floating bar: the three pages in one pill, an icon over each word, and beside it the button that starts a workout.
+/// Photos pass behind it, words of the page do not; its own words read at 4.5:1 whatever passes; at rest the last thing on a
+/// page stands clear of it.
 @MainActor final class FloatingBarTests: XCTestCase {
-    func testBarAsDrawn() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-osmfixture"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
-        sleep(4)
-        let bar = app.otherElements["tabBar"].firstMatch.frame, window = app.windows.firstMatch.frame
-        XCTAssertEqual(bar.height, 64, accuracy: 1)
-        XCTAssertEqual(bar.minX, 24, accuracy: 1); XCTAssertEqual(bar.maxX, window.width - 24, accuracy: 1)
-        XCTAssertEqual(window.height - bar.maxY, 42, accuracy: 2, "8 pt above the 34 pt safe area")
-        for name in ["Discover", "Plans", "You"] {
+    /// Our own places, skies and drive in place of the network, and a member; Home with its mornings; and the ask whose best place is
+    /// East Peak, tomorrow above the fog.
+    static let set = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-trail", "good", "-drive", "18", "-pro"]
+    static let home = set + ["-mornings", "near"], peak = set + ["-open", "A peak above the clouds"]
+    static let names = ["Home", "Plans", "You"]
+    /// The pill and the button beside it, as they stand on the screen.
+    static func frame(_ app: XCUIApplication) -> CGRect {
+        names.map { app.buttons[$0].firstMatch.frame }.reduce(app.buttons["startWorkout"].firstMatch.frame) { $0.union($1) }
+    }
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication(); app.launchArguments = Self.home; app.launch()
+        XCTAssertTrue(app.buttons["morning"].firstMatch.waitForExistence(timeout: 30), "no morning on Home")
+        return app
+    }
+
+    func testBarAsDrawn() {
+        let app = launch(), window = app.windows.firstMatch.frame, bar = Self.frame(app), start = app.buttons["startWorkout"].firstMatch
+        for name in Self.names {
             let b = app.buttons[name].firstMatch
             XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 44, name)
-            XCTAssertEqual(b.isSelected, name == "Discover", "VoiceOver selection of \(name)")
+            XCTAssertEqual(b.isSelected, name == "Home", "VoiceOver selection of \(name)")
         }
-        let scroll = app.scrollViews.firstMatch
-        for step in 0..<9 {
-            let shot = XCUIScreen.main.screenshot(), cg = shot.image.cgImage!, k = CGFloat(cg.width) / window.width
-            let a = XCTAttachment(screenshot: shot); a.name = "bar \(step)"; a.lifetime = .keepAlways; add(a)
-            let strip = cg.cropping(to: CGRect(x: bar.minX * k, y: bar.minY * k, width: bar.width * k, height: bar.height * k))!
+        XCTAssertGreaterThanOrEqual(min(start.frame.width, start.frame.height), 63.9, "the button that starts a workout")
+        XCTAssertGreaterThanOrEqual(bar.minX, 23.5); XCTAssertEqual(bar.maxX, window.width - 24, accuracy: 1)
+        XCTAssertLessThanOrEqual(bar.maxY, window.height - 34, "it reaches into the home indicator")
+        app.buttons["You"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["You"].firstMatch); waitForExpectations(timeout: 5)
+        XCTAssertFalse(app.buttons["Home"].firstMatch.isSelected)
+    }
+
+    /// Down the page in steps: what passes behind the bar is never read through it, and its own words stay readable.
+    func testWordsDoNotShowThrough() throws {
+        let app = launch(), bar = Self.frame(app)
+        for step in 0..<6 {
+            let d = Drawn(app, "bar \(step)", in: self), k = d.k
+            let strip = d.cg.cropping(to: CGRect(x: bar.minX * k, y: bar.minY * k, width: bar.width * k, height: bar.height * k))!
             let read = VNRecognizeTextRequest(); read.recognitionLevel = .accurate; read.usesLanguageCorrection = false
             try VNImageRequestHandler(cgImage: strip).perform([read])
             let words = (read.results ?? []).compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.5 && $0.string.filter(\.isLetter).count >= 3 }.map(\.string)
-            for w in words { XCTAssertTrue(["Discover", "Plans", "You"].contains { w.contains($0) }, "view \(step): '\(w)' shows through the bar") }
-            for name in ["Discover", "Plans", "You"] {
-                let f = app.buttons[name].firstMatch.frame
-                let c = Self.contrast(cg, CGRect(x: f.midX - 20, y: f.maxY - 22, width: 40, height: 14), k)
+            for w in words { XCTAssertTrue((Self.names + ["Start"]).contains { w.contains($0) }, "view \(step): '\(w)' shows through the bar") }
+            for name in Self.names {
+                let f = app.buttons[name].firstMatch.frame, c = Self.contrast(d.cg, CGRect(x: f.midX - 20, y: f.maxY - 22, width: 40, height: 14), k)
                 XCTAssertGreaterThanOrEqual(c, 4.5, "view \(step): \(name) reads at \(c):1")
             }
-            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
-            start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -170)))
-            sleep(1)
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
+            from.press(forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -170)), withVelocity: .default, thenHoldForDuration: 0.2)
         }
-        sleep(1)
-        let last = scroll.descendants(matching: .any).allElementsBoundByIndex.filter { [.button, .staticText].contains($0.elementType) && $0.frame.height > 0 }.map(\.frame.maxY).max() ?? 0
-        XCTAssertLessThanOrEqual(last, bar.minY - 24, "the last thing at rest ends at \(last), the bar starts at \(bar.minY)")
-        app.buttons["You"].firstMatch.tap(); sleep(1)
-        XCTAssertTrue(app.buttons["You"].firstMatch.isSelected); XCTAssertFalse(app.buttons["Discover"].firstMatch.isSelected)
     }
 
-    /// Darkest against median: a word on its ground.
+    /// At the end of the page its last line stands above the bar, whole.
+    func testLastThingClearsTheBar() throws {
+        let app = launch(), bar = Self.frame(app), last = app.links["© OpenStreetMap"].firstMatch
+        var before = CGFloat.infinity
+        for _ in 0..<12 {
+            app.swipeUp(velocity: .fast)
+            let now = last.exists ? last.frame.maxY : .infinity
+            if now < .infinity, abs(now - before) < 1 { break }
+            before = now
+        }
+        _ = Drawn(app, "the end of Home", in: self)
+        XCTAssertTrue(last.exists, "Home does not end with whose places these are")
+        XCTAssertLessThanOrEqual(last.frame.maxY, bar.minY - 24, "the last line ends at \(last.frame.maxY), the bar starts at \(bar.minY)")
+        XCTAssertTrue(last.isHittable)
+    }
+
+    /// Darkest against the brighter part: a word on its ground.
     static func contrast(_ cg: CGImage, _ r: CGRect, _ k: CGFloat) -> Double {
         let part = cg.cropping(to: CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k))!
         var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
@@ -55,41 +140,12 @@ import XCTest
         return (l[l.count * 3 / 4] + 0.05) / (l[l.count / 50] + 0.05)
     }
 
-    /// The search capsule is one target at least 44 pt tall, and the navy town line reads at 4.5:1 on the sky behind it
-    /// (the darkest third of the pixels in its frame is the type; the brightest half is the photo).
-    func testSearchTargetAndTownContrast() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-noaccount"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
-        sleep(3)
-        let field = app.otherElements["field"].firstMatch
-        XCTAssertTrue(field.exists, "no search capsule")
-        print("search capsule \(Int(field.frame.width))x\(Int(field.frame.height))")
-        XCTAssertGreaterThanOrEqual(field.frame.height, 44)
-        let town = app.descendants(matching: .any)["town"].firstMatch
-        XCTAssertTrue(town.exists, "no town line")
-        let cg = XCUIScreen.main.screenshot().image.cgImage!
-        let k = CGFloat(cg.width) / app.windows.firstMatch.frame.width
-        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        let f = town.frame
-        var l: [Double] = []
-        for y in stride(from: f.minY, to: f.maxY, by: 1) {
-            for x in stride(from: f.minX, to: f.maxX, by: 1) {
-                let o = (Int(y * k) * cg.width + Int(x * k)) * 4
-                l.append(0.2126 * linear(Double(bytes[o]) / 255) + 0.7152 * linear(Double(bytes[o + 1]) / 255) + 0.0722 * linear(Double(bytes[o + 2]) / 255))
-            }
-        }
-        l.sort()
-        let navy = 0.2126 * linear(0x14 / 255.0) + 0.7152 * linear(0x2b / 255.0) + 0.0722 * linear(0x48 / 255.0)
-        let ground = l[l.count / 2]
-        let ratio = (ground + 0.05) / (navy + 0.05)
-        print("town line: navy on the sky at \(String(format: "%.1f", ratio)):1 (darkest ground pixel)")
-        XCTAssertGreaterThanOrEqual(ratio, 4.5)
-        app.terminate()
+    /// The wide "Search places" is one target at least 44 pt high, and its words read on the photo behind it.
+    func testSearchTargetAndItsWords() {
+        let app = launch(), search = app.buttons["search"].firstMatch
+        XCTAssertTrue(search.exists, "no way to search on Home")
+        XCTAssertGreaterThanOrEqual(search.frame.height, 43.9); XCTAssertGreaterThan(search.frame.width, 200)
+        let ratio = Drawn(app, "search on Home", in: self).reads(search.frame)
+        XCTAssertGreaterThanOrEqual(ratio, 4.5, "Search places reads at \(ratio):1")
     }
 }

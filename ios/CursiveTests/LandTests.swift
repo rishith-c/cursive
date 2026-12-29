@@ -61,7 +61,7 @@ final class LandTests: XCTestCase {
         var worst = 99.0
         for h in 0..<96 {
             let sky = LandLight(at: day + Double(h / 2) * 1800, lat: 10, lon: -150, whole: h % 2 == 1).sky
-            let wood = simd_mix(sky[0].colour, [0.06, 0.145, 0.16], SIMD3(repeating: Float(1 - LandView.veil[1].1)))
+            let wood = simd_mix(sky[0].colour, [0.06, 0.145, 0.16], SIMD3(repeating: Float(0.2)))
             // No words stand over the land of a replay.
             for c in sky.map(\.colour) + (h % 2 == 1 ? [] : [wood]) { for c in [c, LandLight.quiet(c)] { worst = min(worst, (light(c) + 0.05) / (ink + 0.05)) } }
         }
@@ -123,6 +123,54 @@ final class LandTests: XCTestCase {
         XCTAssertTrue(gaps.allSatisfy { $0 >= 0 && $0 <= 52.01 }); XCTAssertTrue(zip(l, gaps).allSatisfy { $0 < -300 || $0 >= 499 || $1 <= 8.01 })
     }
 
+    /// The sea lies flat over its floor; a polder behind its dike and a desert below the sea stay dry.
+    func testTheSea() throws {
+        func grid(_ lat: Double, _ lon: Double, _ f: (Int, Int) -> Float) -> HeightGrid {
+            let n = 61, p = Relief.pixel(.init(latitude: lat, longitude: lon), zoom: 12)
+            return HeightGrid(width: n, height: n, spacing: 30, values: (0..<(n * n)).map { f($0 % n, $0 / n) }, originX: p.x - 30, originY: p.y - 30, step: 1, zoom: 12)
+        }
+        // The floor falls away to the west of a beach; to the east, behind a dike, the ground lies three metres deep.
+        let coast = { (x: Int, _: Int) -> Float in x < 30 ? Float(x - 30) : x > 45 ? -3 : 4 }
+        var g = grid(37.8, -122.6, coast); let sea = try XCTUnwrap(Sea.flood(&g))
+        XCTAssertEqual(g.at(3, 30), 0); XCTAssertEqual(g.at(29, 30), 0); XCTAssertEqual(g.at(35, 30), 4); XCTAssertEqual(g.at(50, 30), -3)
+        XCTAssertEqual(sea.at(3, 30), 1, accuracy: 0.001); XCTAssertEqual(sea.at(50, 30), 0, accuracy: 0.001)
+        var valley = grid(36.25, -116.85, coast); XCTAssertNil(Sea.flood(&valley), "Death Valley"); XCTAssertEqual(valley.at(3, 30), -27)
+        var hills = grid(37.8, -122.6) { x, y in Float(x + y) }; XCTAssertNil(Sea.flood(&hills))
+    }
+
+    /// Gentle hills are drawn twice as high as they are, walls hardly higher.
+    @MainActor func testSteepGroundIsNotMadeSteeper() async throws {
+        func rise(_ slope: Float) async throws -> Float {
+            let n = 101, c = CLLocationCoordinate2D(latitude: 10, longitude: -150), p = Relief.pixel(c, zoom: 14), s = 20 / Relief.metresPerPixel(lat: 10, zoom: 14)
+            let g = HeightGrid(width: n, height: n, spacing: 20, values: (0..<(n * n)).map { Float($0 % n) * 20 * slope }, originX: p.x - 50 * s, originY: p.y - 50 * s, step: s, zoom: 14)
+            return try await Land(ground: LandGround(wide: g, fine: nil), span: 1000, place: c, route: []).rise
+        }
+        let hill = try await rise(0.3), wall = try await rise(2.5), between = try await rise(0.77)
+        XCTAssertEqual(hill, 2); XCTAssertEqual(wall, 1.2, accuracy: 0.001); XCTAssertEqual(between, 1.15 / 0.77, accuracy: 0.01)
+    }
+
+    /// A photo from the air lies the way the heights do, north up, and runs out softly beside a tile nobody has.
+    func testAPhotoLiesOnItsGround() async throws {
+        // Where four tiles meet, far out on the ocean: three made here, the fourth is not there.
+        let z = 16, kx = 20_000, ky = 33_000, n = Double(1 << z)
+        let c = CLLocationCoordinate2D(latitude: atan(sinh(.pi * (1 - 2 * Double(ky) / n))) * 180 / .pi, longitude: Double(kx) / n * 360 - 180)
+        let made = [(-1, -1, UIColor.red), (0, -1, .green), (-1, 0, .blue)].map { (dx, dy, colour) -> URL in
+            let f = UIGraphicsImageRendererFormat(); f.scale = 1
+            let file = Relief.folder.appending(path: "photo-\(z)-\(kx + dx)-\(ky + dy).jpg")
+            try? UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: f).jpegData(withCompressionQuality: 1) { colour.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 256, height: 256)) }.write(to: file)
+            return file
+        }
+        defer { made.forEach { try? FileManager.default.removeItem(at: $0) } }
+        let found = await Aerial.square(around: c, metres: 400 * Relief.metresPerPixel(lat: c.latitude, zoom: z), zoom: z), p = try XCTUnwrap(found)
+        XCTAssertEqual(p.side, 400)
+        func at(_ x: Int, _ y: Int) -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8) { let i = (y * 400 + x) * 4; return (p.bytes[i + 2], p.bytes[i + 1], p.bytes[i], p.bytes[i + 3]) }
+        XCTAssertGreaterThan(at(40, 40).r, 240, "north west"); XCTAssertLessThan(at(40, 40).g, 15)
+        XCTAssertGreaterThan(at(350, 5).g, 200, "north east"); XCTAssertGreaterThan(at(5, 350).b, 200, "south west")
+        XCTAssertEqual(at(350, 350).a, 0, "nothing is made up where there is no photo")
+        XCTAssertLessThan(at(350, 194).a, 30, "it runs out"); XCTAssertGreaterThan(at(350, 5).a, 230)
+        XCTAssertEqual(Aerial.url(z: 16, x: 3, y: 7).path.suffix(7), "/16/7/3", "the row comes before the column")
+    }
+
     /// The shadows on a made-up ridge lie where the sun's height says, in real metres, and nowhere at noon.
     @MainActor func testShadowsFallWhereTheyShould() async throws {
         let n = 281, step = 10.0, m = Double(n - 1) / 2
@@ -155,4 +203,20 @@ final class LandTests: XCTestCase {
         }
         XCTAssertTrue(OutingDetails.splits(Run(start: .now, name: "", samples: []), 5).isEmpty)
     }
+
+    @MainActor func testAPictureOfTheLandServesTheWholeDay() {
+        let here = Point(lat: 37.86, lon: -119.54), noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
+        func key(_ d: Date, _ way: [Point] = [], _ side: CGFloat = 440) -> String { LandStill.key(here, on: d, route: way, side: side) }
+        XCTAssertEqual(key(noon), key(noon + 61.5)); XCTAssertNotEqual(key(noon), key(noon + 86_400)); XCTAssertNotEqual(key(noon), key(noon, [], 180))
+        XCTAssertNotEqual(key(noon, [here, here]), key(noon + 3_600, [here, here]), "two outings from one door on one day")
+    }
+
+    func testPhotosFromTheAirAreAskedForOnlyWhereThereAreAny() {
+        func covers(_ lat: Double, _ lon: Double) -> Bool { Aerial.covers(.init(latitude: lat, longitude: lon)) }
+        XCTAssertTrue(covers(37.86, -119.54), "Yosemite"); XCTAssertTrue(covers(63.07, -151), "Denali"); XCTAssertTrue(covers(21.26, -157.8), "Oahu"); XCTAssertTrue(covers(18.3, -65.78), "El Yunque")
+        XCTAssertFalse(covers(50.8697, -115.651), "Mount Assiniboine, the first screen"); XCTAssertFalse(covers(49.4, -123.2), "Vancouver"); XCTAssertFalse(covers(46.54, 7.96), "Switzerland"); XCTAssertFalse(covers(-33.86, 151.2), "Sydney")
+    }
+
+    /// In LandTests: a way is never a mirror image in Arabic, Hebrew or Urdu.
+    @MainActor func testAWayIsNotMirrored() { XCTAssertEqual(RouteShape(way: []).layoutDirectionBehavior, .fixed) }
 }

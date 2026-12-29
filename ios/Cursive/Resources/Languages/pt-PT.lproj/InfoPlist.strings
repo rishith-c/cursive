@@ -1,0 +1,8 @@
+"NSFaceIDUsageDescription" = "O Cursive pede o Face ID para abrir a app quando o bloqueio está ativado, antes de alterares a verificação em dois passos, e antes de apagares a tua conta.";
+"NSHealthShareUsageDescription" = "O Cursive mostra a tua frequência cardíaca durante uma saída, avalia-a com base na tua idade e na tua frequência cardíaca em repouso e importa treinos anteriores se lhe pedires. Nós nunca vemos nada disto.";
+"NSHealthUpdateUsageDescription" = "O Cursive adiciona à app Saúde cada saída que terminas, como um treino com o respetivo percurso, para contar juntamente com a tua restante atividade.";
+"NSLocationWhenInUseUsageDescription" = "O Cursive usa a tua localização para encontrar lugares perto de ti e para gravar a tua saída, também com o ecrã desligado.";
+"NSMotionUsageDescription" = "Os dados de movimento servem para contar os teus passos e medir quanto sobes.";
+"NSPhotoLibraryAddUsageDescription" = "O Cursive guarda nas tuas fotografias os filmes e as imagens que crias.";
+"NSPhotoLibraryUsageDescription" = "O Cursive mostra as fotografias que tiraste durante uma saída no ponto do percurso onde as tiraste. Ficam neste telemóvel.";
+"Outing" = "A tua posição exata é necessária para medir a distância que percorres e desenhar o teu percurso.";

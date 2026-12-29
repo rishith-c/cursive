@@ -17,7 +17,7 @@ struct MorningsSource: Sendable {
         if let fixture = MorningsFixture.source { return fixture }
         #endif
         return MorningsSource(here: { await Here.now() }, town: { await Here.find($0) }, places: { try await best(around: $0, api: PlacesAPI.live) },
-                              ground: { (try? await Relief.grid(around: $0.coordinate, cells: 48)).map { Double($0.low) } },
+                              ground: { await Relief.low(near: $0.coordinate) },
                               sky: { Sky.live }, online: { await Here.online() })
     }
 
@@ -31,8 +31,20 @@ struct MorningsSource: Sendable {
                                                   kinds: Feed.wide.subtracting([.waterfall]).flatMap(\.server).sorted(), hidden_first: true, photo_only: photo, lim: 30))
             return Feed.order(rows.map(Feed.gem).filter { !Feed.indoors($0.name) }, here: here)
         }
-        var found = try await ask(photo: true)
-        if found.isEmpty { found = try await ask(photo: false) }
+        async let out = Abroad.foreign(here)
+        var found: [Gem] = [], failure: (any Error)?
+        do {
+            found = try await ask(photo: true)
+            if found.isEmpty { found = try await ask(photo: false) }
+        } catch { failure = error }
+        if let failure, failure as? PlacesError == .offline { throw failure }
+        // Outside the United States: tops, views and beaches from Apple's maps, those with a photo first; ours across the border after them.
+        let foreign = await out
+        if foreign || found.isEmpty && failure == nil {
+            let abroad = Feed.order(await Abroad.places(around: here, radius: 80_000, kinds: [.peak, .view, .beach, .historicSite], count: 24), here: here)
+            found = abroad + (await Abroad.others(found, than: abroad))
+        }
+        if found.isEmpty, let failure { throw failure }
         return Array(found.prefix(most))
     }
 }

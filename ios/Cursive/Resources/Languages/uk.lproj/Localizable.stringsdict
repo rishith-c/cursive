@@ -1,0 +1,966 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%@ of %lld dates</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$@ з %2$lld днів</string>
+			<key>many</key>
+			<string>%1$@ з %2$lld днів</string>
+			<key>one</key>
+			<string>%1$@ з %2$lld дня</string>
+			<key>other</key>
+			<string>%1$@ з %2$lld дня</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$@ з %2$lld днів</string>
+			<key>many</key>
+			<string>%1$@ з %2$lld днів</string>
+			<key>one</key>
+			<string>%1$@ з %2$lld дня</string>
+			<key>other</key>
+			<string>%1$@ з %2$lld дня</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$@ з %2$lld місць</string>
+			<key>many</key>
+			<string>%1$@ з %2$lld місць</string>
+			<key>one</key>
+			<string>%1$@ з %2$lld місця</string>
+			<key>other</key>
+			<string>%1$@ з %2$lld місця</string>
+		</dict>
+	</dict>
+	<key>%@ of %lld sports</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$@ з %2$lld видів спорту</string>
+			<key>many</key>
+			<string>%1$@ з %2$lld видів спорту</string>
+			<key>one</key>
+			<string>%1$@ з %2$lld виду спорту</string>
+			<key>other</key>
+			<string>%1$@ з %2$lld виду спорту</string>
+		</dict>
+	</dict>
+	<key>%@, %lld new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$@, %2$lld нові</string>
+			<key>many</key>
+			<string>%1$@, %2$lld нових</string>
+			<key>one</key>
+			<string>%1$@, %2$lld нове</string>
+			<key>other</key>
+			<string>%1$@, %2$lld нового</string>
+		</dict>
+	</dict>
+	<key>%@, %lld places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@n2@</string>
+		<key>n2</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$@, %2$lld місця</string>
+			<key>many</key>
+			<string>%1$@, %2$lld місць</string>
+			<key>one</key>
+			<string>%1$@, %2$lld місце</string>
+			<key>other</key>
+			<string>%1$@, %2$lld місця</string>
+		</dict>
+	</dict>
+	<key>%lld asked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld запрошено</string>
+			<key>many</key>
+			<string>%lld запрошено</string>
+			<key>one</key>
+			<string>%lld запрошено</string>
+			<key>other</key>
+			<string>%lld запрошено</string>
+		</dict>
+	</dict>
+	<key>%lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld дні</string>
+			<key>many</key>
+			<string>%lld днів</string>
+			<key>one</key>
+			<string>%lld день</string>
+			<key>other</key>
+			<string>%lld дня</string>
+		</dict>
+	</dict>
+	<key>%lld days a week</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld дні на тиждень</string>
+			<key>many</key>
+			<string>%lld днів на тиждень</string>
+			<key>one</key>
+			<string>%lld день на тиждень</string>
+			<key>other</key>
+			<string>%lld дня на тиждень</string>
+		</dict>
+	</dict>
+	<key>%lld hikes on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld походи тим самим маршрутом, %2$@</string>
+			<key>many</key>
+			<string>%1$lld походів тим самим маршрутом, %2$@</string>
+			<key>one</key>
+			<string>%1$lld похід тим самим маршрутом, %2$@</string>
+			<key>other</key>
+			<string>%1$lld походу тим самим маршрутом, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld hours</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld години</string>
+			<key>many</key>
+			<string>%lld годин</string>
+			<key>one</key>
+			<string>%lld година</string>
+			<key>other</key>
+			<string>%lld години</string>
+		</dict>
+	</dict>
+	<key>%lld in</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld будуть</string>
+			<key>many</key>
+			<string>%lld будуть</string>
+			<key>one</key>
+			<string>%lld буде</string>
+			<key>other</key>
+			<string>%lld буде</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld кілометри</string>
+			<key>many</key>
+			<string>%lld кілометрів</string>
+			<key>one</key>
+			<string>%lld кілометр</string>
+			<key>other</key>
+			<string>%lld кілометра</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld кілометри на годину</string>
+			<key>many</key>
+			<string>%lld кілометрів на годину</string>
+			<key>one</key>
+			<string>%lld кілометр на годину</string>
+			<key>other</key>
+			<string>%lld кілометра на годину</string>
+		</dict>
+	</dict>
+	<key>%lld maybe</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld можливо</string>
+			<key>many</key>
+			<string>%lld можливо</string>
+			<key>one</key>
+			<string>%lld можливо</string>
+			<key>other</key>
+			<string>%lld можливо</string>
+		</dict>
+	</dict>
+	<key>%lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld метри</string>
+			<key>many</key>
+			<string>%lld метрів</string>
+			<key>one</key>
+			<string>%lld метр</string>
+			<key>other</key>
+			<string>%lld метра</string>
+		</dict>
+	</dict>
+	<key>%lld miles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld милі</string>
+			<key>many</key>
+			<string>%lld миль</string>
+			<key>one</key>
+			<string>%lld миля</string>
+			<key>other</key>
+			<string>%lld милі</string>
+		</dict>
+	</dict>
+	<key>%lld miles an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld милі на годину</string>
+			<key>many</key>
+			<string>%lld миль на годину</string>
+			<key>one</key>
+			<string>%lld миля на годину</string>
+			<key>other</key>
+			<string>%lld милі на годину</string>
+		</dict>
+	</dict>
+	<key>%lld minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld хвилини</string>
+			<key>many</key>
+			<string>%lld хвилин</string>
+			<key>one</key>
+			<string>%lld хвилина</string>
+			<key>other</key>
+			<string>%lld хвилини</string>
+		</dict>
+	</dict>
+	<key>%lld more on the map</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Ще %lld на карті</string>
+			<key>many</key>
+			<string>Ще %lld на карті</string>
+			<key>one</key>
+			<string>Ще %lld на карті</string>
+			<key>other</key>
+			<string>Ще %lld на карті</string>
+		</dict>
+	</dict>
+	<key>%lld more this weekend</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Ще %lld місця цими вихідними</string>
+			<key>many</key>
+			<string>Ще %lld місць цими вихідними</string>
+			<key>one</key>
+			<string>Ще %lld місце цими вихідними</string>
+			<key>other</key>
+			<string>Ще %lld місця цими вихідними</string>
+		</dict>
+	</dict>
+	<key>%lld new badges</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld нові відзнаки</string>
+			<key>many</key>
+			<string>%lld нових відзнак</string>
+			<key>one</key>
+			<string>%lld нова відзнака</string>
+			<key>other</key>
+			<string>%lld нової відзнаки</string>
+		</dict>
+	</dict>
+	<key>%lld outings</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld активності</string>
+			<key>many</key>
+			<string>%lld активностей</string>
+			<key>one</key>
+			<string>%lld активність</string>
+			<key>other</key>
+			<string>%lld активності</string>
+		</dict>
+	</dict>
+	<key>%lld outings, %@. Only you see this.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld активності, %2$@. Це бачите лише ви.</string>
+			<key>many</key>
+			<string>%1$lld активностей, %2$@. Це бачите лише ви.</string>
+			<key>one</key>
+			<string>%1$lld активність, %2$@. Це бачите лише ви.</string>
+			<key>other</key>
+			<string>%1$lld активності, %2$@. Це бачите лише ви.</string>
+		</dict>
+	</dict>
+	<key>%lld outings. Only you see this.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld активності. Це бачите лише ви.</string>
+			<key>many</key>
+			<string>%lld активностей. Це бачите лише ви.</string>
+			<key>one</key>
+			<string>%lld активність. Це бачите лише ви.</string>
+			<key>other</key>
+			<string>%lld активності. Це бачите лише ви.</string>
+		</dict>
+	</dict>
+	<key>%lld people asked to be friends</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld людини хочуть додати вас у друзі</string>
+			<key>many</key>
+			<string>%lld людей хочуть додати вас у друзі</string>
+			<key>one</key>
+			<string>%lld людина хоче додати вас у друзі</string>
+			<key>other</key>
+			<string>%lld людини хоче додати вас у друзі</string>
+		</dict>
+	</dict>
+	<key>%lld rides on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld велопоїздки тим самим маршрутом, %2$@</string>
+			<key>many</key>
+			<string>%1$lld велопоїздок тим самим маршрутом, %2$@</string>
+			<key>one</key>
+			<string>%1$lld велопоїздка тим самим маршрутом, %2$@</string>
+			<key>other</key>
+			<string>%1$lld велопоїздки тим самим маршрутом, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld rounds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld раунди</string>
+			<key>many</key>
+			<string>%lld раундів</string>
+			<key>one</key>
+			<string>%lld раунд</string>
+			<key>other</key>
+			<string>%lld раунду</string>
+		</dict>
+	</dict>
+	<key>%lld runs on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld пробіжки тим самим маршрутом, %2$@</string>
+			<key>many</key>
+			<string>%1$lld пробіжок тим самим маршрутом, %2$@</string>
+			<key>one</key>
+			<string>%1$lld пробіжка тим самим маршрутом, %2$@</string>
+			<key>other</key>
+			<string>%1$lld пробіжки тим самим маршрутом, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld seconds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld секунди</string>
+			<key>many</key>
+			<string>%lld секунд</string>
+			<key>one</key>
+			<string>%lld секунда</string>
+			<key>other</key>
+			<string>%lld секунди</string>
+		</dict>
+	</dict>
+	<key>%lld visits</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld візити</string>
+			<key>many</key>
+			<string>%lld візитів</string>
+			<key>one</key>
+			<string>%lld візит</string>
+			<key>other</key>
+			<string>%lld візиту</string>
+		</dict>
+	</dict>
+	<key>%lld visits on different routes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld візити різними маршрутами</string>
+			<key>many</key>
+			<string>%lld візитів різними маршрутами</string>
+			<key>one</key>
+			<string>%lld візит різними маршрутами</string>
+			<key>other</key>
+			<string>%lld візиту різними маршрутами</string>
+		</dict>
+	</dict>
+	<key>%lld visits, no two on the same recorded route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld візити, записані маршрути не збігаються</string>
+			<key>many</key>
+			<string>%lld візитів, записані маршрути не збігаються</string>
+			<key>one</key>
+			<string>%lld візит, записані маршрути не збігаються</string>
+			<key>other</key>
+			<string>%lld візиту, записані маршрути не збігаються</string>
+		</dict>
+	</dict>
+	<key>%lld walks on the same %@ route</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld прогулянки тим самим маршрутом, %2$@</string>
+			<key>many</key>
+			<string>%1$lld прогулянок тим самим маршрутом, %2$@</string>
+			<key>one</key>
+			<string>%1$lld прогулянка тим самим маршрутом, %2$@</string>
+			<key>other</key>
+			<string>%1$lld прогулянки тим самим маршрутом, %2$@</string>
+		</dict>
+	</dict>
+	<key>%lld workouts added</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Додано %lld тренування</string>
+			<key>many</key>
+			<string>Додано %lld тренувань</string>
+			<key>one</key>
+			<string>Додано %lld тренування</string>
+			<key>other</key>
+			<string>Додано %lld тренування</string>
+		</dict>
+	</dict>
+	<key>%lld workouts found</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Знайдено %lld тренування</string>
+			<key>many</key>
+			<string>Знайдено %lld тренувань</string>
+			<key>one</key>
+			<string>Знайдено %lld тренування</string>
+			<key>other</key>
+			<string>Знайдено %lld тренування</string>
+		</dict>
+	</dict>
+	<key>Been here %lld times</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Ви були тут %lld рази</string>
+			<key>many</key>
+			<string>Ви були тут %lld разів</string>
+			<key>one</key>
+			<string>Ви були тут %lld раз</string>
+			<key>other</key>
+			<string>Ви були тут %lld раза</string>
+		</dict>
+	</dict>
+	<key>Chat, %lld new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Чат, %lld нові</string>
+			<key>many</key>
+			<string>Чат, %lld нових</string>
+			<key>one</key>
+			<string>Чат, %lld нове</string>
+			<key>other</key>
+			<string>Чат, %lld нового</string>
+		</dict>
+	</dict>
+	<key>Filters hide all %lld places.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Фільтри приховують усі %lld місця.</string>
+			<key>many</key>
+			<string>Фільтри приховують усі %lld місць.</string>
+			<key>one</key>
+			<string>Фільтри приховують усі місця: %lld.</string>
+			<key>other</key>
+			<string>Фільтри приховують усі %lld місця.</string>
+		</dict>
+	</dict>
+	<key>Left in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld фути ліворуч</string>
+			<key>many</key>
+			<string>Через %lld футів ліворуч</string>
+			<key>one</key>
+			<string>Через %lld фут ліворуч</string>
+			<key>other</key>
+			<string>Через %lld фута ліворуч</string>
+		</dict>
+	</dict>
+	<key>Left in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld метри ліворуч</string>
+			<key>many</key>
+			<string>Через %lld метрів ліворуч</string>
+			<key>one</key>
+			<string>Через %lld метр ліворуч</string>
+			<key>other</key>
+			<string>Через %lld метра ліворуч</string>
+		</dict>
+	</dict>
+	<key>Next %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Наступні %lld дні</string>
+			<key>many</key>
+			<string>Наступні %lld днів</string>
+			<key>one</key>
+			<string>Наступний %lld день</string>
+			<key>other</key>
+			<string>Наступні %lld дня</string>
+		</dict>
+	</dict>
+	<key>Right in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld фути праворуч</string>
+			<key>many</key>
+			<string>Через %lld футів праворуч</string>
+			<key>one</key>
+			<string>Через %lld фут праворуч</string>
+			<key>other</key>
+			<string>Через %lld фута праворуч</string>
+		</dict>
+	</dict>
+	<key>Right in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld метри праворуч</string>
+			<key>many</key>
+			<string>Через %lld метрів праворуч</string>
+			<key>one</key>
+			<string>Через %lld метр праворуч</string>
+			<key>other</key>
+			<string>Через %lld метра праворуч</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld фути прямо</string>
+			<key>many</key>
+			<string>Через %lld футів прямо</string>
+			<key>one</key>
+			<string>Через %lld фут прямо</string>
+			<key>other</key>
+			<string>Через %lld фута прямо</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld метри прямо</string>
+			<key>many</key>
+			<string>Через %lld метрів прямо</string>
+			<key>one</key>
+			<string>Через %lld метр прямо</string>
+			<key>other</key>
+			<string>Через %lld метра прямо</string>
+		</dict>
+	</dict>
+	<key>You’ve been here %lld times</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Ви були тут %lld рази</string>
+			<key>many</key>
+			<string>Ви були тут %lld разів</string>
+			<key>one</key>
+			<string>Ви були тут %lld раз</string>
+			<key>other</key>
+			<string>Ви були тут %lld раза</string>
+		</dict>
+	</dict>
+	<key>in %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>через %lld дні</string>
+			<key>many</key>
+			<string>через %lld днів</string>
+			<key>one</key>
+			<string>через %lld день</string>
+			<key>other</key>
+			<string>через %lld дня</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

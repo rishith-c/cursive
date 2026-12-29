@@ -1,50 +1,35 @@
 import XCTest
 
-/// The Sky screen's place line and time read at 7:1 at sunrise, noon, sunset, overcast and night at the default text,
-/// and never under the 4.5:1 floor at the largest text (where a photo may stop at its 0.10 overlay cap short of 7:1), on whatever the top shows (the place photo, a sky photo or the computed sky): in each element's whole
-/// frame (every wrapped line) the type (the brightest or darkest 3 %) against the worst of the ground (the 30th
-/// percentile from the type's side, so a second line over land counts).
+/// The light of the day: the hour and what the sky does then read at 7:1 at sunrise, noon, sunset, under cloud and at night,
+/// and never under 4.5:1 at the largest text, whatever land and light stand behind them.
 @MainActor final class SkyContrastTests: XCTestCase {
-    func testPlaceAndTimeReadAtEveryHour() throws {
-        let hours = [("sunrise", "good", 446), ("noon", "good", 720), ("sunset", "good", 1025), ("overcast", "overcast", 600), ("night", "good", 1080)]
-        for (size, extra) in [("", [String]()), (" largest", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
-        for (hour, fixture, minute) in hours {
-            let name = hour + size
-            let app = XCUIApplication()
-            app.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "sky", "-skyfixture", fixture, "-minute", "\(minute)"] + extra
-            app.launch()
-            let place = app.descendants(matching: .any)["skyPlace"].firstMatch
-            XCTAssertTrue(place.waitForExistence(timeout: 120), "no Sky screen")
-            sleep(5)
-            let time = app.descendants(matching: .any)["frostCaption"].firstMatch
-            let shot = XCUIScreen.main.screenshot()
-            let a = XCTAttachment(screenshot: shot); a.name = "sky \(name)"; a.lifetime = .keepAlways; add(a)
-            let cg = shot.image.cgImage!
-            let k = CGFloat(cg.width) / app.windows.firstMatch.frame.width
-            var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-            let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-            func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-            for (label, e) in [("place", place), ("time", time)] {
-                let f = e.frame
-                var l: [Double] = []
-                for y in stride(from: f.minY, to: f.maxY, by: 1 / k) {
-                    for x in stride(from: f.minX, to: f.maxX, by: 1 / k) {
-                        let o = (min(cg.height - 1, Int(y * k)) * cg.width + min(cg.width - 1, Int(x * k))) * 4
-                        l.append(0.2126 * linear(Double(bytes[o]) / 255) + 0.7152 * linear(Double(bytes[o + 1]) / 255) + 0.0722 * linear(Double(bytes[o + 2]) / 255))
-                    }
-                }
-                l.sort()
-                let ground = l[l.count / 2], light = l[l.count * 97 / 100], dark = l[l.count * 3 / 100]
-                // Light type is the pixels above the median; its worst ground is the 30th percentile from the top.
-                let lightType = (light + 0.05) / (ground + 0.05) > (ground + 0.05) / (dark + 0.05)
-                let ratio = lightType ? (light + 0.05) / (l[l.count * 70 / 100] + 0.05) : (l[l.count * 30 / 100] + 0.05) / (dark + 0.05)
-                print("sky \(name) \(label): \(String(format: "%.1f", ratio)):1")
-                XCTAssertGreaterThanOrEqual(ratio, size.isEmpty ? 7 : 4.5, "\(name): the \(label) reads at \(ratio)")
-            }
-            app.terminate()
-        }
+    func testSunrise() { check("good", 446, "7:26") }
+    func testNoon() { check("good", 720, "12:00") }
+    func testSunset() { check("good", 1025, "5:05") }
+    func testOvercast() { check("overcast", 600, "10:00") }
+    func testNight() { check("good", 1080, "") }
+    func testSunriseLargest() { check("good", 446, "7:26", largest: true) }
+    func testNoonLargest() { check("good", 720, "12:00", largest: true) }
+    func testSunsetLargest() { check("good", 1025, "5:05", largest: true) }
+    func testOvercastLargest() { check("overcast", 600, "10:00", largest: true) }
+    func testNightLargest() { check("good", 1080, "", largest: true) }
+
+    private func check(_ sky: String, _ minute: Int, _ clock: String, largest: Bool = false) {
+        let app = XCUIApplication()
+        // Written out: `FloatingBarTests.set` names a sky of its own.
+        app.launchArguments = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", sky, "-drive", "18", "-pro", "-open", "A peak above the clouds", "-screen", "sky", "-minute", "\(minute)"]
+            + (largest ? LayoutTests.largest : [])
+        app.launch()
+        let hour = app.staticTexts["frostCaption"].firstMatch, words = app.staticTexts["skyVerdict"].firstMatch
+        XCTAssertTrue(hour.waitForExistence(timeout: 30), "no light of the day")
+        // The minute asked for is shown once the forecast is in; at night the button says that it is too late.
+        if clock.isEmpty { XCTAssertTrue(app.buttons["After last light"].firstMatch.waitForExistence(timeout: 15), "not night: \(hour.label)") }
+        else { expectation(for: NSPredicate(format: "label BEGINSWITH %@", clock), evaluatedWith: hour); waitForExpectations(timeout: 15) }
+        let d = Drawn(app, "\(sky) \(minute)\(largest ? " largest" : "")", in: self)
+        for (name, e) in [("the hour", hour), ("the words", words)] {
+            XCTAssertTrue(e.exists, "no \(name)")
+            let ratio = d.reads(e.frame)
+            XCTAssertGreaterThanOrEqual(ratio, largest ? 4.5 : 7, "\(name) reads at \(ratio):1")
         }
     }
 }

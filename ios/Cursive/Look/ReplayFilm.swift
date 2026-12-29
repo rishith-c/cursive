@@ -20,11 +20,16 @@ import SwiftUI
     private var flight: LandFlight
     private let reel: Reel, gpu: LandGPU, canvas: FilmCanvas
 
-    /// The drawn samples between the hidden ends. Fewer than two: nothing is left to show.
+    /// The drawn samples between the hidden ends. Fewer than two: nothing is left to show. Who first goes round the block, or
+    /// forgets to finish at home, is still at the door after so many metres: it also begins and ends half as far from there in
+    /// a straight line, which still leaves laps of a track.
     nonisolated static func part(_ run: Run, _ way: [Int], ends: Bool) -> [Int] {
-        guard !ends, let first = way.first, let last = way.last else { return way }
+        guard !ends, let first = way.first, let last = way.last, let from = run.samples[first].point, let to = run.samples[last].point else { return way }
         let a = run.samples[first].d + hidden, b = run.samples[last].d - hidden
-        return way.filter { run.samples[$0].d >= a && run.samples[$0].d <= b }
+        func clear(_ i: Int, of p: Point) -> Bool { run.samples[i].point.map { $0.distance(to: p) >= hidden / 2 } == true }
+        guard let i = way.firstIndex(where: { run.samples[$0].d >= a && clear($0, of: from) }),
+              let j = way.lastIndex(where: { run.samples[$0].d <= b && clear($0, of: to) }), i <= j else { return [] }
+        return Array(way[i...j])
     }
 
     /// `ends`: the first and last stretch are shown too. `mark`: a small "Cursive" at the end.
@@ -88,10 +93,11 @@ import SwiftUI
         }
         write(name, Kit.uiFont("Manrope", 28, 700), ink, 540)
         let spot = run.spot(way[min(max(0, Int(flight.s.x.rounded())), way.count - 1)])
-        if ended < 1 { write([Say.time(spot.date), spot.height.map { "\(Say.height($0)) high" }].compactMap { $0 }.joined(separator: " · "), Kit.uiFont("Inter", 16, 550), ink.withAlphaComponent(1 - ended), 564) }
+        if ended < 1 { write([Say.time(spot.date, run.local), spot.height.map { tr("\(Say.height($0)) high") }].compactMap { $0 }.joined(separator: " · "), Kit.uiFont("Inter", 16, 550), ink.withAlphaComponent(1 - ended), 564) }
         if ended > 0 { write(facts, Kit.uiFont("Inter", 16, 550), ink.withAlphaComponent(ended), 564) }
         if mark, ended > 0 { write("Cursive", Kit.uiFont("Manrope", 14, 650), ink.withAlphaComponent(ended), 596) }
-        write(Relief.credit, Kit.uiFont("Inter", 7, 400), UIColor(Kit.muted), 622)
+        // The film leaves the app, so whose heights it shows stays in it: as small as it can be read, on one line.
+        write(Relief.credit, Kit.uiFont("Inter", 8, 400), UIColor(Kit.muted), 622)
     }
 
     /// The last picture, for the page before the film is made.
@@ -157,7 +163,7 @@ import SwiftUI
     /// A name a file may have.
     nonisolated static func file(_ name: String) -> String {
         let safe = name.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>\n")).joined(separator: " ").trimmingCharacters(in: .whitespaces.union(.init(charactersIn: ".")))
-        return "\(safe.isEmpty ? "Outing" : String(safe.prefix(60))).mp4"
+        return "\(safe.isEmpty ? tr("Outing") : String(safe.prefix(60))).mp4"
     }
 }
 
@@ -198,7 +204,7 @@ import SwiftUI
 
 /// "Save film": what it will look like, whether the ends are shown, and the film itself.
 struct FilmPage: View {
-    var run: Run, plan: Plan, way: [Int], photos: [OutingPhotos.One]
+    var run: Run, place: Point, name: String, way: [Int], photos: [OutingPhotos.One]
     /// A small "Cursive" at the end.
     var mark = true
     @State private var ends = false
@@ -213,58 +219,60 @@ struct FilmPage: View {
     @Environment(\.scenePhase) private var phase
     private struct Made { var url: URL, ends: Bool }
 
-    private var place: Point { Point(lat: plan.lat, lon: plan.lon) }
-    private var hidden: String { Say.units == .miles ? "650 ft" : "200 m" }
+    private var hidden: String { Say.units == .miles ? tr("650 ft") : tr("200 m") }
     private var tooShort: Bool { ReplayFilm.part(run, way, ends: ends).count < 2 }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Text("Save film").kitType(.heading).accessibilityAddTraits(.isHeader); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(Circled()).accessibilityLabel("Close") }
+            HStack { Text(tr("Save film")).kitType(.heading).accessibilityAddTraits(.isHeader); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(Circled()).accessibilityLabel(tr("Close")) }
             ZStack {
-                if let picture { Image(uiImage: picture).resizable().scaledToFit().clipShape(.rect(cornerRadius: Spacing.x16)).accessibilityLabel("The end of the film") }
+                if let picture { Image(uiImage: picture).resizable().scaledToFit().clipShape(.rect(cornerRadius: Spacing.x16)).accessibilityLabel(tr("The end of the film")) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, Spacing.x16)
             if let trouble { Text(trouble).kitType(.text).lineHeight(.text).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, Spacing.x8).accessibilityIdentifier("trouble") }
             if let part {
-                ProgressView(value: part).tint(Kit.ink).frame(height: Spacing.x48).accessibilityLabel("Making the film").accessibilityIdentifier("making")
-                KitButton(text: "Cancel", style: .quiet) { stop() }
+                ProgressView(value: part).tint(Kit.ink).frame(height: Spacing.x48).accessibilityLabel(tr("Making the film")).accessibilityIdentifier("making")
+                KitButton(text: tr("Cancel"), style: .quiet) { stop() }
             } else {
-                Toggle("Show the first and last \(hidden)", isOn: $ends).kitType(.text).toggleStyle(KitSwitch()).accessibilityIdentifier("ends")
-                KitButton(text: made?.ends == ends ? "Share film" : "Save film", enabled: land != nil && !tooShort) { if made?.ends == ends { shares = true } else { make() } }.padding(.top, Spacing.x8)
+                Toggle(tr("Show the first and last \(hidden)"), isOn: $ends).kitType(.text).toggleStyle(KitSwitch()).accessibilityIdentifier("ends")
+                KitButton(text: made?.ends == ends ? tr("Share film") : tr("Save film"), enabled: land != nil && !tooShort) { if made?.ends == ends { shares = true } else { make() } }.padding(.top, Spacing.x8)
             }
         }
         .foregroundStyle(Kit.ink).padding(Kit.margin).background(Kit.paper)
         .task {
             let points = way.compactMap { run.samples[$0].point }
             land = try? await Land.load(around: place.coordinate, span: Land.span(of: points + [place]), route: points)
-            if land == nil { trouble = "The land of this place is not on your iPhone yet. Connect to the internet to make the film." }
+            await land?.photograph()
+            if land == nil { trouble = tr("The land of this place is not on your iPhone yet. Connect to the internet to make the film.") }
             await look()
         }
         .onChange(of: ends) { Task { await look() } }
         // The phone draws nothing in the background: an unfinished film is dropped, never saved.
-        .onChange(of: phase) { if phase == .background, part != nil { stop(); trouble = "The film was not finished. Keep Cursive open while it is made." } }
+        .onChange(of: phase) { if phase == .background, part != nil { stop(); trouble = tr("The film was not finished. Keep Cursive open while it is made.") } }
         .onDisappear { stop() }
         .sheet(isPresented: $shares) { if let made { ShareSheet(items: [made.url]).ignoresSafeArea() } }
         .interactiveDismissDisabled(part != nil)
     }
     private func film() -> ReplayFilm? {
         guard let land else { return nil }
-        return ReplayFilm(run: run, way: way, photos: photos.filter(\.pinned).map { ($0.index, $0.image) }, place: place, name: plan.placeName,
-                          facts: "\(Say.day(run.start)) · \(Say.distance(run.metres))", land: land, ends: ends, mark: mark)
+        return ReplayFilm(run: run, way: way, photos: photos.filter(\.pinned).map { ($0.index, $0.image) }, place: place, name: name,
+                          facts: "\(Say.day(run.start, zone: run.local)) · \(Say.distance(run.metres))", land: land, ends: ends, mark: mark)
     }
     private func look() async {
         guard land != nil else { return }
-        trouble = tooShort ? "This route is too short to leave out \(hidden) at both ends." : nil
+        trouble = tooShort ? tr("This route is too short to leave out \(hidden) at both ends.") : nil
         if let one = try? await film()?.still() { picture = one }
     }
     private func make() {
         guard let film = film() else { return }
         trouble = nil; part = 0; let ends = ends
+        // Making a film throws the one before it away.
+        made = nil
         work = Task {
             do {
                 let url = try await film.make { part = $0 }
                 made = Made(url: url, ends: ends); part = nil; shares = true
-            } catch is CancellationError { part = nil } catch { part = nil; if trouble == nil { trouble = "The film could not be made. Try again." } }
+            } catch is CancellationError { part = nil } catch { part = nil; if trouble == nil { trouble = tr("The film could not be made. Try again.") } }
         }
     }
     private func stop() { work?.cancel(); work = nil }

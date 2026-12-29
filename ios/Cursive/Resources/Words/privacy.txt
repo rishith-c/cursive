@@ -1,10 +1,11 @@
-Last updated December 25, 2026. This is about the Cursive app for iPhone.
-Cursive has no ads and no tracking, and we never sell what we know about you. Your outings, routes, heart rate and saved places stay on your phone. We cannot see them.
+Last updated December 29, 2026. This is about the Cursive app for iPhone.
+Cursive has no ads and no tracking, and we never sell what we know about you. Your outings, routes, heart rate and saved places stay on your phone, and in its own backup if you have that on. We cannot see them.
 # Your account
 Cursive needs an account. You sign in with a code sent to your email, with Apple or with Google. There is no password to lose. Our server keeps:
 - your email address. With Apple, the address Apple gives us, which can be a private one that hides yours, and your account number there. With Google, also the name, the photo address and the account number Google gives us. We never see your Google password, and we cannot read your mail, contacts or files;
 - your name and username, and your profile photo and home area if you add them;
 - the phones you are signed in on, when you last used each, and their internet addresses, so you can sign one out;
+- if you turn on two-step sign-in, the key your codes are checked with, and since when it is on;
 - your friends, and the people you blocked;
 - the plans you share: the place, the time, the walk and the notes. If you turn on “Meet here first”, also that address. Never your drive, and never your contacts;
 - the messages in a plan’s chat, and reports you send us. We read a reported message or profile to deal with the report.
@@ -13,20 +14,21 @@ Your name, username and photo are seen by your friends, by people you ask to be 
 Messages are encrypted on the way to our server, but not end to end.
 # What leaves your phone, and why
 - Your location and your search words go to our places search, so it can find places near you. They carry no name and no account, and we do not keep them.
-- Apple receives locations for maps, directions, place names and the weather forecast, under Apple’s own privacy policy.
-- Place photos load from Wikimedia Commons, and the shape of the land loads from a public elevation store at Amazon Web Services. Both see your internet address and which picture or map square was asked for.
+- Apple receives locations for maps, directions, place names and the weather forecast, and the words you type into the search, under Apple’s own privacy policy.
+- Directions open in Apple Maps or Google Maps, whichever you choose. Only the place is passed on, not where you are.
+- Place photos load from Wikimedia Commons and Wikipedia, which are asked for a place by its name and where it is. The shape of the land loads from a public elevation store at Amazon Web Services, and photos of the land from the air from the US Geological Survey. Each sees your internet address and what was asked for. It is asked for by where a place is. Where you are is not sent: for the height of the land around you, the app asks for one square about 10 miles wide.
 - Purchases are made with Apple. We never see your payment details.
 Supabase runs our server and Google sends our sign-in emails. They handle this data only to do that work for us, and may log internet addresses for a short time to keep the service safe.
 # What Cursive asks for
 - Location: to find places near you and record an outing. It records with the screen off only during an outing you started.
-- Health: to show your heart rate and save finished outings as workouts. Health data is never sent to us.
+- Health: to show your heart rate, judged by your age and resting heart rate, to save finished outings as workouts, and to bring in past workouts when you ask for it. It stays on your iPhone, in its own backup and on your Apple Watch, and is never sent to us.
 - Photos: to show photos you took during an outing on its route. For a profile photo you pick one picture, and where it was taken is removed before it is sent.
 - Motion: to count steps and climb.
-- Notifications: for sky alerts you turn on, a reminder before a free trial ends, and new messages and invitations.
-- Face ID: only if you turn on the lock. Your iPhone does the check and tells us only yes or no.
+- Notifications: for sky alerts you turn on, a changed forecast for a plan, new messages and invitations, and cues during an outing.
+- Face ID: to open Cursive if you turn on the lock, before two-step sign-in is changed, and before your account is deleted. Your iPhone does the check and tells us only yes or no.
 Each one is optional and can be changed in the iPhone’s Settings.
 # Your choices
-Open You, your name, then Account and security. There you can get a copy of everything our server has about you, sign out other phones, hide from username search, see who you blocked, and delete your account. You can also write to us for any of these, or to correct something.
+Open You, Settings, then Account and security. There you can get a copy of everything our server has about you, sign out other phones, hide from username search, see who you blocked, and delete your account. You can also write to us for any of these, or to correct something.
 # How long we keep it
 We keep your account until you delete it. Deleting it removes your email, profile, photo, friends, shared plans and messages from our server at once; backups are overwritten within 30 days. If someone reported a message, the copy in that report stays until the report is closed.
 Deleting the app deletes what it kept on your phone, but not your account. Workouts you saved to Apple Health stay there until you delete them in Health.

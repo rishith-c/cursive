@@ -1,14 +1,16 @@
 import XCTest
+
+/// Not a check: prints which ideas the search page offers where the simulator stands, with live places (TEST_RUNNER_PROBE=1).
 @MainActor final class ZWishProbe: XCTestCase {
     func testWishes() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PROBE"] == "1")
-        let app = XCUIApplication()
-        app.launchArguments += ["-noaccount"]; app.launch()
-        XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
-        sleep(10)
-        let words = ["Above the clouds","A peak for sunset","Sunset at a lookout","A quiet beach","Sunrise by the ocean","A waterfall","Somewhere nobody goes","Easy and pretty"]
-        print("WISHES " + words.filter { app.buttons[$0].firstMatch.exists }.joined(separator: " | "))
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "top"; a.lifetime = .keepAlways; add(a)
-        for i in 0..<3 { app.swipeUp(); sleep(2); let b = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); b.name = "down\(i)"; b.lifetime = .keepAlways; add(b) }
+        let app = XCUIApplication(); app.launchArguments = ["-doorless", "-noaccount", "-pro"]; app.launch()
+        XCTAssertTrue(app.buttons["morning"].firstMatch.waitForExistence(timeout: 60), "Home never filled"); picture("Home")
+        app.buttons["search"].firstMatch.tap()
+        let ideas = app.buttons.matching(identifier: "idea")
+        XCTAssertTrue(ideas.firstMatch.waitForExistence(timeout: 10), "no ideas")
+        // The land around is read after the places: up to three wishes and something to do.
+        _ = ideas.element(boundBy: 3).waitForExistence(timeout: 10)
+        print("WISHES " + ideas.allElementsBoundByIndex.map(\.label).joined(separator: " | ")); picture("ideas")
     }
 }

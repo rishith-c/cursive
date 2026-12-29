@@ -57,7 +57,7 @@ enum Relief {
         if let d = (try? Data(contentsOf: file)) ?? own(z, x, y).flatMap({ try? Data(contentsOf: $0) }) { data = d } else {
             let (d, r) = try await URLSession.shared.data(from: url(z: z, x: x, y: y))
             guard (r as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            try? d.write(to: file); data = d
+            try? d.write(to: file, options: .atomic); data = d
         }
         guard let src = CGImageSourceCreateWithData(data as CFData, nil), let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { throw URLError(.cannotDecodeContentData) }
         var px = [UInt8](repeating: 0, count: 256 * 256 * 4)
@@ -73,7 +73,7 @@ enum Relief {
         return z
     }
 
-    private static func tiles(around c: CLLocationCoordinate2D, metres: Double, zoom: Int) -> (x0: Double, y0: Double, size: Double, x: ClosedRange<Int>, y: ClosedRange<Int>) {
+    static func tiles(around c: CLLocationCoordinate2D, metres: Double, zoom: Int) -> (x0: Double, y0: Double, size: Double, x: ClosedRange<Int>, y: ClosedRange<Int>) {
         let p = pixel(c, zoom: zoom), half = metres / 2 / metresPerPixel(lat: c.latitude, zoom: zoom), x0 = p.x - half, y0 = p.y - half, size = 2 * half
         return (x0, y0, size, Int(floor(x0 / 256))...Int(floor((x0 + size) / 256)), Int(floor(y0 / 256))...Int(floor((y0 + size) / 256)))
     }
@@ -94,6 +94,19 @@ enum Relief {
         let n = min(cells, Int(size)), step = size / Double(n - 1)
         let values = resample(tiles, x0: x0, y0: y0, step: step, count: n)
         return HeightGrid(width: n, height: n, spacing: step * mpp, values: values, originX: x0, originY: y0, step: step, zoom: zoom)
+    }
+
+    /// The lowest ground near a person, out of one square some 15 km wide: whoever sends it learns only that much of where
+    /// they are. Closer squares are asked for around places alone.
+    static func low(near c: CLLocationCoordinate2D) async -> Double? {
+        let p = pixel(c, zoom: 11)
+        return (try? await tile(z: 11, x: Int(p.x / 256), y: Int(p.y / 256))).map { low(in: $0, at: c, zoom: 11) }
+    }
+    /// The lowest of the heights within `reach` metres of a point, as far as they are on its own square.
+    static func low(in tile: [Float], at c: CLLocationCoordinate2D, zoom: Int, reach: Double = 3_000) -> Double {
+        let p = pixel(c, zoom: zoom), r = reach / metresPerPixel(lat: c.latitude, zoom: zoom), x = p.x.truncatingRemainder(dividingBy: 256), y = p.y.truncatingRemainder(dividingBy: 256)
+        let across = max(0, Int(x - r))...min(255, Int(x + r)), down = max(0, Int(y - r))...min(255, Int(y + r))
+        return Double(down.lazy.map { j in tile[(j * 256 + across.lowerBound)...(j * 256 + across.upperBound)].min()! }.min()!)
     }
 
     /// The heights of `count` by `count` cells, each between its four nearest pixels, whose heights are at their middles.

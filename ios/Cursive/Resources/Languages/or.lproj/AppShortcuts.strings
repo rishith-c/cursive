@@ -1,0 +1,3 @@
+"Start a ${sport} in ${applicationName}" = "${applicationName}ରେ ${sport} ଆରମ୍ଭ କର";
+"Start a ${sport} with ${applicationName}" = "${applicationName} ସହ ${sport} ଆରମ୍ଭ କର";
+"Start a workout with ${applicationName}" = "${applicationName} ସହ ୱର୍କଆଉଟ୍ ଆରମ୍ଭ କର";

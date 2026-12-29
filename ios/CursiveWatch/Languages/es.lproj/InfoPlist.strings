@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive muestra tu frecuencia cardiaca durante el entrenamiento y la guarda con tu salida. Nosotros nunca vemos esos datos.";
+"NSHealthUpdateUsageDescription" = "Cursive añade a Salud cada entrenamiento que terminas, con su ruta, para que cuente con el resto de tu actividad.";
+"NSLocationWhenInUseUsageDescription" = "Cursive usa tu ubicación para medir la distancia que recorres y dibujar tu ruta, también con la muñeca bajada.";
+"NSMotionUsageDescription" = "El movimiento sirve para contar tus pasos y medir cuánto subes.";
+"Outing" = "Se necesita tu posición exacta para medir la distancia que recorres y dibujar tu ruta.";

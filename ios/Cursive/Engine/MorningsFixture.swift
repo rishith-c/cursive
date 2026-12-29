@@ -66,7 +66,8 @@ private struct MorningsSky: SkySource {
                 }
             }
             return SkyHour(date: date, low: sky.low, mid: sky.mid, high: sky.high, rain: 0, wind: 3,
-                           daylight: Sun.altitude(at: date + 1800, lat: place.latitude, lon: place.longitude) > -3)
+                           // As the real forecasts have it: day once the sun is up, so the hour before a sunrise is night.
+                           daylight: Sun.altitude(at: date, lat: place.latitude, lon: place.longitude) > -0.833)
         }
     }
 }

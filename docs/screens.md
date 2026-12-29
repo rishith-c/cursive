@@ -1,80 +1,106 @@
 # Cursive: every screen
 
 Rishith, 2026-12-20: "Build out every single app screen, carefully plan out every screen to be perfect."
-Look: `docs/look-standard.png` and "The standard" in `gems.md`. Font: Manrope (titles) + Inter (text).
-Tabs (floating bar on blurred photo): **Discover · Map · Plans · You**.
+This is the app as it stands in the code on 2026-12-29. Look: `Look/Kit.swift` and `Look/Scene.swift`;
+`docs/look-standard.png` shows where it began. Font: Manrope (titles) + Inter (text).
+Tabs (one frosted pill): **Home · Plans · You**, and beside them the round **Start** button. While something is recorded, a
+line at the top of every page leads back to it instead.
 
 Every screen passes these before it counts as done:
-1. It matches the standard: real photo, soft fade to warm white, calm type, one dark green main action.
+1. It matches the standard: a real photo or sky that melts into paper, calm type, few words, one dark main action. Sea glass
+   (#86E4D5) is the only accent: Start, Go, Resume and Done on the live pages. No orange.
 2. One main action. A stranger knows what to tap in 2 seconds.
 3. No stock control (no grey grouped list, default picker, blue tick, system segmented control).
-4. Every state is drawn: loading (photo's own colour as placeholder), empty, offline, error, free limit.
+4. Every state is drawn: loading (a morning's sky, never a grey box), empty, offline, error.
 5. Works with large text and VoiceOver; nothing cut at the smallest and largest iPhone.
 6. Motion is designed: how it arrives, how it answers a touch, how it leaves.
-
-Build order: the money path first (6, 7, 8, 13, 14, 15, 32), then Go (19 to 24), then accounts and friends, then the rest.
 
 ## Start
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 1 | Welcome | Three full-screen photos you swipe; one line each: say the view, we plan it, bring your friends | Get started |
-| 2 | Sign in | Email, then a 6-digit code. Apple and Google buttons appear when the developer account exists | Continue |
-| 3 | Your profile | Name, handle (checked live), photo from camera or library | Done |
-| 4 | Location | Why we ask, over a map photo of their region; the system prompt comes after | Use my location |
-| 5 | Find friends | Invite link, search by handle, contacts (optional); skip is allowed | Send invite |
+| 1 | Language | Once: "Choose your language", with the phone's own language chosen | Continue |
+| 2 | First screen | A mountain at first light, "Find a sunrise worth waking up for.", the demo, "Enter invite code" | Find my morning |
+| 3 | What would you wake up for? | A mountain view, Sunrise by the sea, Surprise me | (each row) |
+| 4 | Where will you start? | Location, or a town by name | Use my location |
+| 5 | Your sunrise | A real place near them, its next good sunrise and the time to leave | See prices |
+| 6 | Demo | One made-up morning in twenty seconds, five moments, marked "Demo" the whole time | See prices |
+| 7 | Prices | "Join Cursive": Monthly, Yearly, Lifetime ([pricing.md](pricing.md)), the demo, what is charged, Restore, Terms, Privacy | Buy the chosen one |
+| 8 | Connect | Once, after paying: Apple Health, and the Apple Watch if there is one | Connect |
+| 9 | Sign in | Apple, Google, or an email address and a six-digit code | Email me a code |
+| 10 | Your profile | Name, username (checked live), photo | Continue |
 
-## Discover
+Who has paid already sees "Skip" on the first screens. Who comes with an invitation goes from the code to signing in, and then sees
+only Plans.
+
+## Home
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 6 | Discover | Ask field ("What view do you want?"), friends' story rings, today's gem as a full-width photo, then a feed with rhythm (one large, a pair, a row), Scout card on Thursdays | Type or say the view |
-| 7 | Ask results | Your sentence at the top, three places with one line on why each fits and the sky chance; "none fit" state offers to widen distance | Open a place |
-| 8 | Place page | The standard screen: photo, name, why it is good, trail, drive, parking, sky chance, friends who have been, credit | Plan it |
-| 9 | Photos | Full-screen photos of the place with credits; swipe; pinch | Close |
-| 10 | Filters | Own controls: distance as a slider on a small map ring, effort as three drawn levels, kinds as photo chips | Show places |
-| 11 | Map | 3D terrain; places as small photo pins; friends' faces where they have been; a card slides up for the chosen pin | Open place |
-| 12 | Saved | Saved places as a photo wall; a sky alert switch per place | Open place |
+| 11 | Home | The search field and the map at the top, the best morning as one large picture, the next days as small skies, This weekend, Nearby with photos | Open the morning |
+| 12 | Search | Names, wishes and amounts while you type, the last five places, a few ideas for this land | Open a place |
+| 13 | Ask results | The best place as the page, with the sky over it, the others under it; "none fit" offers to look farther | Open a place |
+| 14 | Best mornings | The next ten mornings here or in any town, those of the coming week before the rest, best first; a day past a week says its date; This weekend is the same page | Open a morning |
+| 15 | Map | Apple's satellite map on real heights, places as small photos, names on or off | Open a place |
+| 16 | Filters | Which kinds of place to show, one switch each | (each switch) |
+| 17 | Place | Photo under the clock, name, how far, Directions, when to go, Sky alerts, and Weather, Walk, Drive and Sunrise | Plan it |
+| 18 | Photo | The place's photo, large, with who took it | Close |
+| 19 | Weather | Temperature, wind, rain, humidity, UV, the next days, official warnings (they come without hours, so only for a time within two days) | Back |
+| 20 | Walk | The way in 3D, distance each way, climb, how hard it is, water to bring, daylight left | Back |
+| 21 | Drive | The way, how long, parking | Directions |
+| 22 | Daylight | The place's own land in the light of the hour; drag the sun; every day of the forecast; a switch to Apple's satellite map | Use this time |
 
-## Plan
+## Plans
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 13 | Plan builder | Sky Dial to choose the day and hour, who is coming, where to meet, cars and seats | Make the plan |
-| 14 | Plan page | Like a ticket: place photo, date, the 3D route flight, timeline (leave, park, start, summit, back), weather, what to bring, who is in | Invite friends |
-| 15 | Invite | Friends as faces to tap, plus Messages and a link for people not on Cursive | Send |
-| 16 | Plan chat | Messages, a vote on the day, car seats, pinned plan at the top | Send message |
-| 17 | Plans | Next plan large with a countdown; later ones; past trips as postcards | Open plan |
-| 18 | Invite link (guest) | What a friend sees from the link before signing in: the place, the day, who is in | I'm in |
+| 23 | Plans | The next plan as the page, the others under it, invitations with their answers, "Enter invite code" | Open the plan |
+| 24 | Plan builder | Day and time, the sky then, who comes, where to meet | Make plan |
+| 25 | Plan | Photo, Leave, Arrive and the light, the sky of that hour with a better time if there is one, who is in, Chat, Route, Bring, Calendar | Directions, and Go beside it |
+| 26 | Route | The whole way in 3D, with times, weather and parking | Back |
+| 27 | Bring | What to take, by the weather and the walk | Back |
+| 28 | Who's in | Who comes, who was asked; a person opens, to report or block | Back |
+| 29 | Invite friends | Friends on Cursive, Contacts, Messages, a link | Send |
+| 30 | Chat | The newest messages of that plan; report and block | Send |
+| 31 | Invite code | Paste a link or a code | Open |
 
-## Go
+## Start and go
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 19 | Before you go | Directions in Apple Maps, checklist, download for offline, sky check from this morning | Start trip |
-| 20 | Live trip | 3D mountain with you and your friends on it, distance, climb, time to summit, photo button | Take photo (hold to end) |
-| 21 | You made it | The moment at the top: the photo, the patch stitches itself in | See your trip |
-| 22 | Summary | A postcard: route on terrain, numbers, your photos, the patch, who came | Make the film |
-| 23 | Trip film | Preview of the flight with photos pinned; length and music choice | Share to Stories |
-| 24 | Share card | Still card for Stories and Messages; "hide the place" switch | Share |
+| 32 | Start | Run, walk, hike or ride; open, distance or time; ready-made ones | Start |
+| 33 | Find a loop | Up to three loops from here, with their turns | Start |
+| 34 | Steps | A ready-made workout, step by step | Start |
+| 35 | Live | The way on the 3D map, distance, time, pace, the step of the workout, spoken cues on or off | Pause, then Resume or Finish |
+| 36 | Live to a place | The same with the place ahead: how far, how long, the light left | Pause, then Resume or Finish |
+| 37 | Summary | The way in 3D with the photos taken there, the numbers, splits, new badges, Compare visits, GPX, delete | Done |
+| 38 | Film | A preview of the short film; the first and last 200 m on or off | Save film |
+| 39 | Patch | The place as a round picture, a card for Stories, its name on or off | Done |
+| 40 | Splits, Compare | Each mile; your visits to one place side by side | Back |
 
 ## You
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 25 | Profile | Photo, name, patches as a passport page, map of where you have been, trips | Edit profile |
-| 26 | Patch | One patch large, with depth; where and when, who was there | Share |
-| 27 | Friends | Friends as faces, requests, add by handle or link | Add friend |
-| 28 | Friend | Their patches, trips they let friends see, places in common | Plan with them |
-| 29 | Friends map | 3D globe and terrain with faces on places; tap a face for their trip | Open place |
-| 30 | Story | A friend's trip full-screen: photos, route, patch | Plan this |
-| 31 | Year | Recap: places, climb, patches, people | Share |
+| 41 | You | The week's ring, the streak, badges, the latest route; Saved, Friends, Settings | (each part) |
+| 42 | Week | The goal in days a week, the streak, the month | Set a goal |
+| 43 | Badges, one badge | All 14, earned and to come; when, and how far it is | Share |
+| 44 | History | Week, month, year; the longest and fastest; all outings; one day | Open an outing |
+| 45 | Saved | Saved places and places you have been to | Open a place |
+| 46 | Friends, a friend | Requests, friends, add by exact username; the plans you share; remove, block, report | Add |
+| 47 | Profile | Photo, name, username, home area | Edit |
 
 ## Money and settings
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 32 | Pro | Shown after the first "Plan it": one photo, three things you get, yearly and monthly, 7 days free, renewal terms, Restore, Terms, Privacy | Start 7 days free |
-| 33 | Free limit | A small sheet at the moment a limit is hit, saying which limit and when it resets | See Pro |
-| 34 | Settings | Account, notifications, units, who sees my trips, live location, subscription, restore, photo credits, legal, delete account | (each row) |
-| 35 | Sky alerts | Which saved places to watch and how early to tell you | Save |
+| 48 | Membership | The member's pass, the plan and the next payment, or its last day once it is cancelled. Another plan; cancelling is on Apple's own page; Restore | (each row) |
+| 49 | Settings | Profile, Membership, Account and security; Spoken cues, Auto-pause, Apple Health and Watch; Sky alerts, Language; Privacy, Terms, About | (each row) |
+| 50 | Account and security | Signed-in phones, Face ID, found by username, blocked people, a copy of your data, sign out, delete account | (each row) |
+| 51 | Apple Health and Watch | What is connected, bringing in past workouts, start on my watch too | Connect |
+| 52 | Sky alerts | Which saved places are watched | (each switch) |
+| 53 | Language, Privacy, Terms, About | One page each | Back |
 
 ## Outside the app
-Widgets (small, medium, lock screen: "A gem near you today", next plan countdown) · Live Activity for a trip · Siri ("Find a gem near me", "Start my trip") · notifications (sky alert, friend is in, plan tomorrow, friend made it).
+Live Activity on the Lock Screen and in the Dynamic Island while something is recorded · Siri, Shortcuts and the Action button ("Start a
+workout") · notifications made on the phone (a place looks good tomorrow, the weekend, a plan's sky has changed, a new message or
+invitation, a new time, a plan called off) · Apple Watch app (built, not tried on a real watch yet).
+There are no Home or Lock Screen widgets.
 
 ## States drawn for every list and page
-Loading · empty (no friends yet, no plans yet, no trips yet: each with a photo and one action) · offline · location off · weather unavailable · something went wrong (say what, offer retry).
+Loading · empty (no friends yet, no plans yet, no outings yet) · offline · location off · weather unavailable · something went wrong (say
+what, offer to try again).

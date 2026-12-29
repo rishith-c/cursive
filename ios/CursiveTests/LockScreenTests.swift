@@ -190,7 +190,7 @@ import XCTest
             t.canStartLocation = { true }
             NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
             XCTAssertFalse(t.pauseFromLockScreen(false), "a late second call")
-            let live = try XCTUnwrap(t.live); XCTAssertEqual(live.id, id); XCTAssertNil(t.unfinished); XCTAssertEqual(t.resumed?.placeName, live.name)
+            let live = try XCTUnwrap(t.live); XCTAssertEqual(live.id, id); XCTAssertNil(t.unfinished); XCTAssertTrue(t.resumed === live)
             XCTAssertFalse(live.paused)
             XCTAssertEqual(live.seconds, moving, accuracy: 1, "the dead time was counted (paused: \(paused))")
             t.finish()
@@ -216,6 +216,23 @@ import XCTest
         }
     }
 
+    /// Resume was tapped, but nobody unlocked the phone; then it was finished on the card. That wish was for this outing: the
+    /// next one stays paused when the app is opened.
+    func testAForgottenResumeGoesWithItsOuting() async throws {
+        let (t, _, id, _) = try await killed(paused: true)
+        t.canStartLocation = { false }
+        XCTAssertTrue(t.pauseFromLockScreen(false)); XCTAssertTrue(t.resumeWhenOpen)
+        let now = Clock.now
+        t.finishFromLockScreen(sure: false, at: now); t.finishFromLockScreen(sure: true, at: now + 1)
+        XCTAssertNotNil(t.outings.one(id)); XCTAssertFalse(t.resumeWhenOpen)
+        t.canStartLocation = { true }
+        await t.start(Fake.plan(walk: 1000))
+        let live = try XCTUnwrap(t.live); live.toggle(); XCTAssertTrue(live.paused)
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertTrue(live.paused, "opening the app ended the pause")
+        t.finish()
+    }
+
     /// A pocket can touch the card of a dead app too: one tap saves nothing, and nothing is lost.
     func testOneFinishTapAfterAKillKeepsItWaiting() async throws {
         let (t, _, id, _) = try await killed(paused: false)
@@ -237,5 +254,13 @@ import XCTest
         XCTAssertNotNil(again.unfinished)
         again.finishFromLockScreen(sure: true, at: now + 2)
         XCTAssertNil(again.unfinished); XCTAssertNotNil(again.outings.one(id), "the second tap was lost with the first launch")
+    }
+
+    // into CursiveTests/LockScreenTests.swift
+    /// iOS ends a card after eight hours: a new one goes up before that when the app is open, and else it comes down.
+    func testACardIsRenewedBeforeIOSEndsIt() {
+        let up = Date.now
+        XCTAssertFalse(LockScreen.old(up, front: true, now: up + 3 * 3600)); XCTAssertTrue(LockScreen.old(up, front: true, now: up + 5 * 3600))
+        XCTAssertFalse(LockScreen.old(up, front: false, now: up + 7 * 3600)); XCTAssertTrue(LockScreen.old(up, front: false, now: up + 7.95 * 3600))
     }
 }

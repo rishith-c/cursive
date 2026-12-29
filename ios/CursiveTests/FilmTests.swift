@@ -62,4 +62,18 @@ import XCTest
         let with = try await a?.still().pngData(), without = try await b?.still().pngData(), again = try await c?.still().pngData()
         XCTAssertNotNil(with); XCTAssertNotEqual(with, without); XCTAssertEqual(with, again)
     }
+
+    // In FilmTests
+    /// Once round the block and past the door again before leaving: the film begins further on.
+    func testAFilmDoesNotBeginAtTheDoor() {
+        let home = Point(lat: c.latitude, lon: c.longitude), corners = [(0.0, 0.0), (80, 0), (80, 50), (0, 50), (0, 0), (0, 1_000), (0, 0)]
+        var r = Run(start: Date(timeIntervalSinceReferenceDate: 780_000_000), mode: "run", name: "Fake", target: nil, samples: []), d = 0.0
+        for (a, b) in zip(corners, corners.dropFirst()) {
+            let long = hypot(b.0 - a.0, b.1 - a.1)
+            for m in stride(from: 0.0, to: long, by: 10) { r.samples.append(Sample(t: d, d: d, point: home.moved(east: a.0 + (b.0 - a.0) * m / long, north: a.1 + (b.1 - a.1) * m / long), at: d)); d += 10 }
+        }
+        let part = ReplayFilm.part(r, r.way(), ends: false)
+        XCTAssertGreaterThan(part.count, 100)
+        for i in part { XCTAssertGreaterThanOrEqual(r.samples[i].point!.distance(to: home), 99) }
+    }
 }

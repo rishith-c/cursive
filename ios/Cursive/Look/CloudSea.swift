@@ -5,25 +5,30 @@ import SwiftUI
 struct CloudSea: View {
     /// How far up the cloud reaches: 0 is under the bottom edge, 1 over the top.
     var level: Double
+    /// Seconds it has drifted, where something else keeps the time (the demo, which can be paused).
+    var drift: Double?
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { t in
-            let time = still ? 0 : t.date.timeIntervalSinceReferenceDate
-            Canvas { c, size in
-                guard let edge = Self.edge else { return }
-                let picture = c.resolve(Image(uiImage: edge)), top = size.height * (1.0 - level * 1.35)
-                for (i, layer) in [(speed: 5.0, lift: 0.0, scale: 1.5), (speed: -8, lift: 0.09, scale: 1.15), (speed: 13, lift: 0.17, scale: 1.8)].enumerated() {
-                    let w = (size.height * layer.scale).rounded(), h = size.height * 0.42, y = top + size.height * layer.lift
-                    var x = (time * layer.speed + Double(i) * 311).truncatingRemainder(dividingBy: w); if x > 0 { x -= w }
-                    // Whole points, one over the next: no seam between two copies.
-                    x = x.rounded(.down)
-                    while x < size.width { c.draw(picture, in: CGRect(x: x, y: y, width: w, height: h)); x += w }
-                    c.fill(Path(CGRect(x: 0, y: y + h - 1, width: size.width, height: max(0, size.height - y - h) + 1)), with: .color(Kit.paper))
-                }
-            }
+        Group {
+            if let drift { sea(drift) }
+            else { TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { sea(still ? 0 : $0.date.timeIntervalSinceReferenceDate) } }
         }
         .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func sea(_ time: Double) -> some View {
+        Canvas { c, size in
+            guard let edge = Self.edge else { return }
+            let picture = c.resolve(Image(uiImage: edge)), top = size.height * (1.0 - level * 1.35)
+            for (i, layer) in [(speed: 5.0, lift: 0.0, scale: 1.5), (speed: -8, lift: 0.09, scale: 1.15), (speed: 13, lift: 0.17, scale: 1.8)].enumerated() {
+                let w = (size.height * layer.scale).rounded(), h = size.height * 0.42, y = top + size.height * layer.lift
+                var x = (time * layer.speed + Double(i) * 311).truncatingRemainder(dividingBy: w); if x > 0 { x -= w }
+                // Whole points, one over the next: no seam between two copies.
+                x = x.rounded(.down)
+                while x < size.width { c.draw(picture, in: CGRect(x: x, y: y, width: w, height: h)); x += w }
+                c.fill(Path(CGRect(x: 0, y: y + h - 1, width: size.width, height: max(0, size.height - y - h) + 1)), with: .color(Kit.paper))
+            }
+        }
     }
 
     /// The cloud's upper edge: clear at the top, paper at the foot, with billows between, a little cooler in their hollows.

@@ -1,69 +1,56 @@
 import XCTest
 
-/// A25 option 2 (coordinator's choice): a late photo shows its tiny softened copy first, then the sharp one; never grey,
-/// beige or a flat colour that is not the photo's. With no saved place the ask is large in the middle until a card comes.
+/// A25 option 2: a late photo shows its small softened copy first, then the sharp one. Until either is there the card is a
+/// morning's sky, never grey, beige or a flat colour. `-photo` holds the photos back; they still come from Wikimedia, so
+/// without a network the sharp one is not asked for.
 @MainActor final class LatePhotoTests: XCTestCase {
-    private func shoot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
-
-    /// The first card's top half, above its words, as luminance: `spread` is max minus min of a 6 x 6 grid's means (a
-    /// flat fill has none), `detail` the mean step between neighbouring pixels (a softened copy has little, a sharp
-    /// photo much more).
-    private func look(_ app: XCUIApplication) -> (spread: Double, detail: Double)? {
-        let heading = app.staticTexts["Today's gem"].firstMatch
-        guard heading.exists, let card = app.buttons.allElementsBoundByIndex.first(where: { $0.frame.minY > heading.frame.maxY && $0.frame.width > 300 }) else { return nil }
-        let cg = XCUIScreen.main.screenshot().image.cgImage!
-        let k = CGFloat(cg.width) / app.windows.firstMatch.frame.width
-        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        func lum(_ px: Int, _ py: Int) -> Double {
-            let o = (min(cg.height - 1, py) * cg.width + min(cg.width - 1, px)) * 4
-            return 0.2126 * Double(bytes[o]) + 0.7152 * Double(bytes[o + 1]) + 0.0722 * Double(bytes[o + 2])
-        }
-        let r = CGRect(x: card.frame.minX + 12, y: card.frame.minY + 12, width: card.frame.width - 24, height: card.frame.height * 0.45)
-        let x0 = Int(r.minX * k), y0 = Int(r.minY * k), w = Int(r.width * k), h = Int(r.height * k)
-        var means: [Double] = [], steps = 0.0, n = 0
+    /// The upper part of the first card under Nearby, above its words. `spread`: the brightest less the darkest of a 6 by 6
+    /// grid (a flat fill has none). `detail`: the usual step between neighbouring points (a small copy has little).
+    /// `varies`: how much it changes from left to right (a photo does, a sky does not).
+    private func look(_ app: XCUIApplication, _ name: String) -> (spread: Double, detail: Double, varies: Double) {
+        let f = app.buttons["nearby"].firstMatch.frame, d = Drawn(app, name, in: self)
+        let r = CGRect(x: f.minX + 24, y: f.minY + 16, width: f.width - 48, height: f.height * 0.45), px = 1 / d.k
+        var means: [Double] = [], steps = 0.0, n = 0.0
         for gy in 0..<6 { for gx in 0..<6 {
-            var sum = 0.0, m = 0
-            for py in stride(from: y0 + gy * h / 6, to: y0 + (gy + 1) * h / 6, by: 2) { for px in stride(from: x0 + gx * w / 6, to: x0 + (gx + 1) * w / 6, by: 2) {
-                let v = lum(px, py); sum += v; m += 1
-                steps += abs(v - lum(px + 1, py)) + abs(v - lum(px, py + 1)); n += 2
-            } }
-            means.append(sum / Double(max(1, m)))
+            var sum = 0.0, m = 0.0
+            for y in stride(from: r.minY + CGFloat(gy) * r.height / 6, to: r.minY + CGFloat(gy + 1) * r.height / 6, by: 2 * px) {
+                for x in stride(from: r.minX + CGFloat(gx) * r.width / 6, to: r.minX + CGFloat(gx + 1) * r.width / 6, by: 2 * px) {
+                    let v = d.light(x, y); sum += v; m += 1; steps += abs(v - d.light(x + px, y)) + abs(v - d.light(x, y + px)); n += 2
+                }
+            }
+            means.append(sum / max(1, m))
         } }
-        return ((means.max() ?? 0) - (means.min() ?? 0), steps / Double(max(1, n)))
+        return (means.max()! - means.min()!, steps / max(1, n), d.varies(r))
+    }
+    /// True once the card is this sharp.
+    private func sharpens(_ app: XCUIApplication, past detail: Double, within: Double) -> Bool {
+        let end = Date.now + within
+        while Date.now < end { if look(app, "waiting").detail > detail { return true }; moment() }
+        return false
     }
 
-    private func run(_ mode: String) {
-        let app = XCUIApplication()
-        app.launchArguments = ["-osmfixture", "-fresh", "-photo", mode]
-        app.launch()
-        // A system question is never answered for him: Don't Allow.
-        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) {
-            let no = ask.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don'")).firstMatch
-            if no.exists { no.tap() }
+    private func run(_ mode: String) throws {
+        let app = XCUIApplication(); app.launchArguments = FloatingBarTests.home + ["-fresh", "-photo", mode]; app.launch()
+        let card = app.buttons["nearby"].firstMatch, bar = app.buttons["Home"].firstMatch
+        XCTAssertTrue(app.buttons["morning"].firstMatch.waitForExistence(timeout: 30), "no Home")
+        // In steps shorter than a card, so the first one is not passed.
+        for _ in 0..<8 where !card.exists || card.frame.maxY > bar.frame.minY {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+            from.press(forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .fast, thenHoldForDuration: 0.1)
         }
-        XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 60), "no card")
-        shoot("\(mode) card up")
-        // The tiny copy has come (3 s on the slow network), the sharp one has not (8 s, or never).
-        sleep(mode == "slow" ? 2 : 3)
-        shoot("\(mode) tiny")
-        let soft = look(app)
-        XCTAssertNotNil(soft, "no first card")
-        XCTAssertGreaterThan(soft?.spread ?? 0, 6, "\(mode): the waiting card is a flat fill, not the photo's softened copy")
-        sleep(mode == "slow" ? 12 : 10)
-        shoot("\(mode) later")
-        let later = look(app)
-        print("look \(mode): tiny \(String(describing: soft)), later \(String(describing: later))")
-        if mode == "slow" { XCTAssertGreaterThan(later?.detail ?? 0, (soft?.detail ?? 0) * 1.5, "the sharp photo did not come in") }
+        XCTAssertTrue(card.exists, "no card")
+        var soft = look(app, "\(mode), first")
+        XCTAssertGreaterThan(soft.spread, 6, "\(mode): the waiting card is a flat fill")
+        // The small copy comes 3 s after it was asked for.
+        for _ in 0..<5 where soft.varies < 4 { moment(); soft = look(app, "\(mode), small") }
+        try XCTSkipIf(soft.varies < 4, "no network: no copy of the photo came")
+        if mode == "slow" { XCTAssertTrue(sharpens(app, past: soft.detail * 1.5, within: 15), "the sharp photo did not come in") }
         else {
-            XCTAssertGreaterThan(later?.spread ?? 0, 6, "never: the tiny copy was not kept")
-            XCTAssertLessThan(later?.detail ?? 99, (soft?.detail ?? 0) * 1.5 + 0.5, "never: something sharp came")
+            XCTAssertFalse(sharpens(app, past: soft.detail * 1.5 + 0.5, within: 6), "something sharp came")
+            XCTAssertGreaterThan(look(app, "\(mode), later").spread, 6, "the small copy was not kept")
         }
     }
 
-    func testSlowNetwork() { run("slow") }
-    func testPhotoNeverArrives() { run("never") }
+    func testSlowNetwork() throws { try run("slow") }
+    func testPhotoNeverArrives() throws { try run("never") }
 }

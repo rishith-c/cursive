@@ -77,13 +77,28 @@ extension Request {
         if when == "this" { when = nil }
     }
 
+    /// The workout a sentence asks for, when it names nothing to see and nowhere to go: "3 mile run", "a 30 minute walk",
+    /// "go for a run". A hike without a length is a wish for a place.
+    static func workout(_ text: String) -> (kind: OutingKind, metres: Double?, seconds: Double?)? {
+        let text = Heard.inEnglish(text)
+        let r = Request(parsing: text), kinds: [String: OutingKind] = ["run": .run, "night": .run, "race": .run, "ride": .ride, "hike": .hike, "wander": .walk]
+        guard r.place == nil, r.scenery == nil, let kind = r.mode.flatMap({ kinds[$0] }) else { return nil }
+        guard r.metres != nil || r.minutes != nil else {
+            let words = text.lowercased().split { !$0.isLetter }.map(String.init)
+            return kind != .hike && words.count <= 4 && Set(words).isDisjoint(with: ["find", "somewhere", "where", "nice", "easy"]) ? (kind, nil, nil) : nil
+        }
+        return (kind, r.metres, r.metres == nil ? r.minutes.map { $0 * 60 } : nil)
+    }
+
     /// Lower case, no hyphens, number words as digits: "a three-mile run" becomes "a 3 mile run".
     static func digits(_ text: String) -> String {
         let ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
                     "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
-        let tens = ["twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "ninety": 90]
+        let tens = ["twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90]
         var words: [String] = [], ten: Int?
-        for w in text.lowercased().replacingOccurrences(of: #"[-–,!?]"#, with: " ", options: .regularExpression)
+        // "1,500" is one number.
+        for w in text.lowercased().replacingOccurrences(of: #"(?<![\d.,])(\d{1,3}),(\d{3})(?![\d,])"#, with: "$1$2", options: .regularExpression)
+            .replacingOccurrences(of: #"[-–,!?]"#, with: " ", options: .regularExpression)
             .replacingOccurrences(of: #"\.(?!\d)"#, with: " ", options: .regularExpression).split(separator: " ").map(String.init) {
             if let t = ten {
                 ten = nil
@@ -94,7 +109,8 @@ extension Request {
         }
         if let ten { words.append(String(ten)) }
         var s = words.joined(separator: " ")
-        for (p, r) in [(#"\b(\d+) and a half\b"#, "$1.5"), (#"\b(\d+) point (\d+)\b"#, "$1.$2"), (#"\bhalf an? (mile|hour|kilomet\w+|k)\b"#, "0.5 $1"),
+        for (p, r) in [(#"\b(\d+) ?(?:h|hrs?|hours?) ?(\d{1,2}) ?(?:m|mins?|minutes?)\b"#, "$1 hours $2 minutes"), (#"\b(\d+)h(\d{1,2})\b"#, "$1 hours $2 minutes"),
+                       (#"\b(\d+) and a half\b"#, "$1.5"), (#"\b(\d+) point (\d+)\b"#, "$1.$2"), (#"\bhalf an? (mile|hour|kilomet\w+|k)\b"#, "0.5 $1"),
                        (#"\b(?:an?|1) (mile|hour|kilomet\w+) and a half\b"#, "1.5 $1"), (#"\ba couple (of )?"#, "2 "),
                        (#"(?<!\d )(?<!minutes )(?<!minute )(?<!mins )(?<!min )\ban? (mile|hour|kilomet\w+)\b"#, "1 $1")] {
             s = s.replacingOccurrences(of: p, with: r, options: .regularExpression)
@@ -111,24 +127,24 @@ struct Question: Equatable, Sendable {
 
     static func next(for r: Request, easy: Double, today: Today, units: Units) -> Question? {
         func round(_ m: Double) -> Double { max(0.5, (m / units.metres * 2).rounded() / 2) * units.metres }
-        func short(_ m: Double) -> String { let v = m / units.metres; return v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
+        func short(_ m: Double) -> String { let v = m / units.metres; return v == v.rounded() ? String(Int(v)) : String(format: "%.1f", locale: Tongue.locale, v) }
         guard let asked = r.metres ?? r.minutes.map({ $0 * 60 / (today.usualPace ?? assumedPace) }) else {
             // "Somewhere nice for a run": the distance is yours to choose.
             let all = [0.7, 1, 1.5].map { round(easy * $0) }
-            return Question(text: "How far?", answers: all.enumerated().filter { !all[..<$0].contains($1) }.map { Answer(text: "\(short($1)) \(units.short)", metres: $1) })
+            return Question(text: tr("How far?"), answers: all.enumerated().filter { !all[..<$0].contains($1) }.map { Answer(text: "\(short($1)) \(units.short)", metres: $1) })
         }
         let less = round(asked * 0.7)
         guard today.tired, r.feel != .easy, less < asked - 100, asked > 1500 else { return nil }
         let why: String
-        if let s = today.sleep, s < 6 { why = "You slept \(spoken(hours: s))." }
-        else { why = "Your resting heart rate is \(Int((today.resting! - today.usualResting!).rounded())) above usual." }
-        return Question(text: "\(why) Make it an easy \(short(less))?",
-                        answers: [Answer(text: "Easy \(short(less))", metres: less), Answer(text: "Keep it", metres: asked)])
+        if let s = today.sleep, s < 6 { why = tr("You slept \(spoken(hours: s)).") }
+        else { why = tr("Your resting heart rate is \(Int((today.resting! - today.usualResting!).rounded())) above usual.") }
+        return Question(text: why + " " + tr("Make it an easy \(short(less))?"),
+                        answers: [Answer(text: tr("Easy \(short(less))"), metres: less), Answer(text: tr("Keep it"), metres: asked)])
     }
 
     static func spoken(hours: Double) -> String {
         let m = Int((hours * 60).rounded())
-        return m % 60 == 0 ? "\(m / 60) hours" : "\(m / 60) h \(m % 60) min"
+        return m == 60 ? tr("1 hour") : m % 60 == 0 ? tr("\(m / 60) hours") : tr("\(m / 60) h \(m % 60) min")
     }
 }
 
@@ -149,12 +165,4 @@ enum Command: String, Sendable, CaseIterable {
         guard let c = table.first(where: { s.range(of: "\\b(\($0.1))\\b", options: .regularExpression) != nil })?.0 else { return nil }
         self = c
     }
-}
-
-/// True when every number in the sentence is one the app supplied.
-func onlyKnownNumbers(_ sentence: String, facts: String) -> Bool {
-    let number = /\d+(?:[:.,]\d+)*/
-    let known = Set(facts.matches(of: number).map { String($0.output) })
-    let used = Request.digits(sentence).matches(of: number).map { String($0.output) }
-    return used.allSatisfy(known.contains)
 }

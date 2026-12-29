@@ -1,174 +1,215 @@
 import SwiftData
 import SwiftUI
 
-/// Every outing on this iPhone (A19 memory, option 1): the latest route on its land, the totals, what is fastest, the list.
+/// Every outing on this iPhone: what a week, a month or a year adds up to, the days it was made on, the outings, and what
+/// was best.
 struct HistoryView: View {
-    @Query(Outings.newestFirst) private var all: [Outing]
-    @State private var period = Period.week
-    /// The outings on the latest one's route, by the same activity.
-    @State private var same: [Run] = []
-    @Environment(\.goHome) private var goHome
-    @Environment(\.dynamicTypeSize) private var type
-    @Environment(\.modelContext) private var context
-
+    /// Asks the store once more after it could not be read.
+    @State private var tries = 0
     enum Period: String, CaseIterable { case week, month, year
+        var name: String { switch self { case .week: tr("Week"); case .month: tr("Month"); case .year: tr("Year") } }
+        /// Said where it holds nothing.
+        var empty: String { switch self { case .week: tr("No outings this week"); case .month: tr("No outings this month"); case .year: tr("No outings this year") } }
         var component: Calendar.Component { switch self { case .week: .weekOfYear; case .month: .month; case .year: .year } }
     }
+    /// What it opens on.
+    var period = Period.month
+    var body: some View { HistoryPage(period: period) { tries += 1 }.id(tries) }
 
-    var body: some View {
-        if let last = all.first { list(last) } else { HistoryEmpty() }
-    }
-
-    private func list(_ last: Outing) -> some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                HistoryTop()
-                if last.metres > 0 {
-                    NavigationLink { OutingView(outing: last) } label: { RouteCard(outing: last).frame(height: 180) }
-                        .buttonStyle(Pressed()).accessibilityLabel("\(last.placeName), \(Say.day(last.start)). Open").padding(.top, Spacing.x16)
-                }
-                latest(last).padding(.top, Spacing.x16)
-                Words(all: Period.allCases, chosen: $period) { $0.rawValue.capitalized }.padding(.top, Spacing.x16)
-                total
-                records(last)
-                Text("All outings").kitType(.heading).padding(.top, Spacing.x24).padding(.bottom, Spacing.x4).accessibilityAddTraits(.isHeader)
-                ForEach(all) { o in
-                    if o.id != last.id { Divider().overlay(Kit.line) }
-                    NavigationLink { OutingView(outing: o) } label: { OutingRow(outing: o) }.buttonStyle(.plain)
-                }
-            }
-            .foregroundStyle(Kit.ink).padding(Kit.margin)
-        }
-        .fadesUnderClock()
-        .fadesUnderBar()
-        .background(Kit.paper)
-        // A page of the You tab: it keeps the bar. You leads back to the tab's first page.
-        .floatingBar(fade: Spacing.x32) { TabBar(tab: Binding { .you } set: { goHome($0) }) }
-        .toolbarVisibility(.hidden, for: .navigationBar)
-        .task(id: all.map(\.id)) { await find(last) }
-    }
-
-    private func latest(_ last: Outing) -> some View {
-        let been = all.count { $0.placeID == last.placeID && $0.reached }
-        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: Spacing.x12))
-        return row {
-            VStack(alignment: .leading, spacing: Spacing.x4) {
-                Text(last.placeName).kitType(.heading)
-                if been > 0 { Text(been == 1 ? "You’ve been here once" : "You’ve been here \(been) times").kitType(.secondary).accessibilityIdentifier("been") }
-            }
-            if !type.isAccessibilitySize { Spacer(minLength: 0) }
-            // One visit has nothing beside it.
-            if all.count(where: { $0.placeID == last.placeID && $0.metres > 0 }) > 1 {
-                NavigationLink { CompareView(place: last) } label: { HStack(spacing: Spacing.x8) { Text("Compare"); Image(systemName: "chevron.right") }.kitType(.text, 550).frame(minHeight: 48).contentShape(.rect) }.buttonStyle(.plain)
-            }
-        }
-    }
-
-    @ViewBuilder private var total: some View {
-        let t = Outings(context).total(period.component, now: Clock.now)
-        if t.count > 0 {
-            Reading(value: Say.units.distance(t.metres), unit: Say.units.short, size: 48).padding(.top, Spacing.x8)
-            Text(Self.sums(t)).kitType(.secondary).accessibilityIdentifier("sums")
-        } else { Text("No outings this \(period.rawValue)").kitType(.text).padding(.top, Spacing.x12).accessibilityIdentifier("sums") }
-    }
     /// "3 outings · 2,106 ft climbed".
     static func sums(_ t: Outings.Total) -> String {
-        "\(t.count) outing\(t.count == 1 ? "" : "s")" + (t.climb > 0 ? " · \(Say.height(t.climb)) climbed" : "")
+        (t.count == 1 ? tr("1 outing") : tr("\(t.count) outings")) + (t.climb > 0 ? " · " + tr("\(Say.height(t.climb)) climbed") : "")
+    }
+}
+
+private struct HistoryPage: View {
+    @State var period: HistoryView.Period
+    var again: () -> Void
+    @Query(Outings.newestFirst) private var all: [Outing]
+    /// The outings on the route of the latest one to a place, by the same activity.
+    @State private var same: [Run] = []
+    @Environment(\.modelContext) private var context
+
+    /// More than this stands on a page of its own, so the records stay within reach.
+    private static let most = 6
+
+    var body: some View {
+        YouPage(title: tr("History")) {
+            if !all.isEmpty { page }
+            else if _all.fetchError != nil {
+                NothingYet(icon: "exclamationmark", words: tr("History unavailable"))
+                KitButton(text: tr("Try again"), style: .quiet, action: again).frame(maxWidth: .infinity)
+            } else { NothingYet(icon: "point.topleft.down.to.point.bottomright.curvepath", words: tr("Finish an outing to see it here."), way: .workout) }
+        }
+        .task(id: all.map(\.id)) { await find() }
+    }
+
+    @ViewBuilder private var page: some View {
+        let t = Outings(context).total(period.component, now: Clock.now), rows = mine.prefix(Self.most).map { $0.outing }
+        Words(all: HistoryView.Period.allCases, chosen: $period) { $0.name }.padding(.top, Spacing.x12)
+        Group { if t.count > 0, t.metres == 0 { Reading(value: clock(t.moving)) } else { Reading(value: t.count > 0 ? Say.units.distance(t.metres) : "0", unit: Say.units.short) } }.padding(.top, Spacing.x24)
+        Text(t.count > 0 ? HistoryView.sums(t) : period.empty).kitType(.text).foregroundStyle(Kit.soft).monospacedDigit().fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("sums")
+        SkyBars(slots: slots, width: period == .week ? 24 : period == .month ? 8 : 16).padding(.horizontal, -Spacing.x4).padding(.top, Spacing.x24).accessibilityHidden(true)
+        OutingRows(outings: rows).padding(.top, Spacing.x16)
+        VStack(alignment: .leading, spacing: 0) {
+            if all.count > rows.count { NavigationLink { AllOutings() } label: { SignRow(icon: "list.bullet", text: tr("All outings"), value: "\(all.count)") }.accessibilityIdentifier("allOutings") }
+            if let last = all.first(where: \.placed) { been(last) }
+            records
+        }
+        .padding(.top, Spacing.x24)
+    }
+
+    /// The outings of the period, the latest first, each with its day: the date where it was made, as its row says.
+    private var mine: [(outing: Outing, day: Date)] {
+        let c = Calendar.current
+        guard let span = c.dateInterval(of: period.component, for: Clock.now) else { return [] }
+        // The latest first: years of outings are not gone through. Two clocks can be more than a day apart.
+        return all.prefix { $0.start >= span.start - 2 * 86_400 }.map { ($0, $0.effort.day(c)) }.filter { span.start <= $0.1 && $0.1 < span.end }
+    }
+
+    /// The days of the week or the month, or the months of the year, with how far each went.
+    private var slots: [SkyBars.Slot] {
+        let c = Calendar.current, unit: Calendar.Component = period == .year ? .month : .day
+        guard let span = c.dateInterval(of: period.component, for: Clock.now) else { return [] }
+        var parts: [(day: Date, outings: [Outing])] = [], from = span.start
+        let near = mine
+        while from < span.end, let next = c.date(byAdding: unit, value: 1, to: from) {
+            let to = c.startOfDay(for: next)   // where the clocks change at midnight a day begins at one
+            parts.append((from, near.filter { from <= $0.day && $0.day < to }.map { $0.outing })); from = to
+        }
+        let far = parts.map { $0.outings.reduce(0) { $0 + $1.metres } }, most = max(1, far.max() ?? 1)
+        return parts.indices.map { i in .init(name: name(parts[i].day, i), part: far[i] / most, light: parts[i].outings.max { $0.moving < $1.moving }?.light) }
+    }
+    private func name(_ day: Date, _ i: Int) -> String? {
+        switch period {
+        case .week: day.formatted(.dateTime.weekday(.abbreviated))
+        case .month: i % 5 == 0 ? "\(i + 1)" : nil
+        case .year: day.formatted(.dateTime.month(.narrow))
+        }
     }
 
     /// The best of what was recorded: only where there is something to be better than.
-    @ViewBuilder private func records(_ last: Outing) -> some View {
-        let kind = last.kind, mine = all.filter { $0.kind == kind }, best = Outings(context).records(kind)
-        VStack(alignment: .leading, spacing: Spacing.x8) {
-            if same.count > 1, let fast = same.map(\.seconds).min() { flag("Fastest \(last.placeName) \(kind.rawValue) · \(clock(fast))") }
+    @ViewBuilder private var records: some View {
+        if let kind = all.first?.kind {
+            let mine = all.filter { $0.kind == kind }, best = Outings(context).records(kind)
+            if same.count > 1, let last = all.first(where: \.placed), let fast = same.map(\.seconds).min() { ValueRow(icon: "timer", name: fastest(last), value: clock(fast)) }
             if mine.count > 1 {
-                if let o = best.longest { flag("Longest \(kind.rawValue) · \(Say.distance(o.metres))") }
-                if let o = best.highest, let climb = o.climb { flag("Biggest climb · \(Say.height(climb))") }
+                if let o = best.longest, o.metres > 0 { ValueRow(icon: "arrow.left.and.right", name: longest(kind), value: Say.distance(o.metres)) }
+                if let o = best.highest, let climb = o.climb, climb > 0 { ValueRow(icon: "mountain.2", name: tr("Biggest climb"), value: Say.height(climb)) }
             }
         }
-        .padding(.top, Spacing.x16)
     }
-    private func flag(_ words: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.x8) { Image(systemName: "flag").accessibilityHidden(true); Text(words) }.kitType(.text)
+
+    private func fastest(_ o: Outing) -> String {
+        let place = o.placeName.bare
+        return switch o.kind { case .run: tr("Fastest \(place) run"); case .walk: tr("Fastest \(place) walk"); case .hike: tr("Fastest \(place) hike"); case .ride: tr("Fastest \(place) ride") }
+    }
+    private func longest(_ kind: OutingKind) -> String {
+        switch kind { case .run: tr("Longest run"); case .walk: tr("Longest walk"); case .hike: tr("Longest hike"); case .ride: tr("Longest ride") }
+    }
+
+    /// The latest place, how often it was reached, and the way to those visits side by side.
+    @ViewBuilder private func been(_ last: Outing) -> some View {
+        let times = all.count { $0.placeID == last.placeID && $0.reached }, pair = all.count { $0.placeID == last.placeID && $0.metres > 0 } > 1
+        let words = times == 0 ? nil : times == 1 ? tr("You’ve been here once") : tr("You’ve been here \(times) times")
+        // One visit has nothing beside it.
+        if pair { NavigationLink { CompareView(place: last) } label: { SignRow(icon: "flag", text: last.placeName.bare, value: tr("Compare"), under: words) }.accessibilityIdentifier("compare") }
+        else if words != nil { SignRow(icon: "flag", text: last.placeName.bare, under: words, leads: false).accessibilityElement(children: .combine).accessibilityIdentifier("been") }
     }
 
     /// Reads the recordings made at the latest place and keeps those on its route.
-    private func find(_ last: Outing) async {
+    private func find() async {
+        guard let last = all.first(where: \.placed) else { same = []; return }
         let id = last.id, data = Outings(context).at(place: last.placeID).filter { $0.kindName == last.kindName && $0.metres > 0 }.compactMap { $0.track?.run }
         same = await Task.detached { SameWay.groups(data.compactMap { try? Packed.decode(Run.self, from: $0) }).first { $0.contains { $0.id == id } } ?? [] }.value
     }
 }
 
-private struct HistoryTop: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).frame(width: 44, height: 44, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Back")
-        Text("History").kitType(.title).accessibilityAddTraits(.isHeader)
-    }
+/// Every outing there is, the latest first.
+struct AllOutings: View {
+    @Query(Outings.newestFirst) private var all: [Outing]
+    var body: some View { YouPage(title: tr("All outings"), more: "\(all.count)") { OutingRows(outings: all) } }
 }
 
-/// Before the first outing. The land is of the next place planned; with nothing planned there is none.
-private struct HistoryEmpty: View {
-    @Environment(\.goHome) private var goHome
-    private let next = PlanStore.upcoming(Clock.now).first
+/// Outings one under the other, with a thin line between two. Each opens.
+struct OutingRows: View {
+    var outings: [Outing]
+    var dated = true
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HistoryTop()
-                if let next {
-                    LandView(place: Point(lat: next.lat, lon: next.lon), light: LandLight(at: next.moment, lat: next.lat, lon: next.lon),
-                             planned: next.walk.map { Point(lat: $0[0], lon: $0[1]) }, picked: .constant(nil), room: .init(y: 0.4...0.7), touch: false)
-                        .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2), .init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
-                        .frame(height: 316).padding(.horizontal, -Kit.margin).padding(.top, Spacing.x32).accessibilityHidden(true)
-                }
-                Text("Your first route").kitType(.heading).padding(.top, Spacing.x32)
-                Text("Finish a hike, run or ride to see the ground you covered and replay each climb.").kitType(.text).lineHeight(.text).padding(.top, Spacing.x12)
-            }
-            .foregroundStyle(Kit.ink).padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
+        LazyVStack(spacing: 0) {
+            ForEach(outings) { o in NavigationLink { OutingView(outing: o) } label: { OutingRow(outing: o, dated: dated) }.overlay(alignment: .top) { if o.id != outings.first?.id { Hairline() } } }
         }
-        .fadesUnderClock()
-        .background(Kit.paper)
-        .actionBar {} main: { KitButton(text: "Find a place") { goHome(.discover) } }
-        .toolbarVisibility(.hidden, for: .navigationBar)
     }
 }
 
-/// One outing in the list.
-private struct OutingRow: View {
+/// One outing in a list: the way it went, its name and day, how far and how long.
+struct OutingRow: View {
     var outing: Outing
+    /// On the page of one day the hour says more than the day.
+    var dated = true
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        let o = outing, numbers = o.metres > 0 ? "\(Say.distance(o.metres)) · \(clock(o.moving))" : "\(clock(o.elapsed)) · no GPS"
-        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: 0))
-        row {
-            if !type.isAccessibilitySize { OutingPicture(outing: o, side: 56) }
+        let o = outing, large = type.isAccessibilitySize, day = dated ? Say.day(o.start, weekday: false, zone: o.local) : Say.time(o.start, o.local)
+        HStack(spacing: Spacing.x16) {
+            if !large { WayMark(outing: o).frame(width: 60, height: 60) }
             VStack(alignment: .leading, spacing: Spacing.x4) {
-                Text(o.placeName).kitType(.text, 550).lineLimit(type.isAccessibilitySize ? 3 : 1)
-                Text("\(o.kind.rawValue.capitalized) · \(numbers)").kitType(.secondary).monospacedDigit()
+                Text(o.title).font(Self.strong).tracking(-0.55)
+                Text(day).kitType(.secondary).foregroundStyle(Kit.muted)
+                if large { Text(o.metres > 0 ? "\(Say.distance(o.metres)) · \(clock(o.moving))" : clock(o.moving)).kitType(.text) }
             }
-            if !type.isAccessibilitySize { Spacer(minLength: Spacing.x12) }
-            Text(Say.day(o.start, weekday: false)).kitType(.secondary)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if !large {
+                VStack(alignment: .trailing, spacing: Spacing.x4) {
+                    Text(o.metres > 0 ? Say.distance(o.metres) : clock(o.moving)).font(Self.strong).tracking(-0.55)
+                    if o.metres > 0 { Text(clock(o.moving)).kitType(.secondary).foregroundStyle(Kit.muted).monospacedDigit() }
+                }
+                .fixedSize()
+            }
+            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
         }
-        .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).contentShape(.rect)
+        .foregroundStyle(Kit.ink).padding(.vertical, Spacing.x16).frame(maxWidth: .infinity, minHeight: 104, alignment: .leading).contentShape(.rect)
         .accessibilityElement(children: .combine).accessibilityIdentifier("outing")
     }
+    private static let strong = Kit.font("Manrope", 17, 720, .body)
 }
 
-/// An outing's route on its land, as a picture that opens something. Paper with the route where the land is not known.
-struct RouteCard: View {
+/// The way of an outing alone, with a small ring where it began. Without GPS, the sign of what it was.
+private struct WayMark: View {
     var outing: Outing
     @State private var way: [Point] = []
     var body: some View {
-        let o = outing
-        ZStack {
-            Kit.control
-            if way.count > 1 {
-                LandView(place: Point(lat: o.latitude, lon: o.longitude), light: LandLight(at: o.end, lat: o.latitude, lon: o.longitude),
-                         walked: way, picked: .constant(nil), room: .init(x: 0.08...0.86, y: 0.36...0.78), touch: false)
+        Group {
+            if outing.metres <= 0 { Image(systemName: outing.kind.icon).font(.system(size: 26, weight: .regular)).foregroundStyle(Kit.deep) }
+            else {
+                Canvas { ctx, size in
+                    let line = RouteShape(way: way).path(in: CGRect(origin: .zero, size: size).insetBy(dx: 6, dy: 6))
+                    guard let start = line.cgPath.first else { return }
+                    ctx.stroke(line, with: .color(Kit.deep), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    let ring = Path(ellipseIn: CGRect(x: start.x - 4.5, y: start.y - 4.5, width: 9, height: 9))
+                    ctx.fill(ring, with: .color(Kit.paper)); ctx.stroke(ring, with: .color(Kit.deep), lineWidth: 2.5)
+                }
             }
         }
-        .clipShape(.rect(cornerRadius: Kit.radius)).contentShape(.rect(cornerRadius: Kit.radius))
-        .allowsHitTesting(false).accessibilityHidden(true)
-        .task(id: o.id) { way = o.run.map { r in r.way().compactMap { r.samples[$0].point } } ?? [] }
+        .accessibilityHidden(true)
+        .task(id: outing.id) { if outing.metres > 0 { way = await outing.walked(160) } }
     }
+}
+
+private extension CGPath {
+    /// Where it begins.
+    var first: CGPoint? {
+        var p: CGPoint?
+        applyWithBlock { e in if p == nil, e.pointee.type == .moveToPoint { p = e.pointee.points[0] } }
+        return p
+    }
+}
+
+extension Outing {
+    /// The way it went, read from its recording beside the main thread.
+    @MainActor func trace(_ count: Int = 300) async -> Trace {
+        let data = track?.run
+        return await Task.detached { data.flatMap { try? Packed.decode(Run.self, from: $0) }.map { Trace($0, $0.way(count)) } ?? Trace(points: []) }.value
+    }
+    @MainActor func walked(_ count: Int = 300) async -> [Point] { await trace(count).points }
 }

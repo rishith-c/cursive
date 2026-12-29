@@ -7,6 +7,10 @@ import SwiftData
 /// Debug only: `-dump "sentence"` runs the whole ask on the simulator's location and prints what was found, then quits.
 @MainActor enum Dump {
     static let args = ProcessInfo.processInfo.arguments
+    /// Opened by a person, not by a test with its switches.
+    static let byHand = !args.dropFirst().contains { $0.hasPrefix("-") && !$0.hasPrefix("-NS") } && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        // iOS opens the app itself from a message or the Lock Screen: in a test that began with -doorless (`Gate`), let in.
+        && !UserDefaults.standard.bool(forKey: "doorless")
 
     /// -osmfixture: three real Bay Area summits with their mapped heights and one beach (for the sea-horizon sunset), as
     /// Overpass returns them, instead of the network.
@@ -76,6 +80,39 @@ import SwiftData
         return args.contains("-skyfixed") ? FixedSky(list: [SkyHour(date: tomorrow, low: 0.9, mid: 0.05, high: 0.1, rain: 0, wind: 4, daylight: true)], delay: slow) : OpenMeteoSky()
     }
 
+    /// Debug builds read a trail's weather from Open-Meteo (prototype only), or -trail good|fair|poor|storm|ice|heat|warning
+    /// for ten made-up days of it; -trail none: it cannot be reached.
+    static var trail: TrailSource {
+        guard let kind = args.firstIndex(of: "-trail").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) else {
+            // A test on the fixed places has fixed weather too.
+            return args.contains("-osmfixture") || args.contains("-skyfixture") ? FixedTrail(fixed: trailFixture("good")) : OpenMeteoTrail()
+        }
+        return kind == "none" ? NoTrail() : FixedTrail(fixed: trailFixture(kind))
+    }
+    private struct NoTrail: TrailSource { func weather(at place: CLLocationCoordinate2D, now: Date) async throws -> TrailWeather { throw URLError(.notConnectedToInternet) } }
+
+    static func trailFixture(_ kind: String, now: Date = Clock.now) -> TrailWeather {
+        let cal = Calendar.current, hour = cal.dateInterval(of: .hour, for: now)!.start
+        func at(_ i: Int) -> TrailHour {
+            let date = hour + Double(i) * 3_600, h = cal.component(.hour, from: date), day = cal.dateComponents([.day], from: cal.startOfDay(for: now), to: date).day ?? 0
+            // Warmest at three, coldest at five; every third day is wet in the afternoon.
+            let warm = cos(Double(h - 15) / 24 * 2 * .pi), wet = day % 3 == 2 && h > 11
+            var x = TrailHour(date: date, temp: 12 + 6 * warm, feels: 11 + 6 * warm, wind: 3, gust: 5, rain: wet ? 0.7 : 0.05, rainMM: wet ? 2 : 0, snowCM: 0,
+                              humidity: 0.6, uv: max(0, Int(6 * cos(Double(h - 13) / 14 * .pi))), visibility: 20_000, cloud: wet ? 0.9 : 0.2)
+            switch kind {
+            case "fair": x.wind = 9; x.gust = 13
+            case "poor": x.rain = 0.8; x.rainMM = 2.5; x.cloud = 1
+            case "storm": x.thunder = true; x.rain = 0.9; x.rainMM = 6; x.gust = 18
+            case "ice": x.temp -= 19; x.feels -= 22; if i < 0 { x.rainMM = 0.6 }
+            case "heat": x.temp += 26; x.feels += 28
+            default: break
+            }
+            return x
+        }
+        return TrailWeather(past: (-47...0).map(at), hours: (0..<240).map(at),
+                            warnings: kind == "warning" ? [TrailWarning(title: "High Wind Warning", source: "National Weather Service", severe: true, link: URL(string: "https://www.weather.gov"))] : [])
+    }
+
     /// -slow 5: the fixed forecast and drive arrive after that many seconds, like a slow network.
     static var slow: Double {
         args.firstIndex(of: "-slow").flatMap { $0 + 1 < args.count ? Double(args[$0 + 1]) : nil } ?? 0
@@ -90,7 +127,8 @@ import SwiftData
         let goodDay = kind == "tomorrow" || now < 18 ? 1 : 2
         return (0..<(kind == "weekend" ? 7 : 4)).flatMap { d in (0..<24).map { h -> SkyHour in
             let date = cal.date(byAdding: .hour, value: d * 24 + h, to: today)!
-            let light = Sun.altitude(at: date + 1800, lat: 37.93, lon: -122.58) > -3
+            // As the real forecasts have it: day once the sun is up, so the hour before a sunrise is night.
+            let light = Sun.altitude(at: date, lat: 37.93, lon: -122.58) > -0.833
             let (low, mid, high): (Double, Double, Double) = switch kind {
             case "overcast": (0.5, 0.95, 0.9)
             // -tripfixture's day is poor and the one after it good.
@@ -108,9 +146,16 @@ import SwiftData
 
     /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
     /// -screen NAME: walk on to one screen of the money path (results, place, builder, ticket, invite, pro) for repeatable screenshots.
+    /// With -tab You, a page from there; connect is Apple Health and Apple Watch, as -health and -watch say they stand.
+    /// The jump is made once: after a way home the pages are as they are.
+    @MainActor static var jumped = false
     static var screen: String? { args.firstIndex(of: "-screen").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
     /// The Sky screen's moment, in minutes after midnight (`-minute 1200`), for shots at night, noon and sunset.
     static var minute: Int? { args.firstIndex(of: "-minute").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
+    /// -taps 8, with -weekend N: its message is tapped eight seconds after the start, not at the start itself.
+    static var taps: Double? { args.firstIndex(of: "-taps").flatMap { $0 + 1 < args.count ? Double(args[$0 + 1]) : nil } }
+    /// -asks 6,20: Siri asks for a run six seconds after the start, and once more twenty seconds later.
+    static var asks: [Double] { args.firstIndex(of: "-asks").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }?.split(separator: ",").compactMap { Double($0) } ?? [] }
     static var open: String? { args.firstIndex(of: "-open").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
 
     static func runIfAsked() async {
@@ -134,8 +179,6 @@ import SwiftData
         out["placesProblem"] = finder.problem.map { "\($0)" } ?? NSNull()
         out["found"] = finder.foundCount
         out["photoLog"] = finder.photoLog
-        out["searchErrors"] = finder.searchErrors
-        out["maxRadius"] = MKLocalPointsOfInterestRequest.maxRadius
         func row(_ g: Gem) -> [String: Any] {
             ["name": g.name, "kind": g.kind.rawValue, "distance": g.distance, "height": g.height ?? NSNull(), "osm": g.candidate.osm,
              "famous": g.candidate.famous, "photo": g.shot?.source.rawValue ?? NSNull(), "credit": g.shot?.credit ?? NSNull(),

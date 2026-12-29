@@ -22,9 +22,10 @@ extension Run {
         return Spot(index: i, date: start + (s.at ?? s.t), metres: s.d, moving: s.t, climb: s.climb, height: aboveSea ? s.height : nil, pace: pace, heart: s.heart)
     }
 
-    /// The samples that have a position, thinned to at most `count` for drawing, first and last kept.
-    func way(_ count: Int = 300) -> [Int] {
-        let all = samples.indices.filter { samples[$0].point != nil }
+    /// The samples that have a position, thinned to at most `count` for drawing, first and last kept. Without a `count` there
+    /// is one about every 25 metres of a long way, so its line stays on the road.
+    func way(_ count: Int? = nil) -> [Int] {
+        let all = samples.indices.filter { samples[$0].point != nil }, count = count ?? min(1_500, max(300, Int(metres / 25)))
         guard all.count > count, count > 1 else { return all }
         return (0..<count).map { all[$0 * (all.count - 1) / (count - 1)] }
     }

@@ -20,7 +20,8 @@ final class OneVerdictTests: XCTestCase {
     }
 
     func testEveryScreenGetsTheSameVerdict() {
-        let hours = [hour(3, low: 0.95), hour(20, low: 0.65, mid: 0.25, high: 0.3), hour(30, low: 0.1)]
+        // Nine in the morning, and eight and noon of the next day: by day there.
+        let hours = [hour(9, low: 0.95), hour(32, low: 0.65, mid: 0.25, high: 0.3), hour(36, low: 0.1)]
         // The summit is 784 m high but only 620 m above where you start: the call's relief is what everyone uses.
         let call = Sky.aboveClouds(hours, relief: 620, now: now)
         XCTAssertEqual(call.relief, 620)

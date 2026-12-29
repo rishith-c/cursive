@@ -1,0 +1,8 @@
+"NSFaceIDUsageDescription" = "Cursive ber om Face ID för att öppna appen när låset är på, innan tvåstegsverifieringen ändras och innan du raderar ditt konto.";
+"NSHealthShareUsageDescription" = "Cursive visar din puls under en tur, bedömer den utifrån din ålder och vilopuls och importerar tidigare träningspass om du ber om det. Vi ser aldrig något av det.";
+"NSHealthUpdateUsageDescription" = "Cursive lägger till varje avslutad tur i Hälsa som ett träningspass med rutt, så att den räknas ihop med din övriga aktivitet.";
+"NSLocationWhenInUseUsageDescription" = "Cursive använder din plats för att hitta platser nära dig och för att registrera din tur, även när skärmen är av.";
+"NSMotionUsageDescription" = "Rörelsedata räknar dina steg och mäter hur många höjdmeter du tar.";
+"NSPhotoLibraryAddUsageDescription" = "Cursive sparar filmerna och bilderna du skapar bland dina foton.";
+"NSPhotoLibraryUsageDescription" = "Cursive visar bilderna du tog under en tur där du tog dem längs rutten. De stannar på den här telefonen.";
+"Outing" = "Din exakta position behövs för att mäta hur långt du tar dig och rita din rutt.";

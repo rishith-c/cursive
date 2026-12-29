@@ -32,19 +32,10 @@ final class SpacingLintTests: XCTestCase {
         XCTAssertEqual(bad, [], "gaps off the grid")
     }
 
-    func testFiveTextStyles() {
-        XCTAssertEqual(TextStyle.allCases.map(\.size), [34, 24, 17, 15, 13])
-        XCTAssertEqual(TextStyle.allCases.map(\.lineHeight), [40, 30, 24, 20, 18])
+    func testSixTextStyles() {
+        XCTAssertEqual(TextStyle.allCases.map(\.size), [44, 34, 24, 17, 15, 13])
+        XCTAssertEqual(TextStyle.allCases.map(\.lineHeight), [50, 40, 30, 24, 20, 18])
         XCTAssertEqual([11, 13, 14, 15, 16, 17, 22].map { TextStyle.snap($0).size }, [13, 13, 15, 15, 17, 17, 17])
-    }
-
-    func testTrialReminderTwoDaysBeforeTheEnd() {
-        let start = Date(timeIntervalSince1970: 1_800_000_000), end = start + 7 * 86_400
-        XCTAssertEqual(TrialReminder.date(end: end).timeIntervalSince(start), 5 * 86_400, accuracy: 3_600)
-        XCTAssertTrue(TrialReminder.wanted(inTrial: true, willRenew: true, end: end, now: start))
-        XCTAssertFalse(TrialReminder.wanted(inTrial: true, willRenew: false, end: end, now: start), "cancelled: no reminder")
-        XCTAssertFalse(TrialReminder.wanted(inTrial: false, willRenew: true, end: end, now: start), "paid: no reminder")
-        XCTAssertFalse(TrialReminder.wanted(inTrial: true, willRenew: true, end: end, now: start + 6 * 86_400), "day passed")
     }
 
     /// Open-Meteo's free API is not for commercial use: every mention of it must sit inside #if DEBUG.
@@ -71,7 +62,8 @@ final class SpacingLintTests: XCTestCase {
 }
 
 /// docs/feel.md, Controls: one filled button (KitButton main, HoldButton), one quiet text button (KitButton quiet), one chip
-/// (KitChip), the real Toggle, the round frosted button on photos (Circled), one radius scale, flat grounds. Fails when a
+/// (KitChip), the real Toggle, the round frosted button on photos (Circled) and its pill (FrostPill), a small dark one in a
+/// list (InkPill), one radius scale, flat grounds. Fails when a
 /// screen draws a control any other way.
 final class ControlsLintTests: XCTestCase {
     func testScreensUseOnlyTheCountedControls() throws {
@@ -84,7 +76,8 @@ final class ControlsLintTests: XCTestCase {
             ("LinearGradient(colors: [Kit.warm", "a cream gradient ground"),
         ]
         let radius = try NSRegularExpression(pattern: #"cornerRadius: (\d+)"#)
-        let allowedRadius: Set<Int> = [20, 28]
+        // 14 on a picture of a finger's size, in a list.
+        let allowedRadius: Set<Int> = [14, 20, 28]
         var bad: [String] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: screens.path()) where name.hasSuffix(".swift") {
             for (i, line) in try String(contentsOf: screens.appending(path: name), encoding: .utf8).components(separatedBy: "\n").enumerated() {
@@ -93,7 +86,7 @@ final class ControlsLintTests: XCTestCase {
                 for (token, what) in forbidden where line.contains(token) { bad.append("\(name):\(i + 1) \(what)") }
                 if let style = line.range(of: ".buttonStyle(") {
                     let arg = line[style.upperBound...]
-                    if !(arg.hasPrefix("Pressed()") || arg.hasPrefix("Circled(") || arg.hasPrefix(".plain)")) { bad.append("\(name):\(i + 1) button style \(arg.prefix(20))") }
+                    if !["Pressed()", "Circled(", "FrostPill()", "InkPill()", ".plain)"].contains(where: arg.hasPrefix) { bad.append("\(name):\(i + 1) button style \(arg.prefix(20))") }
                 }
                 for m in radius.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
                     let v = Int(line[Range(m.range(at: 1), in: line)!])!

@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive viser pulsen din under en økt og lagrer den sammen med turen. Vi ser den aldri.";
+"NSHealthUpdateUsageDescription" = "Når du fullfører en økt, legger Cursive den til i Helse med ruten, så den teller med sammen med resten av aktiviteten din.";
+"NSLocationWhenInUseUsageDescription" = "Cursive bruker posisjonen din til å måle hvor langt du kommer, og til å tegne ruten din, også når håndleddet er senket.";
+"NSMotionUsageDescription" = "Bevegelsesdata brukes til å telle stegene dine og måle hvor mye du stiger.";
+"Outing" = "Den nøyaktige posisjonen din trengs for å måle hvor langt du kommer, og for å tegne ruten din.";

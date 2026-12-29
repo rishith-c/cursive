@@ -1,50 +1,52 @@
 import XCTest
 
-/// The plan's page once its forecast has turned bad (`-tripfixture`, `-skyfixture trip`). Each step keeps a picture.
+/// The plan's page once its forecast has turned bad (`-tripfixture`, `-skyfixture trip`: two days ahead, and the day after
+/// is good). Each step keeps a picture.
 @MainActor final class TripWatchUITests: XCTestCase {
     private func keep(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
     private func open(_ more: [String]) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-osmfixture", "-tripfixture", "-skyfixture", "trip", "-social", "-nowatched"] + more
-        app.launch()
-        let plans = app.buttons["Plans"].firstMatch; XCTAssertTrue(plans.waitForExistence(timeout: 120)); plans.tap()
-        let row = app.staticTexts["East Peak"].firstMatch; XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        XCTAssertTrue(app.staticTexts["tripNews"].waitForExistence(timeout: 20), "the change is not said")
-        sleep(3)
+        continueAfterFailure = false
+        let app = Trip.open(["-noaccount", "-osmfixture", "-tripfixture", "-skyfixture", "trip", "-social", "-nowatched", "-tab", "Plans"] + more)
+        let row = Trip.line(app, "East Peak"); XCTAssertTrue(row.waitForExistence(timeout: 60), "the plan is not on Plans")
+        Trip.lift(row, over: app.otherElements["tabBar"].firstMatch, in: app); row.tap()
+        XCTAssertTrue(news(app).waitForExistence(timeout: 20), "the change is not said")
         return app
     }
-    private var move: NSPredicate { NSPredicate(format: "label BEGINSWITH 'Move to '") }
-    private var upsell: String { "Get told, and see a better time, with Pro" }
+    private func news(_ app: XCUIApplication) -> XCUIElement { app.staticTexts["tripNews"].firstMatch }
+    private func move(_ app: XCUIApplication) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move to '")).firstMatch }
+    private func members(_ app: XCUIApplication) -> XCUIElement { app.buttons["Members get told, and see a better time."].firstMatch }
 
-    func testProHost() {
-        let app = open(["-pro"]); keep("pro host")
-        XCTAssertTrue(app.staticTexts["tripNews"].label.contains("looks better"))
-        let button = app.buttons.matching(move).firstMatch; XCTAssertTrue(button.exists); XCTAssertFalse(app.buttons[upsell].exists)
-        button.tap()
-        XCTAssertTrue(app.staticTexts["tripNews"].waitForNonExistence(timeout: 10), "moved to a good hour, nothing left to say"); sleep(2); keep("pro host moved")
+    /// A member who made the plan sees the better time and is there with one tap.
+    func testAMemberMovesIt() {
+        let app = open(["-pro"]); keep("member")
+        XCTAssertTrue(news(app).label.contains("looks better"), news(app).label)
+        let button = move(app), when = app.staticTexts["ticketWhen"].firstMatch
+        XCTAssertTrue(button.exists, "no way to move it"); XCTAssertGreaterThanOrEqual(button.frame.height, 44); XCTAssertFalse(members(app).exists)
+        XCTAssertTrue(when.label.hasPrefix(Trip.weekday(2)), when.label)
+        Trip.lift(button, over: app.buttons["Go"].firstMatch, in: app); button.tap()
+        XCTAssertTrue(news(app).waitForNonExistence(timeout: 10), "moved to a good hour, nothing left to say")
+        XCTAssertTrue(Trip.until(when, "label BEGINSWITH '\(Trip.weekday(3))'"), "the page still says \(when.label)"); keep("member moved")
     }
-    func testFreeHost() {
-        let app = open(["-notpro"]); keep("free host")
-        XCTAssertFalse(app.staticTexts["tripNews"].label.contains("looks better")); XCTAssertFalse(app.buttons.matching(move).firstMatch.exists)
-        app.buttons[upsell].tap()
-        XCTAssertTrue(app.staticTexts["Cursive Pro"].waitForExistence(timeout: 20)); keep("free host paywall")
+    /// Without a membership the change is said all the same, and what members get leads to the prices.
+    func testWithoutAMembership() {
+        let app = open(["-notpro"]); keep("no membership")
+        XCTAssertFalse(news(app).label.contains("looks better"), news(app).label); XCTAssertFalse(move(app).exists)
+        let button = members(app); XCTAssertTrue(button.exists); XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        Trip.lift(button, over: app.buttons["Go"].firstMatch, in: app); button.tap()
+        XCTAssertTrue(app.staticTexts["prices"].waitForExistence(timeout: 10)); keep("no membership, prices")
     }
-    func testGuest() {
-        let app = open(["-pro", "-tripguest"]); keep("guest")
-        XCTAssertFalse(app.buttons.matching(move).firstMatch.exists, "a guest can move it")
+    /// A friend's plan is theirs to move.
+    func testAFriendsPlan() {
+        let app = open(["-pro", "-tripguest"]); keep("friend's")
+        XCTAssertFalse(move(app).exists, "a guest can move it")
     }
-    func testLargestText() {
-        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        for (name, args) in [("largest pro", ["-pro"]), ("largest free", ["-notpro"])] {
-            let app = open(args + large); keep(name)
-            // Down to the whole of what can be tapped, and a picture at each step.
-            let last = args == ["-pro"] ? app.buttons.matching(move).firstMatch : app.buttons[upsell]
-            let bar = app.buttons["Go"].firstMatch
-            for step in 1...6 where !(last.exists && last.frame.maxY < bar.frame.minY) {
-                app.swipeUp(velocity: .slow); sleep(1); keep("\(name) lower \(step)")
-            }
-            XCTAssertTrue(last.exists && last.frame.maxY < bar.frame.minY, "\(name): never clear of the bar")
-            app.terminate()
-        }
+
+    /// At the largest text what can be tapped comes clear of the foot whole.
+    private func largest(_ who: String, _ button: (XCUIApplication) -> XCUIElement) {
+        let app = open([who] + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]), last = button(app), bar = app.buttons["Go"].firstMatch
+        Trip.lift(last, over: bar, in: app); keep("largest \(who)")
+        XCTAssertTrue(last.exists && last.frame.maxY <= bar.frame.minY, "never clear of the foot"); XCTAssertTrue(last.isHittable)
     }
+    func testLargestTextForAMember() { largest("-pro") { move($0) } }
+    func testLargestTextWithoutAMembership() { largest("-notpro") { members($0) } }
 }

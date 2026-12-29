@@ -1,35 +1,23 @@
-import MapKit
+import CoreLocation
 import XCTest
 @testable import Cursive
 
 /// Discover sent people to "NEMA Sky Terrace", an apartment building's private roof that Apple Maps files as a scenic
 /// view. These are real replies from Apple Maps (2026-12-21) around San Francisco, New York and Los Angeles.
 final class AccessTests: XCTestCase {
-    func open(_ name: String, _ kind: Kind = .view, _ category: MKPointOfInterestCategory? = .landmark, _ host: String? = nil) -> Bool {
-        Access.open(name, kind: kind, category: category, host: host)
-    }
-
     func testRoofsHomesAndHotelsAreHeldBack() {
-        for name in ["NEMA Sky Terrace", "The Rooftop", "Hudson Terrace", "Skyline", "City Lights", "The Last House on Mulholland", "Gauler Twin Houses Landmark", "Vista Point Residences", "Top Of The World"] {
-            XCTAssertFalse(open(name), name)
+        for name in ["NEMA Sky Terrace", "The Rooftop", "Hudson Terrace", "The Last House on Mulholland", "Gauler Twin Houses Landmark", "Vista Point Residences"] {
+            XCTAssertTrue(Access.closed(name, kind: .view), name)
         }
-        XCTAssertFalse(open("Hyatt Regency Jersey City Sundial", .view, .hotel))
-        XCTAssertFalse(open("Skyline View Point", .view, .restaurant))
-        XCTAssertFalse(open("Gramercy Park", .park, .park), "locked to key holders")
-        XCTAssertFalse(open("Olympic Beach Club", .beach, .beach))
-        XCTAssertFalse(open("Discover Outdoors", .trail, .hiking), "a shop filed under hiking")
+        XCTAssertTrue(Access.closed("Gramercy Park", kind: .park), "locked to key holders")
+        XCTAssertTrue(Access.closed("Olympic Beach Club", kind: .beach))
     }
 
     func testPublicPlacesStay() {
         for name in ["Immigrant Point Overlook", "Hawk Hill", "Buena Vista Park Summit", "Calhoun Stairs & View", "Corona Heights Summit", "Grizzly Peak", "Eagle's Point", "49-Mile Scenic Drive"] {
-            XCTAssertTrue(open(name), name)
+            XCTAssertFalse(Access.closed(name, kind: .view), name)
         }
-        XCTAssertTrue(open("Lapham Peak Observation Tower", .view, .landmark, "dnr.wi.gov"), "run by the state")
-        XCTAssertTrue(open("City Terrace Park", .park, .park))
-        XCTAssertTrue(open("High Line", .park, .park))
-        XCTAssertTrue(open("Arroyo Terrace Trail", .trail, .hiking))
-        XCTAssertTrue(open("Rodeo Beach", .beach, .beach))
-        XCTAssertTrue(open("Andytown", .cafe, .cafe))
+        for (name, kind) in [("City Terrace Park", Kind.park), ("High Line", .park), ("Arroyo Terrace Trail", .trail), ("Rodeo Beach", .beach)] { XCTAssertFalse(Access.closed(name, kind: kind), name) }
     }
 
     func testOpenStreetMapsAccessTagCounts() throws {

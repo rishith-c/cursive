@@ -1,9 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// The switch for one place's sky, and what stands in its way: notifications off, or a second place without Pro. On the
-/// place page as large as its name (A27, the third look), and what it says changes in place: what you would get, then
-/// that the place is watched, then what happens next. On Saved, one of a list, named by its place.
+/// The switch for one place's sky, and what stands in its way: notifications off, or a second place without a membership.
+/// On the place page with one line about when; in Settings one of a list, named by its place.
 struct SkySwitch: View {
     @Environment(SkyAlerts.self) private var alerts
     @Environment(Store.self) private var store
@@ -24,43 +23,36 @@ struct SkySwitch: View {
 
     var body: some View {
         let on = alerts.isOn(gem.id, pro: store.pro)
+        // In a list, once: under the first place watched.
+        let off = refused || (on && alerts.refused && (!listed || alerts.watched.first?.id == gem.id))
         VStack(alignment: .leading, spacing: 0) {
-            let large = type.isAccessibilitySize
             Toggle(isOn: Binding(get: { on || turning }, set: { set($0) })) {
-                if listed { Text(gem.name).kitType(.text) }
-                // Broken as drawn, where it fits so.
-                else if large { Text("Tell me when the sky is good").kitType(.text, 650) }
-                else { Text("Tell me when\nthe sky is good").kitTitle().lineHeight(.multiple(factor: 1.12)).accessibilityLabel("Tell me when the sky is good") }
-            }
-            .toggleStyle(KitSwitch(turning: turning && !on, alignment: large && !listed ? .top : .center)).foregroundStyle(Kit.ink).frame(minHeight: Spacing.rowHeight)
-            .accessibilityIdentifier("skySwitch")
-            // In a list, once: under the first place watched.
-            let off = refused || (on && alerts.refused && (!listed || alerts.watched.first?.id == gem.id))
-            if !listed, !off {
-                // One room for all three, so nothing under them moves.
-                ZStack(alignment: .topLeading) {
-                    line("The night before, get a message with the best hour and when to leave.", shown: !on)
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x8) { Image(systemName: "checkmark"); Text("Watching \(gem.name)") }
-                        .kitType(.secondary, 600).foregroundStyle(Kit.ink).opacity(on && new ? 1 : 0).accessibilityHidden(!(on && new))
-                    line("We’ll watch the forecast here. If it looks good, we’ll tell you at 7 PM the night before.", shown: on && !new)
+                if listed { Text(gem.name).kitType(.text) } else {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.x12) {
+                        Image(systemName: on ? "bell.fill" : "bell").font(.system(size: 19, weight: .regular)).contentTransition(.symbolEffect(.replace)).frame(width: 28).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(tr("Sky alerts")).kitType(.text, 550)
+                            if !off {
+                                Text(on && new ? tr("Watching \(gem.name)") : tr("At 7 PM the evening before, if it looks good")).kitType(.fine).foregroundStyle(Kit.muted)
+                                    .contentTransition(.opacity).animation(still ? nil : .easeOut(duration: 0.18), value: new)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                .fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x12)
-                .animation(still ? nil : .easeOut(duration: 0.18), value: on).animation(still ? nil : .easeOut(duration: 0.18), value: new)
             }
+            .toggleStyle(KitSwitch(turning: turning && !on, alignment: type.isAccessibilitySize && !listed ? .top : .center)).foregroundStyle(Kit.ink).frame(minHeight: Spacing.rowHeight)
+            .accessibilityIdentifier("skySwitch")
             if off {
-                Text("Notifications are off for Cursive, so no message can reach you.").kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12)
+                Text(tr("Notifications are off for Cursive, so no message can reach you.")).kitType(.secondary).foregroundStyle(Kit.ink).padding(.top, Spacing.x12)
                     .accessibilityIdentifier("skyRefused")
-                KitButton(text: "Open Settings", style: .quiet) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                KitButton(text: tr("Open Settings"), style: .quiet) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
             }
         }
-        // Buying Pro there turns on what was tapped.
+        // Paying there turns on what was tapped.
         .kitSheet(isPresented: $paywall, onDismiss: { if store.pro { set(true) } }) { Paywall(shot: gem.shot) }
         // Back from Settings with notifications on: the switch does what it was tapped for.
         .onChange(of: phase) { _, now in if now == .active, refused { Task { if await alerts.isAllowed() { set(true) } } } }
-    }
-
-    private func line(_ text: String, shown: Bool) -> some View {
-        Text(text).kitType(.secondary).foregroundStyle(Kit.muted).opacity(shown ? 1 : 0).accessibilityHidden(!shown)
     }
 
     private func set(_ on: Bool) {
@@ -98,7 +90,7 @@ struct SkyMessage: View {
                 if alert.weekend { WeekendPage(picks: alert.picks, finder: finder) }
                 // A trip message's plan is shown as it is kept: its page says what changed.
                 else if let pick = alert.picks.first, TripWatch.plan(of: alert.id) != nil { PlanView(plan: pick.plan, finder: finder) }
-                else if let pick = alert.picks.first { SkyPlan(plan: pick.plan, finder: finder) }
+                else if let pick = alert.picks.first { SkyPlan(plan: PlanStore.kept(for: pick.plan) ?? pick.plan, finder: finder) }
             }
         }
     }
@@ -114,8 +106,8 @@ private struct SkyPlan: View {
     }
 }
 
-/// The weekend's best places and hours, best first (A26, the first look): the best morning fills the top, the others
-/// stand below. Free sees the first and is told how many more there are.
+/// The weekend's best places and hours, best first: the best morning is the page, the others follow as rows. Without a
+/// membership the first is shown, and how many more there are.
 private struct WeekendPage: View {
     @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var type
@@ -125,83 +117,63 @@ private struct WeekendPage: View {
     @State private var opened: Plan?
 
     var body: some View {
-        GeometryReader { g in page(g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom, wide: g.size.width) }
-            .navigationDestination(item: $opened) { SkyPlan(plan: $0, finder: finder) }
-            .kitSheet(isPresented: $paywall) { Paywall(shot: picks.first?.plan.shot) }
-    }
-
-    private func page(_ height: CGFloat, wide: CGFloat) -> some View {
-        let mine = FreeTier.picks(picks, pro: store.pro), hidden = picks.count - mine.count, first = mine.first
-        // Taller when it stands alone; the header's height is as drawn on a 393 pt wide screen.
-        return HeroPage(shot: first?.plan.shot, title: first?.plan.placeName ?? "This weekend", height: height * (mine.count > 1 ? 0.54 : 0.6) * 393 / max(1, wide),
-                 name: "This weekend", under: first.map { AnyView(lines($0, day: .wide, type: .text)) }, open: first.map { p in { opened = p.plan } }) {
-            VStack(alignment: .leading, spacing: Spacing.x24) {
-                if mine.count == 1 { credit(mine) }
-                ForEach(mine.dropFirst()) { p in Button { opened = p.plan } label: { row(p) }.buttonStyle(Pressed()) }
+        let mine = FreeTier.picks(picks, pro: store.pro), hidden = picks.count - mine.count
+        ScenePage(tall: 468, words: 299) {
+            ZStack { SkyGround(); if let first = mine.first { Melt(titled: true) { Scenery(gem: first.plan.gem, at: first.plan.moment) } } }
+        } signs: {
+            BackSign()
+            Text(tr("This weekend")).kitType(.heading).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+        } content: {
+            VStack(alignment: .leading, spacing: 0) {
+                if let first = mine.first { lead(first) }
+                ForEach(mine.dropFirst()) { p in
+                    Hairline()
+                    Button { opened = p.plan } label: { PlaceLine(gem: p.plan.gem, at: p.plan.moment, line: PlanWords.when(p.plan), icon: Self.icon(p)) }.accessibilityValue(words(p))
+                }
                 if hidden > 0 {
-                    note(hidden == 1 ? "One more this weekend" : "\(Self.count(hidden)) more this weekend",
-                         "Your first pick is free. See the other \(hidden == 1 ? "one" : Self.count(hidden).lowercased()) with Cursive Pro.")
-                    Button { paywall = true } label: {
-                        HStack(spacing: Spacing.x8) { Text("See Pro options").kitType(.text, 600); Image(systemName: "chevron.right").font(Kit.inter(15, 500)) }
-                            .foregroundStyle(Kit.ink).frame(minHeight: 44)
-                    }
-                    .buttonStyle(Pressed())
-                } else if let few { note(few.0, few.1) }
-                if mine.count > 1 { credit(mine) }
+                    Hairline()
+                    Button { paywall = true } label: { SignRow(icon: "lock", text: Self.more(hidden), under: tr("See membership")) }
+                } else if let few { Text(few).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x8) }
+                Sources()
             }
+            .foregroundStyle(Kit.ink).buttonStyle(Pressed()).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
         }
+        .navigationDestination(item: $opened) { SkyPlan(plan: PlanStore.kept(for: $0) ?? $0, finder: finder) }
+        .kitSheet(isPresented: $paywall) { Paywall(shot: picks.first?.plan.shot) }
     }
 
-    private static func count(_ n: Int) -> String { n == 2 ? "Two" : n == 3 ? "Three" : "\(n)" }
+    private func lead(_ p: SkyPick) -> some View {
+        Button { opened = p.plan } label: {
+            VStack(alignment: .leading, spacing: Spacing.x8) {
+                HStack(spacing: Spacing.x12) {
+                    OpenName(name: p.plan.placeName)
+                    Spacer(minLength: 0)
+                    if !type.isAccessibilitySize { PaperSign("arrow.up.forward") }
+                }
+                Text(PlanWords.when(p.plan)).kitType(.text, 650)
+                HStack(spacing: Spacing.x8) {
+                    Image(systemName: Self.icon(p)).font(.system(size: 17, weight: .medium)).accessibilityHidden(true)
+                    Text(words(p)).kitType(.secondary)
+                }
+                .foregroundStyle(Kit.soft)
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).contentShape(.rect)
+        }
+        .overlay(alignment: .topTrailing) { CreditMark(shot: p.plan.shot).aside(CreditMark.room, y: -Spacing.x48) }
+        .padding(.bottom, Spacing.x24)
+    }
+    private static func icon(_ p: SkyPick) -> String { p.event == .aboveClouds ? "cloud.fog" : "sun.horizon" }
+    private static func more(_ n: Int) -> String {
+        switch n { case 1: tr("One more this weekend"); case 2: tr("Two more this weekend"); case 3: tr("Three more this weekend"); default: tr("\(n) more this weekend") }
+    }
 
-    /// Three different places or fewer: never one twice to fill the page, and a line says so. A Friday told with them is
+    /// Fewer than three different places: never one twice to fill the page, and a line says so. A Friday told with them is
     /// not one of the weekend's.
-    private var few: (String, String)? {
-        let names = picks.filter { !$0.friday }.map(\.plan.placeName)
-        guard (1...2).contains(names.count) else { return nil }
-        return (names.count == 1 ? "Just one this weekend" : "Just two this weekend",
-                "Only \(names.formatted(.list(type: .and))) \(names.count == 1 ? "looks" : "look") good nearby. Check back Thursday for next weekend.")
+    private var few: String? {
+        let n = picks.count { !$0.friday }
+        return n == 1 ? tr("Just one this weekend") : n == 2 ? tr("Just two this weekend") : nil
     }
-
-    private func note(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.x4) { Text(title).kitType(.text, 600); Text(text).kitType(.text).lineHeight(.text) }
-            .foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x8)
-    }
-
-    /// When, what the sky does, and the drive when it is known.
-    private func lines(_ p: SkyPick, day: Date.FormatStyle.Symbol.Weekday, type: TextStyle) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.x4) {
-            Text(p.plan.moment.formatted(.dateTime.weekday(day).hour().minute())).kitType(type, 600)
-            Text(p.words + ".").kitType(type)
-            if let m = p.plan.driveMinutes { Text("\(m) min drive").kitType(.secondary).foregroundStyle(type == .text ? Kit.ink : Kit.muted) }
-        }
-        .foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
-    }
-
-    private func row(_ p: SkyPick) -> some View {
-        let large = type.isAccessibilitySize
-        return (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x16))) {
-            if p.plan.shot != nil {
-                Photo(shot: p.plan.shot).frame(maxWidth: large ? .infinity : 120).frame(height: large ? 220 : 136)
-                    .clipShape(.rect(cornerRadius: Kit.radiusSmall, style: .continuous)).accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: Spacing.x4) {
-                Text(p.plan.placeName).kitType(.text, 650).foregroundStyle(Kit.ink)
-                lines(p, day: .abbreviated, type: .secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// Who took the photos shown, each a link to its page.
-    private func credit(_ shown: [SkyPick]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(shown.compactMap(\.plan.shot).filter { $0.shortCredit != nil }, id: \.file) { s in
-                let words = Text(s.shortCredit!).multilineTextAlignment(.leading).frame(minHeight: 44)
-                if let page = s.page { Link(destination: page) { words.contentShape([.interaction, .accessibility], .rect) } } else { words }
-            }
-        }
-        .kitType(.secondary).foregroundStyle(Kit.muted)
-    }
+    /// What the sky does, and the drive when it is known.
+    private func words(_ p: SkyPick) -> String { [p.event == .aboveClouds ? tr("Fog likely below") : tr("Colorful sky possible"), p.plan.driveMinutes.map { tr("\($0) min drive") }].compactMap { $0 }.joined(separator: " · ") }
 }

@@ -20,7 +20,7 @@ enum Feed {
 
     /// The ladder: near photo places (hidden first), then near places worth seeing without a photo, then far photo
     /// places, a weekend trip away. The first two asks go together; the far one only when the near ones are short.
-    static func find(_ here: CLLocation, api: PlacesAPI) async throws -> Found {
+    static func find(_ here: CLLocation, api: PlacesAPI, maps: Bool = true) async throws -> Found {
         func ask(_ km: Double, photo: Bool) async throws -> [PlaceRow] {
             try await api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: km,
                                        hidden_first: true, photo_only: photo, lim: 30))
@@ -32,7 +32,20 @@ enum Feed {
         async let summits = liked.contains(.clouds) ? try? api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: Taste.hour / 1_000,
                                                                            kinds: Kind.peak.server + Kind.volcano.server, hidden_first: false, photo_only: true, lim: 30)) : nil
         let t0 = Date.now, log = Logger(subsystem: "app.cursive.prototype", category: "feed")
-        let photos = try await pictured
+        // Outside the United States our own list has nothing, or only what lies across the border: Apple's maps, with free photos.
+        async let out = maps ? Abroad.foreign(here) : false
+        func abroad(_ ours: [Gem]) async -> Found? {
+            guard maps else { return nil }
+            let all = await Abroad.places(around: here, radius: 60_000, kinds: Abroad.wide + [.trail, .park], count: 24)
+            guard !all.isEmpty else { return nil }
+            return Taste.lead(split(all.filter { $0.candidate.photoFile != nil }, [], await Abroad.others(ours, than: all), all.filter { $0.candidate.photoFile == nil }), liked: liked)
+        }
+        let photos: [PlaceRow]
+        do { photos = try await pictured }
+        catch {
+            if error as? PlacesError != .offline, await out, let found = await abroad([]) { return found }
+            throw error
+        }
         log.debug("find near photos \(photos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         var plain = ((try? await any) ?? []).filter { $0.photo_file == nil }
         log.debug("find near any \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
@@ -42,6 +55,8 @@ enum Feed {
             farPhotos = ((try? await ask(far, photo: true)) ?? []).filter { r in !photos.contains { $0.id == r.id } }
             log.debug("find far photos \(farPhotos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
         }
+        let foreign = await out
+        if foreign || photos.isEmpty && good.isEmpty && farPhotos.isEmpty && plain.isEmpty, let found = await abroad((photos + farPhotos).map(gem)) { return found }
         if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
         var found = split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
         found.cards = order(found.cards, here: here)
@@ -94,6 +109,9 @@ enum Feed {
         var c = cards; c.insert(c.remove(at: i), at: 0); return c
     }
 
+    /// The cards as wide as the page, in Discover's rhythm: today's gem, then the first of every six.
+    static func large(_ i: Int) -> Bool { i == 0 || (i - 1) % 6 == 0 }
+
     /// Fresh places after a saved feed: what is on screen stays where it is, new places come in below (5A6).
     static func merge(shown: [Gem], fresh: [Gem]) -> [Gem] {
         let kept = shown.compactMap { s in fresh.first { $0.id == s.id }.map { f in var f = f; f.shot = f.shot ?? s.shot; f.area = f.area ?? s.area; return f } }
@@ -127,9 +145,18 @@ enum Picks {
 
 extension Photos {
     /// Commons' own thumbnail widths, which it keeps made.
-    static let widths = [330, 500, 960, 1280]
+    static let widths = [330, 500, 960, 1280, 1920]
     /// The smallest kept width that fills `points` on this screen.
     static func width(for points: CGFloat, scale: CGFloat) -> Int { widths.first { CGFloat($0) >= points * scale * 0.85 } ?? widths.last! }
+    /// The width that fills a frame, by the photo's own shape: a wide photo in a tall frame is drawn wider than the frame.
+    /// The shape is read from the copy already here; without one, 3 to 2.
+    static func width(filling size: CGSize, scale: CGFloat, shot: Shot?) -> Int {
+        var aspect: CGFloat = 1.5
+        if let shot, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: widest(shot).path) as CFURL, nil),
+           let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+           let w = p[kCGImagePropertyPixelWidth] as? CGFloat, let h = p[kCGImagePropertyPixelHeight] as? CGFloat, h > 0 { aspect = w / h }
+        return width(for: max(size.width, size.height * aspect), scale: scale)
+    }
 
     /// A Commons file's thumbnail at a width, by the file name alone.
     static func thumb(_ file: String, width: Int) -> URL {
@@ -154,7 +181,7 @@ extension Photos {
         let k = key(file)
         if let data = try? Data(contentsOf: folder.appending(path: k + ".json")), let shot = try? JSONDecoder().decode(Shot.self, from: data),
            FileManager.default.fileExists(atPath: shot.path) { return shot }
-        return FileManager.default.fileExists(atPath: folder.appending(path: k + "-small.jpg").path) ? provisional(c, k) : nil
+        return FileManager.default.fileExists(atPath: folder.appending(path: k + first).path) ? provisional(c, k) : nil
     }
 
     private static func credit(_ c: Candidate) -> String { "Photo: " + [c.photoAuthor, c.photoLicense].compactMap { $0 }.joined(separator: ", ") + ", Wikimedia Commons" }
@@ -162,12 +189,12 @@ extension Photos {
         URL(string: "https://commons.wikimedia.org/wiki/File:" + file.replacingOccurrences(of: " ", with: "_").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed)!)
     }
     private static func provisional(_ c: Candidate, _ k: String) -> Shot {
-        var s = Shot(file: k + "-small.jpg", source: .commons, credit: credit(c), page: page(c.photoFile!), colours: [], quality: c.photo)
+        var s = Shot(file: k + first, source: .commons, credit: credit(c), page: page(c.photoFile!), colours: [], quality: c.photo)
         s.tiny = s.file
         return s
     }
 
-    /// Commons asks apps to go gently (it refused two of ours with 429 on 2026-12-21). One download at a time per picture,
+    /// Commons asks for two downloads at a time at most (`Line`) and answers a burst with 429. One download at a time per picture,
     /// shared by every view that wants it; three tries a run; and after a refusal nothing is asked for as long as Commons
     /// says, or ten minutes. Behind a lock: many downloads read and write it at once.
     struct Gate {
@@ -182,21 +209,57 @@ extension Photos {
         }
         /// Commons said to wait: `after` is its Retry-After, in seconds. The refused try does not count.
         mutating func refused(_ name: String, after: Double?, at now: Date = .now) {
-            until = max(until, now.addingTimeInterval(min(86_400, max(60, after ?? 600))))
+            until = max(until, now.addingTimeInterval(min(86_400, max(1, after ?? 600))))
             tries[name, default: 1] -= 1
         }
+        /// Nobody answered, as on a trail without signal: that try does not count either.
+        mutating func unheard(_ name: String) { tries[name, default: 1] -= 1 }
     }
     private static let gate = OSAllocatedUnfairLock(initialState: Gate())
     static var paused: Bool { gate.withLock { $0.until > .now } }
 
-    private static func download(_ file: String, width: Int, to name: String) async -> CGImage? {
+    /// Two downloads at a time for the whole app; what is on screen now goes before what waits below it.
+    actor Line {
+        private var free: Int
+        private var waiting: [(ahead: Bool, go: CheckedContinuation<Void, Never>)] = []
+        init(_ places: Int = 2) { free = places }
+        func enter(ahead: Bool) async {
+            if free > 0 { free -= 1; return }
+            await withCheckedContinuation { waiting.append((ahead, $0)) }
+        }
+        func leave() {
+            guard !waiting.isEmpty else { free += 1; return }
+            waiting.remove(at: waiting.firstIndex { $0.ahead } ?? 0).go.resume()
+        }
+    }
+    private static let line = Line()
+
+    /// A picture already on this phone: its name says the photo and the width, so it never changes.
+    private static func onPhone(_ name: String) -> CGImage? {
+        #if DEBUG
+        if !Set(["-fresh", "-photo"]).isDisjoint(with: ProcessInfo.processInfo.arguments) { return nil }
+        #endif
+        return (try? Data(contentsOf: folder.appending(path: name))).flatMap(image)
+    }
+
+    private static func download(_ file: String, width: Int, to name: String, ahead: Bool) async -> CGImage? {
         // Its own task: a view that goes away does not stop the photo others wait for.
         let job = gate.withLock { g -> Task<CGImage?, Never> in
             if let running = g.running[name] { return running }
             let t = Task.detached(priority: .userInitiated) {
-                var cg = await get(file, width: width, to: name)
-                // A dropped connection is common outdoors: once more after a moment.
-                if cg == nil, !paused { try? await Task.sleep(for: .seconds(2)); cg = await get(file, width: width, to: name) }
+                func take() async -> CGImage? {
+                    await line.enter(ahead: ahead)
+                    let cg = await get(file, width: width, to: name)
+                    await line.leave()
+                    return cg
+                }
+                var cg = onPhone(name)
+                if cg == nil { cg = await take() }
+                // A dropped connection is common outdoors, and Commons often says to wait only seconds: once more then.
+                if cg == nil {
+                    let wait = gate.withLock { $0.until.timeIntervalSinceNow }
+                    if wait <= 30 { try? await Task.sleep(for: .seconds(max(2, wait + 0.5))); cg = await take() }
+                }
                 gate.withLock { $0.running[name] = nil }
                 return cg
             }
@@ -209,15 +272,16 @@ extension Photos {
     private static func get(_ file: String, width: Int, to name: String) async -> CGImage? {
         guard gate.withLock({ $0.ask(name) }) else { return nil }
         #if DEBUG
-        // -photo slow: every photo waits (small 3 s, sharp 8 s), as on a slow network; -photo never: the sharp one never comes.
+        // -photo slow: every photo waits (small 3 s, sharp 11 s), as on a slow network; -photo never: the sharp one never comes.
         let a = ProcessInfo.processInfo.arguments, mode = a.firstIndex(of: "-photo").flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil }
-        if mode == "slow" { try? await Task.sleep(for: .seconds(width > small ? 8 : 3)) }
+        if mode == "slow" { try? await Task.sleep(for: .seconds(width > small ? 11 : 3)) }
         if mode == "never", width > small { try? await Task.sleep(for: .seconds(3600)); return nil }
         #endif
         for url in [thumb(file, width: width), filePath(file, width: width)] {
             var r = URLRequest(url: url, timeoutInterval: 15)
             r.setValue("Cursive/1.0 (iOS app)", forHTTPHeaderField: "User-Agent")
-            guard let (bytes, response) = try? await URLSession.shared.data(for: r) else { continue }
+            // No answer at all: the other address would wait as long.
+            guard let (bytes, response) = try? await URLSession.shared.data(for: r) else { gate.withLock { $0.unheard(name) }; return nil }
             let http = response as? HTTPURLResponse
             if http?.statusCode == 429 {
                 gate.withLock { $0.refused(name, after: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init)) }
@@ -231,8 +295,10 @@ extension Photos {
         return nil
     }
 
-    /// The width of the copy that comes first, one Commons keeps made: a few kilobytes, and the place can be told from it.
-    static let small = 120
+    /// The width of the copy that comes first, one Commons keeps made: about 25 KB, and clear enough to look at. (120 px,
+    /// used before, showed as blocks on a card.)
+    static let small = 330
+    private static let first = "-first.jpg"
 
     /// A picture's name without its width: "db-1a2b-330.jpg" and "db-1a2b-1280.jpg" are one photo.
     static func base(_ file: String) -> String {
@@ -260,24 +326,41 @@ extension Photos {
         guard let file = c.photoFile else { return nil }
         if let s = cached(c) { return s }
         let k = key(file)
-        guard await download(file, width: small, to: k + "-small.jpg") != nil else { return nil }
+        guard await download(file, width: small, to: k + first, ahead: true) != nil else { return nil }
         return provisional(c, k)
     }
 
     /// The place's own photo from our database, fetched at `width` and kept, with its author and licence.
-    static func fetch(_ c: Candidate, width: Int) async -> Shot? {
+    /// `ahead`: it is on screen now, so it does not wait behind the feed's other photos.
+    static func fetch(_ c: Candidate, width: Int, ahead: Bool = false) async -> Shot? {
         guard let file = c.photoFile else { return nil }
         if let s = cached(c), !s.waiting, let w = s.width, w >= width { return s }
         let k = key(file), name = "\(k)-\(width).jpg"
-        guard let cg = await download(file, width: width, to: name) else { return nil }
+        guard let cg = await download(file, width: width, to: name, ahead: ahead) else { return nil }
         var shot = Shot(file: name, source: .commons, credit: credit(c), page: page(file), colours: palette(pixels(cg, side: 48).rgb).map(hex), quality: c.photo)
-        shot.width = width; shot.tiny = k + "-small.jpg"; shot.focus = focus(cg)
+        shot.width = width; shot.tiny = k + first; shot.focus = await focus(cg)
         try? JSONEncoder().encode(shot).write(to: folder.appending(path: k + ".json"), options: .atomic)
         return shot
     }
 
+    /// Vision waits on its own work, so it never runs on Swift's few shared threads: ten photos at once held every one of
+    /// them on an iPhone 17 Pro, and the photos were on the phone but never shown (2026-12-25). One at a time on its own
+    /// queue, and a photo waits two seconds for it at most; without an answer the crop is centred.
+    private static let eyes = DispatchQueue(label: "photos.focus", qos: .userInitiated)
+    static func focus(_ cg: CGImage) async -> [Double]? {
+        await withCheckedContinuation { (c: CheckedContinuation<[Double]?, Never>) in
+            let answered = OSAllocatedUnfairLock(initialState: false)
+            @Sendable func answer(_ f: [Double]?) {
+                guard answered.withLock({ done in defer { done = true }; return !done }) else { return }
+                c.resume(returning: f)
+            }
+            eyes.async { if !answered.withLock({ $0 }) { answer(look(cg)) } }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 2) { answer(nil) }
+        }
+    }
+
     /// Where the eye goes in a photo: the union of Vision's salient objects, as top and foot from the top.
-    static func focus(_ cg: CGImage) -> [Double]? {
+    private static func look(_ cg: CGImage) -> [Double]? {
         let r = VNGenerateAttentionBasedSaliencyImageRequest()
         try? VNImageRequestHandler(cgImage: cg).perform([r])
         guard let boxes = r.results?.first?.salientObjects, !boxes.isEmpty else { return nil }

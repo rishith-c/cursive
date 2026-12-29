@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%lld hours</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld ساعات</string>
+			<key>many</key>
+			<string>%lld ساعة</string>
+			<key>one</key>
+			<string>ساعة واحدة</string>
+			<key>other</key>
+			<string>%lld ساعة</string>
+			<key>two</key>
+			<string>ساعتان</string>
+			<key>zero</key>
+			<string>0 ساعة</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld كيلومترات</string>
+			<key>many</key>
+			<string>%lld كيلومترًا</string>
+			<key>one</key>
+			<string>كيلومتر واحد</string>
+			<key>other</key>
+			<string>%lld كيلومتر</string>
+			<key>two</key>
+			<string>كيلومتران</string>
+			<key>zero</key>
+			<string>0 كيلومتر</string>
+		</dict>
+	</dict>
+	<key>%lld kilometres an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld كيلومترات في الساعة</string>
+			<key>many</key>
+			<string>%lld كيلومترًا في الساعة</string>
+			<key>one</key>
+			<string>كيلومتر واحد في الساعة</string>
+			<key>other</key>
+			<string>%lld كيلومتر في الساعة</string>
+			<key>two</key>
+			<string>كيلومتران في الساعة</string>
+			<key>zero</key>
+			<string>0 كيلومتر في الساعة</string>
+		</dict>
+	</dict>
+	<key>%lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld أمتار</string>
+			<key>many</key>
+			<string>%lld مترًا</string>
+			<key>one</key>
+			<string>متر واحد</string>
+			<key>other</key>
+			<string>%lld متر</string>
+			<key>two</key>
+			<string>متران</string>
+			<key>zero</key>
+			<string>0 متر</string>
+		</dict>
+	</dict>
+	<key>%lld miles</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld أميال</string>
+			<key>many</key>
+			<string>%lld ميلًا</string>
+			<key>one</key>
+			<string>ميل واحد</string>
+			<key>other</key>
+			<string>%lld ميل</string>
+			<key>two</key>
+			<string>ميلان</string>
+			<key>zero</key>
+			<string>0 ميل</string>
+		</dict>
+	</dict>
+	<key>%lld miles an hour</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld أميال في الساعة</string>
+			<key>many</key>
+			<string>%lld ميلًا في الساعة</string>
+			<key>one</key>
+			<string>ميل واحد في الساعة</string>
+			<key>other</key>
+			<string>%lld ميل في الساعة</string>
+			<key>two</key>
+			<string>ميلان في الساعة</string>
+			<key>zero</key>
+			<string>0 ميل في الساعة</string>
+		</dict>
+	</dict>
+	<key>%lld minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld دقائق</string>
+			<key>many</key>
+			<string>%lld دقيقة</string>
+			<key>one</key>
+			<string>دقيقة واحدة</string>
+			<key>other</key>
+			<string>%lld دقيقة</string>
+			<key>two</key>
+			<string>دقيقتان</string>
+			<key>zero</key>
+			<string>0 دقيقة</string>
+		</dict>
+	</dict>
+	<key>%lld seconds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld ثوانٍ</string>
+			<key>many</key>
+			<string>%lld ثانية</string>
+			<key>one</key>
+			<string>ثانية واحدة</string>
+			<key>other</key>
+			<string>%lld ثانية</string>
+			<key>two</key>
+			<string>ثانيتان</string>
+			<key>zero</key>
+			<string>0 ثانية</string>
+		</dict>
+	</dict>
+	<key>Left in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>يسارًا بعد %lld أقدام</string>
+			<key>many</key>
+			<string>يسارًا بعد %lld قدمًا</string>
+			<key>one</key>
+			<string>يسارًا بعد قدم واحدة</string>
+			<key>other</key>
+			<string>يسارًا بعد %lld قدم</string>
+			<key>two</key>
+			<string>يسارًا بعد قدمين</string>
+			<key>zero</key>
+			<string>يسارًا الآن</string>
+		</dict>
+	</dict>
+	<key>Left in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>يسارًا بعد %lld أمتار</string>
+			<key>many</key>
+			<string>يسارًا بعد %lld مترًا</string>
+			<key>one</key>
+			<string>يسارًا بعد متر واحد</string>
+			<key>other</key>
+			<string>يسارًا بعد %lld متر</string>
+			<key>two</key>
+			<string>يسارًا بعد مترين</string>
+			<key>zero</key>
+			<string>يسارًا الآن</string>
+		</dict>
+	</dict>
+	<key>Right in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>يمينًا بعد %lld أقدام</string>
+			<key>many</key>
+			<string>يمينًا بعد %lld قدمًا</string>
+			<key>one</key>
+			<string>يمينًا بعد قدم واحدة</string>
+			<key>other</key>
+			<string>يمينًا بعد %lld قدم</string>
+			<key>two</key>
+			<string>يمينًا بعد قدمين</string>
+			<key>zero</key>
+			<string>يمينًا الآن</string>
+		</dict>
+	</dict>
+	<key>Right in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>يمينًا بعد %lld أمتار</string>
+			<key>many</key>
+			<string>يمينًا بعد %lld مترًا</string>
+			<key>one</key>
+			<string>يمينًا بعد متر واحد</string>
+			<key>other</key>
+			<string>يمينًا بعد %lld متر</string>
+			<key>two</key>
+			<string>يمينًا بعد مترين</string>
+			<key>zero</key>
+			<string>يمينًا الآن</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld feet</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>إلى الأمام بعد %lld أقدام</string>
+			<key>many</key>
+			<string>إلى الأمام بعد %lld قدمًا</string>
+			<key>one</key>
+			<string>إلى الأمام بعد قدم واحدة</string>
+			<key>other</key>
+			<string>إلى الأمام بعد %lld قدم</string>
+			<key>two</key>
+			<string>إلى الأمام بعد قدمين</string>
+			<key>zero</key>
+			<string>إلى الأمام الآن</string>
+		</dict>
+	</dict>
+	<key>Straight on in %lld metres</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>إلى الأمام بعد %lld أمتار</string>
+			<key>many</key>
+			<string>إلى الأمام بعد %lld مترًا</string>
+			<key>one</key>
+			<string>إلى الأمام بعد متر واحد</string>
+			<key>other</key>
+			<string>إلى الأمام بعد %lld متر</string>
+			<key>two</key>
+			<string>إلى الأمام بعد مترين</string>
+			<key>zero</key>
+			<string>إلى الأمام الآن</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

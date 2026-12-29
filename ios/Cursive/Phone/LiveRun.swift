@@ -4,24 +4,44 @@ import Observation
 import UserNotifications
 
 /// A run in progress: the real one from the phone's sensors, or the Demo replayed from run.json.
-@MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate {
+@MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate, Identifiable {
     let id: UUID, plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start: Date
+    /// What someone set out to do with no place chosen. Nil on the way to a planned place.
+    let workout: Workout?
+    /// Follows the workout: which step it is in, what is left of it, and what has just happened.
+    private(set) var coach: Coach?
     private(set) var trip: RoundTrip?
     private(set) var recorder: Recorder
     private(set) var now = Clock.now
     private(set) var accuracy: Double?
-    /// Back at the start after the place, or a Demo at its end.
+    /// Back at the start after the place, a workout done, or a Demo at its end.
     private(set) var complete = false
     let demo: DemoFile?
     static let demoSpeed = 20.0
 
-    @ObservationIgnored private let location = CLLocationManager()
+    /// Its own, or the one that runs since the count of three. Set before `begin`.
+    @ObservationIgnored var location = CLLocationManager()
     /// Made only for a real run: making them is enough for iOS to ask about Motion.
     @ObservationIgnored private lazy var altimeter = CMAltimeter()
     @ObservationIgnored private lazy var pedometer = CMPedometer()
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var steppedAt = Date.distantPast
+    /// When a heart rate last came in, by the phone's clock.
+    @ObservationIgnored private(set) var beatAt = Date.distantPast
+    /// The phone's GPS and the watch's: which of them draws.
+    @ObservationIgnored private var best = BestFix()
+    /// When the watch last said its steps: its own arm counts them better than a pocket.
+    @ObservationIgnored private var armAt = Date.distantPast
+    /// A watch has recorded along. It then puts the outing in Health.
+    private(set) var onWatch: Bool
+    /// The watch was not heard for a while, or the app was closed meanwhile: it may have more of the way than the phone.
+    @ObservationIgnored private(set) var apart = false
+    @ObservationIgnored private var feltAt = Date.now
+    /// The watch is there now: it is felt and shown on the wrist, and no message is needed for it.
+    @ObservationIgnored var joined: () -> Bool = { false }
+    /// Something happened that the watch cannot know by itself.
+    @ObservationIgnored var nudge: (Nudge) -> Void = { _ in }
     /// The last good reading of the GPS, by its own time, and the moving seconds then.
     @ObservationIgnored private var fixed: Date?
     private(set) var lastHeard = 0.0
@@ -32,7 +52,8 @@ import UserNotifications
     static var autoPause: Bool { UserDefaults.standard.object(forKey: "autoPause") as? Bool ?? true }
     @ObservationIgnored private var warned: Double?
     @ObservationIgnored private var demoTime = 0.0
-    @ObservationIgnored var say: (String) -> Void = { _ in }
+    /// Says a line aloud, when the setting is on.
+    @ObservationIgnored var say: (String) -> Void = { Voice.shared.say($0) }
     /// Called at least every 30 seconds and at every pause, to put the outing on disk.
     @ObservationIgnored var checkpoint: () -> Void = {}
     /// Called at every tick, reading and pause, for what is shown outside the app.
@@ -44,25 +65,37 @@ import UserNotifications
     /// Made at Start, never before: its clock runs from the moment it exists.
     init(plan: Plan? = nil, kind: OutingKind = .hike, name: String, target: Double, route: Route?, units: Units, demo: DemoFile? = nil) {
         id = UUID(); start = Clock.now; checkpointed = start
-        self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo
+        self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo; workout = nil; onWatch = false
         trip = route.map(RoundTrip.init(to:))
         recorder = Recorder(start: start, kind: kind)
         super.init()
         recorder.autoPause = Self.autoPause
         demoRun = demo?.run
     }
+    /// A workout from where the person stands. A loop starts and ends here, so it is a way home from its first step.
+    init(_ w: Workout, units: Units) {
+        id = UUID(); start = Clock.now; checkpointed = start
+        plan = nil; workout = w; kind = w.kind; name = w.name ?? Workout.name(w.kind, at: start, calendar: .current); target = w.metres ?? 0
+        self.units = units; demo = nil; onWatch = false
+        coach = Coach(w, units: units); trip = w.loop.map(RoundTrip.init(home:))
+        recorder = Recorder(start: start, kind: w.kind)
+        super.init()
+        // A timed step goes on while someone catches their breath: standing still must not stop its clock.
+        recorder.autoPause = Self.autoPause && w.steps.isEmpty
+    }
 
     /// The same outing, picked up again: the time the app was closed counts as a pause. Not reopened, it stands paused
     /// where it was saved, as the card shows it while nothing records it.
     init(_ u: Unfinished, units: Units, reopen: Bool = true) {
-        id = u.id; plan = u.plan; kind = u.kind; name = u.plan.placeName; target = (u.plan.walkMetres ?? 0) * 2
+        id = u.id; plan = u.plan; workout = u.workout; coach = u.coach; kind = u.kind; name = u.name; target = u.target ?? 0
         self.units = units; start = u.recorder.start; demo = nil; checkpointed = start
-        trip = u.trip; recorder = u.recorder
+        trip = u.trip; recorder = u.recorder; onWatch = u.onWatch == true
+        apart = u.onWatch == true
         super.init()
         if reopen { recorder.reopen(at: Clock.now, stopped: u.saved) } else { recorder.pause(at: u.saved); now = u.saved }
     }
-    /// What goes on disk while recording.
-    var unfinished: Unfinished? { plan.map { Unfinished(id: id, plan: $0, kind: kind, recorder: recorder, trip: trip, saved: now) } }
+    /// What goes on disk while recording. A Demo is nobody's outing.
+    var unfinished: Unfinished? { demo == nil ? Unfinished(id: id, plan: plan, kind: kind, recorder: recorder, trip: trip, saved: now, workout: workout, coach: coach, onWatch: onWatch) : nil }
 
     func begin(health: any HealthLog) {
         if demo == nil {
@@ -76,19 +109,19 @@ import UserNotifications
             if motion, CMAltimeter.isRelativeAltitudeAvailable() {
                 altimeter.startRelativeAltitudeUpdates(to: .main) { @Sendable [weak self] data, _ in
                     guard let h = data?.relativeAltitude.doubleValue else { return }
-                    Task { @MainActor in self?.recorder.rise(to: h, by: .barometer) }
+                    Task { @MainActor in self?.recorder.rise(to: h, by: .barometer, at: .now) }
                 }
             }
-            if motion, CMPedometer.isCadenceAvailable() {
+            if motion, CMPedometer.isStepCountingAvailable() {
                 pedometer.startUpdates(from: start) { @Sendable [weak self] data, _ in
-                    let steps = data?.currentCadence.map { $0.doubleValue * 60 }
-                    Task { @MainActor in self?.recorder.cadence = steps; self?.steppedAt = .now }
+                    let steps = data?.currentCadence.map { $0.doubleValue * 60 }, metres = data?.distance?.doubleValue
+                    Task { @MainActor in self?.stepped(steps, metres) }
                 }
             }
             tasks.append(Task { [weak self] in
                 for await (beats, at) in health.heartRate(from: .now) {
                     guard let self else { return }
-                    self.recorder.heart = beats; self.heardAt = at
+                    self.beat(beats, at: at)
                 }
             })
         }
@@ -101,8 +134,40 @@ import UserNotifications
         })
     }
 
+    private func stepped(_ cadence: Double?, _ metres: Double?) {
+        // Pedalling is no walking.
+        if let metres, kind != .ride { recorder.stepped(metres) }
+        if Date.now.timeIntervalSince(armAt) > 10 { recorder.cadence = cadence; steppedAt = .now }
+    }
+    /// The same beat can come twice, from the watch at once and through Health later: only a newer one counts.
+    private func beat(_ rate: Double, at time: Date) {
+        guard time > heardAt else { return }
+        recorder.heart = rate; heardAt = time; beatAt = .now
+    }
+    /// Cursive is open on the watch: from now on it may record, whether it is heard or not.
+    func along() { stray(); onWatch = true; feltAt = .now }
+    private func stray() { if onWatch, abs(Date.now.timeIntervalSince(feltAt)) > 60 { apart = true } }
+    /// What the watch has felt.
+    func feel(_ s: Senses) {
+        guard demo == nil else { return }
+        along()
+        if let rate = s.heart, let at = s.heartAt { beat(rate, at: at) }
+        if let steps = s.cadence { recorder.cadence = steps; steppedAt = .now; armAt = .now }
+        if let energy = s.energy { recorder.energy = max(energy, recorder.energy ?? 0) }
+        for fix in s.fixes { draw(fix, from: .wrist) }
+        tune()
+    }
+
     /// Starts the GPS when it is allowed, and again when it is allowed later.
-    private func listen() {
+    private func listen() { Self.start(location) }
+    /// A GPS that runs before there is an outing to hear it.
+    static func gps() -> CLLocationManager {
+        let gps = CLLocationManager()
+        gps.desiredAccuracy = kCLLocationAccuracyBest; gps.activityType = .fitness; gps.pausesLocationUpdatesAutomatically = false
+        start(gps)
+        return gps
+    }
+    private static func start(_ location: CLLocationManager) {
         #if DEBUG
         if OutingFixture.name != nil { return }   // the made-up walk does not hear where the phone really is
         #endif
@@ -125,9 +190,11 @@ import UserNotifications
             if now.timeIntervalSince(steppedAt) > 10 { recorder.cadence = nil }
             recorder.tick(at: now)
             lost = !paused && fixed.map { now.timeIntervalSince($0) > Self.lostAfter } == true
-            if now.timeIntervalSince(checkpointed) >= Self.checkpointEvery { checkpointed = now; checkpoint() }
         }
-        announce()
+        let cues = paused || demo != nil ? [] : coach?.update(seconds: seconds, metres: distance) ?? []
+        // After the coach, so what it has just said is not said again by a recording taken up from the disk.
+        if demo == nil, now.timeIntervalSince(checkpointed) >= Self.checkpointEvery { checkpointed = now; checkpoint() }
+        announce(cues)
         changed()
     }
 
@@ -137,14 +204,19 @@ import UserNotifications
     func take(_ locations: [CLLocation]) {
         for l in locations {
             accuracy = l.horizontalAccuracy
-            let fix = Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy)
-            if l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, by: .gps) }
-            recorder.add(fix)
-            guard l.horizontalAccuracy >= 0, l.horizontalAccuracy <= Recorder.worstAccuracy else { continue }
-            fixed = max(fixed ?? l.timestamp, l.timestamp); lastHeard = recorder.moving(at: max(l.timestamp, start)); lost = false
-            if !paused { trip?.update(fix.point) }
+            let motion = Fix.Motion(speed: l.speed, course: l.course, speedAccuracy: l.speedAccuracy, courseAccuracy: l.courseAccuracy)
+            if l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, by: .gps, at: l.timestamp) }
+            draw(Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy, motion: motion), from: .phone)
         }
         tune()
+    }
+    private func draw(_ reading: Fix, from side: BestFix.Side) {
+        for fix in best.take(reading, from: side) {
+            recorder.add(fix)
+            guard fix.accuracy >= 0, fix.accuracy <= Recorder.worstAccuracy else { continue }
+            fixed = max(fixed ?? fix.time, fix.time); lastHeard = recorder.moving(at: max(fix.time, start)); lost = false
+            if !paused { trip?.update(fix.point) }
+        }
     }
     /// Asks the GPS for less while paused. It never stops, and it is never given a distance filter: either can let iOS
     /// suspend the app in the background (developer.apple.com/forums/thread/726945), and a long pause would end it.
@@ -163,13 +235,19 @@ import UserNotifications
     var paused: Bool { demo == nil ? recorder.paused : demoPaused }
     /// Paused because the person stands still; it goes on by itself.
     var resting: Bool { demo == nil && recorder.resting }
-    func toggle(at time: Date = Clock.now) {
+    func toggle(at time: Date = Clock.now) { hold(!paused, at: time) }
+    /// Paused by hand, not because the person stands still.
+    var held: Bool { demo == nil ? recorder.paused && !recorder.resting : demoPaused }
+    /// A moment the watch tells. Its clock differs a little, and nothing goes back before the last sample.
+    func heard(_ time: Date) -> Date { max(min(time, Clock.now), start + (recorder.samples.last?.at ?? 0)) }
+    func hold(_ on: Bool, at time: Date) {
         now = time
-        if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
+        if demo != nil { demoPaused = on } else if on { recorder.pause(at: now) } else { recorder.resume(at: now) }
         // The wait for a reading starts again: there may have been none in a long pause.
         if fixed != nil { fixed = now }
         lost = false
         if demo == nil { tune() }
+        if paused { Voice.shared.hush() }
         checkpoint(); changed()
     }
 
@@ -184,8 +262,11 @@ import UserNotifications
     /// Stops every sensor and returns what was recorded.
     func finish(at time: Date = Clock.now) -> Run {
         now = time
+        stray()
         if demo == nil { recorder.finish(at: now) }
         tasks.forEach { $0.cancel() }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.cue])
+        Voice.shared.hush()
         location.stopUpdatingLocation()
         if demo == nil, CMPedometer.authorizationStatus() == .authorized { altimeter.stopRelativeAltitudeUpdates(); pedometer.stopUpdates() }
         return demoRun ?? run
@@ -205,8 +286,35 @@ import UserNotifications
     /// Seconds since Start, pauses included.
     var elapsed: Double { demo == nil ? recorder.elapsed(at: now) : demoTime }
     var distance: Double { current.d }
-    /// Metres until you are back at the start. Nil without a route: then nobody knows.
-    var left: Double? { demo == nil ? trip?.left : max(0, target - distance) }
+    /// Metres until you are back at the start, or until the distance of the workout. Nil without either: then nobody knows.
+    var left: Double? { demo == nil ? trip?.left ?? workout?.metres.map { max(0, $0 - distance) } : max(0, target - distance) }
+    /// Moving seconds until the time someone set out for is up. Nil without one.
+    var timeLeft: Double? { workout?.seconds.map { max(0, $0 - seconds) } }
+    /// Where it goes: the planned place, or for a workout with none the first reading of the GPS.
+    var place: Point? { plan.map { Point(lat: $0.lat, lon: $0.lon) } ?? workout?.loop?.points.first ?? recorder.samples.first { $0.point != nil }?.point }
+    /// The way it should take, when there is one: the walk to the place, or the loop.
+    var planned: [Point] { plan?.walk.points ?? workout?.loop?.points ?? [] }
+
+    /// The step of the workout under way, as the screen and the card say it. Nil without steps and once they are done.
+    struct StepNow: Equatable {
+        /// "Fast · 3 of 6", or "Warm up".
+        var words: String
+        /// What is left of it: "0:42" or "0.25 mi". `seconds` for a timed one.
+        var left: String, seconds: Double?
+        /// 0 to 1 of the step.
+        var part: Double
+        /// The one after it: "Easy for 1 min". Nil on the last.
+        var next: String?
+    }
+    var step: StepNow? {
+        guard let coach, let now = coach.now else { return nil }
+        let word = now.step.word(kind), round = coach.round.map { " · " + tr("\($0.0) of \($0.1)") } ?? ""
+        let next = coach.next.map { $0.line(kind, units) }
+        switch now.step.length {
+        case .time(let all): return StepNow(words: word + round, left: clock(now.left.rounded(.up)), seconds: now.left, part: all > 0 ? 1 - now.left / all : 1, next: next)
+        case .distance(let all): return StepNow(words: word + round, left: "\(units.distance(now.left)) \(units.short)", seconds: nil, part: all > 0 ? 1 - now.left / all : 1, next: next)
+        }
+    }
     /// What lies ahead: along the planned way, or as the crow flies when there is none.
     enum Ahead: Equatable { case place(Double), back(Double), away(Double), here }
     var ahead: Ahead? {
@@ -243,27 +351,27 @@ import UserNotifications
     func value(_ m: Metric) -> (String?, String) {
         let u = units
         switch m {
-        case .distance: return (hasDistance ? u.distance(distance) : nil, hasDistance ? "Distance · \(u.short)" : "No GPS yet")
-        case .pace: return (pace.map(u.pace), "Pace · /\(u.short)")
-        case .time: return (clock(shownSeconds), lost ? "Time at last GPS" : "Time")
+        case .distance: return (hasDistance ? u.distance(distance) : nil, hasDistance ? tr("Distance") + " · " + u.short : tr("No GPS yet"))
+        case .pace: return (pace.map(u.pace), tr("Pace") + " · /" + u.short)
+        case .time: return (clock(shownSeconds), lost ? tr("Time at last GPS") : tr("Time"))
         case .heart:
             let h = demo == nil ? recorder.heart : current.heart
-            return (h.map { String(Int($0.rounded())) }, h == nil ? "No heart rate yet" : "Heart rate · bpm")
+            return (h.map { String(Int($0.rounded())) }, h == nil ? tr("No heart rate yet") : tr("Heart rate") + " · " + tr("bpm"))
         case .climb:
             let c = demo == nil ? recorder.climb : current.climb
-            return (c.map { String(u.height($0)) }, c == nil ? "No climb yet" : "Climb · \(u.climb)")
-        case .remaining: return (left.map { u.distance($0) }, left == nil ? "No route" : "Remaining · \(u.short)")
+            return (c.map { String(u.height($0)) }, c == nil ? tr("No climb yet") : tr("Climb") + " · " + u.climb)
+        case .remaining: return (left.map { u.distance($0) }, left == nil ? tr("No route") : tr("Remaining") + " · " + u.short)
         case .cadence:
             let c = demo == nil ? recorder.cadence : current.cadence
-            return (c.map { String(Int($0.rounded())) }, c == nil ? "No cadence yet" : "Cadence · steps/min")
-        case .averagePace: return (averagePace.map(u.pace), "Average · /\(u.short)")
+            return (c.map { String(Int($0.rounded())) }, c == nil ? tr("No cadence yet") : tr("Cadence") + " · " + tr("steps/min"))
+        case .averagePace: return (averagePace.map(u.pace), tr("Average") + " · /" + u.short)
         case .lastSplit:
             let run = Run(start: start, name: "", samples: soFar), n = Double(Int(run.metres / u.metres))
             let whole = n < 1 ? nil : run.time(at: n * u.metres) - run.time(at: (n - 1) * u.metres)
-            return (whole.map(clock), whole == nil ? "No split yet" : "Last \(u == .miles ? "mile" : "kilometre")")
+            return (whole.map(clock), whole == nil ? tr("No split yet") : u == .miles ? tr("Last mile") : tr("Last kilometre"))
         case .gps:
-            if demo != nil { return ("\(Int(Self.demoSpeed))×", "Demo speed") }
-            return (accuracy.map { "±\(u.height($0))" }, accuracy == nil ? "No GPS yet" : "GPS · \(u.climb)")
+            if demo != nil { return ("\(Int(Self.demoSpeed))×", tr("Demo speed")) }
+            return (accuracy.map { "±\(u.height($0))" }, accuracy == nil ? tr("No GPS yet") : tr("GPS") + " · " + u.climb)
         case .sleep, .resting, .week: return (nil, "")
         }
     }
@@ -288,34 +396,70 @@ import UserNotifications
         ([.distance, .remaining, .pace, .averagePace, .time, .heart, .climb, .cadence] as [Metric]).map { m in
             let (v, label) = value(m)
             return v.map { "\(label): \($0)" } ?? label
-        }.joined(separator: "\n") + (target > 0 ? "\nTarget: \(units.distance(target)) \(units.short)" : "")
+        }.joined(separator: "\n") + (target > 0 ? "\n" + tr("Target: \(units.distance(target)) \(units.short)") : "")
     }
     var summary: String {
-        guard distance >= 50 else { return "You have only just started." }
-        var s = "\(units.distance(distance, 1)) \(units.long) in \(clock(seconds))"
-        if let p = averagePace { s += ", averaging \(units.pace(p))" }
-        return s + (left.map { $0 > 0 ? ". \(units.distance($0, 1)) to go." : "." } ?? ".")
+        guard distance >= 50 else { return tr("You have only just started.") }
+        let far = units.distance(distance, 1), time = clock(seconds), s: String
+        if let p = averagePace.map(units.pace) { s = units == .miles ? tr("\(far) miles in \(time), averaging \(p).") : tr("\(far) kilometres in \(time), averaging \(p).") }
+        else { s = units == .miles ? tr("\(far) miles in \(time).") : tr("\(far) kilometres in \(time).") }
+        return left.map { $0 > 0 ? s + " " + tr("\(units.distance($0, 1)) to go.") : s } ?? s
     }
 
-    // MARK: Turns and the finish, spoken and as notifications
+    // MARK: Turns, steps, miles and the finish, spoken and as notifications
 
-    private func announce() {
+    /// The workout is done: its loop is walked, or on no loop its distance, its time or its last step is.
+    private var done: Bool {
+        if demo != nil { return left == 0 }
+        guard workout != nil else { return trip?.done == true }
+        if let trip, !trip.guide.off { return trip.done }
+        return coach?.done == true
+    }
+
+    private func announce(_ cues: [Cue] = []) {
         guard !paused else { return }
         if let n = next, n.metres < 60, warned != n.turn.along {
             warned = n.turn.along
-            let way = n.turn.way == .left ? "Left" : n.turn.way == .right ? "Right" : "Straight on"
-            tell("\(way) in \(units.height(n.metres)) \(units == .miles ? "feet" : "metres")", n.turn.road)
+            tell { (Turn.words(n.turn.way, in: units.height(n.metres), units), n.turn.road) }
+            nudge(.turn(n.turn.way, metres: n.metres, road: n.turn.road))
         }
-        if !complete, demo == nil ? trip?.done == true : left == 0 {
+        // After a long silence several can come at once: only the last step and the last mile are still news.
+        let last = cues.last { if case .step = $0 { true } else { false } }, mile = cues.last { if case .unit = $0 { true } else { false } }
+        if let workout {
+            for c in cues {
+                switch c {
+                case .step: if c != last { continue }
+                case .unit: if c != mile { continue }
+                case .soon: Haptics.play(.tick); continue
+                case .done: if trip?.guide.off == false { continue }   // on a loop, home is the end
+                case .half: break
+                }
+                if let words = c.written(workout, units: units) { tell(words, spoken: Tongue.aloud { c.spoken(workout, units: units) ?? "" }) }
+                if case .step = c { Haptics.play(.thud) }
+            }
+        }
+        if !complete, done {
             complete = true
-            tell("\(units.distance(distance, 1)) \(units.long)", demo == nil ? "You are back where you started. Finish when you like." : "That is your run. Keep going, or finish when you like.")
+            // A workout without a loop has just been told by its own last cue.
+            if workout == nil || trip?.done == true {
+                tell {
+                    let far = units.distance(distance, 1)
+                    return (units == .miles ? tr("\(far) miles") : tr("\(far) kilometres"),
+                            demo == nil ? tr("You are back where you started.") + " " + tr("Finish when you like.") : tr("That is your run.") + " " + tr("Keep going, or finish when you like."))
+                }
+                nudge(.home)
+            }
         }
     }
-    private func tell(_ title: String, _ body: String) {
-        say("\(title). \(body)")
-        guard demo == nil else { return }
+    /// Made twice: to be read in the language of the app, to be heard in one the phone has a voice for.
+    private func tell(_ words: () -> (title: String, body: String)) { tell(words(), spoken: Tongue.aloud { let w = words(); return "\(w.title). \(w.body)" }) }
+    /// The one name of all cues: a new one takes the place of the last, so they do not pile up on the Lock Screen.
+    private static let cue = "cue"
+    private func tell(_ words: (title: String, body: String), spoken: String) {
+        say(spoken)
+        guard demo == nil, !joined() else { return }
         let c = UNMutableNotificationContent()
-        c.title = title; c.body = body
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+        c.title = words.title; c.body = words.body
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.cue, content: c, trigger: nil))
     }
 }

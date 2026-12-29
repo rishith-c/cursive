@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive zeigt während eines Trainings deine Herzfrequenz und speichert sie mit deiner Tour. Wir sehen deine Herzfrequenz nie.";
+"NSHealthUpdateUsageDescription" = "Cursive fügt jedes beendete Training mit seiner Route zu Health hinzu, damit es zusammen mit deinen anderen Aktivitäten zählt.";
+"NSLocationWhenInUseUsageDescription" = "Cursive verwendet deinen Standort, um deine Distanz zu messen und deine Route zu zeichnen, auch bei gesenktem Handgelenk.";
+"NSMotionUsageDescription" = "Mit den Bewegungsdaten werden deine Schritte gezählt und deine Höhenmeter gemessen.";
+"Outing" = "Dein genauer Standort wird gebraucht, um deine Distanz zu messen und deine Route zu zeichnen.";

@@ -1,27 +1,40 @@
-import CoreTransferable
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// A finished outing (A19 memory, option 1): the route on its land with the photos where they were taken, and the height
-/// line under it. Sliding either moves the same place. Every number is the recording's; what was not measured is left out.
+/// A finished outing: its way on its land with the photos where they were taken, what it came to, the badge it earned, its
+/// splits and its heights. Sliding along the land or the heights moves the same place. Every number is the recording's; what
+/// was not measured is left out.
 struct SummaryView: View {
-    let run: Run, plan: Plan
+    /// Without a plan it is a workout started with no place chosen: no visit, no patch, nothing to compare.
+    let run: Run, plan: Plan?
     /// Right after Finish there is no way back to the recording (audit 13): Done goes home. From History there is Back.
     var after = true
     private let way: [Int], profile: [(index: Int, x: Double, y: Double)], splits: [Split]
     private let kind: OutingKind
+    /// What it is called, and the planned place, or where a workout began.
+    private let name: String, place: Point
+    private let trace: Trace
     @State private var mover: LandMover
+    @State private var eye = WorldEye()
+    @State private var whole = false
     /// A place on `way` looked at. Nil is the end.
     private var picked: Int? { mover.place }
     /// Where a split ends or a photo was taken is felt, and not twice in the same moment.
     @State private var last = Date.distantPast
     @State private var photos = OutingPhotos()
     @State private var land: UIImage?
+    /// This visit, once there is another one to set beside it.
+    @State private var visit: Outing?
     @State private var patch = false
-    @State private var history = false
+    @State private var parts = false
     @State private var deleting = false
     @State private var failed = false
     @State private var films = false
+    /// How much of the route goes out is asked first. Then its file.
+    @State private var asks = false
+    @State private var file: RouteFile?
+    @State private var noFile = false
+    /// Seconds in each zone of this person's heart rate. Nil without a heart rate, or where Health does not know the age.
+    @State private var zones: [Double]?
     @Environment(Store.self) private var store
     @Environment(\.goHome) private var goHome
     @Environment(\.dismiss) private var dismiss
@@ -30,9 +43,10 @@ struct SummaryView: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
 
-    init(run: Run, plan: Plan, after: Bool = true) {
+    init(run: Run, plan: Plan?, after: Bool = true) {
         self.run = run; self.plan = plan; self.after = after
-        way = run.way(); profile = run.profile(); splits = run.splits(Say.units.metres); kind = OutingKind(rawValue: run.mode) ?? .hike
+        name = (plan?.placeName ?? Tongue.known(run.name)).bare; place = plan.map { Point(lat: $0.lat, lon: $0.lon) } ?? run.route.first ?? Point(lat: 0, lon: 0)
+        way = run.way(); profile = run.profile(); splits = run.splits(Say.units.metres); kind = OutingKind(rawValue: run.mode) ?? .hike; trace = Trace(run, way)
         _mover = State(initialValue: LandMover(Replay(run, way: way, unit: Say.units.metres)))
     }
 
@@ -43,103 +57,174 @@ struct SummaryView: View {
         .navigationBarBackButtonHidden(after)
         .task { await photos.load(run) }
         .onChange(of: photos.all.map(\.id)) { let pinned = photos.all.filter(\.pinned).map { near($0.index) }; mover.change { $0.replay.photos = pinned } }
-        .task { if plan.shot == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 220) } }
-        .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: Say.units) }
-        .navigationDestination(isPresented: $history) { HistoryView() }
-        .alert("Delete this outing?", isPresented: $deleting) {
-            Button("Delete", role: .destructive, action: delete)
-            Button("Keep it", role: .cancel) {}
+        .task { if run.heart != nil, let mine = await Health().zones() { zones = run.zones(mine.starts) } }
+        .task { if let plan, plan.shot == nil { land = await LandStill.image(of: place, on: run.start, side: 220) } }
+        .task {
+            let all = Outings(context)
+            if plan != nil, let mine = all.one(run.id), all.at(place: mine.placeID).count(where: { $0.metres > 0 }) > 1 { visit = mine }
+        }
+        .navigationDestination(isPresented: $patch) { if let plan { PatchView(plan: plan, run: run, units: Say.units) } }
+        .navigationDestination(isPresented: $parts) { SplitsView(run: run, place: plan == nil ? nil : place, name: name) }
+        .alert(tr("Delete this outing?"), isPresented: $deleting) {
+            Button(tr("Delete"), role: .destructive, action: delete)
+            Button(tr("Keep it"), role: .cancel) {}
         } message: { Text(Self.deletes(inHealth: Outings(context).one(run.id)?.inHealth == true, visit: reached)) }
-        .sheet(isPresented: $films) { FilmPage(run: run, plan: plan, way: way, photos: photos.all, mark: !store.pro) }
-        .alert("The outing could not be deleted.", isPresented: $failed) {}
+        .sheet(isPresented: $films) { FilmPage(run: run, place: place, name: name, way: way, photos: photos.all, mark: !store.pro) }
+        .alert(tr("The outing could not be deleted."), isPresented: $failed) {}
+        .sheet(item: $file) { ShareSheet(items: [$0.url]).presentationDetents([.medium, .large]) }
+        .alert(tr("That did not work. Try again in a moment."), isPresented: $noFile) {}
     }
 
+    /// Right after Finish: Done, and the way to share it beside it.
     @ViewBuilder private func barred(_ view: some View) -> some View {
-        if after { view.actionBar { KitButton(text: "Done", style: .quiet) { goHome(.you) } } main: { KitButton(text: "View history") { history = true } } } else { view }
+        if after {
+            view.actionBar {} main: {
+                HStack(spacing: Spacing.x12) {
+                    KitButton(text: tr("Done")) { goHome(.you) }
+                    if way.count > 1 { share { RoundFace(icon: "square.and.arrow.up") }.buttonStyle(Pressed()) }
+                }
+            }
+        } else { view }
     }
+    /// The route as a file. It begins and ends at a door, most often the runner's own: without those ends it is the first choice.
+    private func share<Face: View>(@ViewBuilder _ face: () -> Face) -> some View {
+        let part = ReplayFilm.part(run, way, ends: false)
+        return Button { asks = true } label: { face() }.accessibilityLabel(tr("Share route as GPX"))
+            .confirmationDialog(tr("Share route as GPX"), isPresented: $asks, titleVisibility: .visible) {
+                if part.count > 1 { Button(tr("Hide start and end")) { send(run.only(part)) } }
+                Button(tr("Whole route")) { send(run) }
+            }
+    }
+    private func send(_ run: Run) { file = (try? run.gpxFile(name)).map(RouteFile.init); noFile = file == nil }
+    /// Of an old one, at the top beside the way back.
+    @ViewBuilder private var sharing: some View { if !after { share { Image(systemName: "square.and.arrow.up") }.buttonStyle(Circled()) } }
+
     private var page: some View {
         let at = way[min(picked ?? way.count - 1, way.count - 1)], there = Say.spot(run.spot(at), kind)
-        return ReplayPage(mover: mover, name: plan.placeName, there: there, back: after ? nil : { dismiss() }) { window, foot in
-            ReplayLand(place: Point(lat: plan.lat, lon: plan.lon), mover: mover,
-                       pins: photos.all.filter(\.pinned).map { .init(index: near($0.index), image: $0.image) },
-                       window: window, room: .init(y: type.isAccessibilitySize ? 0.5...0.8 : 0.34...0.74), clear: EdgeInsets(top: 54, leading: 0, bottom: still ? 0 : 58, trailing: 0), foot: foot, words: there) { felt($0, $1) } step: { go(to: (picked ?? way.count - 1) + $0 * max(1, way.count / 20)) }
-        } page: { told in
-            barred(ReplayPaper(told: told) { words(at, there) })
+        return barred(LandPage {
+            land(eye, World.room(large: type.isAccessibilitySize), Shore.foot, there, rests: whole).overlay { if !eye.failed { Evening() } }
+        } signs: {
+            if !after { BackSign() }
+            Spacer(minLength: 0)
+            if eye.held { WorldSign(eye: eye) }
+            // It is played where there is room for it.
+            if !still { RoundSign("play.fill", tr("Play the outing")) { Haptics.play(.click); whole = true; mover.change { $0.play() } }.accessibilityIdentifier("play") }
+            WholeSign(open: $whole)
+            sharing
+        } content: { words(at, there) })
+        .onLand(eye)
+        .fullScreenCover(isPresented: $whole, onDismiss: { mover.change { $0.pause() } }) {
+            WholeWorld { land($0, World.wide, $1, there) } foot: { WholeWords(name: name, there: there, mover: mover, eye: $0, play: tr("Play the outing")) }
         }
+        .onAppear { mover.shown = true }.onDisappear { if !whole { mover.shown = false } }
         .onChange(of: phase) { if phase != .active, mover.plays { mover.change { $0.pause() } } }
     }
-    @ViewBuilder private func words(_ at: Int, _ there: String) -> some View {
-        title
-        Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
-        if !reached { notReached }
-        if profile.count > 2 {
-            HeightLine(points: profile, at: Binding { at } set: { i in if let i { felt(at, near(i)); go(to: near(i)) } }, words: there).padding(.top, Spacing.x16)
-        }
-        Text(there).kitType(.secondary, 550).monospacedDigit().padding(.top, Spacing.x4).accessibilityIdentifier("spot")
-        gallery(at).padding(.top, Spacing.x12)
-        if !splits.isEmpty { SplitRows(splits: splits).padding(.top, Spacing.x8) }
-        more
+    /// Apple's own map, for a workout from anywhere too: our land would tell a public store where it began, at someone's door.
+    private func land(_ eye: WorldEye, _ room: CGRect, _ foot: CGFloat, _ there: String, rests: Bool = false) -> some View {
+        let pins = photos.all.filter(\.pinned).compactMap { p in trace.at(Double(near(p.index))).map { World.Photo(id: p.id, point: $0, image: p.image) } }
+        return TraceWorld(eye: eye, mover: mover, trace: trace, place: plan == nil ? nil : place, photos: pins, room: room, foot: foot, rests: rests, words: there) { felt($0, $1) }
     }
+
+    // MARK: The words
+
+    @ViewBuilder private func words(_ at: Int, _ there: String) -> some View {
+        heading
+        measured
+        if !reached, plan != nil { notReached }
+        if after { NewBadges(outing: run.id).padding(.top, Spacing.x24) }
+        if !splits.isEmpty {
+            PartHead(tr("Splits")) { parts = true }.padding(.top, Spacing.x24).padding(.bottom, Spacing.x4)
+            SplitBars(splits: splits)
+        }
+        if let zones, zones.reduce(0, +) >= 60 {
+            PartHead(tr("Heart rate zones")).padding(.top, Spacing.x24).padding(.bottom, Spacing.x4)
+            ZoneBars(seconds: zones)
+        }
+        VStack(alignment: .leading, spacing: Spacing.x8) {
+            if profile.count > 2 { HeightLine(points: profile, at: Binding { at } set: { i in if let i { felt(at, near(i)); go(to: near(i)) } }, words: there) }
+            Text(there).kitType(.secondary, 550).monospacedDigit().foregroundStyle(Kit.muted).accessibilityIdentifier("spot")
+            gallery(at)
+        }
+        .padding(.top, Spacing.x24)
+        more.padding(.top, Spacing.x16)
+    }
+
+    private var heading: some View {
+        let large = type.isAccessibilitySize
+        return (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x12))) {
+            VStack(alignment: .leading, spacing: Spacing.x4) {
+                Text(name).kitTitle().lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                // A workout from anywhere is called by its hour: right after Finish that says it all.
+                if !after || plan != nil { Text(plan == nil ? Say.day(run.start, zone: run.local) : "\(Say.day(run.start, zone: run.local)) · \(kind.name)").kitType(.secondary).foregroundStyle(Kit.muted).accessibilityIdentifier("dayAndKind") }
+            }
+            if !large { Spacer(minLength: 0) }
+            if reached {
+                Button { patch = true } label: { Patch(shot: plan?.shot, land: land).framed().frame(width: 76, height: 76) }
+                    .buttonStyle(Pressed()).accessibilityLabel(tr("Collect your patch"))
+            }
+        }
+    }
+    /// Heard as one sentence that begins with how far it was.
+    private var measured: some View {
+        let far = Measure.distance(run.metres), rest = [.time(run.seconds), run.metres >= 50 ? run.pace.map { Measure.rate($0, kind) } : nil, run.climb.map { .climb($0) }].compactMap { $0 }
+        return Measures(all: [far] + rest, tall: true).padding(.top, Spacing.x24)
+            .accessibilityElement(children: .ignore).accessibilityLabel((["\(far.value) \(far.unit ?? "")"] + rest.map(\.said)).joined(separator: ", ")).accessibilityAddTraits(.isStaticText).accessibilityIdentifier("summary")
+    }
+    private var reached: Bool { plan != nil && run.reached(place) }
+    private var notReached: some View {
+        Text(way.isEmpty ? tr("Without GPS it cannot count as a visit to \(name).") : tr("You did not reach \(name), so this outing does not count as a visit.")).kitType(.text).lineHeight(.text).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x24).accessibilityIdentifier("notReached")
+    }
+
+    @ViewBuilder private func gallery(_ at: Int?) -> some View {
+        if !photos.asks, !photos.all.isEmpty {
+            PhotoStrip(photos: photos.all, chosen: at.flatMap { at in photos.all.min { abs($0.index - at) < abs($1.index - at) }?.id }) { if at != nil { go(to: near($0.index)) } }
+        }
+    }
+    /// What else was measured, and what else can be done with it.
+    private var more: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if run.elapsed - run.seconds >= 1 { ValueRow(icon: "pause.circle", name: tr("With pauses"), value: clock(run.elapsed)) }
+            if let heart = run.heart { ValueRow(icon: "heart", name: tr("Average heart rate"), value: "\(Int(heart.rounded()))", more: tr("bpm")) }
+            if photos.asks { row("photo.on.rectangle", tr("Show your photos")) { Task { await photos.ask(run) } }.accessibilityHint(tr("The ones you took on the way. They are read on this iPhone only")) }
+            if let visit { NavigationLink { CompareView(place: visit) } label: { SignRow(icon: "arrow.left.arrow.right", text: tr("Compare visits")) } }
+            if way.count > 1, plan != nil { row("film", tr("Save film")) { films = true } }
+            row("trash", tr("Delete outing")) { deleting = true }
+        }
+        .buttonStyle(Pressed())
+    }
+    private func row(_ icon: String, _ words: String, action: @escaping () -> Void) -> some View { Button(action: action) { SignRow(icon: icon, text: words, leads: false) } }
 
     // MARK: Without a track
 
     private var timeOnly: some View {
-        ScrollView {
+        ScenePage(tall: 400) { SkyGround() } signs: { if !after { BackSign() }; Spacer(minLength: 0) } content: {
             VStack(alignment: .leading, spacing: 0) {
-                if !after { Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).frame(width: 44, height: 44, alignment: .leading).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Back") }
-                Text(plan.placeName).kitType(.title).accessibilityAddTraits(.isHeader)
-                Text("\(Say.day(run.start)) · \(run.mode.capitalized)").kitType(.secondary).padding(.top, Spacing.x4)
-                gallery(nil).padding(.top, Spacing.x24)
-                FactRow(name: "Elapsed time", value: clock(run.elapsed)).padding(.top, Spacing.x24)
+                heading
+                Measures(all: [.time(run.elapsed, tr("Elapsed time")), run.heart.map { .heart($0, tr("Average heart rate")) }].compactMap { $0 }, tall: true).padding(.top, Spacing.x24)
                 // One position is a signal, and no route.
-                Text(way.isEmpty ? "No GPS signal" : "Too short for a route").kitType(.heading).padding(.top, Spacing.x24)
-                Text(way.isEmpty ? "Your time is saved. Route, distance and pace need a GPS track." : "Your time is saved. The outing ended before there was a route to draw.").kitType(.text).lineHeight(.text).padding(.top, Spacing.x12).padding(.bottom, Spacing.x24).accessibilityIdentifier("noGPS")
-                if !reached { notReached }
-                FactRow(name: "Started", value: Say.time(run.start))
-                Divider().overlay(Kit.line)
-                FactRow(name: "Finished", value: Say.time(run.start + run.elapsed))
-                if let heart = run.heart { Divider().overlay(Kit.line); FactRow(name: "Average heart rate", value: "\(Int(heart.rounded())) bpm") }
-                KitButton(text: "Delete outing", style: .quiet) { deleting = true }.padding(.top, Spacing.x16)
+                SignWord(icon: "location.slash", text: way.isEmpty ? tr("No GPS signal") : tr("Too short for a route"), weight: 650).padding(.top, Spacing.x32)
+                Text(way.isEmpty ? tr("Your time is saved. Route, distance and pace need a GPS track.") : tr("Your time is saved. The outing ended before there was a route to draw.")).kitType(.text).lineHeight(.text).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x8).accessibilityIdentifier("noGPS")
+                if !reached, plan != nil { notReached }
+                gallery(nil).padding(.top, Spacing.x24)
+                ValueRow(icon: "play.circle", name: tr("Started"), value: Say.time(run.start, run.local)).padding(.top, Spacing.x24)
+                ValueRow(icon: "flag", name: tr("Finished"), value: Say.time(run.start + run.elapsed, run.local))
+                if photos.asks { row("photo.on.rectangle", tr("Show your photos")) { Task { await photos.ask(run) } } }
+                row("trash", tr("Delete outing")) { deleting = true }
             }
-            .foregroundStyle(Kit.ink).padding(Kit.margin).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .fadesUnderClock()
-        .background(Kit.paper)
-        .toolbarVisibility(.hidden, for: .navigationBar)
-    }
-
-    // MARK: Pieces
-
-    private var reached: Bool { run.reached(Point(lat: plan.lat, lon: plan.lon)) }
-    private var notReached: some View {
-        Text(way.isEmpty ? "Without GPS it cannot count as a visit to \(plan.placeName)." : "You did not reach \(plan.placeName), so this outing does not count as a visit.").kitType(.text).lineHeight(.text).padding(.vertical, Spacing.x8).accessibilityIdentifier("notReached")
-    }
-    private var title: some View {
-        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.x12))
-        return row {
-            VStack(alignment: .leading, spacing: Spacing.x4) {
-                Text(plan.placeName).kitType(.title).lineLimit(2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-                Text("\(Say.day(run.start)) · \(run.mode.capitalized)").kitType(.secondary).accessibilityIdentifier("dayAndKind")
-            }
-            if !type.isAccessibilitySize { Spacer(minLength: 0) }
-            if reached {
-                // The patch itself, small, without its words: the name is beside it.
-                Button { patch = true } label: { Patch(shot: plan.shot, land: land, date: run.start).frame(width: 220, height: 220).scaleEffect(72.0 / 220).frame(width: 72, height: 72) }
-                    .buttonStyle(Pressed()).accessibilityLabel("Collect your patch")
-            }
+            .buttonStyle(Pressed()).foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
         }
     }
-    /// "1.94 mi · 48:30 moving · 932 ft climbed".
-    static func line(_ run: Run) -> String {
-        [Say.distance(run.metres), "\(clock(run.seconds)) moving", run.climb.map { "\(Say.height($0)) climbed" }].compactMap { $0 }.joined(separator: " · ")
-    }
+
+    // MARK: Doing
+
     static func deletes(inHealth: Bool, visit: Bool) -> String {
-        "Its route and numbers\(visit ? ", and the visit it earned," : "") are removed from this iPhone for good."
-            + (inHealth ? " Its workout stays in Apple Health. You can delete it there." : "")
+        (visit ? tr("Its route and numbers, and any badge or visit it earned, are removed from this iPhone for good.") : tr("Its route and numbers, and any badge it earned, are removed from this iPhone for good."))
+            + (inHealth ? " " + tr("Its workout stays in Apple Health. You can delete it there.") : "")
     }
     /// Goes to a place on `way`; the far end is the whole outing again.
     private func go(to i: Int) {
-        mover.change { $0.go(to: Double(min(max(i, 0), way.count - 1))) }
+        let i = min(max(i, 0), way.count - 1)
+        mover.change { $0.go(to: Double(i)) }
     }
     /// A finger went from one place on `way` to another, on the land or on the height line.
     private func felt(_ from: Int, _ i: Int) {
@@ -148,66 +233,40 @@ struct SummaryView: View {
     /// The place on `way` nearest to a sample.
     private func near(_ sample: Int) -> Int { way.indices.min { abs(way[$0] - sample) < abs(way[$1] - sample) } ?? 0 }
 
-    @ViewBuilder private func gallery(_ at: Int?) -> some View {
-        if photos.asks {
-            Button { Task { await photos.ask(run) } } label: {
-                HStack(spacing: Spacing.x8) { Image(systemName: "photo"); Text("Show photos you took on this outing") }.kitType(.text, 550).frame(minHeight: 48).contentShape(.rect)
-            }
-            .buttonStyle(.plain).accessibilityHint("They are read on this iPhone only")
-        } else if !photos.all.isEmpty {
-            PhotoStrip(photos: photos.all, chosen: at.flatMap { at in photos.all.min { abs($0.index - at) < abs($1.index - at) }?.id }) { if at != nil { go(to: near($0.index)) } }
-        }
-    }
-
-    @ViewBuilder private var more: some View {
-        let line = Divider().overlay(Kit.line)
-        if let pace = run.pace, run.metres >= 50 { line; FactRow(name: kind == .ride ? "Average speed" : "Average pace", value: Say.rate(pace, kind)) }
-        if run.elapsed - run.seconds >= 1 { line; FactRow(name: "Elapsed with pauses", value: clock(run.elapsed)) }
-        if let heart = run.heart { line; FactRow(name: "Average heart rate", value: "\(Int(heart.rounded())) bpm") }
-        if !splits.isEmpty { line; link("Splits with pace and climb") { SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName) } }
-        if let mine = Outings(context).one(run.id), Outings(context).at(place: plan.placeID).count(where: { $0.metres > 0 }) > 1 { line; link("Compare visits") { CompareView(place: mine) } }
-        VStack(alignment: .leading, spacing: 0) {
-            if way.count > 1 { KitButton(text: "Save film", style: .quiet) { films = true } }
-            ShareLink(item: RouteFile(run: run, place: plan.placeName), preview: SharePreview("\(plan.placeName) route")) { Text("Share route as GPX").modifier(PillLook(main: false)) }
-            KitButton(text: "Delete outing", style: .quiet) { deleting = true }
-        }
-        .padding(.top, Spacing.x16)
-    }
-
-    private func link<To: View>(_ words: String, @ViewBuilder to: () -> To) -> some View {
-        NavigationLink(destination: to) { HStack { Text(words); Spacer(minLength: Spacing.x8); Image(systemName: "chevron.right") }.kitType(.text, 550).frame(minHeight: 48).contentShape(.rect) }.buttonStyle(.plain)
-    }
-
     private func delete() {
         do { try Outings(context).delete(run.id); if after { goHome(.you) } else { dismiss() } } catch { failed = true }
     }
 }
 
-/// The GPX file of a route, written when the share sheet asks for it.
-struct RouteFile: Transferable {
-    var run: Run, place: String
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: UTType(filenameExtension: "gpx") ?? .xml) { f in
-            guard let url = try f.run.gpxFile(f.place) else { throw CocoaError(.fileNoSuchFile) }
-            return SentTransferredFile(url)
-        }
+extension Run {
+    /// These samples and those between them, as a recording of their own.
+    func only(_ part: [Int]) -> Run {
+        guard let a = part.first, let b = part.last else { return self }
+        var r = self; r.samples = Array(samples[a...b]); return r
     }
+}
+
+/// The GPX file of a route, for the phone's share sheet.
+private struct RouteFile: Identifiable {
+    let url: URL
+    var id: URL { url }
 }
 
 /// An outing opened from History: its recording is read from disk first.
 struct OutingView: View {
     var outing: Outing
-    @State private var read: (run: Run, plan: Plan)?
+    @State private var read: (run: Run, plan: Plan?)?
     @State private var broken = false
     var body: some View {
         ZStack {
             Kit.paper.ignoresSafeArea()
             if let read { SummaryView(run: read.run, plan: read.plan, after: false) }
-            else if broken { Text("This recording cannot be read.").kitType(.text).foregroundStyle(Kit.ink) }
+            else if broken { PaperPage { SignWord(icon: "exclamationmark.circle", text: tr("This recording cannot be read.")) } }
         }
         .task {
             guard read == nil else { return }
-            if let run = outing.run, let plan = outing.plan { read = (run, plan) } else { broken = true }
+            let plan = outing.plan
+            if let run = outing.run, plan != nil || !outing.placed { read = (run, plan) } else { broken = true }
         }
     }
 }

@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import Cursive
 
@@ -21,6 +22,34 @@ final class PlanStoreTests: XCTestCase {
         XCTAssertEqual(plans.last?.id, again.id, "the newer plan replaces the older one")
     }
 
+    /// What a question, a line and a message call a plan: its day, and from a week ahead its date too, since ten days
+    /// hold two Saturdays. The message always has the date: it is read in another app.
+    func testAPlansNameAndDay() {
+        for (days, dated) in [(0, false), (3, false), (6, false), (7, true), (30, true)] {
+            let t = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!)!
+            let plan = Plan(placeID: "x", placeName: "East Peak", kind: .peak, lat: 37.9, lon: -122.6, moment: t, momentName: "Sunrise")
+            let day = t.formatted(.dateTime.weekday(.wide)), date = t.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            XCTAssertEqual(plan.called, "East Peak on \(dated ? date : day)")
+            XCTAssertEqual(plan.offMessage, "East Peak on \(t.formatted(.dateTime.weekday(.wide).month(.wide).day())) is off.")
+            XCTAssertEqual(FriendPlan(id: plan.id, account: UUID(), place: "East Peak", moment: t).words, plan.called + " is off.")
+        }
+    }
+
+    /// SkyMessage saves its plan again once the forecast is there, also after its page has closed: a plan cancelled there
+    /// stays gone, any other is kept, and one planned again is a plan again.
+    func testALateSaveDoesNotBringAPlanBack() async {
+        let plan = PlanStore.fixture()[0]; defer { PlanStore.remove(plan.id) }
+        func isThere() -> Bool { PlanStore.all().contains { $0.id == plan.id } }
+        func saveFromAClosedPage(at t: Date) async {
+            var p = plan; p.moment = t; let late = p
+            let page = Task { try? await Task.sleep(for: .seconds(60)); PlanStore.save(late) }; page.cancel(); await page.value
+        }
+        PlanStore.save(plan); PlanStore.remove(plan.id)
+        await saveFromAClosedPage(at: plan.moment); XCTAssertFalse(isThere())
+        PlanStore.save(plan); XCTAssertTrue(isThere())
+        await saveFromAClosedPage(at: plan.moment + 60); XCTAssertEqual(PlanStore.all().first { $0.id == plan.id }?.moment, plan.moment + 60, "a plan that is not cancelled was not kept")
+    }
+
     /// Minutes are enough; seconds only in the last minute.
     func testCountdownSaysSecondsOnlyInTheLastMinute() {
         let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
@@ -28,9 +57,6 @@ final class PlanStoreTests: XCTestCase {
         for (left, words) in cases {
             XCTAssertEqual(Plan.countdown(to: now + left, now: now), words)
         }
-        // The next tick is when the minute changes, then every second.
-        let ticks = Array(Countdown(moment: now + 130).entries(from: now, mode: .normal).prefix(5)).map { (now + 130).timeIntervalSince($0).rounded() }
-        XCTAssertEqual(ticks, [130, 120, 60, 59, 58])
     }
 
     /// A place or a plan kept with a borrowed photo of somewhere near it comes back with none; its own photo stays.
@@ -43,5 +69,40 @@ final class PlanStoreTests: XCTestCase {
             var plan = Plan(placeID: "x", placeName: "X", kind: .view, lat: 37, lon: -122, moment: .now, momentName: "Sunrise"); plan.shot = shot
             XCTAssertEqual(try PlanStore.read(JSONEncoder().encode([plan])).first?.shot, kept)
         }
+    }
+
+    /// A message about a morning that is planned already opens that plan, with its friends and where to meet.
+    func testAMessageOpensThePlanThatIsThere() {
+        let t = Date(timeIntervalSinceReferenceDate: 819_999_960)
+        func plan(_ place: String, _ moment: Date) -> Plan { Plan(placeID: place, placeName: place, kind: .peak, lat: 37.9, lon: -122.6, moment: moment, momentName: "Sunrise") }
+        var mine = plan("east-peak", t); mine.meet = "12 Oak St"
+        XCTAssertEqual(PlanStore.kept(for: plan("east-peak", t), in: [mine])?.meet, "12 Oak St")
+        XCTAssertNil(PlanStore.kept(for: plan("east-peak", t + 86_400), in: [mine])); XCTAssertNil(PlanStore.kept(for: plan("davidson", t), in: [mine]))
+    }
+
+    // In CursiveTests/PlanStoreTests.swift (PlanStoreTests)
+    /// "Meet here first" names a street only where the phone stands: not from an approximate place, a typed town or an old fix.
+    @MainActor func testAStreetIsNamedOnlyWhereThePhoneStands() {
+        let now = Date.now
+        func fix(_ accuracy: Double, age: Double = 0) -> CLLocation { CLLocation(coordinate: .init(latitude: 37.9, longitude: -122.6), altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: -1, timestamp: now - age) }
+        XCTAssertTrue(Here.exact(fix(20), precise: true, now: now))
+        XCTAssertFalse(Here.exact(fix(20), precise: false, now: now)); XCTAssertFalse(Here.exact(fix(3_000), precise: true, now: now)); XCTAssertFalse(Here.exact(fix(20, age: 900), precise: true, now: now))
+        XCTAssertFalse(Here.exact(CLLocation(latitude: 37.9, longitude: -122.6), precise: true), "a typed town has a street")
+    }
+
+    // In CursiveTests/PlanStoreTests.swift (PlanStoreTests)
+    /// A phone that cannot write, as with a full disk: said, and never a plan that only looks made. A folder in the file's
+    /// place refuses the write just the same.
+    @MainActor func testAPlanThatIsNotWrittenSaysSo() async throws {
+        let files = FileManager.default, url = PlanStore.url, aside = url.appendingPathExtension("aside"), plan = PlanStore.fixture()[0]
+        try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? files.removeItem(at: aside); try? files.moveItem(at: url, to: aside)
+        defer { try? files.removeItem(at: url); try? files.moveItem(at: aside, to: url) }
+        try files.createDirectory(at: url, withIntermediateDirectories: true)
+        XCTAssertFalse(PlanStore.save(plan))
+        do { try await Social(api: SocialAPI(vault: UUID().uuidString), defaults: UserDefaults(suiteName: "test " + UUID().uuidString)!).move(plan); XCTFail("a plan that is not kept looks made") }
+        catch { XCTAssertEqual(error as? SocialError, .server) }
+        try files.removeItem(at: url)
+        XCTAssertTrue(PlanStore.save(plan)); XCTAssertTrue(PlanStore.all().contains { $0.id == plan.id })
     }
 }

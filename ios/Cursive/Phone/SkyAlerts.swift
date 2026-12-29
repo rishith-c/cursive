@@ -39,9 +39,11 @@ struct DiscoverPlaces: NearbyPlaces {
     nonisolated static let task = "app.cursive.sky"
     static var file: URL { URL.applicationSupportDirectory.appending(path: "sky-alerts.json") }
 
-    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]?, near: [Watched]?, trips: [TripWatch.Note]? }
+    /// The day of a plan that was called off, at its place: no message offers it again, also where the sky is watched.
+    private struct Off: Codable, Equatable { var place: String, day: Date }
+    private struct Kept: Codable { var watched: [Watched] = [], alerts: [SkyAlert] = [], home: Home?, sent: [Date]?, near: [Watched]?, trips: [TripWatch.Note]?, off: [Off]? }
     private var kept: Kept { didSet { save() } }
-    /// Every watched place, the first watched first, also those waiting for Pro.
+    /// Every watched place, the first watched first, also those waiting for a membership.
     var watched: [Watched] { kept.watched }
     var alerts: [SkyAlert] { kept.alerts }
     /// Notifications are off for Cursive.
@@ -68,7 +70,7 @@ struct DiscoverPlaces: NearbyPlaces {
         url = file; self.messages = messages; self.sky = sky; self.nearby = nearby; findHome = home; self.travel = travel; self.coming = coming
         kept = file.flatMap { try? JSONDecoder().decode(Kept.self, from: Data(contentsOf: $0)) } ?? Kept()
         #if DEBUG
-        tapped = Dump.weekend
+        if Dump.taps == nil { tapped = Dump.weekend }
         #endif
     }
     private func save() {
@@ -85,7 +87,16 @@ struct DiscoverPlaces: NearbyPlaces {
 
     func isAllowed() async -> Bool { await messages.allowed() == true }
 
-    /// Turns the alerts for a place on. iOS asks about notifications here, and when a free trial starts (Paywall).
+    /// Asks about notifications once, as there is something to be told of: a plan just made, or a friend's just joined.
+    func askOnce() async {
+        #if DEBUG
+        // UI tests start with switches: iOS's own question would stand over what they tap.
+        if messages is PhoneMessages, !Dump.byHand { return }
+        #endif
+        if await messages.allowed() == nil { refused = await !messages.ask() }
+    }
+
+    /// Turns the alerts for a place on. iOS asks about notifications here.
     func watch(_ gem: Gem, pro: Bool) async -> Answer {
         if isOn(gem.id, pro: pro) { return .on }
         guard FreeTier.canWatch(pro: pro, watching: watched.count) else { return .needsPro }
@@ -117,7 +128,7 @@ struct DiscoverPlaces: NearbyPlaces {
     @discardableResult
     private func start(pro: Bool, background: Bool = false) -> Task<Void, Never>? {
         self.pro = pro
-        // With nothing watched, only Pro's trip messages need a forecast; without them what waited for a plan goes.
+        // With nothing watched, only a member's trip messages need a forecast; without them what waited for a plan goes.
         guard !watched.isEmpty || FreeTier.tripWatch(pro: pro) && !coming().isEmpty else { settleTrips([:], tell: FreeTier.tripWatch(pro: pro)); return nil }
         let before = running
         let work = Task { await before?.value; await check(background: background) }
@@ -134,6 +145,8 @@ struct DiscoverPlaces: NearbyPlaces {
     /// iOS background refresh. The next one is asked for first, so a run cut short does not end the chain; then at most
     /// 20 of the about 30 seconds iOS gives.
     func backgroundRefresh(_ store: Store) async {
+        // The host may just have been found to have called the last plan off.
+        tripsChanged()
         guard !watched.isEmpty || !coming().isEmpty else { return }
         Self.askForRefresh()
         await store.refresh()
@@ -165,7 +178,10 @@ struct DiscoverPlaces: NearbyPlaces {
         var places: [String: (lat: Double, lon: Double)] = [:]
         for p in FreeTier.active(watched, pro: pro) + (kept.near ?? []) { places[p.id] = (p.lat, p.lon) }
         // A week is as far as a forecast reaches.
-        for p in trips where p.moment < Clock.now + 8 * 86_400 { places[p.placeID] = (p.lat, p.lon) }
+        // A friend's plan never says where a place is that this phone knows by itself.
+        for p in trips where p.moment < Clock.now + 8 * 86_400 {
+            if places[p.placeID] == nil || UserDefaults.standard.object(forKey: "host \(p.id)") as? Bool != false { places[p.placeID] = (p.lat, p.lon) }
+        }
         let forecasts = await Self.forecasts(places, source)
         // What iOS no longer holds (removed with the app's data, or never accepted) is scheduled again.
         let present = await messages.present()
@@ -189,6 +205,10 @@ struct DiscoverPlaces: NearbyPlaces {
     private func settle(_ forecasts: [String: [SkyHour]]) {
         let zone = TimeZone.current, sent = AlertPlanner.sent(kept.sent ?? [], alerts, now: Clock.now)
         if sent != kept.sent ?? [] { kept.sent = sent }
+        // A day that was called off is not in the forecast the messages are made from.
+        callOff()
+        var forecasts = forecasts
+        for o in kept.off ?? [] { forecasts[o.place]?.removeAll { Calendar.current.isDate($0.date, inSameDayAs: o.day) } }
         let c = AlertPlanner.changes(watched: refused ? [] : FreeTier.active(watched, pro: pro), nearby: refused || watched.isEmpty ? [] : kept.near ?? [], forecasts: forecasts,
                                      now: Clock.now, zone: zone, home: kept.home, scheduled: alerts, sent: sent)
         guard c != .init() else { return }
@@ -199,10 +219,41 @@ struct DiscoverPlaces: NearbyPlaces {
 
     // MARK: Trip watch.
 
-    /// A plan was moved, deleted or left: its waiting message goes at once, with no network.
-    func tripsChanged() { settleTrips([:], tell: true) }
+    /// A plan was moved, cancelled or left: what waits for it goes at once, with no network. `gone` is one just cancelled
+    /// here, which may be too new to have been looked at.
+    func tripsChanged(_ gone: Plan? = nil) {
+        // The weekend's message, if it named that day, is written again from the picks it has left. Before the first
+        // check it is not known which places may be watched, and that check does it.
+        if callOff(gone), checked != nil { settle([:]) }
+        settleTrips([:], tell: true)
+        // Where the person sets off from is kept only for a watched place or a coming plan.
+        if watched.isEmpty, coming().isEmpty, kept.home != nil || kept.near != nil { kept.home = nil; kept.near = nil }
+    }
+
+    /// A plan that is not coming any more though its time is ahead was called off: its day is remembered, and the evening
+    /// message for it goes. A day that is over, or planned again, is forgotten. True when a message was touched.
+    @discardableResult
+    private func callOff(_ gone: Plan? = nil) -> Bool {
+        let plans = coming(), cal = Calendar.current, now = Clock.now
+        var off = kept.off ?? []
+        func add(_ place: String, _ t: Date) { if !off.contains(where: { $0.place == place && cal.isDate($0.day, inSameDayAs: t) }) { off.append(Off(place: place, day: t)) } }
+        if let gone { add(gone.placeID, gone.moment) }
+        for n in kept.trips ?? [] where n.moment > now && !plans.contains(where: { $0.id == n.plan }) { if let place = n.place { add(place, n.moment) } }
+        off.removeAll { o in o.day < cal.startOfDay(for: now) || plans.contains { $0.placeID == o.place && cal.isDate($0.moment, inSameDayAs: o.day) } }
+        if off != kept.off ?? [] { kept.off = off }
+        var left = alerts
+        for i in left.indices { left[i].picks.removeAll { p in off.contains { $0.place == p.plan.placeID && cal.isDate($0.day, inSameDayAs: p.plan.moment) } } }
+        guard left != alerts else { return false }
+        // One that has gone still counts as sent.
+        kept.sent = AlertPlanner.sent(kept.sent ?? [], alerts, now: now)
+        messages.remove(left.filter(\.picks.isEmpty).map(\.id))
+        kept.alerts = left.filter { !$0.picks.isEmpty }
+        return true
+    }
 
     private func settleTrips(_ forecasts: [String: [SkyHour]], tell: Bool) {
+        // Before the notes of plans that are gone go with them.
+        callOff()
         let near = (kept.near ?? []).compactMap { p in forecasts[p.id].map { TripWatch.Near(place: p, hours: $0) } }
         let zone = TimeZone.current
         let c = TripWatch.changes(plans: coming(), notes: kept.trips ?? [], forecasts: forecasts, near: near, home: kept.home, now: Clock.now, zone: zone, tell: tell)
@@ -211,10 +262,11 @@ struct DiscoverPlaces: NearbyPlaces {
         if c.notes != kept.trips ?? [] { kept.trips = c.notes }
     }
 
-    /// What the plan's page says: the change, judged against the verdict when it was planned; with Pro, what is better.
-    func news(_ plan: Plan, pro: Bool) async -> TripWatch.News? {
+    /// What the plan's page says: the newest forecast for its hour, and the change, judged against the verdict when it was
+    /// planned; for members, what is better.
+    func news(_ plan: Plan, pro: Bool) async -> (hour: SkyHour?, change: TripWatch.News?) {
         let source = sky ?? Sky.live
-        guard plan.moment > Clock.now, let hours = try? await source.hours(at: CLLocationCoordinate2D(latitude: plan.lat, longitude: plan.lon)) else { return nil }
+        guard plan.moment > Clock.now, let hours = try? await source.hours(at: CLLocationCoordinate2D(latitude: plan.lat, longitude: plan.lon)) else { return (nil, nil) }
         let note = kept.trips?.first { $0.plan == plan.id && abs($0.moment.timeIntervalSince(plan.moment)) <= 60 }
         let baseline = note.map(\.baseline) ?? plan.chance
         var near: [TripWatch.Near] = []
@@ -222,7 +274,7 @@ struct DiscoverPlaces: NearbyPlaces {
             let found = await Self.forecasts(Dictionary(places.map { ($0.id, ($0.lat, $0.lon)) }) { a, _ in a }, source)
             near = places.compactMap { p in found[p.id].map { TripWatch.Near(place: p, hours: $0) } }
         }
-        return TripWatch.news(plan, baseline: baseline, hours: hours, near: near, home: kept.home, now: Clock.now, calendar: .current)
+        return (Sky.hour(near: plan.moment, in: hours), TripWatch.news(plan, baseline: baseline, hours: hours, near: near, home: kept.home, now: Clock.now, calendar: .current))
     }
 
     private static func forecasts(_ places: [String: (lat: Double, lon: Double)], _ source: SkySource) async -> [String: [SkyHour]] {

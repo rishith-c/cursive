@@ -15,4 +15,27 @@ final class SplitTests: XCTestCase {
             }
         }
     }
+
+    /// Without GPS the distance stands still and then arrives all at once: the miles in between still get the time they took,
+    /// not nine minutes for one and a second for the next.
+    func testMilesInsideAGapGetTheirOwnTime() {
+        let speed = 3.0, from = 500.0, to = 5600.0, whole = 6000.0
+        let r = Run(start: .now, name: "", samples: stride(from: 0.0, through: whole / speed, by: 1).map { t in
+            let d = t * speed; return Sample(t: t, d: d > from && d < to ? from : d)
+        })
+        for unit in [1609.344, 1000] {
+            for s in r.splits(unit) { XCTAssertEqual(Double(s.seconds), s.metres / speed, accuracy: 2, "\(Int(s.metres)) m") }
+        }
+        // Standing before a road is no gap: that time stays with the mile it was spent in.
+        var rest = Run(start: .now, name: "", samples: stride(from: 0.0, through: 300, by: 1).map { Sample(t: $0, d: $0 * speed) })
+        rest.samples += stride(from: 1.0, through: 120, by: 1).map { Sample(t: 300 + $0, d: 900) } + stride(from: 1.0, through: 700, by: 1).map { Sample(t: 420 + $0, d: 900 + $0 * speed) }
+        XCTAssertEqual(Double(rest.splits(1000)[0].seconds), 1000 / speed + 120, accuracy: 2)
+        XCTAssertEqual(Double(rest.splits(1000)[1].seconds), 1000 / speed, accuracy: 2)
+    }
+
+    @MainActor func testASplitIsHeardWithItsNames() {
+        let heads: [String?] = ["Distance", "Moving", "Pace /mi", "Climb"]
+        XCTAssertEqual(SplitLine(heads: heads, cells: ["1", "8:32", "8:32", "120 ft"]).said, "1, Moving 8:32, Pace /mi 8:32, Climb 120 ft")
+        XCTAssertEqual(SplitLine(heads: ["Distance", "Moving", "Pace /mi", nil], cells: ["Total", "17:04", "", nil]).said, "Total, Moving 17:04")
+    }
 }

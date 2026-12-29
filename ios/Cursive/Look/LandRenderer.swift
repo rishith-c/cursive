@@ -118,6 +118,8 @@ struct LandLight: Equatable {
 /// The measured ground around a place: wide, and finer near it. In metres east and south of the place.
 struct LandGround: Sendable {
     let wide: HeightGrid, fine: HeightGrid?
+    /// 1 where the sea is, in the cells of `wide`. Nil away from any sea.
+    var sea: HeightGrid?
     static func half(_ g: HeightGrid) -> Float { Float(g.width - 1) / 2 * Float(g.spacing) }
     /// How much of the finer ground counts here: all of it near the place, none at its edge.
     func part(_ x: Float, _ z: Float) -> Float {
@@ -134,6 +136,22 @@ struct LandGround: Sendable {
         guard k > 0, let fine else { return at(wide) }
         return k >= 1 ? at(fine) : at(wide) * (1 - k) + at(fine) * k
     }
+    /// 1 on the sea, 0 on land, and in between along the shore.
+    func water(_ x: Float, _ z: Float) -> Float {
+        guard let sea, height(x, z) < 1 else { return 0 }
+        let h = Self.half(sea), s = Float(sea.spacing)
+        return sea.sample(Double((min(max(x, -h), h) + h) / s), Double((min(max(z, -h), h) + h) / s))
+    }
+    /// How steep the steepest tenth of the ground is, this near the middle.
+    func steep(within reach: Float) -> Float {
+        let s = Float(wide.spacing), m = wide.width / 2, n = min(m - 1, max(2, Int(reach / s)))
+        var all: [Float] = []
+        for y in stride(from: m - n, through: m + n, by: 2) { for x in stride(from: m - n, through: m + n, by: 2) {
+            all.append(simd_length(SIMD2(wide.at(x + 1, y) - wide.at(x - 1, y), wide.at(x, y + 1) - wide.at(x, y - 1))) / (2 * s))
+        } }
+        all.sort()
+        return max(0.05, all[all.count * 9 / 10])
+    }
     /// Where the lines of the mesh run, one way: close together between `a` and `b`, then wider and wider to the edge.
     static func lines(_ a: Float, _ b: Float, step: Float, wide: Float, to edge: Float) -> [Float] {
         let n = max(1, Int(((b - a) / step).rounded(.up))), inner = (0...n).map { a + (b - a) * Float($0) / Float(n) }
@@ -146,12 +164,39 @@ struct LandGround: Sendable {
     }
 }
 
+/// The sea. The elevation goes on down to its floor, so the water is laid over it here.
+enum Sea {
+    /// Land below the sea that no sea reaches: Death Valley, the Salton Trough, the Dead Sea, Turpan, the Danakil, the Qattara
+    /// and the Caspian shore. South, west, north, east.
+    private static let dry: [(Double, Double, Double, Double)] = [(35.5, -117.4, 37.2, -116.2), (32.4, -116.4, 33.9, -115), (29.5, 35, 33.2, 36), (42.2, 87.8, 43.2, 90.5), (13, 40, 15, 41.5), (28.5, 25.5, 30.8, 29), (36, 46, 50, 56)]
+
+    /// Lays the sea flat and says where it is. Water is what lies below 0 and is joined to a place deeper than five metres:
+    /// a polder behind its dike is not.
+    static func flood(_ g: inout HeightGrid) -> HeightGrid? {
+        let n = 256 * pow(2, Double(g.zoom)), m = Double(g.width - 1) / 2 * g.step
+        let lon = (g.originX + m) / n * 360 - 180, lat = atan(sinh(.pi * (1 - 2 * (g.originY + m) / n))) * 180 / .pi
+        guard g.low < -5, !dry.contains(where: { lat > $0.0 && lon > $0.1 && lat < $0.2 && lon < $0.3 }) else { return nil }
+        var wet = [Float](repeating: 0, count: g.values.count), edge = g.values.indices.filter { g.values[$0] < -5 }
+        for i in edge { wet[i] = 1 }
+        while let i = edge.popLast() {
+            let x = i % g.width
+            for k in [x > 0 ? i - 1 : i, x < g.width - 1 ? i + 1 : i, i - g.width, i + g.width] where wet.indices.contains(k) && wet[k] == 0 && g.values[k] < 0.4 { wet[k] = 1; edge.append(k) }
+        }
+        for i in wet.indices where wet[i] == 1 { g.values[i] = 0 }
+        var sea = g; sea.values = Land.soft(wet, width: g.width, by: 0.9)
+        return sea
+    }
+    /// The closer ground by the same sea: nothing below it.
+    static func level(_ g: HeightGrid) -> HeightGrid { var g = g; g.values = g.values.map { max(0, $0) }; return g }
+}
+
 /// The land around one place: measured elevation as a mesh, drawn by the approved picture's shader
 /// (prototypes/gems/a19-mountain.js) in Metal. Its sizes are all in grains, a 55th of the outing, so a short walk and a
-/// long ride look alike. The tree grain is a drawing style, not a map of trees.
+/// long ride look alike. In the United States real photos from the air lie on it; elsewhere it is painted, and the tree
+/// grain is a drawing style, not a map of trees.
 @MainActor final class Land {
-    /// The height is drawn twice the width.
-    nonisolated static let rise: Float = 2
+    /// The height is drawn up to twice the width: gentle hills need it, and walls as steep as Yosemite's do not.
+    let rise: Float
     let ground: LandGround
     /// Metres in one grain.
     let grain: Float
@@ -164,6 +209,15 @@ struct LandGround: Sendable {
     /// the sun reaches it, again whenever the sun has moved.
     fileprivate let heights: [MTLBuffer], open: MTLBuffer, sunlit: MTLBuffer, size: LandSize
     fileprivate var opened = false, cast: SIMD3<Float>?
+    /// The ground from above, as wide as the hills are seen and closer around the way. Nil until it has come, and where
+    /// nobody has photographed it.
+    fileprivate(set) var photos: Photos?
+    struct Photos { let wide: MTLTexture, close: MTLTexture, reach: SIMD2<Float> }
+    private let place: CLLocationCoordinate2D, span: Double
+    private var coming: Task<Void, Never>?
+    /// The photos of the last two outings: the land is made again when its finer heights have come, and they stay on it.
+    private static var seen: [(key: String, photos: Photos)] = []
+    private var key: String { "\(place.latitude) \(place.longitude) \(span)" }
 
     /// `around` is the place of the plan, never where the person is: the elevation comes over the network, tile by tile.
     /// `span` is how far the outing goes, in metres. `fine`: also the closer ground around the place, for a view that comes near; `patient`: however long that takes.
@@ -175,14 +229,15 @@ struct LandGround: Sendable {
         let zoom = min(15, max(9, Int(log2(Relief.metresPerPixel(lat: c.latitude, zoom: 0) / cell).rounded())))
         let close = fine ? Self.close(around: c, span: span) : nil
         var grid = try await Relief.grid(around: c, metres: metres, zoom: zoom, cells: 420)
+        let sea = Sea.flood(&grid)
         // Bumps smaller than a grain are left out, as on any map at this scale: the hills keep their shape and height.
         grid.values = soft(grid.values, width: grid.width, by: span / 55 / grid.spacing)
         // On the phone already: always. Over the network: only if it is quick.
         var near: HeightGrid?
         if let close { let (m, z) = closer(c, span); near = patient || Relief.has(around: c, metres: m, zoom: z) ? await close.value : await soon(close, within: .seconds(0.8)) }
-        let land = try await Land(ground: LandGround(wide: grid, fine: near), span: span, place: c, route: route)
+        let land = try await Land(ground: LandGround(wide: grid, fine: near.map { sea == nil ? $0 : Sea.level($0) }, sea: sea), span: span, place: c, route: route)
         // Without its closer ground it is made again next time, when there may be a signal.
-        if near != nil || !fine { kept = kept.suffix(2) + [(key, land)] }
+        if near != nil || !fine { kept = kept.suffix(1) + [(key, land)] }
         return land
     }
     /// The finer tiles, chosen by the place and the size of the outing alone, so that asking for them tells nobody where the
@@ -215,8 +270,28 @@ struct LandGround: Sendable {
         return 500 * pow(2, min(14, max(0, (2 * log2(far / 500)).rounded(.up))) / 2)
     }
 
-    /// The last three, so the You tab, History and an outing do not each make the same land again.
+    /// The last two, so a place and an outing there do not each make the same land again.
     private static var kept: [(key: String, land: Land)] = []
+
+    /// Lays photos of the ground over the land, if there are any: once, whoever asks first. Until then, without a signal and
+    /// where nobody took any, the land is painted. As with the heights, only the place and the size of the outing are told.
+    func photograph() async {
+        guard photos == nil, Aerial.covers(place) else { return }
+        if coming == nil { coming = Task { await fetch() } }
+        await coming?.value
+        // Without a signal it is tried again by whoever asks next.
+        if photos == nil { coming = nil }
+    }
+    private func fetch() async {
+        func zoom(_ metres: Double, _ pixels: Double) -> Int { min(Aerial.finest, max(8, Int(log2(Relief.metresPerPixel(lat: place.latitude, zoom: 0) * pixels / metres).rounded()))) }
+        let far = span * 5.6, near = span * 2.2
+        async let a = Aerial.square(around: place, metres: far, zoom: zoom(far, 1_300)), b = Aerial.square(around: place, metres: near, zoom: zoom(near, 2_300))
+        guard let wide = await a, let gpu = LandGPU.shared, let w = gpu.texture(wide) else { return }
+        // Without the closer one the wide one is drawn everywhere.
+        let close = await b, c = close.flatMap(gpu.texture)
+        let made = Photos(wide: w, close: c ?? w, reach: [Float(wide.half) / grain, c == nil ? 0 : Float(close!.half) / grain])
+        photos = made; Self.seen = Self.seen.filter { $0.key != key }.suffix(1) + [(key, made)]
+    }
 
     init(ground: LandGround, span: Double, place: CLLocationCoordinate2D, route: [Point]) async throws {
         let grain = Float(span / 55)
@@ -227,15 +302,16 @@ struct LandGround: Sendable {
             guard let b = gpu.device.makeBuffer(bytes: a, length: a.count * MemoryLayout<T>.stride) else { throw URLError(.resourceUnavailable) }
             return b
         }
-        self.ground = ground; self.grain = grain; low = made.low; high = max(made.high, made.low + Float(max(40, span * 0.05)))
-        let rise = high - low
-        interval = [2, 5, 10, 20, 25, 50, 100, 200].min { abs(rise / $0 - 24) < abs(rise / $1 - 24) }!
+        self.ground = ground; self.grain = grain; rise = made.rise; self.place = place; self.span = span; low = made.low; high = max(made.high, made.low + Float(max(40, span * 0.05)))
+        let climb = high - low
+        interval = [2, 5, 10, 20, 25, 50, 100, 200].min { abs(climb / $0 - 24) < abs(climb / $1 - 24) }!
         vertices = try buffer(made.vertices); indices = try buffer(made.indices); count = made.indices.count; points = made.vertices.count / 2
         let near = ground.fine ?? ground.wide
         heights = [try buffer(ground.wide.values), try buffer(near.values)]
         guard let open = gpu.device.makeBuffer(length: points * 4), let sunlit = gpu.device.makeBuffer(length: points * 4) else { throw URLError(.resourceUnavailable) }
         self.open = open; self.sunlit = sunlit
         size = LandSize(wide: Int32(ground.wide.width), fine: ground.fine == nil ? 0 : Int32(near.width), wideStep: Float(ground.wide.spacing), fineStep: Float(near.spacing), grain: grain, span: Float(span), count: Int32(points))
+        photos = Self.seen.first { $0.key == key }?.photos
     }
 
     /// A Gaussian blur, `by` cells wide; past the edge it is the edge's.
@@ -255,11 +331,11 @@ struct LandGround: Sendable {
         return turned(lines(turned(lines(z, w, h), w, h), h, w), h, w)
     }
 
-    /// A vertex is east and south in grains and the height in metres between them; then its slope both ways, and how far it
-    /// lies below the land around it, in metres.
-    nonisolated private static func build(_ g: LandGround, grain: Float, span: Float, place: CLLocationCoordinate2D, route: [Point]) -> (vertices: [SIMD4<Float>], indices: [UInt32], low: Float, high: Float) {
+    /// A vertex is east and south in grains and the height in metres between them; then its slope both ways, how far it lies
+    /// below the land around it, in metres, and 1 on the sea.
+    nonisolated private static func build(_ g: LandGround, grain: Float, span: Float, place: CLLocationCoordinate2D, route: [Point]) -> (vertices: [SIMD4<Float>], indices: [UInt32], low: Float, high: Float, rise: Float) {
         // Flat land everywhere is a missing tile.
-        guard g.wide.high - g.wide.low > 3 else { return ([], [], 0, 0) }
+        guard g.wide.high - g.wide.low > 3 else { return ([], [], 0, 0, 1) }
         let here = Point(lat: place.latitude, lon: place.longitude), way = route.map { Self.metres($0, g.wide) } + [Self.metres(here, g.wide)]
         let edge = LandGround.half(g.wide), far = Float(g.wide.spacing) * 1.3
         func axis(_ v: [Float]) -> [Float] {
@@ -277,7 +353,7 @@ struct LandGround: Sendable {
                 for i in 0..<w {
                     let x = xs[i], z = zs[j], y = g.height(x, z), e = coarse + (near - coarse) * g.part(x, z)
                     v[(j * w + i) * 2] = [x / grain, y, z / grain, 0]
-                    v[(j * w + i) * 2 + 1] = [(g.height(x + e, z) - g.height(x - e, z)) / (2 * e), (g.height(x, z + e) - g.height(x, z - e)) / (2 * e), broad.height(x, z) - y, 0]
+                    v[(j * w + i) * 2 + 1] = [(g.height(x + e, z) - g.height(x - e, z)) / (2 * e), (g.height(x, z + e) - g.height(x, z - e)) / (2 * e), broad.height(x, z) - y, g.water(x, z)]
                 }
             }
         }
@@ -289,7 +365,7 @@ struct LandGround: Sendable {
         for z in stride(from: -span / 2, to: span / 2, by: coarse * 3) { for x in stride(from: -span / 2, to: span / 2, by: coarse * 3) { by.append(g.wide.sample(Double((x + edge) / coarse), Double((z + edge) / coarse))) } }
         by.sort()
         let ends = along.isEmpty ? (min(by[by.count / 6], top), max(by[by.count * 9 / 10], top)) : (min(along.min()!, top), max(along.max()!, top))
-        return (v, i, ends.0, max(ends.1, ends.0 + 4))
+        return (v, i, ends.0, max(ends.1, ends.0 + 4), min(2, max(1.2, 1.15 / g.steep(within: span / 2))))
     }
     /// East and south of the place, in metres, as the grid has it.
     nonisolated private static func metres(_ p: Point, _ g: HeightGrid) -> SIMD2<Float> {
@@ -298,7 +374,7 @@ struct LandGround: Sendable {
     }
 
     /// The height of the ground at an x and a z of the camera's space; past the edge it is the edge's.
-    func height(_ x: Float, _ z: Float) -> Float { ground.height(x * grain, z * grain) * Self.rise / grain }
+    func height(_ x: Float, _ z: Float) -> Float { ground.height(x * grain, z * grain) * rise / grain }
     /// A place on the ground, in the camera's space. Nil outside the land.
     func point(_ p: Point) -> SIMD3<Float>? {
         let m = Self.metres(p, ground.wide), edge = LandGround.half(ground.wide)
@@ -319,13 +395,16 @@ struct LandScene: Equatable {
     var heights: SIMD4<Float>
     /// Metres between contours, how much of the shadows is drawn, how far the day is gone, and how far the camera is.
     var more: SIMD4<Float>
+    /// How far the photos of the ground reach, wide and close, in grains, and how much of them is seen.
+    var photo: SIMD4<Float>
 
     /// `part`: the camera's view is this much of the picture, at its top, and the rest is what lies below it.
-    @MainActor init(_ land: Land, _ c: LandCamera, _ light: LandLight, aspect: Float, edge: Float, quiet: Bool, part: Float = 1) {
+    @MainActor init(_ land: Land, _ c: LandCamera, _ light: LandLight, aspect: Float, edge: Float, quiet: Bool, part: Float = 1, clear: Float = 1) {
         let m = c.matrix(aspect: aspect / part).transpose
         camera = simd_float4x4(rows: [m[0], m[1] * part + m[3] * (1 - part), m[2], m[3]]); sun = SIMD4(light.sun, light.warm); far = SIMD4(light.far, 0); rim = light.rim
-        away = SIMD4(c.away, edge); heights = [land.low, land.high, Land.rise / land.grain, quiet ? 1 : 0]
+        away = SIMD4(c.away, edge); heights = [land.low, land.high, land.rise / land.grain, quiet ? 1 : 0]
         more = [land.interval, light.shadow, light.dusk, c.distance]
+        photo = land.photos.map { [$0.reach.x, $0.reach.y, clear, 0] } ?? .zero
     }
 }
 
@@ -354,6 +433,15 @@ struct LandScene: Equatable {
         guard let look = library.makeFunction(name: "land_glance").flatMap({ try? device.makeComputePipelineState(function: $0) }) else { return nil }
         self.sky = sky; self.sun = sun; self.film = film; self.look = look
         self.device = device; self.queue = queue; self.trees = trees; self.pipeline = pipeline; self.depth = depth
+    }
+
+    /// A photo of the ground, with smaller and smaller copies for the hills far away.
+    func texture(_ p: Aerial.Square) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: p.side, height: p.side, mipmapped: true)
+        guard let t = device.makeTexture(descriptor: d), let b = queue.makeCommandBuffer(), let e = b.makeBlitCommandEncoder() else { return nil }
+        p.bytes.withUnsafeBytes { t.replace(region: MTLRegionMake2D(0, 0, p.side, p.side), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: p.side * 4) }
+        e.generateMipmaps(for: t); e.endEncoding(); b.commit()
+        return t
     }
 
     /// The shadows of this sun, only when it has moved since the last picture.
@@ -414,7 +502,7 @@ struct LandScene: Equatable {
         e.setRenderPipelineState(pipeline); e.setDepthStencilState(depth)
         e.setVertexBuffer(land.vertices, offset: 0, index: 0); e.setVertexBuffer(land.open, offset: 0, index: 2); e.setVertexBuffer(land.sunlit, offset: 0, index: 3)
         e.setVertexBytes(&scene, length: MemoryLayout<LandScene>.stride, index: 1); e.setFragmentBytes(&scene, length: MemoryLayout<LandScene>.stride, index: 1)
-        e.setFragmentTexture(trees, index: 0)
+        e.setFragmentTexture(trees, index: 0); e.setFragmentTexture(land.photos?.wide ?? trees, index: 1); e.setFragmentTexture(land.photos?.close ?? trees, index: 2)
         e.drawIndexedPrimitives(type: .triangle, indexCount: land.count, indexType: .uint32, indexBuffer: land.indices, indexBufferOffset: 0)
         e.endEncoding()
     }
@@ -425,7 +513,7 @@ struct LandScene: Equatable {
     private static let source = """
     #include <metal_stdlib>
     using namespace metal;
-    struct Scene { float4x4 camera; float4 sun, far, rim, away, heights, more; };
+    struct Scene { float4x4 camera; float4 sun, far, rim, away, heights, more, photo; };
     struct Size { int wide, fine; float wideStep, fineStep, grain, span; int count; };
 
     // The ground in metres, the same as `LandGround.height`.
@@ -462,10 +550,10 @@ struct LandScene: Equatable {
         out[i] = smoothstep(high - .014, high + .014, sun.y);
     }
 
-    struct Ground { float4 position [[position]]; float3 land; float3 slope; float open, sunlit, depth; };
+    struct Ground { float4 position [[position]]; float3 land; float4 slope; float open, sunlit, depth; };
     vertex Ground land_vertex(uint i [[vertex_id]], const device float4 *v [[buffer(0)]], constant Scene &s [[buffer(1)]], const device float *open [[buffer(2)]], const device float *sunlit [[buffer(3)]]) {
         float3 p = v[i * 2].xyz;
-        Ground o; o.land = p; o.slope = v[i * 2 + 1].xyz; o.open = open[i]; o.sunlit = sunlit[i];
+        Ground o; o.land = p; o.slope = v[i * 2 + 1]; o.open = open[i]; o.sunlit = sunlit[i];
         o.position = s.camera * float4(p.x, p.y * s.heights.z, p.z, 1); o.depth = o.position.w;
         return o;
     }
@@ -477,6 +565,8 @@ struct LandScene: Equatable {
         for (int k = 0; k < 4; k++) { int3 j = i + int3(0, k & 1, k >> 1); v[k] = mix(dice(j), dice(j + int3(1, 0, 0)), f.x); }
         return mix(mix(v.x, v.y, f.y), mix(v.z, v.w, f.y), f.z);
     }
+    // The same noise, gone where it would be finer than the picture.
+    static float even(float3 p) { float3 w = fwidth(p); return mix(grain(p), .5, smoothstep(.3, .9, max(w.x, max(w.y, w.z)))); }
     // A contour line about `wide` pixels across, gone where the lines would run together.
     static float contour(float m, float wide) {
         float w = max(fwidth(m), 1e-4), d = abs(fract(m + .5) - .5) / w;
@@ -490,7 +580,7 @@ struct LandScene: Equatable {
         float2 dx = dfdx(p), dy = dfdy(p);
         return dot(trees.sample(photo, at, gradient2d(dx, dy)).rgb, float3(.24, .68, .08)) * 1.25 + .039;
     }
-    fragment float4 land_fragment(Ground in [[stage_in]], constant Scene &s [[buffer(1)]], texture2d<float> trees [[texture(0)]]) {
+    fragment float4 land_fragment(Ground in [[stage_in]], constant Scene &s [[buffer(1)]], texture2d<float> trees [[texture(0)]], texture2d<float> wide [[texture(1)]], texture2d<float> close [[texture(2)]]) {
         float2 p = in.land.xz; float y = in.land.y * s.heights.z;
         float3 normal = normalize(float3(-in.slope.x * 1.5, 1, -in.slope.y * 1.5));
         float a = forest(trees, p * .023);
@@ -502,8 +592,10 @@ struct LandScene: Equatable {
         float fleck = (a - .4) * .38 + (b - .38) * .49 + (c - .42) * .52 + d * .2;
         float h = (in.land.y - s.heights.x) / (s.heights.y - s.heights.x);
 
-        // In shadow the slope is lit by the sky alone, a little from the north west, as maps are.
-        float lit = mix(1., in.sunlit, s.more.y);
+        float sea = smoothstep(.4, .7, in.slope.w);
+
+        // In shadow the slope is lit by the sky alone, a little from the north west, as maps are. Water has hardly any.
+        float lit = mix(1., in.sunlit, s.more.y * (1 - .8 * sea));
         float full = dot(normal, s.sun.xyz), sky = dot(normal, float3(-.42, .78, -.46)) - .74;
         float side = mix(-.02 + sky * .75, full, lit);
         float rim = smoothstep(.23, .94, full + fleck * .28) * smoothstep(.29, 1.04, h + .11 * fleck) * lit;
@@ -515,6 +607,42 @@ struct LandScene: Equatable {
         base = mix(base, s.rim.rgb + fleck * .24, rim * s.rim.a);
         base *= mix(.56, 1.1, smoothstep(.3, 1., in.open));
         base *= 1 - .12 * contour(in.land.y / s.more.x, 1.2) - .1 * contour(in.land.y / s.more.x / 5, 1.6);
+        // The sea, by the light of the sky.
+        float3 water = (mix(float3(.17, .35, .43), float3(.29, .39, .47), s.sun.w) + (c - .42) * .10 + d * .05) * mix(1., .86, s.more.z);
+        base = mix(base, water, sea);
+        // Where there are photos of the ground, they are the ground: the same sun, shadows and mist lie on them.
+        if (s.photo.z > 0) {
+            constexpr sampler flat(filter::linear, mip_filter::linear, address::clamp_to_edge, max_anisotropy(8));
+            float2 on = p / (2 * s.photo.x) + .5;
+            float4 g = wide.sample(flat, on), round = wide.sample(flat, on, level(3.5));
+            // Where a piece is missing, the painted ground takes the colour of the country around it.
+            float4 land = wide.sample(flat, float2(.5), level(9)); const float3 light = float3(.213, .715, .072);
+            base = mix(base, land.rgb / max(land.a, .01) * dot(base, light) / max(dot(land.rgb / max(land.a, .01), light), .05), .85 * (1 - sea) * s.photo.z);
+            float at = s.photo.y > 0 ? max(abs(p.x), abs(p.y)) / s.photo.y : 1;
+            if (at < 1) g = mix(g, close.sample(flat, p / (2 * s.photo.y) + .5), 1 - smoothstep(.86, .99, at));
+            float3 seen = g.rgb / max(g.a, .01); round.rgb /= max(round.a, .01);
+            // Open water was photographed on many different days: of its colour only a reef's is kept, of the rest the surf.
+            float most = max3(seen.r, seen.g, seen.b), reef = smoothstep(.32, .6, (most - min3(seen.r, seen.g, seen.b)) / max(most, .05)) * step(seen.r, seen.b);
+            float3 surf = water + clamp(seen - round.rgb, -.06, .5) * .8;
+            g.a *= mix(1., max(reef * .9, smoothstep(.1, 1.5, in.slope.z)), sea);
+            // A wall is not seen from above: it takes the colour around it, and cracks and layers of its own.
+            float steep = smoothstep(.95, 2.1, length(in.slope.xy));
+            if (steep > 0) {
+                float rough = 1 + (even(float3(p.x * 2.6, y * .55, p.y * 2.6)) - .5) * .75 + (even(float3(p.x * .4, y * 3.4, p.y * .4)) - .5) * .5 + (even(float3(p.x, y, p.y) * 6) - .5) * .35;
+                seen = mix(seen, round.rgb * rough, steep * .85);
+            }
+            float3 earth = pow(max(seen, 0.), 2.2);
+            // Leafless woods come out violet from the air, and summer's green is too loud for a morning.
+            earth.g = max(earth.g, (earth.r + earth.b) * .48);
+            earth.g -= max(0., earth.g - max(earth.r, earth.b)) * mix(.42, .5, s.sun.w);
+            earth *= mix(float3(1.04, 1., 1.), float3(1., .98, 1.06), s.sun.w);
+            // Closer than the photo is sharp, the forest's own grain goes on.
+            earth *= max(.35, 1 + ((b - .38) * .5 + (c - .42) * .8 + d * .5) * (1 - .8 * sea));
+            float3 sunlight = mix(float3(1.06, 1., .9) * 2.3, float3(1.42, .82, .46) * 3., s.sun.w), skylight = mix(float3(.74, .84, .96) * .92, float3(.54, .67, .90) * .74, s.sun.w);
+            float3 v = earth * (skylight * max(.34, .87 + .9 * sky) * mix(.45, 1.12, smoothstep(.3, 1., in.open)) + sunlight * max(0., full + .1) * lit) * 1.95;
+            v = pow(v / (1 + v * .5), 1 / 2.2);
+            base = mix(base, mix(v, surf, sea * (1 - reef)), g.a * s.photo.z);
+        }
         base = mix(base, base * float3(.62, .70, .80) + float3(.015, .025, .04), s.more.z * .85);
 
         // Haze lies in the low ground, and there is more of it the farther one looks through it.
@@ -524,7 +652,7 @@ struct LandScene: Equatable {
         float behind = dot(in.land.xz, s.away.xz) - s.away.w;
         float dist = smoothstep(-4., 60., behind) * .92;
         float3 mist = mix(float3(.76, .82, .84), s.far.rgb, .25 * s.sun.w + .6 * s.more.z);
-        base = mix(base, mist, min(fog, .8));
+        base = mix(base, mist, min(fog, .8) * (1 - .45 * sea));
         base = mix(base, s.far.rgb, dist);
         if (s.heights.w > .5) base = min(mix(float3(dot(base, float3(.213, .715, .072))), base, .22) * 1.14, 1.);
         // The last hills let the sky through, so the land has no edge.
@@ -578,6 +706,7 @@ struct LandSurface: UIViewRepresentable {
         let new = Coordinator.Shown(land: ObjectIdentifier(land), camera: camera, light: light, edge: edge, quiet: quiet, part: part)
         guard new != context.coordinator.shown else { return }
         context.coordinator.shown = new; context.coordinator.surface = self
+        context.coordinator.photograph(land, in: v)
         v.setNeedsDisplay()
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -585,10 +714,29 @@ struct LandSurface: UIViewRepresentable {
     @MainActor final class Coordinator: NSObject, MTKViewDelegate {
         struct Shown: Equatable { var land: ObjectIdentifier, camera: LandCamera, light: LandLight, edge: Float, quiet: Bool, part: Float }
         var shown: Shown?, surface: LandSurface?
+        /// How much of the photos is seen, and since when they come up over the painted land.
+        private var clear: Float = 1, since: CFTimeInterval?, asked: ObjectIdentifier?
+
+        func photograph(_ land: Land, in view: MTKView) {
+            guard asked != ObjectIdentifier(land) else { return }
+            asked = ObjectIdentifier(land); since = nil; clear = land.photos == nil ? 0 : 1
+            // The land before it may have been in the middle of its photos coming up: nobody else would stop that.
+            view.isPaused = true; view.enableSetNeedsDisplay = true
+            guard land.photos == nil else { return }
+            Task { [weak self, weak view] in
+                await land.photograph()
+                guard let self, let view, self.asked == ObjectIdentifier(land), land.photos != nil else { return }
+                self.since = CACurrentMediaTime(); view.enableSetNeedsDisplay = false; view.isPaused = false
+            }
+        }
         func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { view.setNeedsDisplay() }
         func draw(in view: MTKView) {
+            if let since {
+                clear = min(1, Float((CACurrentMediaTime() - since) / 0.7))
+                if clear == 1 { self.since = nil; view.isPaused = true; view.enableSetNeedsDisplay = true }
+            }
             guard let s = surface, let gpu = LandGPU.shared, view.drawableSize.height > 0, let pass = view.currentRenderPassDescriptor, let drawable = view.currentDrawable, let buffer = gpu.queue.makeCommandBuffer() else { return }
-            gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet, part: s.part), s.light, into: pass, buffer)
+            gpu.draw(s.land, LandScene(s.land, s.camera, s.light, aspect: Float(view.drawableSize.width / view.drawableSize.height), edge: s.edge, quiet: s.quiet, part: s.part, clear: clear), s.light, into: pass, buffer)
             if let glance = s.glance { gpu.glance(drawable.texture, s.light, scale: Float(view.contentScaleFactor), buffer, glance) }
             #if DEBUG
             if s.together { buffer.addCompletedHandler { b in let t = b.gpuEndTime - b.gpuStartTime; Pace.gpu.withLock { $0.append(t) } } }

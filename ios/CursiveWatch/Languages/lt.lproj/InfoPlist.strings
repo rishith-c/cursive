@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive per treniruotę rodo tavo pulsą ir išsaugo jį kartu su išvyka. Mes jo niekada nematome.";
+"NSHealthUpdateUsageDescription" = "Cursive kiekvieną baigtą treniruotę su maršrutu įtraukia į „Sveikatą“, kad ji būtų įskaityta kartu su kita tavo veikla.";
+"NSLocationWhenInUseUsageDescription" = "Cursive naudoja tavo vietą, kad išmatuotų įveiktą atstumą ir nubrėžtų maršrutą, net kai ranka nuleista.";
+"NSMotionUsageDescription" = "Judesių duomenys padeda skaičiuoti tavo žingsnius ir matuoti, kiek pakyli.";
+"Outing" = "Tiksli tavo vieta reikalinga atstumui išmatuoti ir maršrutui nubrėžti.";

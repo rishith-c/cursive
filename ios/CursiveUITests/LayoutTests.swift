@@ -1,111 +1,103 @@
 import XCTest
 
-/// docs/feel.md, checked on every screen the debug launch arguments reach, at the default and the largest text size:
-/// the action bar's pill keeps a one-line label inside the screen; at the end of the scroll nothing sits under the bar;
-/// every tap target is at least 44; every leading edge is on the 24 margin or inside it; no text runs off the screen.
+/// docs/feel.md, checked on every page the switches reach, at the default and at the largest text: whatever can be tapped is at
+/// least 44; every line begins on the margin of 24 or inside it and none runs off the screen; at the end of a page nothing is
+/// left under its foot; and the filled button keeps its words inside the margins.
 @MainActor final class LayoutTests: XCTestCase {
-    static let peak = ["-open", "A peak above the clouds", "-osmfixture"]
     static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    /// The largest of the usual sizes: a page longer than the screen, laid out as at the default.
+    static let larger = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+    private static let home = FloatingBarTests.home, peak = FloatingBarTests.peak, plans = FloatingBarTests.set + ["-planfixture", "-tab", "Plans"]
+    /// `still`: the keyboard covers the lower half, so the page is looked at as it opens.
+    private enum Foot { case button, tabs, none, still }
 
     override func setUp() async throws { continueAfterFailure = true }
 
-    func test06Discover() { check("06-discover", args: [], ready: "Today's gem", bar: false) }
-    func test06DiscoverFriends() { check("06-discover-friends", args: ["-friends"], ready: "Join", bar: false) }
-    func test07Results() { check("07-results", args: Self.peak + ["-screen", "results"], ready: "East Peak", bar: false) }
-    func test08Place() { check("08-place", args: Self.peak + ["-screen", "place"], ready: "Plan it") }
-    func test09Sky() { check("09-sky", args: Self.peak + ["-screen", "sky"], ready: "Use this time") }
-    func test13Builder() { check("13-builder", args: Self.peak + ["-screen", "builder"], ready: "Make the plan") }
-    func test14Ticket() { check("14-ticket", args: Self.peak + ["-screen", "ticket"], ready: "Invite friends") }
-    func test15Invite() { check("15-invite", args: Self.peak + ["-screen", "invite"], ready: "Send") }
-    func test32Pro() { check("32-pro", args: ["-screen", "pro"], ready: "Cursive Pro") }
-    func testMapPlansYou() {
-        for tab in ["Map", "Plans", "You"] { check("tab-\(tab)", args: [], ready: "Discover", bar: false, tap: tab) }
-    }
+    func test06Discover() { check(Self.home, ready: "morning", .tabs) }
+    func test06DiscoverLargest() { check(Self.home + Self.largest, ready: "morning", .tabs) }
+    func test06Search() { check(Self.home + ["-screen", "search"], ready: "idea", .still) }
+    func test06SearchLargest() { check(Self.home + ["-screen", "search"] + Self.largest, ready: "idea", .still) }
+    func test06Mornings() { check(Self.home + ["-screen", "mornings"], ready: "morningFirst", .none) }
+    func test06MorningsLargest() { check(Self.home + ["-screen", "mornings"] + Self.largest, ready: "morningFirst", .none) }
+    func test07Results() { check(Self.peak + ["-screen", "results"], ready: "resultRow", .none) }
+    func test07ResultsLargest() { check(Self.peak + ["-screen", "results"] + Self.largest, ready: "resultRow", .none) }
+    func test08Place() { check(Self.peak + ["-screen", "place"], ready: "Plan it", .button) }
+    func test08PlaceLargest() { check(Self.peak + ["-screen", "place"] + Self.largest, ready: "Plan it", .button) }
+    func test09Sky() { check(Self.peak + ["-screen", "sky", "-minute", "720"], ready: "Use this time", .button) }
+    func test09SkyLargest() { check(Self.peak + ["-screen", "sky", "-minute", "720"] + Self.largest, ready: "Use this time", .button) }
+    func test13Builder() { check(Self.peak + ["-screen", "builder"], ready: "Make plan", .button) }
+    func test13BuilderLargest() { check(Self.peak + ["-screen", "builder"] + Self.largest, ready: "Make plan", .button) }
+    func test14Ticket() { check(Self.plans + ["-screen", "ticket"], ready: "ticketName", .button) }
+    func test14TicketLargest() { check(Self.plans + ["-screen", "ticket"] + Self.largest, ready: "ticketName", .button) }
+    func test15Invite() { check(Self.plans + ["-screen", "invite"], ready: "Send", .button) }
+    func test15InviteLargest() { check(Self.plans + ["-screen", "invite"] + Self.largest, ready: "Send", .button) }
+    func test32Prices() { check(["-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], ready: "prices", .none) }
+    func test32PricesLargest() { check(["-osmfixture", "-notpro", "-trybuy", "-screen", "pro"] + Self.largest, ready: "prices", .none) }
+    func testMap() { check(Self.home + ["-screen", "map"], ready: "chosen", .none) }
+    func testMapLargest() { check(Self.home + ["-screen", "map"] + Self.largest, ready: "chosen", .none) }
+    func testPlans() { check(Self.plans, ready: "East Peak", .tabs) }
+    func testPlansLargest() { check(Self.plans + Self.largest, ready: "East Peak", .tabs) }
+    func testYou() { check(["-outing", "you", "-pro"], ready: "history", .tabs) }
+    func testYouLargest() { check(["-outing", "you", "-pro"] + Self.largest, ready: "history", .tabs) }
 
-    /// Launches at both text sizes and runs every rule.
-    private func check(_ name: String, args: [String], ready: String, bar: Bool = true, tap: String? = nil) {
-        for (size, extra) in [("default", [String]()), ("largest", Self.largest)] {
-            let app = XCUIApplication()
-            app.launchArguments = ["-noaccount"] + args + extra
-            app.launch()
-            let label = "\(name) \(size)"
-            guard app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 120) else {
-                XCTFail("\(label): never showed \(ready)"); continue
-            }
-            if let tap {
-                // Map is a word beside Filters once the feed is in; Plans and You are in the bar.
-                let b = app.buttons[tap].firstMatch
-                guard b.waitForExistence(timeout: 120) else { XCTFail("\(label): no \(tap)"); app.terminate(); continue }
-                b.tap(); sleep(3)
-            }
-            sleep(2)
-            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = label; shot.lifetime = .keepAlways; add(shot)
-            rules(app, label: label, bar: bar)
-            app.terminate()
+    /// Every rule at the top of the page and at its end.
+    private func check(_ args: [String], ready: String, _ foot: Foot) {
+        let app = XCUIApplication(); app.launchArguments = args; app.launch()
+        guard app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 30) else { return XCTFail("never showed \(ready)") }
+        let main = app.buttons["actionMain"].firstMatch, screen = app.windows.firstMatch.frame
+        if foot == .button {
+            guard main.waitForExistence(timeout: 10) else { return XCTFail("no filled button") }
+            expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: main); waitForExpectations(timeout: 10)
+            XCTAssertGreaterThanOrEqual(main.frame.height, 59.5); XCTAssertGreaterThanOrEqual(main.frame.minX, 23.5); XCTAssertLessThanOrEqual(main.frame.maxX, screen.maxX - 23.5, "the button runs past the margin")
         }
+        picture("\(ready), top")
+        var problems = Self.problems(app)
+        // From the left margin, clear of whatever drags sideways, until the last line no longer moves.
+        var last = CGRect.null
+        for _ in 0..<12 where foot != .still && app.scrollViews.firstMatch.exists {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.65))
+            from.press(forDuration: 0.01, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -460)), withVelocity: .fast, thenHoldForDuration: 0)
+            let now = app.scrollViews.firstMatch.staticTexts.allElementsBoundByIndex.last?.frame ?? .zero
+            if now == last { break }
+            last = now
+        }
+        picture("\(ready), end")
+        let under: CGFloat? = switch foot { case .button: main.frame.minY - 8; case .tabs: FloatingBarTests.frame(app).minY; case .none, .still: nil }
+        problems += Self.problems(app, under: under)
+        for p in Set(problems).sorted() { XCTFail("\(ready): \(p)") }
     }
 
-    private func rules(_ app: XCUIApplication, label: String, bar: Bool) {
+    /// What breaks a rule on the screen as it is. `under`: where the foot of the page begins; nothing else may reach below it.
+    static func problems(_ app: XCUIApplication, under: CGFloat? = nil) -> [String] {
+        guard let snap = try? app.snapshot() else { return ["no snapshot"] }
         let screen = app.windows.firstMatch.frame
-        var barFrame: CGRect?
-        if bar {
-            let b = app.otherElements["actionBar"].firstMatch
-            XCTAssertTrue(b.exists, "\(label): no action bar")
-            barFrame = b.frame
-            let pill = app.buttons["actionMain"].firstMatch
-            if pill.exists {
-                let f = pill.frame
-                XCTAssertEqual(f.height, 56, accuracy: 0.5, "\(label): pill is \(f.height) tall")
-                XCTAssertGreaterThanOrEqual(f.width, 148, "\(label): pill narrower than 148")
-                XCTAssertTrue(f.minX >= 23.5 && f.maxX <= screen.maxX - 23.5, "\(label): pill \(f) runs past the margins")
-            } else { XCTFail("\(label): no main pill") }
-        }
-        // Scroll to the end, so the last content is checked against the bar.
-        let scroll = app.scrollViews.firstMatch
-        if scroll.exists {
-            var last = "", still = 0
-            // Swipe from the left margin of the scroll view, clear of any control that drags, until the page's last text
-            // has not moved for two swipes in a row: always the very end, however long the page is at the largest text
-            // (the first text, once far off the top, stopped reporting moves and ended the scroll early).
-            for _ in 0..<30 {
-                let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.6))
-                start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -380)))
-                let now = "\(scroll.staticTexts.allElementsBoundByIndex.last?.frame ?? .zero)"
-                still = now == last ? still + 1 : 0
-                if still == 2 { break }
-                last = now
+        // Under the keyboard's upper edge everything is iOS's: also its Emoji and dictation signs, which it does not count
+        // among its keys.
+        let keys = app.keyboards.firstMatch, typing = keys.exists ? keys.frame.minY : .infinity
+        var out: [String] = []
+        func walk(_ e: XCUIElementSnapshot, foot: Bool, sideways: Bool, scrolls: Bool) {
+            // The system's own pieces are not ours to measure: the keyboard, the map with its pins, the bar that is hidden, a
+            // sheet's grabber. A switch reports only its small self; the row it stands in is 44 high.
+            if [.map, .keyboard, .navigationBar, .statusBar, .switch].contains(e.elementType) || ["Legal", "Sheet Grabber"].contains(e.label) || e.identifier == "BackButton" { return }
+            let foot = foot || ["actionBar", "tabBar"].contains(e.identifier)
+            // A row that runs sideways, the days laid out in a grid as wide as the page, and a pin on the map start before the
+            // margin.
+            let sideways = sideways || (scrolls && e.elementType == .scrollView) || ["mornings", "row", "day", "pin"].contains(e.identifier), scrolls = scrolls || e.elementType == .scrollView
+            let f = e.frame, text = e.elementType == .staticText, button = [.button, .link].contains(e.elementType)
+            // The words iOS suggests stand over its keyboard, in three fields that are empty at first.
+            if text || button, f.minY < typing - 1, !e.label.isEmpty || typing == .infinity, f.width > 0, f.height > 0, f.intersects(screen) {
+                let name = "'\(e.label.prefix(30))'"
+                // A button scrolled partly off the screen reports what is left of it: only whole ones are measured.
+                if button, screen.insetBy(dx: -0.5, dy: -0.5).contains(f), min(f.width, f.height) < 43.5 { out.append("\(name) is a target of \(Int(f.width)) by \(Int(f.height))") }
+                if !sideways, f.width < screen.width - 1 {
+                    if f.minX < 23.5 { out.append("\(name) starts at \(Int(f.minX))") }
+                    if text, f.maxX > screen.maxX - 23 { out.append("\(name) runs to \(Int(f.maxX))") }
+                }
+                if let under, !foot, f.maxY > under + 0.5, f.height < screen.height / 2 { out.append("\(name) is left under the foot of the page") }
             }
-            sleep(1)
+            for c in e.children { walk(c, foot: foot, sideways: sideways, scrolls: scrolls) }
         }
-        guard let snap = try? app.snapshot() else { XCTFail("\(label): no snapshot"); return }
-        var problems: [String] = []
-        func walk(_ e: XCUIElementSnapshot, inBar: Bool, inRow: Bool, inField: Bool = false) {
-            // The system's own pieces are not ours to measure: the hidden navigation bar, the sheet grabber, the map's legal link.
-            // The real iOS switch reports only its own small frame; each use sits in a row at least 44 tall (frame(minHeight: 44)).
-            if e.elementType == .navigationBar || e.identifier == "BackButton" || e.label == "Sheet Grabber" || e.label == "Legal"
-                || e.identifier.hasPrefix("MKAttribution") || e.elementType == .switch { return }
-            let id = e.identifier
-            let nowBar = inBar || id == "actionBar"
-            // A text field's target is its whole capsule (KitField focuses on a tap anywhere in it).
-            if id == "field", e.frame.height < 43.5 { problems.append("field '\(e.label.prefix(30))' target \(Int(e.frame.width))x\(Int(e.frame.height))") }
-            let nowField = inField || id == "field"
-            let nowRow = inRow || id == "row"
-            let f = e.frame
-            let onScreen = f.intersects(screen) && f.width > 0 && f.height > 0
-            let text = e.elementType == .staticText, button = [.button, .link, .textField, .switch].contains(e.elementType)
-            let name = "\(e.elementType == .staticText ? "text" : "button") '\(e.label.prefix(30))'"
-            if onScreen && (text || button) {
-                if let b = barFrame, !nowBar, f.intersects(b), f.height < screen.height / 2 { problems.append("\(name) under the bar \(f)") }
-                // A control scrolled mostly off the screen reports only its visible sliver: measure whole ones.
-                let whole = f.minY >= screen.minY - 0.5 && f.maxY <= screen.maxY + 0.5
-                if button && whole && !(nowField && e.elementType == .textField) && (f.width < 43.5 || f.height < 43.5) { problems.append("\(name) target \(Int(f.width))x\(Int(f.height))") }
-                if !nowRow && f.minX < 23.5 && f.minX > -1 && f.width < screen.width - 1 { problems.append("\(name) starts at \(f.minX)") }
-                if text && !nowRow && f.maxX > screen.maxX - 23.5 + 0.5 { problems.append("\(name) runs to \(f.maxX)") }
-            }
-            for c in e.children { walk(c, inBar: nowBar, inRow: nowRow, inField: nowField) }
-        }
-        walk(snap, inBar: false, inRow: false)
-        for p in Set(problems).sorted() { XCTFail("\(label): \(p)") }
-        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = label; shot.lifetime = .keepAlways; add(shot)
+        walk(snap, foot: false, sideways: false, scrolls: false)
+        return out
     }
 }

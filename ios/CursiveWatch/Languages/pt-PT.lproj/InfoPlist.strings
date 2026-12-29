@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "O Cursive mostra a tua frequência cardíaca durante um treino e guarda-a com a tua saída. Nós nunca vemos esses dados.";
+"NSHealthUpdateUsageDescription" = "O Cursive adiciona à app Saúde cada treino que terminas, com o respetivo percurso, para contar juntamente com a tua restante atividade.";
+"NSLocationWhenInUseUsageDescription" = "O Cursive usa a tua localização para medir a distância que percorres e desenhar o teu percurso, também com o pulso em baixo.";
+"NSMotionUsageDescription" = "Os dados de movimento servem para contar os teus passos e medir quanto sobes.";
+"Outing" = "A tua posição exata é necessária para medir a distância que percorres e desenhar o teu percurso.";

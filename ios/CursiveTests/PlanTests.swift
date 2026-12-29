@@ -25,6 +25,13 @@ final class PlanTests: XCTestCase {
         XCTAssertEqual(PlanMath.days(.weekend, now: saturday, calendar: la).count, 2)
         XCTAssertEqual(PlanMath.days(.tomorrow, now: saturday, calendar: la), [local(2026, 12, 20)])
         XCTAssertEqual(PlanMath.days(.week, now: saturday, calendar: la).count, 7)
+        // Named on a Saturday, "Saturday" is that day, and the next one once it is over.
+        var named = Wish(); named.weekday = 7
+        XCTAssertEqual(PlanMath.days(named, now: saturday, calendar: la), [local(2026, 12, 19), local(2026, 12, 26)])
+        named.weekday = 1
+        XCTAssertEqual(PlanMath.days(named, now: saturday, calendar: la), [local(2026, 12, 20)])
+        XCTAssertTrue(PlanMath.allows(named, local(2026, 12, 20, 7), now: saturday, calendar: la)); XCTAssertFalse(PlanMath.allows(named, local(2026, 12, 21, 7), now: saturday, calendar: la))
+        XCTAssertTrue(PlanMath.allows(Wish(), local(2026, 12, 28), now: saturday, calendar: la))
     }
 
     func testMomentSkipsWhatIsTooSoonAndPicksTheDryDay() {
@@ -37,6 +44,9 @@ final class PlanTests: XCTestCase {
         let hours = [SkyHour(date: rise22, low: 0.2, mid: 0.2, high: 0.2, rain: 0.8, wind: 5, daylight: true),
                      SkyHour(date: rise23, low: 0.2, mid: 0.2, high: 0.2, rain: 0.0, wind: 3, daylight: true)]
         XCTAssertEqual(la.component(.day, from: PlanMath.moment(for: wish, sky: nil, hours: hours, lat: sf.lat, lon: sf.lon, now: now, ready: 3600, calendar: la)!.0), 23)
+        // The driest day of all, and freezing rain on the way: never that one.
+        var icy = hours; icy[1].danger = .ice
+        XCTAssertEqual(la.component(.day, from: PlanMath.moment(for: wish, sky: nil, hours: icy, lat: sf.lat, lon: sf.lon, now: now, ready: 3600, calendar: la)!.0), 22)
         // Above the clouds uses the sky's best hour.
         wish.mood = .aboveClouds
         let call = SkyCall(chance: .good, hour: local(2026, 12, 24, 8), reason: "")
@@ -47,9 +57,9 @@ final class PlanTests: XCTestCase {
         let gem = Gem(candidate: Candidate(id: "p", name: "East Peak", kind: .peak, metres: 25_000, latitude: 37.929, longitude: -122.578, ele: 784))
         var wish = Wish(); wish.mood = .sunrise; wish.people = 3
         let moment = local(2026, 12, 22, 7, 21)
-        let legs = Legs(driveSeconds: 50 * 60, driveMetres: 30_000, walkSeconds: 15 * 60, walkMetres: 500, parkingName: "East Peak lot", coffeeName: "Equator", coffeeTown: "Mill Valley")
+        let legs = Legs(driveSeconds: 50 * 60, driveMetres: 30_000, walkSeconds: 15 * 60, walkMetres: 500, parkingName: "East Peak lot")
         let plan = PlanMath.make(place: gem, wish: wish, moment: moment, momentName: "Sunrise", legs: legs, sky: nil, hours: [])
-        XCTAssertEqual(plan.steps.map(\.title), ["Leave", "Arrive", "Walk", "Set up", "Sunrise", "Coffee"])
+        XCTAssertEqual(plan.steps.map(\.title), ["Leave", "Arrive", "Walk", "Set up", "Sunrise"])
         // 7:21 - 10 set up - 15 walk - 10 park - 50 drive = 5:56.
         XCTAssertEqual(plan.leave, local(2026, 12, 22, 5, 56))
         XCTAssertEqual(plan.steps[2].time, local(2026, 12, 22, 6, 56))

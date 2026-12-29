@@ -1,0 +1,3 @@
+"Start a ${sport} in ${applicationName}" = "${applicationName} қолданбасында ${sport} бастау";
+"Start a ${sport} with ${applicationName}" = "${applicationName} арқылы ${sport} бастау";
+"Start a workout with ${applicationName}" = "${applicationName} арқылы жаттығу бастау";

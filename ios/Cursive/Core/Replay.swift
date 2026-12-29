@@ -60,11 +60,12 @@ struct Reel: Sendable {
 }
 
 extension Replay {
-    /// The part of the moving time behind a place, 0 to 1, and the place where a part of it is over.
-    func gone(_ s: Double) -> Double { let all = moving.last ?? 0; return all > 0 ? value(moving, at: s) / all : s / max(1, last) }
+    /// The part of the moving time behind a place, 0 to 1, and the place where a part of it is over. Counted from the first
+    /// place: in a film with its ends left out that is minutes after Start.
+    func gone(_ s: Double) -> Double { let from = moving.first ?? 0, all = (moving.last ?? 0) - from; return all > 0 ? (value(moving, at: s) - from) / all : s / max(1, last) }
     func place(_ part: Double) -> Double {
-        guard let all = moving.last, all > 0 else { return min(max(part, 0), 1) * last }
-        let t = part * all
+        guard let from = moving.first, let end = moving.last, end > from else { return min(max(part, 0), 1) * last }
+        let t = from + part * (end - from)
         guard let j = moving.firstIndex(where: { $0 > t }) else { return last }
         guard j > 0 else { return 0 }
         return Double(j - 1) + (t - moving[j - 1]) / (moving[j] - moving[j - 1])

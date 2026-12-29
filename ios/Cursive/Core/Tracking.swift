@@ -5,11 +5,10 @@ import Foundation
 enum Units: String, Codable, CaseIterable, Sendable {
     case miles, kilometres
     var metres: Double { self == .miles ? 1609.344 : 1000 }
-    var short: String { self == .miles ? "mi" : "km" }
-    var long: String { self == .miles ? "miles" : "kilometres" }
-    var climb: String { self == .miles ? "ft" : "m" }
+    var short: String { self == .miles ? tr("mi") : tr("km") }
+    var climb: String { self == .miles ? tr("ft") : tr("m") }
     func height(_ m: Double) -> Int { Int((self == .miles ? m / 0.3048 : m).rounded()) }
-    func distance(_ m: Double, _ places: Int = 2) -> String { String(format: "%.\(places)f", m / metres) }
+    func distance(_ m: Double, _ places: Int = 2) -> String { String(format: "%.\(places)f", locale: Tongue.locale, m / metres) }
     /// Seconds per mile or kilometre, from seconds per metre.
     func pace(_ secondsPerMetre: Double) -> String { clock(secondsPerMetre * metres) }
 }
@@ -27,19 +26,27 @@ struct Point: Codable, Sendable, Equatable {
         let a = pow(sin((p.lat - lat) * r / 2), 2) + cos(lat * r) * cos(p.lat * r) * pow(sin((p.lon - lon) * r / 2), 2)
         return 12_742_000 * asin(min(1, sqrt(a)))
     }
-    /// The point this many metres east and north.
+    /// The point this many metres east and north. Past the 180th meridian it goes on from the other side.
     func moved(east: Double, north: Double) -> Point {
-        Point(lat: lat + north / 111_195, lon: lon + east / (111_195 * cos(lat * .pi / 180)))
+        Point(lat: lat + north / 111_195, lon: remainder(lon + east / (111_195 * cos(lat * .pi / 180)), 360))
     }
     /// Metres east and north of another point. Good for a few kilometres.
     func offset(from p: Point) -> (x: Double, y: Double) {
-        ((lon - p.lon) * 111_195 * cos(p.lat * .pi / 180), (lat - p.lat) * 111_195)
+        (remainder(lon - p.lon, 360) * 111_195 * cos(p.lat * .pi / 180), (lat - p.lat) * 111_195)
     }
+}
+extension Sequence<[Double]> {
+    /// The [lat, lon] pairs of a plan or a way. What is not a pair is left out: a plan can come from somebody else.
+    var points: [Point] { compactMap { $0.count > 1 ? Point(lat: $0[0], lon: $0[1]) : nil } }
 }
 
 /// What an outing is.
 enum OutingKind: String, Codable, CaseIterable, Sendable {
-    case hike, run, ride
+    case run, walk, hike, ride
+    /// "Run": alone, or at the start of a line.
+    var name: String { switch self { case .run: tr("Run"); case .walk: tr("Walk"); case .hike: tr("Hike"); case .ride: tr("Ride") } }
+    /// Distance leads for someone on foot who does not race the clock; for a run or a ride the pace or speed does.
+    var paced: Bool { self == .run || self == .ride }
     /// Metres per second, faster than anyone goes. A step above it is a GPS jump.
     var topSpeed: Double { self == .ride ? 28 : 12 }
 }
@@ -68,6 +75,12 @@ struct Run: Codable, Identifiable, Sendable {
     var samples: [Sample]
     /// The heights are metres above the sea. False: only their shape is known.
     var aboveSea = false
+    /// Kilocalories burnt by moving, as a watch measured them. Nil when nothing did.
+    var energy: Double?
+    /// The name of the time zone it was made in, from `Outing.zone`.
+    var zone: String?
+    /// Its day and hour are said by the clock of where it was made, also after the way home.
+    var local: TimeZone { zone.flatMap(TimeZone.init(identifier:)) ?? .current }
 
     /// Moving seconds: pauses are left out.
     var seconds: Double { samples.last?.t ?? 0 }
@@ -92,8 +105,25 @@ struct Run: Codable, Identifiable, Sendable {
         return out
     }
 
+    /// What a workout in Health is told about them. Finish is only there while an outing is paused, so its last pause has no
+    /// end: left out, the time until somebody finished would count as moving.
+    var stops: [(at: Double, paused: Bool)] {
+        pauses.flatMap { p in [(at: p.lowerBound, paused: true)] + (p.upperBound < elapsed - 0.01 ? [(at: p.upperBound, paused: false)] : []) }
+    }
+
     /// Distance covered by this many seconds after Start.
     func metres(at elapsed: Double) -> Double { samples.last { ($0.at ?? $0.t) <= elapsed + 0.01 }?.d ?? 0 }
+
+    /// As if Finish had been pressed so many seconds after Start: what was recorded later is left out.
+    func until(_ end: Double) -> Run {
+        guard end > 0, let i = samples.firstIndex(where: { ($0.at ?? $0.t) > end }), i > 0 else { return self }
+        var run = self, last = samples[i - 1]
+        // A pause comes before the moving seconds of the next sample.
+        last.t = max(last.t, samples[i].t - ((samples[i].at ?? samples[i].t) - end))
+        last.at = end; last.point = nil
+        run.samples = samples[..<i] + [last]
+        return run
+    }
 
     /// The recording came to this place. Someone who pressed Start beside it also has to have gone somewhere: starting
     /// and stopping at the pin is not an outing. Measured from the start, not walked, because a GPS standing still wanders.
@@ -112,11 +142,15 @@ struct Run: Codable, Identifiable, Sendable {
         return time > 0 ? sum / time : nil
     }
 
-    /// Moving seconds at which this distance was reached.
+    /// Moving seconds at which this distance was reached. What was covered without GPS arrives all at once when it is back:
+    /// it is spread over the time that took.
     func time(at metres: Double) -> Double {
         guard let i = samples.firstIndex(where: { $0.d >= metres - 0.01 }) else { return seconds }
         guard i > 0 else { return samples[0].t }
-        let a = samples[i - 1], b = samples[i]
+        let b = samples[i], jump = b.d - samples[i - 1].d
+        var from = i - 1
+        if jump > 40, jump > 15 * (b.t - samples[i - 1].t) { while from > 0, samples[from - 1].d > samples[i - 1].d - 0.01 { from -= 1 } }
+        let a = samples[from]
         return b.d > a.d ? a.t + (b.t - a.t) * min(1, (metres - a.d) / (b.d - a.d)) : b.t
     }
 
@@ -159,27 +193,95 @@ struct Run: Codable, Identifiable, Sendable {
 struct TracePoint: Equatable, Sendable { var d, t, pace: Double, heart, climb, height: Double? }
 
 /// One reading from the GPS.
-struct Fix: Codable, Sendable { var time: Date, point: Point, accuracy: Double }
+struct Fix: Codable, Sendable {
+    var time: Date, point: Point, accuracy: Double
+    var motion: Motion?
+
+    /// How fast and which way. The GPS hears it from the satellites themselves, far steadier than from two places apart.
+    struct Motion: Codable, Sendable, Equatable {
+        /// Metres per second, degrees from north, and by how much the two may be wrong together, in metres per second.
+        var speed, course, accuracy: Double
+
+        /// Nil when the GPS does not know it, which it says with a number below zero. Standing has no direction.
+        init?(speed: Double, course: Double, speedAccuracy: Double, courseAccuracy: Double) {
+            guard speed >= 0, speedAccuracy >= 0, course >= 0 || speed < 0.5 else { return nil }
+            self.speed = course < 0 ? 0 : speed
+            self.course = max(0, course)
+            accuracy = max(0.1, speedAccuracy, self.speed * max(0, courseAccuracy) * .pi / 180)
+        }
+        /// Clearly on the move, not only the noise of standing.
+        var goes: Bool { speed > max(0.6, 2 * accuracy) }
+        /// Metres per second to the east and to the north. Noise makes every speed look a little faster than it was: that part goes.
+        var way: (east: Double, north: Double) {
+            let real = speed > 0 ? speed * max(0, 1 - pow(accuracy / speed, 2) / 2).squareRoot() : 0
+            return (real * sin(course * .pi / 180), real * cos(course * .pi / 180))
+        }
+    }
+}
+
+/// Carries the place along with the told speed and lets every reading pull it back a little: places wander by metres, the speed does not.
+struct Carried: Codable, Sendable {
+    private var at: Fix, motion: Fix.Motion, told: Date
+    /// How far off the place may be, in square metres.
+    private var doubt: Double
+    /// The same in metres.
+    var spread: Double { doubt.squareRoot() }
+
+    init?(_ fix: Fix) {
+        guard let m = fix.motion else { return nil }
+        at = fix; motion = m; told = fix.time
+        doubt = Self.spread(of: fix)
+    }
+    /// The accuracy is the radius that two of three readings fall in.
+    private static func spread(of fix: Fix) -> Double { pow(fix.accuracy / 1.5, 2) }
+
+    /// The reading with its better place. Nil when it does not go on from the last one, or no speed has been told for a while.
+    mutating func next(_ fix: Fix) -> Fix? {
+        let time = fix.time.timeIntervalSince(at.time)
+        guard time > 0, time <= Recorder.silence, fix.motion != nil || fix.time.timeIntervalSince(told) <= 5 else { return nil }
+        let was = motion.way
+        if let m = fix.motion { motion = m; told = fix.time }
+        // The told speed comes a little late, so its change goes on for half as much again.
+        let now = motion.way
+        let place = at.point.moved(east: (now.east * 1.5 - was.east * 0.5) * time, north: (now.north * 1.5 - was.north * 0.5) * time)
+        let off = fix.point.offset(from: place)
+        guard hypot(off.x, off.y) < max(30, 4 * fix.accuracy) else { return nil }
+        doubt += (4 * pow(motion.accuracy, 2) + 0.1) * time * (motion.goes ? 1 : 0.1)
+        // One reading is wrong the same way as the one before it, so each counts for a sixth.
+        let pull = doubt / (doubt + 6 * Self.spread(of: fix))
+        doubt *= 1 - pull
+        at = fix
+        at.motion = motion
+        at.point = place.moved(east: off.x * pull, north: off.y * pull)
+        return at
+    }
+}
 
 /// Turns raw readings into a run.
 struct Recorder: Codable, Sendable {
     /// Where a height comes from. The barometer reads 0 where it started, the GPS reads metres above the sea.
     enum Height { case barometer, gps
-        /// The rise that counts as climb.
-        var noise: Double { self == .barometer ? 1 : 4 }
+        /// The swing up or down that is a hill and not noise.
+        var noise: Double { self == .barometer ? 1 : 8 }
+        /// The seconds a change must last to count in full: a gust or a wild reading does not.
+        var calm: Double { self == .barometer ? 3 : 20 }
     }
 
     let start: Date, kind: OutingKind
     private(set) var samples: [Sample]
     private(set) var climb: Double?
     var heart: Double?, cadence: Double?
+    /// Kilocalories from Start until now, from a watch.
+    var energy: Double?
 
     private var before = 0.0              // moving seconds before this stretch
     private var since: Date?              // nil while paused
     private var anchor: Fix?              // last reading that counted
-    private var jump: Fix?                // a reading too far from the anchor to be reached on foot
+    private var jump: Fix?                // a reading that counts only once the next one agrees with it
     private var lastMove = 0.0
-    private var height: Double?, altitude: Double?, low: Double?
+    private var height: Double?, altitude: Double?
+    private var smooth: Double?, risen: Date? // the height without its noise, and when it was heard
+    private var low: Double?, high: Double?   // where a hill begins; going up, how high it counted already
     private var barometer = false         // heard: from then on it alone makes the climb
     private var zeros: [Int] = []         // samples at which the barometer started from 0
 
@@ -191,8 +293,12 @@ struct Recorder: Codable, Sendable {
     private var still: Date?              // the readings have stayed around the anchor since then
     private var inside: Date?             // resting: the last reading right at the place
     private(set) var leaving: Fix?        // resting: one reading away from here; a second one means walking
+    private var carried: Carried?         // the place, made steadier by the told speed
+    private var strode: Double?           // metres by the step counter, until now
+    private var counted: Double?          // and until the last reading that counted
 
     static let worstAccuracy = 25.0       // metres
+    static let silence = 15.0             // seconds without a reading, after which nobody knows what went on
 
     init(start: Date, kind: OutingKind = .hike) { self.start = start; self.kind = kind; since = start; samples = [Sample(t: 0, d: 0, at: 0)] }
 
@@ -205,14 +311,24 @@ struct Recorder: Codable, Sendable {
 
     mutating func pause(at now: Date) {
         guard !paused || resting else { return }
+        if let a = anchor, let j = jump, reaches(j, from: a) { count(j, from: a) }   // nothing comes after it to agree
+        // No reading may come back to end a way without GPS: the steps say how long it was until here. An outing that never
+        // had a reading stays one of time only.
+        if let since, let strode, let counted, strode > counted, samples.contains(where: { $0.point != nil }) {
+            let from = max(since, anchor?.time ?? since)
+            if now.timeIntervalSince(max(from, heard ?? from)) > Self.silence {
+                append(at: now, distance: distance + min(strode - counted, kind.topSpeed * now.timeIntervalSince(from)), point: nil)
+            }
+        }
         tick(at: now, force: true)
         before = moving(at: now)
         since = nil; resting = false; still = nil; leaving = nil
-        anchor = nil; jump = nil; low = nil // moving while paused must not count
+        anchor = nil; jump = nil; low = nil; carried = nil // moving while paused must not count
     }
     mutating func resume(at now: Date) {
         guard paused else { return }
         since = now; lastMove = before; resting = false; still = nil; leaving = nil
+        counted = strode   // steps made in a pause are not on the way
     }
 
     /// Standing still: the clock goes back to when the standing began. The place is kept, to see when the person leaves it.
@@ -237,13 +353,14 @@ struct Recorder: Codable, Sendable {
         guard fix.time > first.time else { return false }
         since = max(last, first.time - a.point.distance(to: first.point) / 1.2)
         lastMove = before; resting = false; leaving = nil; heard = nil
+        counted = strode; carried = nil   // steps made while resting are not on the way
         add(first)
         return add(fix)
     }
     /// Goes on after the app was closed at `stopped`: the time and the way in between are not counted.
     mutating func reopen(at now: Date, stopped: Date) {
         pause(at: stopped)
-        height = nil; altitude = nil; barometer = false; heart = nil; cadence = nil
+        height = nil; altitude = nil; barometer = false; heart = nil; cadence = nil; strode = nil; counted = nil
         resume(at: now)
     }
     /// Stops for good. The last sample is at Finish, also when the outing was paused before it.
@@ -252,48 +369,83 @@ struct Recorder: Codable, Sendable {
         append(at: now, distance: distance, point: nil)
     }
 
+    /// Metres walked since the start by the step counter. They fill in a way without GPS.
+    mutating func stepped(_ metres: Double) {
+        if metres < strode ?? .infinity { counted = metres }   // it began to count anew
+        strode = metres
+    }
+
     /// False when the reading was left out.
-    @discardableResult mutating func add(_ fix: Fix) -> Bool {
-        if resting { return leave(fix) }
-        guard let since, fix.time >= since, fix.accuracy >= 0, fix.accuracy <= Self.worstAccuracy else { return false }
+    @discardableResult mutating func add(_ raw: Fix) -> Bool {
+        if resting { return leave(raw) }
+        guard let since, raw.time >= since, raw.accuracy >= 0, raw.accuracy <= Self.worstAccuracy else { return false }
+        let better = carried?.next(raw)
+        if better == nil { carried = Carried(raw) }
+        return place(better ?? raw)
+    }
+    private mutating func place(_ fix: Fix) -> Bool {
         guard let a = anchor else {
-            anchor = fix
+            // The first reading came late, as when the way began indoors: the steps say how long it was until here.
+            if let since, let strode, let counted, strode > counted, fix.time.timeIntervalSince(since) > Self.silence {
+                append(at: fix.time, distance: distance + min(strode - counted, kind.topSpeed * fix.time.timeIntervalSince(since)), point: nil)
+            }
+            anchor = fix; counted = strode
             append(at: fix.time, distance: distance, point: fix.point)
             return true
         }
-        let step = a.point.distance(to: fix.point), time = fix.time.timeIntervalSince(a.time)
-        guard time > 0 else { return false }
-        if step / time > kind.topSpeed {
-            // A jump: a wild reading, or the GPS relocking somewhere else (a bad first fix). The jump never counts;
-            // when the next reading is within reach of it, the jump was right and the run goes on from there.
-            if let j = jump, fix.time > j.time, j.point.distance(to: fix.point) / fix.time.timeIntervalSince(j.time) <= kind.topSpeed {
-                anchor = j; jump = nil
-                return add(fix)
-            }
-            jump = fix
-            return false
+        guard fix.time > a.time else { return false }
+        // Standing still makes the readings wander, so a step has to beat the noise of both.
+        let step = a.point.distance(to: fix.point), noise = noise(of: fix, from: a)
+        if !reaches(fix, from: a) || step >= noise && fix.time.timeIntervalSince(max(a.time, heard ?? a.time)) > Self.silence {
+            // Too far for the time, or the first after a silence. It is a wild reading, or the right place: the GPS was wrong
+            // before, or the person came out of a tunnel. The next one tells.
+            guard let j = jump, reaches(fix, from: j) else { jump = fix; return false }
+            jump = nil
+            // What nobody can have gone never counts: the way goes on from there, and begins there when it had only begun.
+            if reaches(j, from: a) { count(j, from: a) } else { if let i = beginning { samples[i].point = j.point }; anchor = j }
+            return place(fix)
         }
         jump = nil
-        // Standing still makes the reading wander, so a step has to beat the noise.
-        guard step >= max(5, fix.accuracy) else {
+        guard step >= noise else {
+            // The readings get better in the first seconds: a much better one says where it really began.
+            if fix.accuracy <= a.accuracy / 2, let i = beginning { samples[i].point = fix.point; anchor = fix }
             // Without readings nobody knows whether you stand, so a gap starts the wait again.
-            if heard.map({ fix.time.timeIntervalSince($0) > 15 }) ?? true { still = nil }
+            if heard.map({ fix.time.timeIntervalSince($0) > Self.silence }) ?? true { still = nil }
             heard = fix.time
             let from = still ?? fix.time
             still = from
             // Longer when the reading is poor: a slow climb takes a while to leave a wide circle.
-            if autoPause, (cadence ?? 0) < 20, fix.time.timeIntervalSince(from) >= max(30, max(5, fix.accuracy) / 0.2) { rest(from: from) }
+            if autoPause, (cadence ?? 0) < 20, fix.time.timeIntervalSince(from) >= max(30, noise / 0.2) { rest(from: from) }
             return false
         }
-        still = nil; heard = fix.time
-        anchor = fix
-        append(at: fix.time, distance: distance + step, point: fix.point)
-        lastMove = samples[samples.count - 1].t
+        count(fix, from: a)
         return true
     }
+    /// The metres a step has to have to be one. Fewer do when the GPS says you are on the move.
+    private func noise(of fix: Fix, from a: Fix) -> Double {
+        guard let m = fix.motion else { return max(5, fix.accuracy, a.accuracy) }
+        return m.goes ? max(2.5, 8 * m.accuracy, carried?.spread ?? 0) : max(5, 0.7 * fix.accuracy)
+    }
+    /// Whether someone can have gone from one reading to a later one.
+    private func reaches(_ b: Fix, from a: Fix) -> Bool {
+        let time = b.time.timeIntervalSince(a.time)
+        return time > 0 && a.point.distance(to: b.point) / time <= kind.topSpeed
+    }
+    private mutating func count(_ fix: Fix, from a: Fix) {
+        var far = a.point.distance(to: fix.point)
+        // Without GPS the way was at least as long as the straight line, and by the steps often longer.
+        if let strode, let counted, fix.time.timeIntervalSince(max(a.time, heard ?? a.time)) > Self.silence {
+            far = max(far, min(strode - counted, kind.topSpeed * fix.time.timeIntervalSince(a.time)))
+        }
+        still = nil; heard = fix.time; anchor = fix; counted = strode
+        append(at: fix.time, distance: distance + far, point: fix.point)
+        lastMove = samples[samples.count - 1].t
+    }
+    /// The sample where this stretch begins, while nothing has counted after it.
+    private var beginning: Int? { samples.lastIndex { $0.point != nil }.flatMap { samples[$0].d == samples[$0 - 1].d ? $0 : nil } }
 
-    /// A height reading.
-    mutating func rise(to h: Double, by source: Height) {
+    /// A height reading. Climb counts in whole hills, so that noise on the way up is not counted again and again.
+    mutating func rise(to h: Double, by source: Height, at time: Date? = nil) {
         guard !paused else { return }
         if source == .barometer {
             if !barometer { barometer = true; zeros.append(samples.count); low = nil }
@@ -303,8 +455,14 @@ struct Recorder: Codable, Sendable {
             if barometer { return }
         }
         if climb == nil { climb = 0 }
-        guard let l = low else { low = h; return }
-        if h < l { low = h } else if h - l >= source.noise { climb! += h - l; low = h }
+        let past = time.flatMap { t in risen.map { max(0, t.timeIntervalSince($0)) } }
+        risen = time
+        guard let was = smooth, let l = low else { smooth = h; low = h; high = nil; return }
+        let now = was + (h - was) * (past.map { 1 - exp(-$0 / source.calm) } ?? 1)
+        smooth = now
+        if let top = high {
+            if now > top { climb! += now - top; high = now } else if top - now >= source.noise { high = nil; low = now }
+        } else if now < l { low = now } else if now - l >= source.noise { climb! += now - l; high = now }
     }
 
     /// The samples with one kind of height: the barometer's smooth shape, lifted to metres above the sea by what the GPS
@@ -327,9 +485,11 @@ struct Recorder: Codable, Sendable {
         append(at: now, distance: distance, point: nil)
     }
 
+    /// A reading can come a little late: the record does not run backwards for it.
     private mutating func append(at time: Date, distance: Double, point: Point?) {
-        samples.append(Sample(t: max(samples[samples.count - 1].t, moving(at: time)), d: distance, climb: climb,
-                              height: height, heart: heart, cadence: cadence, point: point, at: elapsed(at: time), altitude: altitude))
+        let last = samples[samples.count - 1]
+        samples.append(Sample(t: max(last.t, moving(at: time)), d: distance, climb: climb,
+                              height: height, heart: heart, cadence: cadence, point: point, at: max(last.at ?? 0, elapsed(at: time)), altitude: altitude))
     }
 
     /// Seconds per metre over the last 25 seconds. Nil when standing, or too early to say.
@@ -347,7 +507,7 @@ extension Run {
     /// What a recorder has, with its heights made into one series.
     init(id: UUID, start: Date, mode: String, name: String, target: Double?, _ r: Recorder) {
         let (samples, aboveSea) = r.levelled
-        self.init(id: id, start: start, mode: mode, name: name, target: target, samples: samples, aboveSea: aboveSea)
+        self.init(id: id, start: start, mode: mode, name: name, target: target, samples: samples, aboveSea: aboveSea, energy: r.energy)
     }
 }
 

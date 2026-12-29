@@ -2,15 +2,14 @@ import Foundation
 
 /// What the person said they would get up for, in the first run. It decides which places lead Discover; nothing is hidden.
 enum Taste: String, CaseIterable, Identifiable {
-    case clouds, sunrise, water, trails, towns
+    case clouds, sunrise, water, trails
     var id: String { rawValue }
     var words: String {
         switch self {
-        case .clouds: "Standing above the clouds"
-        case .sunrise: "A sunrise by the sea"
-        case .water: "Waterfalls and wild swims"
-        case .trails: "Trails nobody walks"
-        case .towns: "Good coffee, old streets"
+        case .clouds: tr("Standing above the clouds")
+        case .sunrise: tr("A sunrise by the sea")
+        case .water: tr("Waterfalls and wild swims")
+        case .trails: tr("Trails nobody walks")
         }
     }
     var kinds: Set<Kind> {
@@ -19,7 +18,6 @@ enum Taste: String, CaseIterable, Identifiable {
         case .sunrise: [.beach, .lighthouse, .cape, .island]
         case .water: [.waterfall, .swim, .hotSpring, .lake, .river, .spring]
         case .trails: [.trail, .park, .nationalPark, .natureReserve, .canyon, .arch]
-        case .towns: [.cafe, .bakery, .historicSite, .bridge, .pier, .garden]
         }
     }
 

@@ -26,7 +26,7 @@ import XCTest
     /// The fonts themselves are as before: the same face, weight, size and growth as UIKit's own scaling of them.
     func testFontsKeepTheirFaceWeightAndGrowth() {
         let sizes: [(DynamicTypeSize, UIContentSizeCategory)] = [(.large, .large), (.xxxLarge, .extraExtraExtraLarge), (.accessibility2, .accessibilityLarge), (.accessibility5, .accessibilityExtraExtraExtraLarge)]
-        let uikit: [TextStyle: UIFont.TextStyle] = [.title: .largeTitle, .heading: .title2, .text: .body, .secondary: .subheadline, .fine: .footnote]
+        let uikit: [TextStyle: UIFont.TextStyle] = [.hero: .largeTitle, .title: .largeTitle, .heading: .title2, .text: .body, .secondary: .subheadline, .fine: .footnote]
         for t in TextStyle.allCases { for w in [t.weight, 500, 700] { for (d, c) in sizes {
             let scaled = UIFontMetrics(forTextStyle: uikit[t]!).scaledFont(for: Kit.uiFont(t.family, t.size, w), compatibleWith: UITraitCollection(preferredContentSizeCategory: c))
             let ours = size(Text("Handgloves on a mountain").font(Kit.style(t, w)), d), theirs = size(Text("Handgloves on a mountain").font(Font(scaled)), .large)
@@ -38,8 +38,8 @@ import XCTest
 
     func testFilledButtonHoldsItsLabel() {
         let button = KitButton(text: "View history", action: {})
-        XCTAssertEqual(size(button, .large, width: 345).height, 56, accuracy: 0.01)
-        XCTAssertEqual(size(button, .xxxLarge, width: 345).height, 56, accuracy: 0.01)
+        XCTAssertEqual(size(button, .large, width: 345).height, Pill.height, accuracy: 0.01)
+        XCTAssertEqual(size(button, .xxxLarge, width: 345).height, Pill.height, accuracy: 0.01)
         for type in [DynamicTypeSize.accessibility2, .accessibility5] {
             let word = size(Text("View history").font(Kit.inter(17, 550)).lineLimit(1), type).height, pill = size(button, type, width: 345).height
             print("PILL \(type) word \(word) pill \(pill)")

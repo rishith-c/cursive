@@ -9,16 +9,22 @@ import UserNotifications
     @State private var alerts: SkyAlerts
     private let taps: AlertTaps
     @State private var social: Social
+    @State private var watch: WatchLink
+    /// Workouts from before, out of Health.
+    @State private var past: HealthImport
     @State private var lock = Lock()
     @Environment(\.scenePhase) private var phase
 
     init() {
+        Tongue.speaks = Voice.speaks
+        Kit.bolder = UIAccessibility.isBoldTextEnabled ? 150 : 0
         // A store that cannot open stops the app, as before: going on without it would lose what is recorded next.
         var store: URL?
         #if DEBUG
         if OutingFixture.name != nil && !OutingFixture.real || Dump.places != nil { store = URL.temporaryDirectory.appending(path: "fixture-\(UUID().uuidString).store") }
         // A live fixture in the real store starts clean: an outing a failed test left unfinished would stand in its way.
-        if OutingFixture.name != nil && OutingFixture.real { try? FileManager.default.removeItem(at: Tracker.file) }
+        // Whoever records has the first run behind them: iOS may open the app again by itself, without these switches.
+        if OutingFixture.name != nil && OutingFixture.real { try? FileManager.default.removeItem(at: Tracker.file); UserDefaults.standard.set(true, forKey: FirstRunGate.key) }
         #endif
         let container = try! ModelContainer.cursive(at: store)
         self.container = container
@@ -37,6 +43,11 @@ import UserNotifications
         let idle = testing
         let alerts = SkyAlerts(file: testing ? nil : SkyAlerts.file, nearby: DiscoverPlaces(), coming: { idle ? [] : PlanStore.upcoming(Clock.now).filter { !tracker.finished($0) } })
         _alerts = State(initialValue: alerts)
+        let watch = WatchLink(tracker)
+        if !testing { watch.listen() }
+        _watch = State(initialValue: watch)
+        _past = State(initialValue: HealthImport(container.mainContext))
+        if !testing { Vault.begin(); Task.detached(priority: .background) { Sent.clean() } }
         // Before launch ends, or the tap that starts the app is lost.
         let social = Social()
         _social = State(initialValue: social)
@@ -61,25 +72,33 @@ import UserNotifications
     }
     var body: some SwiftUI.Scene {
         WindowGroup {
-            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).tint(Kit.ink) } else {
+            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).environment(watch).environment(past).tint(Kit.ink) } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
-                Root().environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
+                InTongue { Root() }.environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).environment(watch).environment(past).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif
+                    // First what is paid for: nobody waits at the gate for the prices.
+                    await store.refresh()
+                    watch.zones = await Health().zones()?.starts
+                    watch.stock(member: store.pro)
                     await tracker.writeToHealth()
                     await store.load()
+                    await past.refresh()
                     await alerts.refreshIfOld(pro: store.pro)
                 }
-                .onChange(of: phase, initial: true) { _, now in lock.phase(now, recording: tracker.live != nil) }
+                .onChange(of: phase, initial: true) { _, now in lock.phase(now, recording: tracker.live?.id) }
                 .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
+                    if now == .active, store.checked { Task { await tracker.writeToHealth() }; Task { await past.refresh() } }
+                    // Whatever was changed on the pages goes over when they are left.
+                    watch.stock(member: store.checked ? store.pro : nil)
                     if now == .active { Task { await social.refresh() } } else if now == .background, social.signedIn { SkyAlerts.askForRefresh() }
                 }
                 // Left or deleted through friends: its waiting message goes.
                 .onChange(of: social.plans) { alerts.tripsChanged() }
                 // A finished outing takes its plan's waiting message with it.
                 .onChange(of: tracker.live == nil) { alerts.tripsChanged() }
-                .onChange(of: store.pro) { _, pro in if store.checked { Task { await alerts.refresh(pro: pro) } } }
+                .onChange(of: store.pro) { _, pro in if store.checked { watch.stock(member: pro); Task { await alerts.refresh(pro: pro) } } }
             }
         }
         .modelContainer(container)

@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive prikazuje tvoj puls tijekom treninga i sprema ga uz aktivnost. Mi ga nikad ne vidimo.";
+"NSHealthUpdateUsageDescription" = "Cursive svaki završeni trening dodaje u Zdravlje zajedno s rutom pa se računa uz tvoje ostalo kretanje.";
+"NSLocationWhenInUseUsageDescription" = "Cursive koristi tvoju lokaciju za mjerenje prijeđene udaljenosti i crtanje tvoje rute, čak i kad je zapešće spušteno.";
+"NSMotionUsageDescription" = "Podaci o kretanju služe za brojenje koraka i mjerenje svladanog uspona.";
+"Outing" = "Tvoj točan položaj potreban je za mjerenje prijeđene udaljenosti i crtanje tvoje rute.";

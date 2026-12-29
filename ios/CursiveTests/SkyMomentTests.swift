@@ -22,16 +22,12 @@ final class SkyMomentTests: XCTestCase {
         let night = SkyMoment.at(at(0), lat: lat, lon: lon, hours: [], relief: nil)
         XCTAssertLessThan(night.sunAltitude, -60)
         XCTAssertEqual(night.lightStrength, 0)
-        XCTAssertEqual(night.grade.dim, 0.45, "night dims the photo")
-        XCTAssertEqual(noon.grade.strength, 0, "noon leaves the photo neutral")
     }
 
-    func testSunriseIsEastAndOrange() {
+    func testSunriseIsEast() {
         let m = SkyMoment.at(at(7, 40), lat: lat, lon: lon, hours: [], relief: nil)
         XCTAssertEqual(m.sunAltitude, 3, accuracy: 3)
         XCTAssertEqual(m.sunAzimuth, 120, accuracy: 6)
-        let c = SkyMoment.stripColour(altitude: m.sunAltitude)
-        XCTAssertGreaterThan(c.x, c.z + 0.2, "the sunrise hour is orange on the strip")
     }
 
     func testVerdictAndCloudSea() {

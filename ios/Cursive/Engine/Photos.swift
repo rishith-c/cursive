@@ -22,8 +22,6 @@ struct Shot: Codable, Hashable, Sendable {
     var focus: [Double]? = nil
     /// The Sky screen's own sky photos are in the app; every other photo is in the photo cache.
     var path: String { source == .bundled ? Bundle.main.path(forResource: file, ofType: nil) ?? "" : Photos.folder.appending(path: file).path }
-    /// The credit as a page shows it; the link goes to the file on Commons.
-    var shortCredit: String? { credit.map { $0.replacingOccurrences(of: ", Wikimedia Commons", with: "") } }
     /// This photo, unless it is one kept from when a place without a photo borrowed a nearby place's: then none.
     var own: Shot? { credit?.hasPrefix("Nearby:") == true ? nil : self }
     /// The photo a map pin may show: every photo here is of its own place (Photos.names), but one grey relief render

@@ -12,7 +12,7 @@ import XCTest
         }
         return r
     }
-    nonisolated static func replay(_ r: Run = run()) -> Replay { Replay(r, way: r.way(), unit: 1000) }
+    nonisolated static func replay(_ r: Run = run()) -> Replay { Replay(r, way: r.way(300), unit: 1000) }
     /// Low hills under any way.
     nonisolated static func ground(_ x: Float, _ z: Float) -> Float { 2 * sin(x / 9) + 1.5 * cos(z / 7) }
     nonisolated static func on(_ p: [SIMD2<Float>]) -> [SIMD3<Float>] { p.map { [$0.x, ground($0.x, $0.y), $0.y] } }
@@ -311,5 +311,20 @@ import XCTest
             XCTAssertGreaterThan(contrast, 4, "\(a)")
         } }
         XCTAssertTrue(LandMover.light(over: 0.05, 0.08, now: false)); XCTAssertFalse(LandMover.light(over: 0.6, 0.5, now: true))
+    }
+
+    // In ReplayTests
+    /// The line of a long ride stays on its road: a place about every 25 metres, and never more than the map draws easily.
+    func testALongWayKeepsItsBends() {
+        XCTAssertEqual(Self.run().way().count, 300); XCTAssertEqual(Self.run(rest: 0, seconds: 43_200).way().count, 1_500)
+        XCTAssertEqual(Self.run(rest: 0, seconds: 20_000).way().count, 800)
+    }
+
+    // In ReplayTests
+    /// A film with its ends left out moves from its first picture on, as fast as the person went.
+    func testWithoutItsEndsItMovesAtOnce() {
+        let run = Self.run(rest: 0, seconds: 1_000), way = run.way().filter { (200...800).contains(run.samples[$0].d) }, r = Replay(run, way: way, unit: 1000), reel = Reel(r, seconds: 10)
+        XCTAssertEqual(r.gone(0), 0); XCTAssertEqual(r.gone(r.last), 1); XCTAssertEqual(r.place(0), 0); XCTAssertEqual(r.place(1), r.last)
+        for t in [0.5, 2.5, 5, 9] { XCTAssertEqual(reel.place(t), r.last * t / 10, accuracy: 0.01) }
     }
 }

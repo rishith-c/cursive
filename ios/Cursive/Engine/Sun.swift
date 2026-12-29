@@ -50,7 +50,8 @@ enum Sun {
     static func golden(on day: Date, lat: Double, lon: Double, calendar: Calendar = .current) -> (morning: ClosedRange<Date>?, evening: ClosedRange<Date>?) {
         let low = crossings(-4, on: day, lat: lat, lon: lon, calendar: calendar), high = crossings(6, on: day, lat: lat, lon: lon, calendar: calendar)
         let morning = low.rise.flatMap { a in high.rise.flatMap { b in a < b ? a...b : nil } }
-        let evening = high.set.flatMap { a in low.set.flatMap { b in a < b ? a...b : nil } }
+        // In a northern June it goes on past midnight, or until morning: this day's part of it ends with the day.
+        let evening = high.set.map { a in a...max(a, low.set.flatMap { $0 > a ? $0 : nil } ?? calendar.startOfDay(for: day) + 86_400) }
         return (morning, evening)
     }
 }

@@ -62,7 +62,7 @@ final class FeedTests: XCTestCase {
 
     func testNothingAtAll() async throws {
         let s = Server { _, _ in [] }
-        let f = try await Feed.find(here, api: s.api)
+        let f = try await Feed.find(here, api: s.api, maps: false)
         XCTAssertEqual(f, Feed.Found(cards: [], rows: []))
         XCTAssertTrue(s.asked.contains { $0.km == Feed.far && !$0.photo }, "looked wider without photos too")
     }
@@ -112,6 +112,8 @@ final class FeedTests: XCTestCase {
     func testThumbnailAddress() {
         XCTAssertEqual(Photos.thumb("Example.jpg", width: 330).absoluteString, "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/Example.jpg/330px-Example.jpg")
         XCTAssertEqual(Photos.width(for: 393, scale: 3), 1280); XCTAssertEqual(Photos.width(for: 170, scale: 3), 500)
+        XCTAssertEqual(Photos.width(filling: CGSize(width: 393, height: 376), scale: 3, shot: nil), 1920, "a wide photo fills the header by its height")
+        XCTAssertEqual((0..<9).filter(Feed.large), [0, 1, 7])
     }
 }
 

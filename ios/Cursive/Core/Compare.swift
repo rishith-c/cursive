@@ -122,16 +122,18 @@ struct Ranking: Sendable {
     /// What stands beside a visit.
     func note(_ i: Int) -> String {
         let behind = times[i] - times[best]
-        return behind > 0 ? "\(Self.words(behind)) slower" : tied ? "Tied for fastest" : "Personal best"
+        return behind > 0 ? tr("\(Self.words(behind)) slower") : tied ? tr("Tied for fastest") : tr("Personal best")
     }
     /// The visit the best is set against when `i` is chosen: that one, or for the best itself the one before, or the first other.
     func partner(_ i: Int, before: Int?) -> Int { i != best ? i : before.flatMap { $0 != best ? $0 : nil } ?? (best == 0 ? 1 : 0) }
 
     /// "1 min 7 sec", "38 sec", "1 hr 2 min 5 sec".
     static func words(_ s: Int) -> String {
-        [(s / 3600, "hr"), (s / 60 % 60, "min"), (s % 60, "sec")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " ")
+        let h = s / 3600, m = s / 60 % 60, sec = s % 60
+        return [h > 0 ? tr("\(h) hr") : nil, m > 0 ? tr("\(m) min") : nil, sec > 0 ? tr("\(sec) sec") : nil].compactMap { $0 }.joined(separator: " ")
     }
     /// One sentence about the largest change. Nil when there is no single largest, or only one stretch.
+    /// No screen shows it, so it is in English only: glued like this it cannot be translated.
     static func sentence(_ s: [SameWay.Stretch], unit: Double, called name: String) -> String? {
         guard s.count > 1 else { return nil }
         if s.allSatisfy({ $0.recorded && $0.gained == 0 }) { return "Both took the same time all the way." }

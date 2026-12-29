@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Cursive shows your heart rate during a workout and keeps it with your outing. We never see it.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Cursive adds each workout you finish to Health with its route, so it counts with your other activity.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>Outing</key>
+		<string>Your exact position is needed to measure how far you go and to draw your route.</string>
+	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Cursive uses your location to measure how far you go and to draw your route, also with your wrist down.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Motion counts your steps and measures how far you climb.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Manrope.ttf</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>location</string>
+	</array>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+</dict>
+</plist>

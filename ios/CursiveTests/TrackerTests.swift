@@ -113,7 +113,7 @@ extension CLLocation {
         // Killed here: nothing else is called. The next launch finds it.
         t = try launch()
         let u = try XCTUnwrap(t.unfinished, "the outing was lost")
-        XCTAssertEqual(u.plan.placeName, "Fake Hill"); XCTAssertEqual(u.run.metres, 140, accuracy: 1)
+        XCTAssertEqual(u.name, "Fake Hill"); XCTAssertEqual(u.run.metres, 140, accuracy: 1)
         t.saveUnfinished()
         XCTAssertNil(t.unfinished)
         let o = try XCTUnwrap(t.outings.one(live.id))
@@ -173,6 +173,25 @@ extension CLLocation {
         let took = ContinuousClock.now - from, bytes = try Data(contentsOf: file).count
         print("checkpoint of 9000 samples: \(took), \(bytes) bytes")
         XCTAssertLessThan(took, .milliseconds(150))
+    }
+
+    // into CursiveTests/TrackerTests.swift, class UnfinishedTests
+    /// The store takes nothing, as with no room left: the outing stays on disk, and the next one does not take its place.
+    func testAnOutingThatCouldNotBeSavedIsNotWrittenOver() async throws {
+        let store = folder.appending(path: "cursive.store"), file = folder.appending(path: "outing"), schema = Schema([Place.self, Outing.self, OutingTrack.self])
+        try ModelContext(.cursive(at: store)).save()
+        let shut = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: store, allowsSave: false, cloudKitDatabase: .none))
+        let t = Tracker(ModelContext(shut), file: file, asking: FakeAsking(), health: FakeHealth())
+        await t.start(Fake.plan())
+        let first = try XCTUnwrap(t.live).id
+        t.finish()
+        XCTAssertNil(t.live); XCTAssertNotNil(t.failure)
+        for _ in 0..<2 {
+            await t.start(Fake.plan("other"))
+            XCTAssertNil(t.live, "a second outing took the place of the first on disk")
+            XCTAssertEqual(Unfinished.read(file)?.id, first)
+        }
+        XCTAssertEqual(try launch().unfinished?.id, first)
     }
 }
 

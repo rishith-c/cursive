@@ -1,57 +1,41 @@
 import XCTest
 
-/// The one filled action on every screen with a footer (TOKENS.md, buttons.css, A8 column 1): ink #0B0C0E, the full
-/// content width (screen less the two 24 pt margins), 56 tall, 16 pt continuous corners. The fill is read from the
-/// screenshot: ink just inside the left edge and the top edge, ink at (6, 8) in from the corner (a capsule is clear
-/// there), and clear at (4, 4) (a 12 pt or smaller corner is ink there).
+/// The one filled button of every page that has one (TOKENS.md, A8 column 1): ink #0B0C0E, from margin to margin, 60 high, with
+/// round ends. Its fill is read off the screen: ink just inside the left and the top edge and at (11, 11) from the corner,
+/// clear at (6, 6), where a corner of 20 or less would be ink.
 @MainActor final class FilledActionTests: XCTestCase {
-    static let peak = ["-open", "A peak above the clouds", "-osmfixture"]
+    private static let plans = FloatingBarTests.set + ["-planfixture", "-tab", "Plans"]
 
-    func testPlace() { check(Self.peak + ["-screen", "place"], ready: "Plan it") }
-    func testSky() { check(Self.peak + ["-screen", "sky", "-skyfixture", "good", "-minute", "720"], ready: "Use this time") }
-    func testBuilder() { check(Self.peak + ["-screen", "builder"], ready: "Make the plan") }
-    func testTicket() { check(Self.peak + ["-screen", "ticket"], ready: "Invite friends") }
-    func testInvite() { check(Self.peak + ["-screen", "invite"], ready: "Send") }
-    func testPro() { check(["-screen", "pro", "-notpro"], ready: "Cursive Pro") }
-    func testPlansEmpty() {
-        check(["-noplans"], ready: "Find a place") { app in
-            let plans = app.buttons["Plans"].firstMatch
-            XCTAssertTrue(plans.waitForExistence(timeout: 120), "no Plans tab")
-            plans.tap()
-        }
-    }
+    func testPlace() { check(FloatingBarTests.peak + ["-screen", "place"], says: "Plan it") }
+    func testSky() { check(FloatingBarTests.peak + ["-screen", "sky", "-minute", "720"], says: "Use this time") }
+    func testBuilder() { check(FloatingBarTests.peak + ["-screen", "builder"], says: "Make plan") }
+    /// Beside the round button that begins the outing: 64 and the 12 between them less.
+    func testTicket() { check(Self.plans + ["-screen", "ticket"], says: "Directions", beside: "Go") }
+    func testInvite() { check(Self.plans + ["-screen", "invite"], says: "Send") }
+    /// Its words are the price of the plan chosen, so it is known by its place in the page.
+    func testPrices() { check(["-doorless", "-noaccount", "-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], says: nil) }
+    func testPlansEmpty() { check(FloatingBarTests.set + ["-noplans", "-tab", "Plans"], says: "Find a place") }
 
-    private func check(_ args: [String], ready: String, open: ((XCUIApplication) -> Void)? = nil) {
-        let app = XCUIApplication()
-        app.launchArguments = ["-noaccount"] + args
-        app.launch()
-        open?(app)
-        XCTAssertTrue(app.descendants(matching: .any)[ready].firstMatch.waitForExistence(timeout: 240), "never showed \(ready)")
-        sleep(3)
-        let screen = app.windows.firstMatch.frame
-        let mains = app.descendants(matching: .any).matching(identifier: "actionMain").allElementsBoundByIndex
-            .filter { $0.frame.width > 0 && screen.contains($0.frame) }
-        guard let main = mains.last else { XCTFail("\(ready): no filled action"); return }
-        let f = main.frame
-        let shot = XCUIScreen.main.screenshot()
-        let a = XCTAttachment(screenshot: shot); a.name = ready; a.lifetime = .keepAlways; add(a)
-        let cg = shot.image.cgImage!
-        let k = CGFloat(cg.width) / screen.width
-        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        func ink(_ dx: CGFloat, _ dy: CGFloat) -> Bool {
-            let o = (Int((f.minY + dy) * k) * cg.width + Int((f.minX + dx) * k)) * 4
-            return abs(Int(bytes[o]) - 0x0B) <= 6 && abs(Int(bytes[o + 1]) - 0x0C) <= 6 && abs(Int(bytes[o + 2]) - 0x0E) <= 6
+    private func check(_ args: [String], says: String?, beside: String? = nil) {
+        let app = XCUIApplication(); app.launchArguments = args; app.launch()
+        let page = says ?? "prices", screen = app.windows.firstMatch.frame, all = app.buttons.matching(identifier: "actionMain")
+        let main = (says.map { all.matching(NSPredicate(format: "label == %@", $0)) } ?? all).firstMatch
+        XCTAssertTrue(main.waitForExistence(timeout: 30), "\(page): no filled button")
+        // Pushed or raised, the page has come to rest.
+        expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: main); waitForExpectations(timeout: 10)
+        var f = main.frame
+        for _ in 0..<5 { moment(0.5); if main.frame == f { break }; f = main.frame }
+        let d = Drawn(app, page, in: self)
+        func ink(_ dx: CGFloat, _ dy: CGFloat) -> Bool { Drawn.near(d.colour(f.minX + dx, f.minY + dy), Drawn.ink, 6) }
+        XCTAssertEqual(f.minX, 24, accuracy: 1, "\(page): not on the margin")
+        XCTAssertEqual(f.width, screen.width - 48 - (beside == nil ? 0 : 76), accuracy: 1, "\(page): not the full width")
+        XCTAssertEqual(f.height, 60, accuracy: 1, "\(page): not 60 high")
+        XCTAssertTrue(ink(2, f.height / 2), "\(page): not ink inside the left edge")
+        XCTAssertTrue(ink(f.width / 2, 2), "\(page): not ink inside the top edge")
+        XCTAssertTrue(ink(11, 11), "\(page): its ends are thinner than round"); XCTAssertFalse(ink(6, 6), "\(page): its ends are not round")
+        if let beside {
+            let b = app.buttons[beside].firstMatch
+            XCTAssertTrue(b.exists, "\(page): no \(beside)"); XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 60); XCTAssertEqual(b.frame.maxX, screen.width - 24, accuracy: 1)
         }
-        print("filled \(ready): \(f) on \(screen.width) wide")
-        XCTAssertEqual(f.width, screen.width - 48, accuracy: 1, "\(ready): not the full content width")
-        XCTAssertEqual(f.height, 56, accuracy: 1, "\(ready): not 56 tall")
-        XCTAssertTrue(ink(2, f.height / 2), "\(ready): not ink inside the left edge")
-        XCTAssertTrue(ink(f.width / 2, 2), "\(ready): not ink inside the top edge")
-        XCTAssertTrue(ink(6, 8), "\(ready): corner rounder than 16 pt")
-        XCTAssertFalse(ink(4, 4), "\(ready): corner sharper than 16 pt")
-        app.terminate()
     }
 }

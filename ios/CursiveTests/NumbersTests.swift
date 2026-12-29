@@ -80,6 +80,22 @@ final class NumbersTests: XCTestCase {
         XCTAssertEqual(p[0].lowerBound, 102, accuracy: 0.01); XCTAssertEqual(p[0].upperBound, 402, accuracy: 0.01)
     }
 
+    /// Finish is pressed while it is paused: Health is told of that pause too, and that it never ended.
+    func testTheLastPauseIsNotMoving() {
+        var r = Recorder(start: start)
+        func walk(_ from: Int, _ to: Int) { for k in from...to { r.add(Fix(time: start + Double(k) * 5, point: top.moved(east: 0, north: Double(k) * 7), accuracy: 5)) } }
+        walk(0, 20); r.pause(at: start + 102)
+        r.resume(at: start + 402); walk(81, 100); r.pause(at: start + 502); r.finish(at: start + 1_100)
+        let run = Run(start: start, name: "", samples: r.samples), stops = run.stops
+        XCTAssertEqual(stops.map(\.paused), [true, false, true])
+        for (s, at) in zip(stops, [102.0, 402, 502]) { XCTAssertEqual(s.at, at, accuracy: 0.01) }
+        // What Health makes of it: the time outside the pauses is the time on the move.
+        var moving = 0.0, from: Double? = 0
+        for s in stops { if s.paused { moving += s.at - (from ?? s.at); from = nil } else { from = s.at } }
+        if let from { moving += run.elapsed - from }
+        XCTAssertEqual(moving, run.seconds, accuracy: 0.5)
+    }
+
     // MARK: A visit
 
     private func run(_ north: [Double]) -> Run {

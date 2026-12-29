@@ -1,31 +1,22 @@
 import XCTest
 
-/// Under Discover's photo cards: the best places with no photograph of their own, as plain rows (name, then what and how
-/// far), at most eight, with no picture and no grey box; a tap opens the place. No card promises what is not built.
+/// Under Home's photo cards: the places with no photograph of their own are one quiet line that leads to the map, not a list to
+/// read (tidied 2026-12-28), and no card promises what is not built.
 @MainActor final class MoreNearbyTests: XCTestCase {
-    func testPlainRowsUnderTheCards() {
+    func testOneLineToTheMap() {
         let app = XCUIApplication()
-        // Our fixture, not the live server: three places without a photo that do not make the cards.
-        app.launchArguments = ["-osmfixture", "-more"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["Today's gem"].firstMatch.waitForExistence(timeout: 120))
-        XCTAssertFalse(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS[c] 'scout' OR label CONTAINS 'with Pro'")).firstMatch.exists)
-        let heading = app.staticTexts["More nearby"].firstMatch, bar = app.otherElements["tabBar"].firstMatch.frame
-        XCTAssertTrue(heading.waitForExistence(timeout: 30), "no plain rows")
-        for _ in 0..<12 where heading.frame.maxY > bar.minY - 260 { app.swipeUp(velocity: .slow) }
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "more nearby"; a.lifetime = .keepAlways; add(a)
-        let rows = app.buttons.matching(identifier: "moreRow").allElementsBoundByIndex
-        XCTAssertTrue((1...8).contains(rows.count), "\(rows.count) rows")
-        for r in rows {
-            XCTAssertEqual(r.images.count, 0, "\(r.label) shows a picture")
-            XCTAssertGreaterThanOrEqual(r.frame.height, 43.9, r.label)
-            XCTAssertNotNil(r.label.range(of: #"[A-Z][a-z]+ · [0-9.]+ (mi|km)"#, options: .regularExpression), r.label)
-        }
-        app.swipeUp(velocity: .fast); app.swipeUp(velocity: .fast); sleep(1)
-        let b = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); b.name = "more nearby end"; b.lifetime = .keepAlways; add(b)
-        let row = rows.last { $0.isHittable && $0.frame.maxY < bar.minY }!, name = String(row.label.prefix { $0 != "," })
-        row.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["Plan it"].firstMatch.waitForExistence(timeout: 20), "\(name) did not open")
-        let c = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); c.name = "place without a photo"; c.lifetime = .keepAlways; add(c)
+        // Three places without a photo that do not make the cards.
+        app.launchArguments = FloatingBarTests.home + ["-more"]; app.launch()
+        XCTAssertTrue(app.buttons["morning"].firstMatch.waitForExistence(timeout: 30))
+        let line = app.buttons["moreOnMap"].firstMatch, bar = FloatingBarTests.frame(app)
+        for _ in 0..<12 where !line.exists || line.frame.maxY > bar.minY - 24 { app.swipeUp() }
+        picture("more on the map")
+        XCTAssertTrue(line.exists, "no line for the places without a photo")
+        XCTAssertFalse(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS[c] 'scout' OR label CONTAINS[c] 'membership'")).firstMatch.exists)
+        XCTAssertNotNil(line.label.range(of: #"^[1-9][0-9]* more on the map$"#, options: .regularExpression), line.label)
+        XCTAssertGreaterThanOrEqual(line.frame.height, 43.9); XCTAssertLessThanOrEqual(line.frame.maxY, bar.minY - 24, "the last line sits under the bar")
+        line.tap()
+        XCTAssertTrue(app.buttons["chosen"].firstMatch.waitForExistence(timeout: 20), "no map"); picture("the map")
+        XCTAssertTrue(app.descendants(matching: .any)["pin"].firstMatch.exists, "no places on the map")
     }
 }

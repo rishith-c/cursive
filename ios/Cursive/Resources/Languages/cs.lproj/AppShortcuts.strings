@@ -1,0 +1,3 @@
+"Start a ${sport} in ${applicationName}" = "Spusť aktivitu ${sport} v ${applicationName}";
+"Start a ${sport} with ${applicationName}" = "Spusť aktivitu ${sport} s ${applicationName}";
+"Start a workout with ${applicationName}" = "Spusť trénink v ${applicationName}";

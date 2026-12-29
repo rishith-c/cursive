@@ -13,10 +13,10 @@ Steps
 1. Walk for 2 minutes. Press Pause in the app.
 2. Lock the phone and put it in a pocket for 30 minutes. Do not open the app.
 3. Take the phone out and look at the Lock Screen.
-4. Tap Resume on the card. Walk for 2 minutes. Pause. Tap Finish, then "Finish now".
+4. Tap Resume on the card. Walk for 2 minutes. Pause. Tap Finish, then "Finish the outing".
 
 Expected
-- After 30 minutes the card still says "Paused" and shows Resume and Finish. It never says "Stopped".
+- After 30 minutes the card still says "Paused" and shows Resume and Finish. It never says "Open Cursive".
 - The moving time on the card did not change during the pause.
 - After Resume the app records again: the distance grows on the card within 30 seconds.
 - In History the moving time is about 4 minutes. The elapsed time is about 34 minutes.
@@ -87,7 +87,7 @@ Steps
 2. Stand still at one spot for 3 minutes. Then walk on for 3 minutes.
 
 Expected
-- Within about 1 minute of standing still the app and the card say "Resting".
+- Within about 1 minute of standing still the app and the card say "Paused".
 - The moving time does not grow while you stand. It goes back to the moment you stopped.
 - When you walk on, it goes on by itself, without a tap, within about 30 m.
 - In History the moving time is about 6 minutes; elapsed is about 9 minutes.
@@ -109,16 +109,16 @@ Expected
 Steps
 1. Record for 2 minutes. Open the App Switcher and swipe Cursive away.
 2. Look at the Lock Screen. Tap Resume.
-3. Record for 1 minute, pause, swipe Cursive away again. Tap Finish, then "Finish now".
+3. Record for 1 minute, pause, swipe Cursive away again. Tap Finish, then "Finish the outing".
 
 Expected
 - After the swipe the card says "Paused" with Resume and Finish. If iOS ended the app without telling it, the card says
-  "Stopped" within 60 seconds instead and its clock stops; Pause on it then turns it to "Paused" with Resume and Finish.
+  "Paused" and "Open Cursive" within 60 seconds and its clock stops; Pause on it then shows Resume and Finish.
 - Resume opens Cursive on the outing, and it goes on with the same distance. The time while the app was closed is not
   counted as moving.
 - Finish saves the outing; it is in History when Cursive is opened.
 - Each tap reaches Cursive within a few seconds. Time it: on the simulator, under load, a tap took 5 to 16 seconds to
-  reach the app, and "Tap again" counts for 15 seconds after the first tap reaches it. The simulator test of this flow
+  reach the app, and "Finish the outing" counts for 15 seconds after the first tap reaches it. The simulator test of this flow
   (`testTheButtonsAfterAKill`) passes only now and then on a loaded Mac, so this check on a phone is the real proof.
 
 ## 10. In a pocket
@@ -128,3 +128,68 @@ Steps
 
 Expected
 - The outing was not paused or finished by itself. Finish needs Pause first and two taps, so a pocket cannot end it.
+
+## 11. Apple Watch
+
+Needs a paired Apple Watch. If Cursive is not on it, install it from the Watch app on the iPhone.
+
+Steps
+1. In Cursive on the iPhone: Workouts, Run, Start. Do not touch the watch.
+2. Run for 5 minutes. Look at the watch, then pause on the watch and resume on the iPhone.
+3. Finish on the iPhone. Open the Health app > Browse > Activity > Workouts.
+4. Start a second run on the iPhone, leave the iPhone at home, run for 5 minutes with the watch alone, and come back.
+5. Start a run on the watch without the iPhone near. Finish it there. Bring the iPhone near and open Cursive.
+
+Expected
+- The watch opens Cursive by itself within 10 seconds of Start, and shows the same time and distance within 5 seconds.
+- Pause and resume work from either side, and both show it within 5 seconds.
+- Health has each run once, with a heart rate and a route.
+- With the iPhone away, the watch goes on and the way is whole once they meet again.
+- The run made on the watch alone is in History, once.
+- An hour of running uses at most 15% of the watch's battery.
+
+## 12. The map in 3D
+
+Steps
+1. Start an outing with a walk (a hike to a peak is best). Turn, tilt and pinch the map with two fingers while you walk.
+2. Leave it alone for 10 seconds. Then turn the map's sheet off by locking the phone, and unlock it again.
+3. Climb for five minutes with the phone locked in a pocket, then look at it again. Do the same on the way down.
+
+Expected
+- The map turns and tilts without a stutter, and the two big numbers stay readable in the sun.
+- It goes back to you by itself. Your dot and the way done are where you are.
+- After the pocket your dot is on the way within a second, not on another slope and not under the numbers.
+- The phone does not get hot: an hour with the map open uses at most 25% of the battery.
+
+## 13. Without a network
+
+Steps
+1. Plan an outing at home. Turn on Airplane Mode and open Cursive again.
+2. Start the outing, walk for 5 minutes, finish. Then turn Airplane Mode off.
+
+Expected
+- The plan opens, with its times. What needs the network says so in one line and does not load for ever.
+- The outing is recorded and saved, with its route.
+- Back online, the pages fill in without closing the app.
+
+## 14. Directions, search and languages
+
+Steps
+1. Open a place, tap Directions, and choose Apple Maps. Do it again and choose Google Maps, once with its app on the phone and once without.
+2. Search for a lake you know, a mountain in another country, and "3 mile run".
+3. Settings > Language: choose another language, look at Home and at a place, and go back.
+
+Expected
+- The maps app opens with the way to the place, not to the middle of a wood beside it.
+- The places are outdoors, and none is a shop or a restaurant.
+- Every page changes at once, without closing the app.
+
+## 15. The Action button, and the light of another day
+
+Steps
+1. Shortcuts app: new shortcut, action "Start a workout" from Cursive, activity Run, distance 3 miles. Put it on the Action button (Settings > Action Button > Shortcut) and press it with the phone locked.
+2. Open a place whose page names a day later this week. Tap that line, then choose another day and "Use this time".
+
+Expected
+- Cursive opens, counts down and records a run with 3 miles as its goal.
+- The light opens on the day and minute the place's page named. Every day of the forecast can be chosen, and the page then names the new one.

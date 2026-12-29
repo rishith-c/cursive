@@ -1,69 +1,86 @@
 import XCTest
 
-/// Audit finding 2: the Plans tab never showed a plan. Make one, relaunch, open Plans: the place and a countdown
-/// are there, and a tap opens its ticket.
+/// What the tests about plans share: the start, a tab by its name, a plan's line, and waiting for something to come true.
+@MainActor enum Trip {
+    /// Fixed places and a made-up sky, so nothing waits for the network.
+    static let places = ["-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good"]
+    /// A plan made on the spot for tomorrow's good morning, with a drive of 68 minutes, and its ticket opened.
+    static let ticket = ["-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-pro", "-open", "A peak above the clouds", "-drive", "68", "-screen", "ticket"]
+
+    static func open(_ args: [String]) -> XCUIApplication {
+        let app = XCUIApplication(); app.launchArguments = args; app.launch(); return app
+    }
+    /// A tab by its name, which goes on when something is new there: "Plans, new invitation".
+    static func tab(_ app: XCUIApplication, _ name: String) {
+        let b = app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")).firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 60), "no \(name) tab"); b.tap()
+    }
+    /// A plan on Plans, which is read as one: its place, then when.
+    static func line(_ app: XCUIApplication, _ place: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", place)).firstMatch }
+    static func text(_ app: XCUIApplication, _ start: String) -> XCUIElement { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch }
+    /// Waits until something about an element is so: "isHittable == true".
+    static func until(_ e: XCUIElement, _ what: String, _ seconds: Double = 5) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: what), object: e)], timeout: seconds) == .completed
+    }
+    /// Scrolls until all of it stands above the bar at the foot.
+    static func lift(_ e: XCUIElement, over bar: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<14 where !(e.exists && e.frame.maxY <= bar.frame.minY) { app.swipeUp(velocity: .slow) }
+    }
+    static func weekday(_ ahead: Int) -> String { Calendar.current.date(byAdding: .day, value: ahead, to: .now)!.formatted(.dateTime.weekday(.wide)) }
+    /// "10:25 AM" somewhere in it, in minutes.
+    static func minutes(_ s: String) -> Int? {
+        guard let m = s.replacingOccurrences(of: "\u{202F}", with: " ").firstMatch(of: /(\d+):(\d\d) ([AP])M/) else { return nil }
+        return Int(m.1)! % 12 * 60 + Int(m.2)! + (m.3 == "P" ? 720 : 0)
+    }
+}
+
+/// Audit finding 2: the Plans tab never showed a plan. Every plan is there once, the next one says how long it is until
+/// then, the last one can be brought clear of the bar, and a plan made on this phone is still there after a new start.
 @MainActor final class PlansTabTests: XCTestCase {
-    /// The sheet's Plans list, from a clean fixture: three plans at other places, days and countdowns, once each.
+    private func shoot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+
+    /// Three plans at other places and days, once each. Only the next one, which leads the page, counts down.
     func testThreeDifferentPlans() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-planfixture"]
-        app.launch()
-        let plans = app.buttons["Plans"].firstMatch
-        XCTAssertTrue(plans.waitForExistence(timeout: 120), "no Plans tab")
-        plans.tap()
-        for name in ["East Peak", "Mount Davidson", "Rodeo Beach"] {
-            XCTAssertTrue(app.staticTexts[name].firstMatch.waitForExistence(timeout: 10), "\(name) is not on Plans")
-            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", name)).count, 1, "\(name) shows more than once")
+        let app = Trip.open(Trip.places + ["-pro", "-planfixture"]); Trip.tab(app, "Plans")
+        let names = ["East Peak", "Mount Davidson", "Rodeo Beach"]
+        XCTAssertTrue(Trip.line(app, names[0]).waitForExistence(timeout: 10), "no plan on Plans")
+        for name in names { XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).count, 1, "\(name) is not there once") }
+        let whens = names.map { Trip.line(app, $0).label.replacingOccurrences(of: $0, with: "") }
+        XCTAssertEqual(Set(whens).count, 3, "two plans say the same time: \(whens)")
+        XCTAssertLessThan(Trip.line(app, names[0]).frame.minY, Trip.line(app, names[1]).frame.minY, "the next one does not lead")
+        let left = app.staticTexts.matching(identifier: "countdown")
+        XCTAssertEqual(left.count, 1, "one plan counts down, the next")
+        XCTAssertTrue(left.firstMatch.label.hasPrefix("in "), "the countdown reads \(left.firstMatch.label)"); shoot("Plans fixture")
+        // The last one is not left under the bar, whose names are whole targets.
+        let bar = app.otherElements["tabBar"].firstMatch; Trip.lift(Trip.line(app, names[2]), over: bar, in: app)
+        XCTAssertLessThanOrEqual(Trip.line(app, names[2]).frame.maxY, bar.frame.minY, "the last plan stays under the bar")
+        for name in ["Home", "Plans", "You"] {
+            let f = app.buttons[name].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(f.height, 44, name); XCTAssertGreaterThanOrEqual(f.width, 44, name)
         }
-        let countdowns = app.staticTexts.matching(identifier: "countdown").allElementsBoundByIndex.map(\.label)
-        XCTAssertEqual(countdowns.count, 3)
-        XCTAssertEqual(Set(countdowns).count, 3, "the countdowns are not all different: \(countdowns)")
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "Plans fixture"; shot.lifetime = .keepAlways; add(shot)
     }
 
     func testAMadePlanShowsAndOpens() {
-        let make = XCUIApplication()
-        make.launchArguments = ["-open", "A peak above the clouds", "-osmfixture", "-screen", "ticket"]
-        make.launch()
-        XCTAssertTrue(make.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 240), "no plan was made")
-        // The wish picks its place by the hour's sky (East Peak or Mount Davidson today), so read it off the ticket.
-        // "Who's in?", which the ticket opens from, has the same kind of title.
-        let title = make.staticTexts.matching(NSPredicate(format: "identifier == 'frostCaption' AND label != %@", "Who's in?")).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "no ticket")
-        let place = title.label
-        make.terminate()
+        let make = Trip.open(Trip.ticket), name = make.staticTexts["ticketName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 60), "no plan was made")
+        // The wish picks its place by the hour's sky, so it is read off the ticket.
+        let place = name.label; make.terminate()
 
-        let app = XCUIApplication()
-        app.launchArguments += ["-noaccount"]; app.launch()
-        let plans = app.buttons["Plans"].firstMatch
-        XCTAssertTrue(plans.waitForExistence(timeout: 120), "no Plans tab")
-        plans.tap()
-        XCTAssertTrue(app.staticTexts[place].firstMatch.waitForExistence(timeout: 10), "\(place), the plan's place, is not on Plans")
-        let countdown = app.staticTexts["countdown"].firstMatch
-        XCTAssertTrue(countdown.exists, "no countdown")
-        XCTAssertTrue(countdown.label.hasPrefix("In "), "countdown reads \(countdown.label)")
-        let image = XCUIScreen.main.screenshot()
-        let shot = XCTAttachment(screenshot: image); shot.name = "Plans with a plan"; shot.lifetime = .keepAlways; add(shot)
-        // Nothing behind the word bar: the list fades out in the 32 pt above it (as Discover's cards), so across the
-        // screen from the bar's top to 5 pt into it (above the grey pill) every pixel is within 0.06 of paper (the pill's
-        // own soft shadow included).
-        let pill = app.otherElements["tabBar"].firstMatch.frame, window = app.windows.firstMatch.frame
-        let cg = image.image.cgImage!, k = CGFloat(cg.width) / window.width
-        var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
-        let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
-        let paper: [Double] = [255, 254, 250]
-        var worst = 0.0
-        for y in stride(from: pill.minY + 1, to: pill.minY + 5, by: 1) {
-            for x in stride(from: CGFloat(1), to: window.width - 1, by: 1) {
-                let o = (Int(y * k) * cg.width + Int(x * k)) * 4
-                worst = max(worst, (0..<3).map { abs(Double(bytes[o + $0]) - paper[$0]) / 255 }.max()!)
-            }
-        }
-        print("plans: behind the top of the word bar within \(worst) of paper")
-        XCTAssertLessThanOrEqual(worst, 0.06, "a plan shows behind the word bar")
-        app.staticTexts[place].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Invite friends"].firstMatch.waitForExistence(timeout: 10), "a tap did not open the ticket")
+        let app = Trip.open(Trip.places + ["-pro", "-tab", "Plans"]), line = Trip.line(app, place)
+        XCTAssertTrue(line.waitForExistence(timeout: 60), "\(place), the plan's place, is not on Plans")
+        let left = app.staticTexts["countdown"].firstMatch
+        XCTAssertTrue(left.exists, "no countdown"); XCTAssertTrue(left.label.hasPrefix("in "), "the countdown reads \(left.label)"); shoot("Plans with a plan")
+        Trip.lift(line, over: app.otherElements["tabBar"].firstMatch, in: app); line.tap()
+        let opened = app.staticTexts["ticketName"].firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 10), "a tap did not open the plan"); XCTAssertEqual(opened.label, place)
+    }
+
+    /// Nothing planned: the page says so and leads to a place.
+    func testNoPlans() {
+        let app = Trip.open(Trip.places + ["-pro", "-noplans", "-tab", "Plans"])
+        XCTAssertTrue(app.staticTexts["No plans yet"].firstMatch.waitForExistence(timeout: 60), "an empty page says nothing"); shoot("No plans")
+        let find = app.buttons["Find a place"].firstMatch
+        XCTAssertGreaterThanOrEqual(find.frame.height, 44); find.tap()
+        XCTAssertTrue(app.buttons["search"].firstMatch.waitForExistence(timeout: 10), "it does not lead to the places")
     }
 }

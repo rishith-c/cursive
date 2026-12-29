@@ -53,7 +53,7 @@ begin
   select count(*) into n from public.messages where plan_id=p2; r := r || E'\n20 B sees A message in the shared plan: '||n||' (want 1)';
   begin insert into public.blocks (blocker, blocked) values (a,b); r := r || E'\n21 B creates a block in A name: ALLOWED (want blocked)'; exception when others then r := r || E'\n21 B creates a block in A name: blocked (want blocked)'; end;
   execute 'reset role';
-  select count(*), max(body_copy) into n, t from public.reports;
+  select count(*), max(body_copy) into n, t from public.reports where reporter in (a,b,c);
   r := r || E'\n22 reports stored: '||n||' (want 1)';
   r := r || E'\n22b server copy of the reported message: '||coalesce(t,'none')||' (want rude message)';
 
@@ -78,7 +78,7 @@ begin
   execute 'reset role';
   select (select count(*) from public.profiles where id=b) + (select count(*) from public.saves where user_id=b) + (select count(*) from public.plan_members where user_id=b) + (select count(*) from auth.users where id=b) + (select count(*) from private.plan_ledger where user_id=b) + (select count(*) from private.join_attempts where user_id=b) into n;
   r := r || E'\n31 rows left after B deletes own account: '||n||' (want 0)';
-  select count(*) into n from public.profiles; r := r || E'\n32 other accounts untouched: '||n||' (want 2)';
+  select count(*) into n from public.profiles where id in (a,b,c); r := r || E'\n32 other accounts untouched: '||n||' (want 2)';
   select count(*) into n from storage.objects where name like b||'/%'; r := r || E'\n33 B files left in storage, a known gap, the app must delete them first: '||n||' (want 1)';
   -- Pro, set by the server
   insert into public.entitlements (user_id, pro_until) values (c, now() + interval '1 month');

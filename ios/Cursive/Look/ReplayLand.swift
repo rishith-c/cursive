@@ -4,7 +4,7 @@ import simd
 import SwiftUI
 
 /// Moves a `LandFlight` on, picture by picture, while something in it moves. At rest, or off the screen, nothing runs.
-@MainActor @Observable final class LandMover {
+@MainActor @Observable final class LandMover: Moved {
     private(set) var flight: LandFlight
     /// What the page shows of it, changed only when it changes: the page is not drawn again for every picture. The point of
     /// the way the marker goes to; nil is the end.
@@ -55,24 +55,27 @@ import SwiftUI
         Pace.tell()
         #endif
     }
-    private func tick(_ dt: Double) {
+    func tick(_ dt: Double) {
         #if DEBUG
         Pace.beat()
         #endif
         if !flight.step(min(dt, 0.05)) { stop() }
         tell()
     }
+}
 
-    /// A display link holds on to its target; this does not hold on to the mover.
-    @MainActor private final class Beat: NSObject {
-        weak var mover: LandMover?
-        private var last: CFTimeInterval?
-        init(_ m: LandMover) { mover = m }
-        @objc func tick(_ link: CADisplayLink) {
-            guard let mover else { link.invalidate(); return }
-            defer { last = link.targetTimestamp }
-            mover.tick(link.targetTimestamp - (last ?? link.timestamp))
-        }
+/// Something that moves by itself, a picture at a time.
+@MainActor protocol Moved: AnyObject { func tick(_ dt: Double) }
+
+/// A display link holds on to its target; this does not hold on to the mover.
+@MainActor final class Beat: NSObject {
+    private weak var mover: (any Moved)?
+    private var last: CFTimeInterval?
+    init(_ m: any Moved) { mover = m }
+    @objc func tick(_ link: CADisplayLink) {
+        guard let mover else { link.invalidate(); return }
+        defer { last = link.targetTimestamp }
+        mover.tick(link.targetTimestamp - (last ?? link.timestamp))
     }
 }
 
@@ -92,105 +95,6 @@ enum Pace {
     }
 }
 #endif
-
-/// A finished outing on its land, moved through by hand. Its numbers and words belong to the page.
-struct ReplayLand: View {
-    var place: Point
-    var mover: LandMover
-    var pins: [LandView.Pin] = []
-    /// The page's window on the land, from the top of the screen, and where the way is kept on it and on the whole screen.
-    var window: CGFloat
-    var room = LandCamera.Room(), full = LandCamera.Room(y: 0.36...0.62)
-    /// Kept free of photos: under the clock, and above the button on the page and on the whole screen.
-    var clear = EdgeInsets(), foot: CGFloat = 0
-    /// For VoiceOver: what is at the marker.
-    var words = ""
-    /// The finger went along the line from one point to another. `step`: VoiceOver asks for one more or one less.
-    var slide: (Int, Int) -> Void
-    var step: (Int) -> Void
-    @State private var land: Land?
-    @Environment(\.accessibilityReduceMotion) private var still
-
-    var body: some View {
-        GeometryReader { g in
-            let flight = mover.flight, camera = land == nil ? nil : flight.camera, shown = CGSize(width: g.size.width, height: window), line = points(shown, camera)
-            let open = flight.open.x, part = window / max(1, g.size.height), low = window - clear.bottom + (g.size.height - foot - window + clear.bottom) * open
-            ZStack {
-                if let land, let camera {
-                    let light = LandLight(at: flight.light, lat: place.lat, lon: place.lon, whole: true)
-                    LinearGradient(stops: light.sky.map { .init(color: Color($0.colour), location: CGFloat($0.at) * (part + (1 - part) * open)) }, startPoint: .top, endPoint: .bottom)
-                    LandSurface(land: land, camera: camera, light: light, edge: flight.edge(camera), quiet: false, together: true, part: Float(part), glance: { [mover] in mover.glance($0, $1) }).allowsHitTesting(false).id(ObjectIdentifier(land)).transition(.opacity)
-                } else { Kit.paper }
-                Canvas { c, size in
-                    let over = ReplayLine(points: line.way, top: line.top, s: flight.s.x, pins: pins.map { ($0.index, $0.image) }, clear: clear.top...max(clear.top, low))
-                    c.withCGContext { over.draw($0, size) }
-                }
-                .allowsHitTesting(false)
-                // Without land there is nothing to turn: any finger draws along the way.
-                TouchPad(draws: { camera == nil || LandTouch.onLine($0, line.way, at: mover.flight.s.x) }, on: { touched($0, line.way) }, reach: { mover.flight.held.reach })
-            }
-            .onChange(of: [g.size.width, g.size.height, window], initial: true) { mover.change { $0.frame(aspect: Float(shown.width / max(1, window)), room: room, full: full, part: Float(part)) } }
-            .overlay(alignment: .top) { Color.clear.frame(height: window + (g.size.height - window) * open).accessibilityElement()
-                .accessibilityLabel(land == nil ? "Your route" : "Your route on the land").accessibilityValue(said)
-                .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }.accessibilityAction(.escape) { mover.change { $0.close() } }
-                .accessibilityIdentifier("land").allowsHitTesting(false) }
-        }
-        .clipped()
-        .onChange(of: still, initial: true) { mover.change { $0.still = still } }
-        .onAppear { mover.shown = true }.onDisappear { mover.shown = false }
-        .task { await lay() }
-    }
-
-    /// The land from the phone or the network; where its finer ground is not here yet, that follows and comes in gently.
-    private func lay() async {
-        guard land?.ground.fine == nil else { return }
-        let from = ContinuousClock.now, way = mover.flight.replay.points, span = Land.span(of: way + [place])
-        for patient in [false, true] {
-            guard let made = try? await Land.load(around: place.coordinate, span: span, route: way, patient: patient), !Task.isCancelled, let top = made.point(place) else { return }
-            if patient, made.ground.fine == nil { return }
-            let on = way.compactMap(made.point)
-            guard on.count == way.count else { return }
-            mover.change { $0.lay(on, place: top, ground: made.height) }
-            #if DEBUG
-            if Dump.args.contains("-flight") { print("the land after \(from.duration(to: .now)), fine: \(made.ground.fine != nil)") }
-            #endif
-            withAnimation(still ? nil : .easeOut(duration: 0.35)) { land = made }
-            if made.ground.fine != nil { return }
-        }
-    }
-    private func touched(_ touch: TouchPad.Touch, _ way: [CGPoint?]) {
-        switch touch {
-        case .down: mover.change { $0.grab() }
-        case .draw(let p):
-            guard let s = LandTouch.place(p, on: way, from: mover.flight.goal) else { return }
-            let from = Int(mover.flight.goal.rounded()), to = Int(s.rounded())
-            mover.change { $0.trace(to: s) }
-            if from != to { slide(from, to) }
-        case .drawn: mover.change { $0.lift() }
-        case .turn(let d): mover.change { $0.turn(by: -d.x * 0.006, tilt: d.y * 0.004) }
-        // Brought nearer, it opens to the whole screen under the same two fingers.
-        case .pinch(let k): mover.change { if land != nil { $0.enter() }; $0.pinch(to: k) }
-        case .leave(let v): mover.change { if $0.opened, LandTouch.closes(v) { $0.close() } else { $0.leave(turning: -v.x * 0.006) } }
-        case .twice: mover.change { $0.reset() }
-        }
-    }
-    private var said: String {
-        #if DEBUG
-        // -flight: where the camera and the marker are, for the UI tests.
-        if Dump.args.contains("-flight") { let f = mover.flight, c = f.camera ?? LandCamera(); return String(format: "yaw %.3f pitch %.3f far %.1f s %.1f moves %d end %.1f fine %d open %.2f", c.yaw, c.pitch, c.distance, f.s.x, mover.moves ? 1 : 0, f.way.last.map { simd_distance($0, c.position) } ?? 0, land?.ground.fine == nil ? 0 : 1, f.open.x) }
-        #endif
-        return words
-    }
-    /// The way and the place on the view: over the land, or north up on paper where the land is not known.
-    private func points(_ size: CGSize, _ camera: LandCamera?) -> (way: [CGPoint?], top: CGPoint?) {
-        guard let camera, let land else {
-            let all = LandView.flat(mover.flight.replay.points + [place], from: place, room: room, size: size)
-            return (all.dropLast().map { $0 }, all.last)
-        }
-        let on = { (p: SIMD3<Float>) in camera.on(p, size) }
-        return (mover.flight.way.map(on), land.point(place).flatMap(on))
-    }
-}
 
 extension LandCamera {
     /// A point of the land on a view of this size; nil beside or behind the camera.
@@ -244,7 +148,7 @@ struct ReplayLine {
     private func seen(_ y: CGFloat) -> CGFloat { min(1, max(0, min(y - clear.lowerBound, clear.upperBound - y) / 14)) }
 
     func draw(_ c: CGContext, _ size: CGSize) {
-        let dark = UIColor(Kit.accent).cgColor, orange = UIColor(LandView.route).cgColor, white = UIColor.white.cgColor
+        let dark = UIColor(Kit.accent).cgColor, sea = UIColor(Kit.sea).cgColor, white = UIColor.white.cgColor
         c.setLineCap(.round); c.setLineJoin(.round)
         let last = Double(max(1, points.count - 1)), here = LandTouch.point(s, on: points), up = up
         func stroke(_ p: [CGPoint?], _ colour: CGColor, _ width: CGFloat) {
@@ -260,9 +164,9 @@ struct ReplayLine {
         // Still to come: faint. Walked: full.
         let i = min(Int(s), points.count - 1), done = points.prefix(i + 1) + [here], rest = [here] + points.dropFirst(i + 1)
         if s < last {
-            stroke(Array(rest), dark.copy(alpha: 0.35)!, 5); stroke(Array(rest), orange.copy(alpha: 0.5)!, 2.5)
+            stroke(Array(rest), dark.copy(alpha: 0.35)!, 5); stroke(Array(rest), sea.copy(alpha: 0.5)!, 2.5)
         }
-        stroke(Array(done), dark, 6); stroke(Array(done), orange, 3.5)
+        stroke(Array(done), dark, 6); stroke(Array(done), sea, 3.5)
         if let top, seen(top.y - 20) > 0 {
             c.saveGState(); c.setAlpha(seen(top.y - 20)); defer { c.restoreGState() }
             c.move(to: top); c.addLine(to: CGPoint(x: top.x, y: top.y - 22)); c.addLine(to: CGPoint(x: top.x + 15, y: top.y - 16)); c.addLine(to: CGPoint(x: top.x, y: top.y - 10))

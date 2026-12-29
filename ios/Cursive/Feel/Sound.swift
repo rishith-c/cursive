@@ -12,6 +12,8 @@ import Foundation
         get { UserDefaults.standard.object(forKey: "sounds") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "sounds") }
     }
+    /// There is something to hear in this build: without a recording Settings shows no switch for it.
+    static let any = !(Bundle.main.urls(forResourcesWithExtension: "caf", subdirectory: "Sounds") ?? []).isEmpty
     private static var players: [String: [AVAudioPlayer]] = [:]
     private static var ready = false
 

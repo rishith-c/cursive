@@ -15,15 +15,17 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
     var far: Bool { candidate.metres > Feed.near * 1_000 }
     /// How far, as the feed says it: the distance, or for a far place "Weekend trip" and its drive.
     var reach: String {
-        guard far else { return distance }
-        guard let drive else { return "Weekend trip · \(distance)" }
+        // Past a thousand kilometres it is no weekend trip any more.
+        guard far, candidate.metres < 1_000_000 else { return distance }
+        guard let drive else { return tr("Weekend trip") + " · " + distance }
         let m = Int((drive / 60).rounded(.up))
-        return "Weekend trip · " + (m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min") + " drive"
+        return tr("Weekend trip") + " · " + (m < 60 ? tr("\(m) min drive") : m % 60 == 0 ? tr("\(m / 60) h drive") : tr("\(m / 60) h \(m % 60) min drive"))
     }
-    var name: String { candidate.name }
+    var name: String { candidate.name.bare }
     var kind: Kind { candidate.kind }
     var coordinate: CLLocationCoordinate2D { .init(latitude: candidate.latitude, longitude: candidate.longitude) }
-    var distance: String { Gem.distance(candidate.metres) }
+    /// Empty while it is not known.
+    var distance: String { candidate.metres > 0 ? Gem.distance(candidate.metres) : "" }
     /// A distance in miles or kilometres, never feet or metres: beside a height, "1,450 ft" read as one.
     static func distance(_ metres: Double) -> String {
         let miles = Locale.current.measurementSystem != .metric, far = metres / (miles ? 1_609.344 : 1_000)
@@ -49,33 +51,40 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-extension Kind {
-    /// Apple Maps categories for this kind, if Maps has them.
-    var categories: [MKPointOfInterestCategory]? {
-        switch self {
-        case .view: if #available(iOS 27, *) { [.scenicView, .landmark] } else { [.landmark] }
-        case .beach: [.beach]
-        case .park: [.park]
-        case .cafe: [.cafe]
-        case .trail: [.hiking]
-        case .nationalPark: [.nationalPark, .nationalMonument]
-        case .bakery: [.bakery]
-        default: nil
-        }
+extension String {
+    /// A place's own name, without what a map adds in brackets to tell two of them apart: "Black Mountain (Milpitas)".
+    var bare: String {
+        guard contains(where: { "(（[".contains($0) }) else { return self }
+        let bare = replacing(/\s*[(（\[][^()（）\[\]]*[)）\]]/, with: "").trimmingCharacters(in: .whitespaces)
+        return bare.isEmpty ? self : bare
     }
-    /// Words to search Apple Maps with when it has no category.
-    var words: String? {
-        switch self { case .thrift: "thrift store"; case .records: "record store"; case .gear: "outdoor gear store"; default: nil }
+}
+extension String {
+    /// Words somebody else typed, without what would change the sentence they stand in: line breaks, the signs that turn
+    /// the direction of writing, and our own mark for the second meaning of a word (`Tongue`).
+    var plain: String {
+        guard contains("##") || unicodeScalars.contains(where: Self.turns) else { return self }
+        var kept = String.UnicodeScalarView(); kept.append(contentsOf: unicodeScalars.filter { !Self.turns($0) })
+        return String(kept).replacing(/##+/, with: "").trimmingCharacters(in: .whitespaces)
     }
-    /// OpenStreetMap is asked for these.
-    var fromOSM: Bool { [.peak, .view, .waterfall, .hotSpring, .swim, .beach].contains(self) }
-    /// How far from a place its photos may have been taken.
-    var photoRadius: Int { [.peak, .view, .nationalPark, .beach].contains(self) ? 1_500 : 400 }
+    /// Whether there is anything to see in it. Unicode has letters without a shape, and U+2800 is an empty braille sign.
+    var canBeSeen: Bool { unicodeScalars.contains { !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint && $0.value != 0x2800 } }
+    private static func turns(_ u: Unicode.Scalar) -> Bool { u.properties.generalCategory == .control || (0x2028...0x202E).contains(u.value) || (0x2066...0x2069).contains(u.value) }
+}
+/// A place's name without brackets, also in a plan an older version made or a friend sent.
+@propertyWrapper struct Bare: Codable, Hashable, Sendable {
+    private var name: String
+    var wrappedValue: String { get { name } set { name = newValue.bare } }
+    init(wrappedValue: String) { name = wrappedValue.bare }
+    init(from decoder: any Decoder) throws { name = try decoder.singleValueContainer().decode(String.self).bare }
+    func encode(to encoder: any Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(name) }
 }
 
-/// Finds gems in our own places database (docs/brief-v1.md 5A3); cafés and shops, which it does not hold, with Apple Maps.
+/// Finds gems in our own places database (docs/brief-v1.md 5A3).
 @MainActor final class GemFinder {
-    private var items: [String: MKMapItem] = [:]
+    /// Apple's own things behind places from its maps, for its Maps app and Look Around.
+    private static var items: [String: MKMapItem] = [:]
+    static func keep(_ item: MKMapItem, _ id: String) { items[id] = item }
     private var shots: [String: Shot?] = [:]
     /// Why the last search found nothing, if it could not ask.
     private(set) var problem: PlacesError?
@@ -84,7 +93,6 @@ extension Kind {
     /// What happened to each photo search, for the debug dump.
     private(set) var photoLog: [String] = []
     private(set) var foundCount = 0
-    var searchErrors: [String] = []
 
     /// The places in reach, in the wish's order. `dressed`: with their photos, land and towns too; otherwise straight from
     /// the database, so an ask can show its rows at once and `dress` them in place after.
@@ -99,20 +107,18 @@ extension Kind {
         }
         var gems: [Gem] = []
         if !server.isEmpty {
-            do {
-                gems = try await ask(radius / 1_000, 30)
-                if gems.isEmpty { nearest = try await ask(500, 1).first }
-            } catch { problem = error as? PlacesError ?? .unreachable }
-        }
-        // Cafés and shops: Apple Maps.
-        for kind in kinds where kind.server.isEmpty && (kind.categories != nil || kind.words != nil) {
-            for item in await search(kind, around: here, radius: radius) {
-                guard let name = item.name, Access.open(name, kind: kind, category: item.pointOfInterestCategory, host: item.url?.host()) else { continue }
-                let c = item.location.coordinate
-                let id = item.identifier?.rawValue ?? "\(name)@\(c.latitude),\(c.longitude)"
-                items[id] = item
-                gems.append(Gem(candidate: Candidate(id: id, name: name, kind: kind, metres: item.location.distance(from: here), latitude: c.latitude, longitude: c.longitude)))
+            async let out = Abroad.foreign(here)
+            do { gems = try await ask(radius / 1_000, 30) } catch { problem = error as? PlacesError ?? .unreachable }
+            // Our list is of the United States; the rest of the world is on Apple's maps, also beside the border and while our server is away.
+            if problem != .offline {
+                let foreign = await out
+                if foreign || gems.isEmpty {
+                    let abroad = await Abroad.places(around: here, radius: radius, kinds: kinds, count: count)
+                    gems = abroad + Abroad.others(gems, than: abroad)
+                }
             }
+            if !gems.isEmpty { problem = nil }
+            else if problem == nil { do { nearest = try await ask(500, 1).first } catch { problem = error as? PlacesError ?? .unreachable } }
         }
         foundCount = gems.count
         let kept = Array(Feed.lead(gems).prefix(count))
@@ -124,7 +130,7 @@ extension Kind {
         // The photos the database names, small, side by side.
         var shot: [String: Shot] = [:]
         await withTaskGroup(of: (String, Shot?).self) { g in
-            for gem in kept where (gem.shot?.waiting ?? true) && gem.candidate.photoFile != nil { g.addTask { (gem.id, await Photos.fetch(gem.candidate, width: 330)) } }
+            for gem in kept where (gem.shot?.waiting ?? true) && gem.candidate.photoFile != nil { g.addTask { (gem.id, await Photos.fetch(gem.candidate, width: 500, ahead: true)) } }
             for await (id, s) in g { if let s { shot[id] = s } }
         }
         // A place without a photo, or whose photo did not come, shows its land in the row's shape.
@@ -151,31 +157,6 @@ extension Kind {
         return gems
     }
 
-    private func search(_ kind: Kind, around here: CLLocation, radius: Double) async -> [MKMapItem] {
-        if let categories = kind.categories {
-            // Apple caps a points-of-interest circle at MKLocalPointsOfInterestRequest.maxRadius (2 km).
-            // Wider asks search by words over the whole region, still limited to this kind's categories.
-            if radius <= MKLocalPointsOfInterestRequest.maxRadius {
-                let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: radius)
-                request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories)
-                do { return try await MKLocalSearch(request: request).start().mapItems }
-                catch { searchErrors.append("\(kind.rawValue): \(error.localizedDescription)"); return [] }
-            }
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = kind.title
-            request.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
-            request.resultTypes = .pointOfInterest
-            request.pointOfInterestFilter = MKPointOfInterestFilter(including: categories)
-            do { return try await MKLocalSearch(request: request).start().mapItems }
-            catch { searchErrors.append("\(kind.rawValue): \(error.localizedDescription)"); return [] }
-        }
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = kind.words
-        request.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
-        request.resultTypes = .pointOfInterest
-        return (try? await MKLocalSearch(request: request).start().mapItems) ?? []
-    }
-
     /// The best photo of a place, kept on this phone: Wikimedia Commons first, Apple Look Around as the fallback, else none.
     func shot(for c: Candidate) async -> Shot? {
         if let known = shots[c.id] { return known }
@@ -183,9 +164,9 @@ extension Kind {
         // ".own": picked since a photo has to name its place; picks from before are made again.
         let meta = Photos.folder.appending(path: key + ".own.json")
         if let kept = Self.kept(meta) { shots[c.id] = kept; return kept }
-        // The photo our database names; without one, outdoors the real place in 3D terrain, in town the street.
+        // The photo our database names; without one, in town the street. Outdoors the page shows the land itself.
         var shot = await Photos.fetch(c, width: 500)
-        if shot == nil { shot = Kind.outdoors.contains(c.kind) ? await terrain(c, key: key) : await lookAround(c, key: key) }
+        if shot == nil, !Kind.outdoors.contains(c.kind) { shot = await lookAround(c, key: key) }
         try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
         // Only a picture is kept: "none" may just mean the network was away, and must not hide the photo for two weeks.
         guard let shot else { return nil }
@@ -194,38 +175,12 @@ extension Kind {
         return shot
     }
 
-    /// The picture kept for a place in the last 14 days. A "none" kept by an earlier version does not count, and reliefs
-    /// from before the angled view on paper in the land's own colours (no "-r4") are made again.
+    /// The picture kept for a place in the last 14 days. A "none" and a drawn relief kept by an earlier version do not count.
     nonisolated static func kept(_ meta: URL) -> Shot? {
         guard let date = (try? meta.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
               Date.now.timeIntervalSince(date) < 14 * 86_400, let data = try? Data(contentsOf: meta),
               let s = try? JSONDecoder().decode(Shot.self, from: data) else { return nil }
-        return s.source != .terrain || s.file.hasSuffix("-r4.jpg") ? s : nil
-    }
-
-    /// The real place as Cursive's own 3D relief model (no satellite imagery), rendered to a still in the colours the app's land has by default (sage).
-    /// Flat ground (a beach, a city park) makes a relief that does not read: then no picture.
-    private func terrain(_ c: Candidate, key: String) async -> Shot? {
-        let at = CLLocationCoordinate2D(latitude: c.latitude, longitude: c.longitude)
-        if let grid = try? await Relief.grid(around: at), let model = try? await TerrainModel(grid: grid, summit: at, skin: .sage) {
-            model.frameForCard()
-            if let image = try? await model.image(size: CGSize(width: 600, height: 750)), let bytes = image.jpegData(compressionQuality: 0.9),
-               let cg = image.cgImage, Self.reads(cg) {
-                photoLog.append("\(c.name): terrain")
-                return save(bytes, cg, key: key + "-r4", source: .terrain, credit: Relief.credit, page: nil, quality: 0.7)
-            }
-        }
-        photoLog.append("\(c.name): terrain does not read, no picture")
-        return nil
-    }
-
-    /// Whether a relief has enough light and shade to read as a picture: the spread of its luminance.
-    nonisolated static func reads(_ cg: CGImage) -> Bool {
-        let l = Frost.pixels(cg).map(Frost.luminance)
-        guard !l.isEmpty else { return false }
-        let mean = l.reduce(0, +) / Double(l.count)
-        let sd = (l.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(l.count)).squareRoot()
-        return sd > 0.05
+        return s.source != .terrain ? s : nil
     }
 
     #if DEBUG
@@ -250,7 +205,7 @@ extension Kind {
     #endif
 
     private func lookAround(_ c: Candidate, key: String) async -> Shot? {
-        let request = items[c.id].map { MKLookAroundSceneRequest(mapItem: $0) } ?? MKLookAroundSceneRequest(coordinate: .init(latitude: c.latitude, longitude: c.longitude))
+        let request = Self.items[c.id].map { MKLookAroundSceneRequest(mapItem: $0) } ?? MKLookAroundSceneRequest(coordinate: .init(latitude: c.latitude, longitude: c.longitude))
         guard let scene = try? await request.scene else { return nil }
         let options = MKLookAroundSnapshotter.Options()
         options.size = CGSize(width: 1200, height: 1500)
@@ -266,15 +221,8 @@ extension Kind {
         return Shot(file: key + ".jpg", source: source, credit: credit, page: page, colours: colours, quality: quality)
     }
 
-    /// Opens Apple Maps with directions to the gem.
-    func directions(to gem: Gem) {
-        let item = items[gem.id] ?? {
-            let i = MKMapItem(location: CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude), address: nil)
-            i.name = gem.name
-            return i
-        }()
-        item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
-    }
+    /// The place as Apple Maps knows it, where it came from there.
+    func item(of gem: Gem) -> MKMapItem? { Self.items[gem.id] }
 }
 
 /// Where the phone is, once.
@@ -325,9 +273,13 @@ extension Kind {
     }
     private static var undecided: Bool { manager.authorizationStatus == .notDetermined }
 
-    /// The last place known without a new fix: the phone's own, the last feed's, or the town typed.
+    static var allowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
+
+    /// The last place known without a new fix: the phone's own, the last feed's, or the town typed, which comes first while
+    /// location is off.
     static var known: CLLocation? {
-        if [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus), let l = manager.location { return l }
+        if allowed, let l = manager.location { return l }
+        if !allowed, let chosen { return chosen }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-fresh") { return chosen }
         #endif
@@ -364,6 +316,11 @@ extension Kind {
         defer { monitor.cancel() }
         for await path in monitor { return path.status == .satisfied }
         return true
+    }
+    /// Whether a point is where the phone stands, near enough to name its street: not an approximate place, a typed town, or
+    /// the last place known (those carry no accuracy of their own).
+    static func exact(_ l: CLLocation, precise: Bool = allowed && manager.accuracyAuthorization == .fullAccuracy, now: Date = .now) -> Bool {
+        precise && l.horizontalAccuracy > 0 && l.horizontalAccuracy <= 100 && l.timestamp > now - 600
     }
     /// The street address of a point, in Apple Maps' short form.
     static func address(_ l: CLLocation) async -> String? {

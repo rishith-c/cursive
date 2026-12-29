@@ -39,6 +39,9 @@ import XCTest
         XCTAssertEqual(a.title, "Mount Tam, Saturday"); XCTAssertEqual(a.body, "The clouds below are no longer forecast.")
         XCTAssertEqual(run([p], week([at(26, 7): .high])).add.first?.body, "Higher cloud is now forecast over the top.")
         XCTAssertEqual(run([p], week([at(26, 7): .rain])).add.first?.body, "Rain is now forecast.")
+        // The clouds are still below, but there is lightning: that is what is said.
+        var storm = week([at(26, 7): .fog]); storm[storm.firstIndex { $0.date == at(26, 7) }!].danger = .storm
+        XCTAssertEqual(run([p], storm).add.first?.body, "Thunderstorms expected.")
     }
 
     func testStaysAndSmallChangesAreIgnored() {
@@ -139,6 +142,7 @@ import XCTest
     func testMovedAndDeleted() throws {
         var p = plan()
         let night = run([p], week(), now: at(22, 22))
+        XCTAssertEqual(night.notes.first?.place, "tam", "a plan that is gone could not be told from the place's own messages")
         XCTAssertEqual(run([], nil, notes: night.notes, now: at(22, 23)).remove, [TripWatch.id(p.id)])
         p.moment = at(27, 7); p.sky?.hour = p.moment
         let moved = run([p], nil, notes: night.notes, now: at(22, 23))
@@ -191,8 +195,69 @@ import XCTest
         XCTAssertEqual(m.waiting[id]?.body, "The clouds below are no longer forecast."); XCTAssertTrue(a.alerts.isEmpty, "not one of the good-news messages")
         a.tap(id); XCTAssertEqual(a.tapped?.picks.first?.plan.id, p.id)
         let said = await a.news(p, pro: false)
-        XCTAssertEqual(said?.words, "The clouds below are no longer forecast.")
+        XCTAssertEqual(said.change?.words, "The clouds below are no longer forecast.")
+        // A plan that was only fair says no change, but its page still gets the newest hour to judge it by.
+        let fair = await a.news(plan(p.moment, chance: .fair), pro: false)
+        XCTAssertNil(fair.change); XCTAssertEqual(fair.hour.flatMap { TripWatch.verdict(p, hours: [$0]) }, .poor)
         box.plans = []; a.tripsChanged()
         XCTAssertTrue(m.waiting.isEmpty)
+    }
+
+    /// A friend's plan can carry the number of a place that is watched here, and a position of its own choosing: the
+    /// place stays where it is. Your own plan is believed.
+    func testAFriendsPlanDoesNotMoveAPlace() async {
+        actor Where: SkySource {
+            var asked: Set<Double> = []
+            func hours(at place: CLLocationCoordinate2D) async throws -> [SkyHour] { asked.insert(place.latitude); return [] }
+            func new() -> Set<Double> { defer { asked = [] }; return asked }
+        }
+        var p = plan(Calendar.current.startOfDay(for: .now) + 3 * 86_400 + 7 * 3600); p.lat = 45
+        let sky = Where(), box = [p], a = SkyAlerts(file: nil, messages: SkyAlertTests.FakeMessages(true), sky: sky, home: { [home] in home }, travel: { _, _ in Legs(driveSeconds: 3600) }, coming: { box })
+        UserDefaults.standard.set(false, forKey: "host \(p.id)"); defer { UserDefaults.standard.removeObject(forKey: "host \(p.id)") }
+        _ = await a.watch(Gem(candidate: Candidate(id: p.placeID, name: p.placeName, kind: .peak, metres: 0, latitude: 37.929, longitude: p.lon, ele: p.ele)), pro: true); _ = await sky.new()
+        await a.refresh(pro: true); let friends = await sky.new(); XCTAssertEqual(friends, [37.929])
+        UserDefaults.standard.set(true, forKey: "host \(p.id)"); await a.refresh(pro: true); let own = await sky.new(); XCTAssertEqual(own, [45])
+    }
+
+    // MARK: A plan that is off.
+
+    /// Two plans have turned bad and one is cancelled: its message goes, the other's stays, and no later check brings it
+    /// back.
+    func testACancelledPlanTakesOnlyItsOwnMessage() async {
+        final class Box { var plans: [Plan] = [] }
+        let start = Calendar.current.startOfDay(for: .now), box = Box(), m = SkyAlertTests.FakeMessages(true)
+        let p = plan(start + 3 * 86_400 + 7 * 3600), other = plan(start + 4 * 86_400 + 7 * 3600); box.plans = [p, other]
+        let sky = SkyAlertTests.CountingSky((0..<168).map { hour(start + Double($0) * 3600, .gone) })
+        let a = SkyAlerts(file: nil, messages: m, sky: sky, home: { [home] in home }, travel: { _, _ in Legs() }, coming: { box.plans })
+        await a.refresh(pro: true)
+        XCTAssertEqual(Set(m.waiting.keys), [TripWatch.id(p.id), TripWatch.id(other.id)])
+        box.plans = [other]; a.tripsChanged(p)
+        XCTAssertEqual(Set(m.waiting.keys), [TripWatch.id(other.id)])
+        await a.refresh(pro: true)
+        XCTAssertEqual(Set(m.waiting.keys), [TripWatch.id(other.id)], "the next check brought it back")
+    }
+
+    /// The place is watched too and its sky is good, so an evening message waits for the very day that was cancelled. It
+    /// goes, and stays away until that day is planned again: also for a plan too new to have been looked at, and for a
+    /// friend's that was called off while the app was closed.
+    func testACancelledDayIsNotTold() async {
+        final class Box { var plans: [Plan] = [] }
+        let file = URL.temporaryDirectory.appending(path: "alerts-\(UUID().uuidString).json"); defer { try? FileManager.default.removeItem(at: file) }
+        let start = Calendar.current.startOfDay(for: .now), box = Box(), m = SkyAlertTests.FakeMessages(true)
+        let p = plan(start + 2 * 86_400 + 7 * 3600)
+        // Fog below the top that whole day, and on no other.
+        let sky = SkyAlertTests.CountingSky((0..<96).map { hour(start + Double($0) * 3600, $0 >= 48 && $0 < 72 ? .fog : .gone) })
+        func alerts() -> SkyAlerts { SkyAlerts(file: file, messages: m, sky: sky, home: { [home] in home }, travel: { _, _ in Legs(driveSeconds: 3600) }, coming: { box.plans }) }
+        let a = alerts()
+        _ = await a.watch(Gem(candidate: Candidate(id: p.placeID, name: p.placeName, kind: .peak, metres: 0, latitude: p.lat, longitude: p.lon, ele: p.ele)), pro: true)
+        await a.refresh(pro: true); XCTAssertFalse(m.waiting.isEmpty)
+
+        a.tripsChanged(p); XCTAssertTrue(m.waiting.isEmpty); XCTAssertTrue(a.alerts.isEmpty)
+        await a.refresh(pro: true); XCTAssertTrue(m.waiting.isEmpty, "the next check brought it back"); XCTAssertEqual(a.watched.map(\.id), [p.placeID])
+        box.plans = [p]; await a.refresh(pro: true); XCTAssertFalse(m.waiting.isEmpty, "planned again, and not told")
+
+        box.plans = []; let again = alerts(); again.tripsChanged()
+        XCTAssertTrue(m.waiting.isEmpty)
+        await again.refresh(pro: true); XCTAssertTrue(m.waiting.isEmpty)
     }
 }

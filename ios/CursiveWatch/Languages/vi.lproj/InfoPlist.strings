@@ -1,0 +1,5 @@
+"NSHealthShareUsageDescription" = "Cursive hiển thị nhịp tim của bạn trong lúc tập và lưu cùng hoạt động đó. Chúng tôi không bao giờ thấy dữ liệu này.";
+"NSHealthUpdateUsageDescription" = "Cursive thêm mỗi bài tập bạn hoàn thành vào Sức khỏe kèm lộ trình, để được tính chung với các hoạt động khác của bạn.";
+"NSLocationWhenInUseUsageDescription" = "Cursive dùng vị trí của bạn để đo quãng đường và vẽ lộ trình, cả khi bạn hạ cổ tay.";
+"NSMotionUsageDescription" = "Dữ liệu chuyển động dùng để đếm số bước và đo độ cao bạn leo.";
+"Outing" = "Cần vị trí chính xác của bạn để đo quãng đường và vẽ lộ trình.";
