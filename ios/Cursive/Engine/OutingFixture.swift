@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
+/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`, `medal`, `medalshare`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
@@ -53,7 +53,7 @@ import SwiftUI
         // Open sea: no land there to draw.
         var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
         switch name {
-        case "finished", "patch", "story": keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "finished", "patch", "story", "medal", "medalshare": keep(plan(), .hike, ago: 0, seconds: 1711)
         case "dawn": keep(plan(), .hike, ago: 0, seconds: 9000, size: 1.6)
         case "day": keep(plan(), .hike, ago: 0, seconds: 43_200, size: 3)
         case "rode": keep(plan(), .ride, ago: 0, seconds: 1980, size: 3.4)
@@ -94,6 +94,8 @@ import SwiftUI
             case "finished", "dawn", "day", "rode", "nogps", "noland": Finished()
             case "compare", "different": Finished(page: .compare)
             case "splits": Finished(page: .splits)
+            case "medal": Finished(page: .medal)
+            case "medalshare": Finished(page: .medalshare)
             case "patch": Finished(page: .patch)
             case "story": Finished(page: .story)
             // `light`: a place without an outing, through tomorrow; `lightcloud`: with a made-up forecast.
@@ -107,13 +109,15 @@ import SwiftUI
     }
     private struct Finished: View {
         @Query(Outings.newestFirst) private var all: [Outing]
-        enum Page { case summary, compare, splits, patch, story }
+        enum Page { case summary, compare, splits, patch, story, medal, medalshare }
         var page = Page.summary
         @State private var land: UIImage?
         var body: some View {
             if let o = all.first, let run = o.run, let plan = o.plan {
                 switch page {
                 case .summary: SummaryView(run: run, plan: plan)
+                case .medal: MedalPage(run: run, plan: plan, why: MedalReason(record: "Your longest hike"))
+                case .medalshare: MedalShare(run: run, plan: plan, why: MedalReason(record: "Your longest hike"))
                 case .patch: PatchView(plan: plan, run: run, units: Tracker.units)
                 case .story: StoryCard(plan: plan, run: run, units: Tracker.units, name: plan.placeName, land: land).task { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }
                 case .compare: CompareView(place: o)

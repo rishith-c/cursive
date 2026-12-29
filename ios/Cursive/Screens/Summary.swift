@@ -18,6 +18,8 @@ struct SummaryView: View {
     @State private var photos = OutingPhotos()
     @State private var land: UIImage?
     @State private var patch = false
+    @State private var medal: UIImage?
+    @State private var medalOpen = false
     @State private var history = false
     @State private var deleting = false
     @State private var failed = false
@@ -45,6 +47,11 @@ struct SummaryView: View {
         .onChange(of: photos.all.map(\.id)) { let pinned = photos.all.filter(\.pinned).map { near($0.index) }; mover.change { $0.replay.photos = pinned } }
         .task { if plan.shot == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 220) } }
         .navigationDestination(isPresented: $patch) { PatchView(plan: plan, run: run, units: Say.units) }
+        .task {
+            guard Medal.earned(run), let made = await Medal.make(run, plan, why) else { return }
+            medal = await Medal.image(made, side: 104, pose: MedalPose(spin: -0.28, tip: 0.08))
+        }
+        .navigationDestination(isPresented: $medalOpen) { MedalPage(run: run, plan: plan, why: why, struck: !after) }
         .navigationDestination(isPresented: $history) { HistoryView() }
         .alert("Delete this outing?", isPresented: $deleting) {
             Button("Delete", role: .destructive, action: delete)
@@ -72,6 +79,7 @@ struct SummaryView: View {
         title
         Text(Self.line(run)).kitType(.text).padding(.top, Spacing.x8).accessibilityIdentifier("summary")
         if !reached { notReached }
+        earned
         if profile.count > 2 {
             HeightLine(points: profile, at: Binding { at } set: { i in if let i { felt(at, near(i)); go(to: near(i)) } }, words: there).padding(.top, Spacing.x16)
         }
@@ -122,12 +130,27 @@ struct SummaryView: View {
                 Text("\(Say.day(run.start)) · \(run.mode.capitalized)").kitType(.secondary).accessibilityIdentifier("dayAndKind")
             }
             if !type.isAccessibilitySize { Spacer(minLength: 0) }
-            if reached {
-                // The patch itself, small, without its words: the name is beside it.
-                Button { patch = true } label: { Patch(shot: plan.shot, land: land, date: run.start).frame(width: 220, height: 220).scaleEffect(72.0 / 220).frame(width: 72, height: 72) }
-                    .buttonStyle(Pressed()).accessibilityLabel("Collect your patch")
-            }
         }
+    }
+    /// What the outing earned, as things: its medal, and the patch of a place that was reached.
+    @ViewBuilder private var earned: some View {
+        if medal != nil || reached {
+            HStack(spacing: Spacing.x24) {
+                if let medal {
+                    Button { medalOpen = true } label: { Image(uiImage: medal).shadow(color: Kit.ink.opacity(0.22), radius: 8, y: 6) }
+                        .buttonStyle(Pressed()).accessibilityLabel(after ? "Collect your medal" : "Your medal")
+                }
+                if reached {
+                    Button { patch = true } label: { Patch(shot: plan.shot, land: land, date: run.start).frame(width: 220, height: 220).scaleEffect(96.0 / 220).frame(width: 96, height: 104) }
+                        .buttonStyle(Pressed()).accessibilityLabel("Collect your patch")
+                }
+            }
+            .padding(.vertical, Spacing.x12)
+        }
+    }
+    private var why: MedalReason {
+        MedalReason(.init(id: run.id, kind: kind, start: run.start, metres: run.metres, climb: run.climb, moving: run.seconds),
+                    among: Outings(context).all().map { .init(id: $0.id, kind: $0.kind, start: $0.start, metres: $0.metres, climb: $0.climb, moving: $0.moving) })
     }
     /// "1.94 mi · 48:30 moving · 932 ft climbed".
     static func line(_ run: Run) -> String {

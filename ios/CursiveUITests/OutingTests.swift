@@ -278,6 +278,27 @@ import XCTest
         shot("saved")
     }
 
+    /// The medal is struck, says what it is for, turns under a finger, and its picture leaves out both ends unless asked.
+    func testMedal() {
+        let app = fixture("finished"), open = app.buttons["Collect your medal"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 30)); sleep(1); shot("summary with its medal")
+        OutingTests.tap(open, in: app)
+        let medal = app.descendants(matching: .any)["medal"].firstMatch
+        XCTAssertTrue(medal.waitForExistence(timeout: 10))
+        XCTAssertTrue(medal.label.hasPrefix("Gold medal"), medal.label)
+        // The words come when it has been struck.
+        XCTAssertTrue(app.staticTexts["medalTitle"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.staticTexts["medalTitle"].label, "Your first hike")
+        sleep(3); shot("struck")
+        medal.swipeLeft(); sleep(3); shot("turned")
+        app.buttons["Share medal"].tap()
+        let ends = app.descendants(matching: .any)["ends"].firstMatch
+        XCTAssertTrue(ends.waitForExistence(timeout: 10)); sleep(3); shot("share medal")
+        XCTAssertTrue(app.buttons["Share picture"].isEnabled)
+        app.buttons["Close"].tap(); app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 5))
+    }
+
     func testFinishedLeadsToHistoryAndHome() {
         var app = fixture("finished")
         XCTAssertTrue(app.buttons["Collect your patch"].waitForExistence(timeout: 20))
