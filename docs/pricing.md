@@ -40,9 +40,8 @@ most leave within the year, so the yearly plan stays the default.
    the app spreads. Fix: joining a plan is always free and a free plan can have any number of guests. The limit is
    on *making* plans (1 a week) and on the Pro features. This costs nothing and needs no price change.
 2. **Pro is described four different ways** (gems.md twice, feel.md, two paywalls). One list, below.
-3. **The price is at the bottom of the market** while one person pays for the whole friend group.
-   Recommendation: **$39.99 a year, $6.99 a month**, 7 days free. I have no data on how this audience reacts to
-   price, so this is a judgement, not a measurement. Prices can be changed later in App Store Connect.
+3. **The price.** An earlier note here said $39.99 a year and $6.99 a month. Replaced by the plan at the end, after looking at
+   the sun and sky apps, which are the closest rivals and much cheaper than AllTrails.
 4. **The paywall promises a day-5 reminder.** The app must schedule that notification when the trial starts.
 5. **No weekly plan.** It earns fast and reads as a trap; it does not fit this app.
 
@@ -77,3 +76,44 @@ About $34 a month fixed. Open-Meteo's free API is not allowed in a commercial ap
 Sources: revenuecat.com/state-of-subscription-apps-2026 · developer.apple.com/app-store/small-business-program ·
 developer.apple.com/weatherkit/get-started · supabase.com/pricing · open-meteo.com/en/pricing ·
 recurdash.com/subscription-pricing/alltrails · slashgear.com/1896580 (AllTrails) · yahoo.com Strava vs AllTrails
+
+## The plan (2026-12-28, recommended; Rishith and Mario decide)
+**$29.99 a year, $6.99 a month, 7 days free. Free to join any plan. Both founders split the profit equally.**
+
+| Closest rivals, looked up 2026-12-28 | Year | Month |
+|---|---|---|
+| Alpenglow (sunset forecast) | $12.49 | $1.49 |
+| Sun Seeker (sun path) | $19.99 | $4.99 |
+| **Cursive** | **$29.99** | **$6.99** |
+| AllTrails Plus | $35.99 | none found |
+| Strava | $79.99 | $11.99 |
+
+- **Why not more a year:** a new app with no reviews should not cost more than AllTrails Plus. $29.99 stays under it, and above the sun
+  apps because Cursive also has the plan, the group chat and the recording.
+- **Why $6.99 a month:** most monthly members leave. With 8% left after a year (RevenueCat), one pays about 4.9 times: $24 at $4.99,
+  $34 at $6.99, against $29.99 for a year. So $4.99 earns less than a yearly member and $6.99 a little more. It pays off unless more
+  than 29% fewer people choose monthly. Assumes members leave at an even pace; how many fewer will buy is not known.
+- **Fair to customers:** the core stays free, no weekly plan, no ads, no selling data, a reminder before the trial ends, cancel any time.
+  When the price goes up later, people who already pay keep theirs.
+- **Later, with real numbers:** after about 1,000 trials, test $34.99 for new members only.
+
+### What it brings in (all yearly, 2.1% of installs pay, after Apple's 15%)
+| Installs in a year | Members | A month, after Apple |
+|---|---|---|
+| 1,000 | 21 | $45 |
+| 10,000 | 210 | $446 |
+| 50,000 | 1,050 | $2,231 |
+| 112,000 | 2,352 | $4,996 |
+
+These are medians of other apps, not a forecast. The fixed costs of about $34 a month are covered by 16 yearly members.
+Price does not get Cursive to $5K a month: installs do. Each plan link that brings a friend is the cheapest one.
+
+### Fair between Rishith and Mario
+1. Join Apple's **Small Business Program**: Apple keeps 15%, not 30%. It is free, and the Account Holder enrols.
+2. Apple pays one person, so the tax is in that person's name. Each month: pay the costs back first, set tax money aside, keep 20% of what
+   is left for growing the app, and split the rest **50/50**.
+3. Write it down and both sign before the first payout: the split, who owns the name and the code, who pays for what, and what happens
+   if one stops working on it. Ask an accountant about the tax, and about a company once there is real income.
+
+Sources: apps.apple.com Alpenglow id978589174 and Sun Seeker id6757196901 · revenuecat.com/state-of-subscription-apps-2026 ·
+developer.apple.com/app-store/small-business-program

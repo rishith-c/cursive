@@ -8,6 +8,7 @@ Your name is the seller's name if your developer account is a personal one, and 
 ## 1. Agreement, bank and tax
 - [ ] [App Store Connect](https://appstoreconnect.apple.com) > **Business** > **Agreements**. On the **Paid Apps** row press **View and Agree to Terms**. Only the Account Holder can.
 - [ ] Add your bank account and fill in the tax forms on the same page.
+- [ ] Join the [Small Business Program](https://developer.apple.com/app-store/small-business-program/): Apple then keeps 15% of sales, not 30%. It is free.
 - [ ] Wait until Paid Apps says **Active**. Subscriptions cannot be sold or sent for review before that. You can do steps 2 to 6 meanwhile.
 
 ## 2. App IDs
