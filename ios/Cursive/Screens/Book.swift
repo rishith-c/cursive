@@ -2,7 +2,14 @@ import SwiftData
 import SwiftUI
 
 /// The stamp on its way from its page to the book, which opens for it.
-@MainActor enum BookDoor { static var arriving: String? }
+@MainActor enum BookDoor {
+    #if DEBUG
+    /// -arriving ID: a stamp on its way, for the test of the You tab.
+    static var arriving: String? = Dump.args.firstIndex(of: "-arriving").map { Dump.args[$0 + 1] }
+    #else
+    static var arriving: String?
+    #endif
+}
 
 /// Where each stamp lies on a page `width` wide: only sums, so every count can be checked.
 enum BookLayout {
@@ -96,12 +103,21 @@ enum BookLayout {
     }
 }
 
-/// Every place you have been, each as its stamp. The same stamps move between the grid, the colour ring and the years.
+/// Every place you have been, each as its stamp. It holds only what can be compared: the You tab opens it by
+/// `navigationDestination(isPresented:)`, which makes it anew on every pass, and a page with a query in it then never
+/// compares equal and is drawn for ever.
 struct BookPage: View {
+    enum Look: String, CaseIterable { case grid = "Grid", colour = "Colour", year = "Year" }
+    var finder: Finder
+    var look = Look.grid
+    var body: some View { BookStamps(finder: finder, look: look) }
+}
+
+/// The same stamps move between the grid, the colour ring and the years.
+private struct BookStamps: View {
     @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
     var finder: Finder
-    enum Look: String, CaseIterable { case grid = "Grid", colour = "Colour", year = "Year" }
-    @State var look = Look.grid
+    @State var look: BookPage.Look
     @State private var width: CGFloat = 0
     /// Each picture's hue, once it is printed.
     @State private var hues: [String: (hue: Double, chroma: Double)] = [:]
@@ -116,7 +132,7 @@ struct BookPage: View {
         HeroPage(title: "Your book", subtitle: visited.isEmpty ? "" : count) {
             if visited.isEmpty { empty } else {
                 VStack(alignment: .leading, spacing: Spacing.x24) {
-                    Words(all: Look.allCases, chosen: $look) { $0.rawValue }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                    Words(all: BookPage.Look.allCases, chosen: $look) { $0.rawValue }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     if width > 0 { page }
                 }
             }
@@ -225,7 +241,7 @@ struct BookPage: View {
         for p in visited {
             guard !Task.isCancelled else { return }
             let id = p.id, shot = p.gem.shot
-            if StampPrint.Source(shot: shot, land: nil) == nil, shot == nil { lands[id] = await LandStill.image(of: Point(lat: p.latitude, lon: p.longitude), on: p.lastVisit ?? .now, side: 120) }
+            if StampPrint.Source(shot: shot, land: nil) == nil, lands[id] == nil { lands[id] = await LandStill.image(of: Point(lat: p.latitude, lon: p.longitude), on: p.lastVisit ?? .now, side: 120) }
             if let s = StampPrint.Source(shot: shot, land: lands[id]), let made = await StampPrint.make(s, large: false) { found[id] = (made.hue, made.chroma) }
         }
         hues = found

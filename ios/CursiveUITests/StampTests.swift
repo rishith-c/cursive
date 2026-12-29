@@ -45,6 +45,17 @@ import XCTest
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Been here'")).firstMatch.waitForExistence(timeout: 10), "a stamp does not open its place"); keep("place")
     }
 
+    /// In the whole app, not the fixture: a stamp on its way opens the book by itself on the You tab, once.
+    func testArrivingOpensTheBookOnYou() {
+        let app = XCUIApplication(); app.launchArguments = ["-places", "3", "-arriving", "seed0"] + photos; app.launch()
+        app.buttons["You"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your book"].firstMatch.waitForExistence(timeout: 10), "the book did not open")
+        XCTAssertTrue(app.buttons["Grid"].firstMatch.waitForExistence(timeout: 5)); sleep(3); keep("arrived")
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Your book"].firstMatch.waitForExistence(timeout: 5), "Back is not the You tab"); sleep(1); keep("you")
+        app.buttons["Your book"].firstMatch.tap(); XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testEmptyBook() {
         let app = XCUIApplication(); app.launchArguments = ["-outing", "book", "-places", "0"]; app.launch()
         XCTAssertTrue(app.buttons["Find a place"].firstMatch.waitForExistence(timeout: 20)); XCTAssertFalse(app.buttons["Grid"].exists)

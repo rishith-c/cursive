@@ -7,6 +7,8 @@ struct StampPage: View {
     var units: Units
     @State private var land: UIImage?
     @State private var print: StampPrint?
+    /// The land, while it is being looked for.
+    @State private var looking: Task<Void, Never>?
     /// When the printing began; nil while the picture is being made.
     @State private var began: Date?
     @State private var done = false
@@ -73,7 +75,7 @@ struct StampPage: View {
         .animation(still ? nil : .easeOut(duration: 0.25), value: done)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .task { await prepare() }
-        .task(id: "\(hideName)\(marked)") { if marked { await makeStory() } }
+        .task(id: "\(hideName)\(marked)\(land != nil)") { if marked { await makeStory() } }
     }
 
     // MARK: The stamp
@@ -157,14 +159,16 @@ struct StampPage: View {
 
     private func prepare() async {
         guard began == nil else { return }
-        // Also where there is a photo: a photo that may not be shared leaves the card to the land.
-        if plan.shot == nil || !StoryCard.mayShare(plan.shot) {
-            let found = Task { await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }
-            if plan.shot == nil { land = await found.value } else { Task { land = await found.value } }
-        }
+        // Also where there is a photo that may not be shared: it leaves the card to the land.
+        if StoryCard.photo(plan.shot) == nil { looking = Task { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640); looking = nil } }
+        if StampPrint.Source(shot: plan.shot, land: nil) == nil { await waitForLand() }
         if let s = StampPrint.Source(shot: plan.shot, land: land) { print = await StampPrint.make(s, large: true) }
         began = .now
         if still { done = true }
+    }
+    /// On a summit without a signal the land may never come: after 4 seconds the stamp is printed without it, and takes it if it comes later.
+    private func waitForLand() async {
+        for _ in 0..<40 where looking != nil && !Task.isCancelled { try? await Task.sleep(for: .seconds(0.1)) }
     }
     private func skip() {
         guard !done, let b = began else { return }
@@ -186,8 +190,8 @@ struct StampPage: View {
         withAnimation(.easeIn(duration: 0.34)) { leaving = true } completion: { goHome(.you) }
     }
     private func makeStory() async {
-        let photo = StoryCard.mayShare(plan.shot) ? plan.shot : nil
-        if photo == nil, land == nil { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }
+        if StoryCard.photo(plan.shot) == nil { await waitForLand() }
+        guard !Task.isCancelled else { return }
         story = await StoryCard(plan: plan, run: run, units: units, name: hideName ? nil : plan.placeName, land: land).image().map { Image(uiImage: $0) }
     }
 }
@@ -206,7 +210,9 @@ struct StoryCard: View {
     var land: UIImage?
     /// Look Around pictures may be shown only inside the app: the card's stamp then shows the place's land.
     static func mayShare(_ shot: Shot?) -> Bool { shot?.source == .commons }
-    private var photo: Shot? { Self.mayShare(plan.shot) ? plan.shot : nil }
+    /// The photo the card shows: one that may be shared, and is on this phone.
+    static func photo(_ shot: Shot?) -> Shot? { mayShare(shot) && StampPrint.Source(shot: shot, land: nil) != nil ? shot : nil }
+    private var photo: Shot? { Self.photo(plan.shot) }
 
     /// The picture is made first: a view drawn into an image cannot wait for it.
     @MainActor func image() async -> UIImage? {
@@ -222,7 +228,7 @@ struct StoryCard: View {
             LinearGradient(stops: [.init(color: print.map { $0.ground } ?? Kit.paper, location: 0), .init(color: Kit.paper, location: 0.72)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 0) {
                 Stamp(shot: photo, land: land, name: name ?? "A hidden gem", date: run.start, postmark: 1)
-                    .frame(width: 246, height: 246 / StampMath.ratio).rotationEffect(.degrees(-3)).frame(maxWidth: .infinity)
+                    .frame(width: 230, height: 230 / StampMath.ratio).rotationEffect(.degrees(-3)).frame(maxWidth: .infinity)
                 Spacer(minLength: Spacing.x16)
                 Text(name ?? "A hidden gem").kitType(.title).lineLimit(2).minimumScaleFactor(0.6)
                 Text(([Say.day(run.start, weekday: false)] + [run.metres > 0 ? "\(units.distance(run.metres)) \(units.short)" : nil, run.climb.map { "\(units.height($0).formatted()) \(units.climb) climbed" }].compactMap { $0 }).joined(separator: " · "))
@@ -231,7 +237,7 @@ struct StoryCard: View {
                 if let credit { Text(credit).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(2).minimumScaleFactor(0.7).padding(.top, Spacing.x8) }
             }
             .foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x32)
-            // Stories puts its own controls over the top 250 and the bottom 340 of 1920.
+            // Clear of the top 250 and the bottom 340 of 1920, about where Stories lays its own controls.
             .frame(height: 446).frame(maxHeight: .infinity, alignment: .top).offset(y: 82)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

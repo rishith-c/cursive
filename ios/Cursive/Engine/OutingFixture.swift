@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`, `stamp` (with a photo, and the book after it), `stampland` (without one), `book` (with `-places N` and `-look Colour`). The ways are drawn by a
+/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`, `stamp` (with a photo, and the book after it), `stampland` (without one), `stampgone` (its photo is no longer on the phone), `book` (with `-places N` and `-look Colour`). The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
@@ -53,6 +53,7 @@ import SwiftUI
         // Open sea: no land there to draw.
         var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
         switch name {
+        case "stampgone": var p = plan(); p.shot = Shot(file: "gone.jpg", source: .commons, credit: "Photo: gone", colours: [], quality: 1); keep(p, .hike, ago: 0, seconds: 1711)
         case "stamp", "story":
             // `-stampphotos` gives East Peak its own photo.
             var p = plan(); p.shot = Dump.stampPhotos.first { $0.name == "East Peak" }?.shot ?? SkyPhotos.aboveCloud; keep(p, .hike, ago: 0, seconds: 1711)
@@ -97,7 +98,7 @@ import SwiftUI
             case "finished", "dawn", "day", "rode", "nogps", "noland": Finished()
             case "compare", "different": Finished(page: .compare)
             case "splits": Finished(page: .splits)
-            case "patch", "stampland": Finished(page: .patch)
+            case "patch", "stampland", "stampgone": Finished(page: .patch)
             case "stamp": StampThenBook()
             case "story": Finished(page: .story)
             // `light`: a place without an outing, through tomorrow; `lightcloud`: with a made-up forecast.
