@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// The You tab (A21): the week, then Saved, Been there, Settings and Go Pro as rows.
+/// The You tab (A21): the week, then Saved, Your book, Settings and Go Pro as rows.
 struct YouHome: View {
     var finder: Finder
     @Binding var tab: Tab
@@ -10,6 +10,8 @@ struct YouHome: View {
     @Environment(Store.self) private var store
     @Environment(Social.self) private var social
     @State private var paywall = false
+    /// The book opens by itself for a stamp just earned.
+    @State private var book = false
 
     var body: some View {
         NavigationStack {
@@ -35,7 +37,7 @@ struct YouHome: View {
                     NavigationLink { BestMorningsPage(finder: finder) } label: { YouRow("Best mornings") }
                     NavigationLink { FriendsPage() } label: { YouRow("Friends", detail: social.asking.isEmpty ? nil : social.asking.count == 1 ? "\(social.asking[0].from?.name ?? "Someone") asked to be friends" : "\(social.asking.count) people asked to be friends") }
                     NavigationLink { Saved(finder: finder) } label: { YouRow("Saved", photos: saved) }
-                    NavigationLink { BeenThere(finder: finder) } label: { YouRow("Been there", photos: visited) }
+                    NavigationLink { BookPage(finder: finder) } label: { YouRow("Your book", stamps: visited) }
                     NavigationLink { SettingsPage() } label: { YouRow("Settings") }
                     NavigationLink { AboutPage() } label: { YouRow("About") }
                     Button { paywall = true } label: { YouRow(store.pro ? "Cursive Pro" : "Go Pro") }
@@ -49,16 +51,19 @@ struct YouHome: View {
             .kitSheet(isPresented: $paywall) { Paywall(shot: saved.first?.gem.shot ?? visited.first?.gem.shot) }
             .toolbarVisibility(.hidden, for: .navigationBar)
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
+            .navigationDestination(isPresented: $book) { BookPage(finder: finder) }
+            .onAppear { if BookDoor.arriving != nil { book = true } }
         }
     }
 }
 
-/// A row with a hairline under it, a chevron, and up to two places' own round photos (never a terrain picture).
+/// A row with a hairline under it, a chevron, and up to two places' own round photos (never a terrain picture), or three of their stamps.
 struct YouRow: View {
     var title: String
     var detail: String?
     var photos: [Place]
-    init(_ title: String, detail: String? = nil, photos: [Place] = []) { self.title = title; self.detail = detail; self.photos = photos }
+    var stamps: [Place]
+    init(_ title: String, detail: String? = nil, photos: [Place] = [], stamps: [Place] = []) { self.title = title; self.detail = detail; self.photos = photos; self.stamps = stamps }
 
     var body: some View {
         HStack(spacing: Spacing.x12) {
@@ -70,6 +75,12 @@ struct YouRow: View {
             HStack(spacing: -Spacing.x8) {
                 ForEach(photos.filter { $0.gem.shot.map { $0.source != .terrain } ?? false }.prefix(2)) { p in
                     Photo(shot: p.gem.shot).frame(width: 36, height: 36).clipShape(.circle)
+                }
+            }
+            .accessibilityHidden(true)
+            HStack(spacing: -Spacing.x12) {
+                ForEach(Array(stamps.filter { $0.gem.shot != nil }.prefix(3).enumerated()), id: \.element.id) { i, p in
+                    Stamp(shot: p.gem.shot, date: p.lastVisit ?? .now).frame(width: 38, height: 38 / StampMath.ratio).rotationEffect(.degrees([-6, 3, 8][i])).zIndex(Double(-i))
                 }
             }
             .accessibilityHidden(true)
@@ -114,30 +125,6 @@ struct Saved: View {
 
     private func link(_ p: Place, @ViewBuilder label: () -> some View) -> some View {
         NavigationLink { PlaceView(gem: p.gem, sky: nil, finder: finder) } label: { label() }.buttonStyle(.plain)
-    }
-}
-
-/// The places you have been, latest first, as rows: the name, what it is and when, and its own photo.
-struct BeenThere: View {
-    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
-    var finder: Finder
-
-    var body: some View {
-        HeroPage(title: "Been there") {
-            VStack(alignment: .leading, spacing: 0) {
-                if visited.isEmpty { Text("Places you have been appear here.").kitType(.text).foregroundStyle(Kit.muted) }
-                ForEach(visited) { p in
-                    NavigationLink { PlaceView(gem: p.gem, sky: nil, finder: finder) } label: { YouRow(p.name, detail: detail(p), photos: [p]) }
-                }
-            }
-            .buttonStyle(Pressed())
-        }
-    }
-
-    /// "Peak · Dec 14", and how often when it is more than once.
-    private func detail(_ p: Place) -> String {
-        [p.gem.kind.noun.capitalized, p.lastVisit?.formatted(.dateTime.month(.abbreviated).day()), p.visits.count > 1 ? "\(p.visits.count) visits" : nil]
-            .compactMap { $0 }.joined(separator: " · ")
     }
 }
 

@@ -8,7 +8,7 @@ import XCTest
         app.launchArguments = ["-notpro"]
         app.launch()
         app.buttons["You"].firstMatch.tap()
-        for (row, sign) in [("Saved", "Saved"), ("Been there", "Been there"), ("Settings", "Terrain style")] {
+        for (row, sign) in [("Saved", "Saved"), ("Your book", "Your book"), ("Settings", "Terrain style")] {
             let b = app.buttons[row].firstMatch
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(row)"); XCTAssertGreaterThanOrEqual(b.frame.height, 44)
             b.tap()
@@ -28,29 +28,29 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Cursive Pro"].firstMatch.waitForExistence(timeout: 10), "Go Pro did not open the paywall")
     }
 
-    /// One, two and many places: every row whole, one under the other from the heading, none under another or off screen.
-    func testPlacesAsRows() {
+    /// One, two and many places: all of them from the heading down, none off the page.
+    func testPlacesOnTheirPages() {
         for n in [1, 2, 8] {
             let app = XCUIApplication()
             app.launchArguments = ["-places", "\(n)"]
             app.launch()
             app.buttons["You"].firstMatch.tap()
-            for page in ["Been there", "Saved"] {
+            for page in ["Your book", "Saved"] {
                 app.buttons[page].firstMatch.tap()
                 XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 10)); sleep(1)
                 let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "\(page) \(n)"; shot.lifetime = .keepAlways; add(shot)
                 let screen = app.windows.firstMatch.frame, title = app.staticTexts["frostCaption"].firstMatch.frame
                 let cells = app.buttons.allElementsBoundByIndex.filter { $0.label != "Back" && $0.frame.minY > title.maxY }.map { ($0.label, $0.frame) }.sorted { $0.1.minY < $1.1.minY }
                 XCTAssertGreaterThanOrEqual(cells.count, min(n, 4), "\(page) with \(n)")
+                if page == "Your book" { XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stamp '")).count, n, "a place without its stamp") }
                 guard let first = cells.first?.1 else { continue }
-                XCTAssertLessThan(first.minY - title.maxY, 60, "\(page) with \(n): the first place is far below its heading")
-                for (i, c) in cells.enumerated() {
+                // The book has its count between its heading and the first control.
+                let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]+ stamps?( from .*)?'")).firstMatch
+                if page == "Your book" { XCTAssertTrue(count.exists, "no count of stamps") }
+                let from = page == "Your book" && count.exists ? count.frame.maxY : title.maxY
+                XCTAssertLessThan(first.minY - from, 60, "\(page) with \(n): the first place is far below its heading")
+                for c in cells {
                     XCTAssertGreaterThanOrEqual(c.1.minX, 23); XCTAssertLessThanOrEqual(c.1.maxX, screen.width - 23)
-                    if page == "Been there" {
-                        XCTAssertEqual(c.1.width, screen.width - 48, accuracy: 1, "\(c.0) is not a full row")
-                        XCTAssertEqual(c.1.height, 66, accuracy: 1, "\(c.0) breaks its line")
-                        if i > 0 { XCTAssertEqual(c.1.minY, cells[i - 1].1.maxY, accuracy: 1) }
-                    }
                 }
                 app.buttons["Back"].firstMatch.tap(); sleep(1)
             }

@@ -132,7 +132,7 @@ struct SummaryView: View {
             if !type.isAccessibilitySize { Spacer(minLength: 0) }
         }
     }
-    /// What the outing earned, as things: its medal, and the patch of a place that was reached.
+    /// What the outing earned, as things: its medal, and the stamp of a place that was reached.
     @ViewBuilder private var earned: some View {
         if medal != nil || reached {
             HStack(spacing: Spacing.x24) {
@@ -141,8 +141,8 @@ struct SummaryView: View {
                         .buttonStyle(Pressed()).accessibilityLabel(after ? "Collect your medal" : "Your medal")
                 }
                 if reached {
-                    Button { patch = true } label: { Patch(shot: plan.shot, land: land, date: run.start).frame(width: 220, height: 220).scaleEffect(96.0 / 220).frame(width: 96, height: 104) }
-                        .buttonStyle(Pressed()).accessibilityLabel("Collect your patch")
+                    Button { patch = true } label: { Stamp(shot: plan.shot, land: land, date: run.start).frame(width: 96) }
+                        .buttonStyle(Pressed()).accessibilityLabel("Collect your stamp")
                 }
             }
             .padding(.vertical, Spacing.x12)
