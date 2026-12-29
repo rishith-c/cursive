@@ -31,7 +31,7 @@ struct StampPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).foregroundStyle(Kit.ink).frame(width: 44, height: 44, alignment: .leading).contentShape(.rect) }
+                Button { dismiss() } label: { Image(systemName: "chevron.left").font(Kit.headline).dynamicTypeSize(.large).foregroundStyle(Kit.ink).frame(width: 44, height: 44, alignment: .leading).contentShape(.rect) }
                     .buttonStyle(.plain).accessibilityLabel("Back")
                 TimelineView(.animation(paused: done || began == nil)) { t in
                     let m = StampMoment(done ? .infinity : began.map { t.date.timeIntervalSince($0) } ?? 0)
@@ -95,7 +95,8 @@ struct StampPage: View {
                 .scaleEffect(1 + 0.05 * up)
             StampPunch(punched: m.punched).frame(width: width, height: width / StampMath.ratio)
         }
-        .scaleEffect((0.94 + 0.06 * m.sheet) * (leaving ? 0.24 : 1)).opacity(leaving ? 0 : m.sheet).offset(y: 30 * (1 - m.sheet) + (leaving ? 330 : 0))
+        // The whole sheet has to fit while it is printed; the stamp comes nearer once it is free of it.
+        .scaleEffect((0.82 + 0.04 * m.sheet + 0.14 * up) * (leaving ? 0.24 : 1)).compositingGroup().opacity(leaving ? 0 : m.sheet).offset(y: 30 * (1 - m.sheet) + (leaving ? 330 : 0))
         .frame(maxWidth: .infinity).frame(height: height)
         .contentShape(.rect)
         .highPriorityGesture(turn, isEnabled: done)
@@ -132,7 +133,7 @@ struct StampPage: View {
     private func steps(_ m: StampMoment) -> some View {
         VStack(alignment: .leading, spacing: Spacing.x16) {
             Text(["Yellow goes down", "Red over it", "Blue for the distance", "Black for the detail", "Holes round the edge"][min(4, m.step)])
-                .kitType(.heading, 700).foregroundStyle(Kit.ink).contentTransition(.opacity).id(m.step).transition(.opacity)
+                .kitType(.heading, 700).foregroundStyle(Kit.ink).contentTransition(.identity)
             HStack(spacing: Spacing.x12) {
                 ForEach(0..<4, id: \.self) { i in
                     let full = min(1, max(0, m.ink * 4 - Double(i)) * 2)

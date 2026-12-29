@@ -34,10 +34,15 @@ enum BookLayout {
     /// Round the count, in the order given. More than 18 lie in two rings and more than 72 in three, so each still shows.
     static func ring(_ tilt: [Double], width: CGFloat) -> Page {
         let n = tilt.count, half = width / 2
-        guard n > 1 else { return Page(spots: tilt.map { Spot(x: half, y: 132, width: 200, angle: $0 * lean, z: 0) }, height: 330, middle: CGPoint(x: half, y: 290), clear: 40) }
+        // One or two do not make a ring: they lie over their count.
+        guard n > 2 else {
+            let w = n == 1 ? min(200, width * 0.6) : min(180, width * 0.45), h = w / StampMath.ratio, top: CGFloat = 12
+            return Page(spots: tilt.enumerated().map { i, t in Spot(x: n == 1 ? half : half + (i == 0 ? -0.53 : 0.53) * w, y: top + h / 2 + CGFloat(i) * 6, width: w, angle: n == 1 ? t * lean : i == 0 ? -3 : 3, z: Double(i)) },
+                        height: top + h + 132, middle: CGPoint(x: half, y: top + h + 84), clear: 48)
+        }
         let rings = n <= 18 ? 1 : n <= 72 ? 2 : 3, reach: CGFloat = 0.78
         func radii(_ w: CGFloat) -> [CGFloat] { (0..<rings).map { half - reach * w - CGFloat($0) * w * 1.12 } }
-        var w: CGFloat = 78
+        var w: CGFloat = n <= 8 ? 92 : 78
         while w > 16 {
             let r = radii(w), round = 2 * .pi * r.reduce(0, +)
             if r.last! - reach * w >= 46, round / CGFloat(n) >= w * (rings == 1 ? 0.74 : 0.62) { break }
@@ -178,7 +183,7 @@ struct BookPage: View {
     // MARK: Order and place
 
     /// Under the stamps at the largest text: their names, in type that can be read.
-    private var caption: CGFloat { type.isAccessibilitySize ? 104 : 0 }
+    private var caption: CGFloat { type.isAccessibilitySize ? 148 : 0 }
     private func tilt(_ id: String) -> Double { BookLayout.tilt(id) }
     private var grid: BookLayout.Page {
         BookLayout.grid(visited.map { tilt($0.id) }, width: width, columns: BookLayout.columns(visited.count, width: width, large: type.isAccessibilitySize), caption: caption)
@@ -194,7 +199,7 @@ struct BookPage: View {
         case .colour: return BookLayout.ring(order.map(tilt), width: width)
         case .year:
             let by = Dictionary(grouping: visited) { Calendar.current.component(.year, from: $0.lastVisit ?? .now) }
-            return BookLayout.years(by.keys.sorted(by: >).map { y in (y, by[y]!.map { tilt($0.id) }) }, width: width, large: type.isAccessibilitySize, head: type.isAccessibilitySize ? 104 : 56)
+            return BookLayout.years(by.keys.sorted(by: >).map { y in (y, by[y]!.map { tilt($0.id) }) }, width: width, large: type.isAccessibilitySize, head: type.isAccessibilitySize ? 136 : 56)
         }
     }
     /// "East Peak, peak, Dec 14, 2 visits".
