@@ -60,8 +60,10 @@ enum BookLayout {
         let c = large ? 2 : width < 340 ? 3 : 4, cell = (width - gap * CGFloat(c - 1)) / CGFloat(c), a = lean * .pi / 180
         let w = cell / (cos(a) + sin(a) / StampMath.ratio) * 0.97, h = w / StampMath.ratio, step = h * 0.46
         var page = Page(spots: [], height: 0), column = 0, top: CGFloat = 0, low: CGFloat = 0
+        // As short as fits side by side on one row, so a book of one year fills the page; else 8 in a strip.
+        let most = (3...8).first { m in years.reduce(0) { $0 + ($1.tilt.count + m - 1) / m } <= c } ?? 8
         for (year, tilt) in years where !tilt.isEmpty {
-            let strips = min(c, (tilt.count + 7) / 8), each = (tilt.count + strips - 1) / strips
+            let strips = min(c, (tilt.count + most - 1) / most), each = (tilt.count + strips - 1) / strips
             if column + strips > c { column = 0; top = low + Spacing.section; low = top }
             page.heads.append(Head(year: year, count: tilt.count, x: CGFloat(column) * (cell + gap), y: top, width: CGFloat(strips) * (cell + gap) - gap))
             for (i, t) in tilt.enumerated() {
@@ -94,7 +96,7 @@ struct BookPage: View {
     @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
     var finder: Finder
     enum Look: String, CaseIterable { case grid = "Grid", colour = "Colour", year = "Year" }
-    @State private var look = Look.grid
+    @State var look = Look.grid
     @State private var width: CGFloat = 0
     /// Each picture's hue, once it is printed.
     @State private var hues: [String: (hue: Double, chroma: Double)] = [:]
@@ -109,8 +111,7 @@ struct BookPage: View {
         HeroPage(title: "Your book", subtitle: visited.isEmpty ? "" : count) {
             if visited.isEmpty { empty } else {
                 VStack(alignment: .leading, spacing: Spacing.x24) {
-                    Words(all: Look.allCases, chosen: $look) { $0.rawValue }
-                    Color.clear.frame(height: 0).frame(maxWidth: .infinity).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                    Words(all: Look.allCases, chosen: $look) { $0.rawValue }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     if width > 0 { page }
                 }
             }

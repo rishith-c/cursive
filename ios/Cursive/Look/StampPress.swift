@@ -52,7 +52,7 @@ struct TurningStamp<Front: View, Back: View>: View, Animatable {
     /// Paper is matt: a broad soft band of daylight that moves as it turns, and a little shade on the side turned away.
     private func light(_ lean: Double) -> some View {
         ZStack {
-            LinearGradient(stops: [.init(color: .white.opacity(0), location: 0.18), .init(color: .white.opacity(0.30), location: 0.5), .init(color: .white.opacity(0), location: 0.82)],
+            LinearGradient(stops: [.init(color: .white.opacity(0), location: 0.18), .init(color: .white.opacity(0.16), location: 0.5), .init(color: .white.opacity(0), location: 0.82)],
                            startPoint: UnitPoint(x: -0.5 - lean * 2.2, y: 0), endPoint: UnitPoint(x: 0.7 - lean * 2.2, y: 0.75))
             Color.black.opacity(0.16 * abs(lean) * abs(lean))
         }

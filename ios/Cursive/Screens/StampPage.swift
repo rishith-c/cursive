@@ -38,10 +38,11 @@ struct StampPage: View {
                     VStack(alignment: .leading, spacing: 0) {
                         stage(m)
                         ZStack(alignment: .topLeading) {
-                            if m.step < 5 { steps(m).transition(.opacity) } else { finished.transition(.opacity) }
+                            if m.step < 5 { steps(m).transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.12)))) }
+                            else { finished.transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)).animation(.easeOut(duration: 0.3).delay(0.14)), removal: .identity)) }
                         }
-                        .animation(still ? nil : .easeOut(duration: 0.25), value: m.step)
-                        .frame(maxWidth: .infinity, minHeight: 190, alignment: .topLeading)
+                        .animation(still ? nil : .easeOut(duration: 0.3), value: m.step)
+                        .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
                     }
                     .onChange(of: m.step) { _, s in if !done { Haptics.play(s == 4 ? .stitch : .tick) } }
                     .onChange(of: m.lifted) { if m.lifted >= 1, began != nil { done = true } }
@@ -62,6 +63,14 @@ struct StampPage: View {
             }
             .modifier(Ready(marked))
         } main: { KitButton(text: "Put it in my book", action: keep).modifier(Ready(marked)) }
+        // The hold is where the buttons it leads to will be.
+        .overlay(alignment: .bottomLeading) {
+            if done, !marked {
+                PostmarkButton(held: $held) { mark() }.dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                    .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x16).transition(.opacity)
+            }
+        }
+        .animation(still ? nil : .easeOut(duration: 0.25), value: done)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .task { await prepare() }
         .task(id: "\(hideName)\(marked)") { if marked { await makeStory() } }
@@ -75,7 +84,7 @@ struct StampPage: View {
     }
     private func stage(_ m: StampMoment) -> some View {
         // Tall text needs the room under it more.
-        let height = min(430, max(230, room * (type.isAccessibilitySize ? 0.42 : 0.56))), width = min(270, (height - 76) * StampMath.ratio)
+        let height = min(470, max(230, room * (type.isAccessibilitySize ? 0.42 : 0.66))), width = min(300, (height - 76) * StampMath.ratio)
         let up = m.lifted
         return ZStack {
             StampSelvage(punched: m.punched, torn: m.torn).frame(width: width, height: width / StampMath.ratio)
@@ -122,7 +131,7 @@ struct StampPage: View {
     private static let inks = ["#f3c80e", "#d2375f", "#2b87bd", "#15181d"].map(Color.init(hex:))
     private func steps(_ m: StampMoment) -> some View {
         VStack(alignment: .leading, spacing: Spacing.x16) {
-            Text(["Yellow goes down", "Red over it", "Blue makes the sky", "Black for the detail", "Holes round the edge"][min(4, m.step)])
+            Text(["Yellow goes down", "Red over it", "Blue for the distance", "Black for the detail", "Holes round the edge"][min(4, m.step)])
                 .kitType(.heading, 700).foregroundStyle(Kit.ink).contentTransition(.opacity).id(m.step).transition(.opacity)
             HStack(spacing: Spacing.x12) {
                 ForEach(0..<4, id: \.self) { i in
@@ -138,11 +147,7 @@ struct StampPage: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(plan.placeName).kitType(.title).lineLimit(type.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             Text(marked ? "Postmarked \(Say.day(run.start)). Drag the stamp to read its back." : "Your stamp from \(Say.day(run.start)).").kitType(.text).lineHeight(.text).padding(.top, Spacing.x4).fixedSize(horizontal: false, vertical: true)
-            if marked {
-                Toggle("Hide place name", isOn: $hideName).kitType(.text).toggleStyle(KitSwitch()).padding(.top, Spacing.x16)
-            } else {
-                PostmarkButton(held: $held) { mark() }.padding(.top, Spacing.x24)
-            }
+            Toggle("Hide place name", isOn: $hideName).kitType(.text).toggleStyle(KitSwitch()).padding(.top, Spacing.x12).modifier(Ready(marked))
         }
         .foregroundStyle(Kit.ink)
     }

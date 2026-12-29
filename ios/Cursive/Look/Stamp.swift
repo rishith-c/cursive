@@ -12,11 +12,12 @@ enum StampMath {
     static let border: CGFloat = 1.15, foot: CGFloat = 2.25
     /// The rest of the sheet round the stamp, in pitches.
     static let margin: CGFloat = 1.9
-    static func picture(_ size: CGSize) -> CGRect {
+    /// Without a name under it the picture has the same border all round.
+    static func picture(_ size: CGSize, named: Bool = true) -> CGRect {
         let p = size.width / CGFloat(across)
-        return CGRect(x: border * p, y: border * p, width: size.width - 2 * border * p, height: size.height - (border + foot) * p)
+        return CGRect(x: border * p, y: border * p, width: size.width - 2 * border * p, height: size.height - (border + (named ? foot : border)) * p)
     }
-    static let pictureRatio = (CGFloat(across) - 2 * border) / (CGFloat(down) - border - foot)
+    static func pictureRatio(named: Bool) -> CGFloat { let b = picture(CGSize(width: 140, height: 160), named: named); return b.width / b.height }
 
     static func hole(_ i: Int, _ size: CGSize) -> CGPoint {
         let i = ((i % holes) + holes) % holes, x = size.width / CGFloat(across), y = size.height / CGFloat(down)
@@ -120,7 +121,7 @@ struct StampSelvage: View {
                 c.restoreGState()
             }
             c.addPath(path); c.clip()
-            if let grain = StampNoise.grain { c.setAlpha(0.5); c.setBlendMode(.multiply); c.draw(grain, in: CGRect(x: 0, y: 0, width: 256, height: 256), byTiling: true) }
+            if w > 130, let grain = StampNoise.grain { c.setAlpha(0.45); c.setBlendMode(.multiply); c.draw(grain, in: CGRect(x: 0, y: 0, width: 256, height: 256), byTiling: true) }
         }
         kept.setObject(image, forKey: key)
         return image
@@ -140,8 +141,10 @@ enum StampNoise {
             CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [], provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         }
     }
+    /// Where ink missed the paper: black, with grey up to `depth`.
+    static func mottle(_ depth: Double) -> CGImage? { let n = bytes(256 * 256, seed: 0x5eed_0003); return grey(256) { x, y in UInt8(Double(n[y * 256 + x]) * depth) } }
     /// The paper's own grain: nearly white.
-    static let grain: CGImage? = { let n = bytes(256 * 256, seed: 0x5eed_0001); return grey(256) { x, y in 255 - n[y * 256 + x] / 14 } }()
+    static let grain: CGImage? = { let n = bytes(256 * 256, seed: 0x5eed_0001); return grey(256) { x, y in 255 - n[y * 256 + x] / 20 } }()
     /// How well a rubber stamp's ink took, spot by spot: soft patches and small misses. An alpha mask.
     @MainActor static let ink: UIImage? = {
         let side = 256, n = bytes(side * side, seed: 0x5eed_0002)
@@ -184,7 +187,7 @@ struct Stamp: View {
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, box = StampMath.picture(g.size), large = w > 130, source = StampPrint.Source(shot: shot, land: land)
+            let w = g.size.width, box = StampMath.picture(g.size, named: name != nil), large = w > 130 || name != nil, source = StampPrint.Source(shot: shot, land: land)
             let print = source.flatMap { s in StampPrint.kept(s, large: large) ?? (made?.key == s.key ? made : nil) }
             ZStack(alignment: .topLeading) {
                 if punched >= 1 {
@@ -217,8 +220,8 @@ struct Stamp: View {
     /// Finished: one picture. While it is printed: its four plates, each sliding in from its own side.
     @ViewBuilder private func picture(_ print: StampPrint, _ box: CGRect) -> some View {
         if ink >= 1 || print.plates.isEmpty {
-            Image(uiImage: print.picture).resizable().interpolation(.high)
-                .frame(width: box.width * (1 + 2 * StampPrint.bleed), height: box.height * (1 + 2 * StampPrint.bleed))
+            Image(uiImage: print.picture).resizable().interpolation(.high).scaledToFill()
+                .frame(width: box.width * (1 + 2 * StampPrint.bleed), height: box.height * (1 + 2 * StampPrint.bleed)).clipped()
                 .blendMode(print.plates.isEmpty ? .normal : .multiply).opacity(ink >= 1 ? 1 : ink)
         } else {
             ZStack {
@@ -277,7 +280,7 @@ struct Postmark: View {
                 for i in 0..<5 {
                     var wave = Path(); let y = Double(i - 2) * 12, x0 = (48.0 * 48 - y * y).squareRoot() + 2
                     for s in 0...40 {
-                        let x = x0 + (100 - x0) * Double(s) / 40 , q = CGPoint(x: left ? x : -x, y: y + 2.4 * sin(x / 6.5))
+                        let x = x0 + (149 - x0) * Double(s) / 40, q = CGPoint(x: left ? x : -x, y: y + 2.4 * sin(x / 6.5))
                         if s == 0 { wave.move(to: q) } else { wave.addLine(to: q) }
                     }
                     c.stroke(wave, with: ink, lineWidth: 2)

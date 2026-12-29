@@ -4,7 +4,7 @@ import SwiftData
 import SwiftUI
 
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`, `stamp` (with a photo, and the book after it), `stampland` (without one), `book` (with `-places N`). The ways are drawn by a
+/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`, `stamp` (with a photo, and the book after it), `stampland` (without one), `book` (with `-places N` and `-look Colour`). The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
@@ -103,7 +103,7 @@ import SwiftUI
             // `light`: a place without an outing, through tomorrow; `lightcloud`: with a made-up forecast.
             case "light", "lightcloud": ScrollView { DayLand(place: top, opens: tomorrow(7.4), hours: name == "light" ? [] : (5...19).map { SkyHour(date: tomorrow(Double($0)), low: 0.9 - 0.06 * Double($0 - 5), mid: 0, high: 0, rain: 0, wind: 2, daylight: true) }) }.background(Kit.paper).ignoresSafeArea(edges: .top)
             // With `-places N`.
-            case "book": BookPage(finder: Finder())
+            case "book": BookPage(finder: Finder(), look: Dump.args.firstIndex(of: "-look").flatMap { BookPage.Look(rawValue: Dump.args[$0 + 1]) } ?? .grid)
             case "history", "empty": HistoryView()
             case "you", "younone", "yougps":
                 ScrollView { WeekCard().padding(Kit.margin) }.background(Kit.paper).floatingBar(fade: Spacing.x32) { TabBar(tab: .constant(.you)) }.toolbarVisibility(.hidden, for: .navigationBar)

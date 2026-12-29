@@ -82,11 +82,11 @@ final class StampPrint: Sendable {
     static func kept(_ s: Source, large: Bool) -> StampPrint? { cache.object(forKey: "\(large) \(s.key)" as NSString) }
     static func make(_ s: Source, large: Bool) async -> StampPrint? {
         if let hit = kept(s, large: large) { return hit }
-        let made = await Task.detached(priority: .userInitiated) { () -> StampPrint? in
-            guard let photo = s.path.flatMap({ image($0, side: large ? 1600 : 600) }) ?? s.land?.cgImage else { return nil }
-            return bake(photo, large: large, key: s.key, land: s.land)
-        }.value
-        if let made { cache.setObject(made, forKey: "\(large) \(s.key)" as NSString, cost: large ? 24 << 20 : 1 << 19) }
+        return await StampPressRoom.shared.print(s, large: large)
+    }
+    fileprivate static func press(_ s: Source, large: Bool) -> StampPrint? {
+        guard let photo = s.path.flatMap({ image($0, side: large ? 1600 : 600) }) ?? s.land?.cgImage, let made = bake(photo, large: large, key: s.key, land: s.land) else { return nil }
+        cache.setObject(made, forKey: "\(large) \(s.key)" as NSString, cost: large ? 24 << 20 : 1 << 19)
         return made
     }
     private static func image(_ path: String, side: Int) -> CGImage? {
@@ -102,8 +102,8 @@ final class StampPrint: Sendable {
     nonisolated(unsafe) private static let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
 
     /// The part of the photo that goes on the stamp: as much as fits, about where the eye goes.
-    static func crop(_ size: CGSize, eye: CGPoint) -> CGRect {
-        let w = min(size.width, size.height * StampMath.pictureRatio), h = w / StampMath.pictureRatio
+    static func crop(_ size: CGSize, ratio: CGFloat, eye: CGPoint) -> CGRect {
+        let w = min(size.width, size.height * ratio), h = w / ratio
         return CGRect(x: min(size.width - w, max(0, eye.x * size.width - w / 2)), y: min(size.height - h, max(0, eye.y * size.height - h / 2)), width: w, height: h)
     }
     private static func eye(_ cg: CGImage) -> CGPoint {
@@ -114,9 +114,9 @@ final class StampPrint: Sendable {
     }
 
     /// The photo in a printer's tones, before it is taken apart.
-    static func toned(_ photo: CGImage, width: CGFloat) -> CIImage {
-        let part = photo.cropping(to: crop(CGSize(width: photo.width, height: photo.height), eye: eye(photo)).integral) ?? photo
-        let size = CGSize(width: width, height: (width / StampMath.pictureRatio).rounded()), frame = CGRect(origin: .zero, size: size)
+    static func toned(_ photo: CGImage, width: CGFloat, ratio: CGFloat) -> CIImage {
+        let part = photo.cropping(to: crop(CGSize(width: photo.width, height: photo.height), ratio: ratio, eye: eye(photo)).integral) ?? photo
+        let size = CGSize(width: width, height: (width / ratio).rounded()), frame = CGRect(origin: .zero, size: size)
         var i = CIImage(cgImage: part)
         let l = CIFilter.lanczosScaleTransform(); l.inputImage = i.clampedToExtent(); l.scale = Float(size.height / i.extent.height); l.aspectRatio = Float(size.width / i.extent.width / (size.height / i.extent.height))
         i = (l.outputImage ?? i).cropped(to: frame)
@@ -124,11 +124,11 @@ final class StampPrint: Sendable {
         for _ in 0..<(width > 600 ? 2 : 1) { let m = CIFilter.median(); m.inputImage = i.clampedToExtent(); i = m.outputImage?.cropped(to: frame) ?? i }
         let s = CIFilter.toneCurve(); s.inputImage = i; s.point0 = CGPoint(x: 0, y: 0.03); s.point1 = CGPoint(x: 0.25, y: 0.235); s.point2 = CGPoint(x: 0.5, y: 0.54); s.point3 = CGPoint(x: 0.75, y: 0.815); s.point4 = CGPoint(x: 1, y: 1)
         i = s.outputImage ?? i
-        let v = CIFilter.vibrance(); v.inputImage = i; v.amount = 0.55; i = v.outputImage ?? i
+        let v = CIFilter.vibrance(); v.inputImage = i; v.amount = 0.4; i = v.outputImage ?? i
         let c = CIFilter.colorControls(); c.inputImage = i; c.saturation = 1.12; c.contrast = 1.03; i = c.outputImage ?? i
         // Fewer tones, half mixed in: flat inks without hard bands.
-        let p = CIFilter.colorPosterize(); p.inputImage = i; p.levels = 8
-        let d = CIFilter.dissolveTransition(); d.inputImage = i; d.targetImage = p.outputImage; d.time = 0.5; i = d.outputImage ?? i
+        let p = CIFilter.colorPosterize(); p.inputImage = i; p.levels = 11
+        let d = CIFilter.dissolveTransition(); d.inputImage = i; d.targetImage = p.outputImage; d.time = 0.32; i = d.outputImage ?? i
         let u = CIFilter.unsharpMask(); u.inputImage = i.clampedToExtent(); u.radius = Float(width / 420); u.intensity = 0.6
         return (u.outputImage ?? i).cropped(to: frame)
     }
@@ -142,14 +142,12 @@ final class StampPrint: Sendable {
     }
 
     static func bake(_ photo: CGImage, large: Bool, key: String, land: UIImage? = nil) -> StampPrint? {
-        let width: CGFloat = large ? 960 : 270, tone = toned(photo, width: width), frame = tone.extent
+        let width: CGFloat = large ? 960 : 270, tone = toned(photo, width: width, ratio: StampMath.pictureRatio(named: large)), frame = tone.extent
         // Grain in the ink: it did not take everywhere.
-        let noise = CIFilter.randomGenerator().outputImage!
-        let grey = CIFilter.colorMatrix(); grey.inputImage = noise.transformed(by: CGAffineTransform(scaleX: 1.6, y: 1.6))
-        let depth: CGFloat = large ? 0.13 : 0.05
-        grey.rVector = CIVector(x: depth, y: 0, z: 0, w: 0); grey.gVector = grey.rVector; grey.bVector = grey.rVector; grey.aVector = CIVector(x: 0, y: 0, z: 0, w: 0); grey.biasVector = CIVector(x: 0, y: 0, z: 0, w: 1)
+        let grain = StampNoise.mottle(large ? 0.16 : 0.05).map { CIImage(cgImage: $0) } ?? CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: 256, height: 256))
+        let tile = CIFilter.affineTile(); tile.inputImage = grain; tile.transform = CGAffineTransform(scaleX: 1.5, y: 1.5)
         let plates = plates(tone).enumerated().map { i, plate -> CIImage in
-            let s = CIFilter.screenBlendMode(); s.inputImage = grey.outputImage!.transformed(by: CGAffineTransform(translationX: CGFloat(i) * -311, y: CGFloat(i) * -173)); s.backgroundImage = plate
+            let s = CIFilter.screenBlendMode(); s.inputImage = tile.outputImage!.transformed(by: CGAffineTransform(translationX: CGFloat(i) * -311, y: CGFloat(i) * -173)); s.backgroundImage = plate
             return (s.outputImage ?? plate).cropped(to: frame)
         }
         // The finished picture is these four where they settle, so nothing jumps when the last one lies still.
@@ -183,5 +181,28 @@ final class StampPrint: Sendable {
         for c in labs where { let g = abs($0 - best); return min(g, 24 - g) <= 1 }(min(23, Int(turn(c) * 24))) { let w = (c.y * c.y + c.z * c.z).squareRoot(); a += c.y * w; b += c.z * w }
         let hue = turn([0, a, b]), chroma = all / Double(max(1, rgb.count)), strength = min(0.055, chroma * 0.8)
         return (hue, chroma, OKLab.to([0.885, strength * cos(hue * 2 * .pi), strength * sin(hue * 2 * .pi)]))
+    }
+}
+
+/// One picture is made once however many stamps ask for it, and a few at a time, so a full book fills from the top.
+private actor StampPressRoom {
+    static let shared = StampPressRoom()
+    private var running: [String: Task<StampPrint?, Never>] = [:]
+    private var free = 3
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func print(_ s: StampPrint.Source, large: Bool) async -> StampPrint? {
+        if let hit = StampPrint.kept(s, large: large) { return hit }
+        let key = "\(large) \(s.key)"
+        if let job = running[key] { return await job.value }
+        let job = Task { () -> StampPrint? in
+            if free > 0 { free -= 1 } else { await withCheckedContinuation { waiting.append($0) } }
+            let made = await Task.detached(priority: .userInitiated) { StampPrint.press(s, large: large) }.value
+            if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
+            running[key] = nil
+            return made
+        }
+        running[key] = job
+        return await job.value
     }
 }
