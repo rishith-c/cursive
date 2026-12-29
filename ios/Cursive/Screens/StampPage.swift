@@ -57,7 +57,7 @@ struct StampPage: View {
         .simultaneousGesture(TapGesture().onEnded { skip() })
         .background { ground }
         .actionBar {
-            Group {
+            ZStack {
                 if let story { ShareLink(item: story, preview: SharePreview("My stamp", image: story)) { Label("Share to Stories", systemImage: "square.and.arrow.up").modifier(PillLook(main: false)) } }
                 else { Text("Share to Stories").modifier(PillLook(main: false)).hidden() }
             }
@@ -67,7 +67,7 @@ struct StampPage: View {
         .overlay(alignment: .bottomLeading) {
             if done, !marked {
                 PostmarkButton(held: $held) { mark() }.dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x16).transition(.opacity)
+                    .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x16).transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
         }
         .animation(still ? nil : .easeOut(duration: 0.25), value: done)

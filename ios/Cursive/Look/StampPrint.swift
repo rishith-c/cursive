@@ -71,7 +71,7 @@ final class StampPrint: Sendable {
     /// Where each plate settles, in picture widths.
     static let settle: [CGPoint] = [CGPoint(x: 0.0026, y: 0.0016), CGPoint(x: -0.0022, y: 0.0010), CGPoint(x: 0.0008, y: -0.0024), .zero]
     /// The side each plate comes from.
-    static let sides: [CGPoint] = [CGPoint(x: -1.25, y: 0), CGPoint(x: 1.25, y: 0), CGPoint(x: 0, y: -1.4), CGPoint(x: 0, y: 1.4)]
+    static let sides: [CGPoint] = [CGPoint(x: -1.25, y: 0), CGPoint(x: 1.25, y: 0), CGPoint(x: 0, y: -1.4), CGPoint(x: -1.25, y: 0)]
     /// How far a plate still is, 1 to 0, going a hair past its place; it lies still for the last third.
     static func slide(_ k: Double) -> Double {
         let t = min(1, k / 0.66), s = 0.55, u = t - 1
@@ -184,7 +184,8 @@ final class StampPrint: Sendable {
     }
 }
 
-/// One picture is made once however many stamps ask for it, and a few at a time, so a full book fills from the top.
+/// One picture is made once however many stamps ask for it, a few at a time, the one asked for last first: SwiftUI asks
+/// for a page from its end, and what was just scrolled to matters most.
 private actor StampPressRoom {
     static let shared = StampPressRoom()
     private var running: [String: Task<StampPrint?, Never>] = [:]
@@ -198,7 +199,7 @@ private actor StampPressRoom {
         let job = Task { () -> StampPrint? in
             if free > 0 { free -= 1 } else { await withCheckedContinuation { waiting.append($0) } }
             let made = await Task.detached(priority: .userInitiated) { StampPrint.press(s, large: large) }.value
-            if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
+            if waiting.isEmpty { free += 1 } else { waiting.removeLast().resume() }
             running[key] = nil
             return made
         }

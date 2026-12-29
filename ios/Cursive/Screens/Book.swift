@@ -209,12 +209,15 @@ struct BookPage: View {
 
     /// Prints the pictures, and draws the land of a place that has no photo.
     private func fill() async {
+        // All hues at once: one after another would send the ring round again for each.
+        var found = hues
         for p in visited {
             guard !Task.isCancelled else { return }
             let id = p.id, shot = p.gem.shot
             if StampPrint.Source(shot: shot, land: nil) == nil, shot == nil { lands[id] = await LandStill.image(of: Point(lat: p.latitude, lon: p.longitude), on: p.lastVisit ?? .now, side: 120) }
-            if let s = StampPrint.Source(shot: shot, land: lands[id]), let made = await StampPrint.make(s, large: false) { hues[id] = (made.hue, made.chroma) }
+            if let s = StampPrint.Source(shot: shot, land: lands[id]), let made = await StampPrint.make(s, large: false) { found[id] = (made.hue, made.chroma) }
         }
+        hues = found
     }
 
     private var empty: some View {
