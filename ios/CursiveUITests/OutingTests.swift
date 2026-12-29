@@ -184,6 +184,16 @@ import XCTest
         shot("walked")
         let line = app.staticTexts["summary"].firstMatch.label
         XCTAssertTrue(["0.24 mi", "0.25 mi", "0.26 mi"].contains { line.hasPrefix($0) }, "400 m is 0.25 mi, not: \(line)")
+        // Its stamp, all the way into the book on the You tab.
+        app.buttons["Collect your patch"].firstMatch.tap()
+        let mark = app.buttons["postmark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 25), "no stamp was printed"); mark.press(forDuration: 1.2)
+        app.buttons["Put it in my book"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your book"].firstMatch.waitForExistence(timeout: 10), "the book did not open")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stamp '")).firstMatch.waitForExistence(timeout: 5), "the stamp is not in the book")
+        sleep(2); shot("in the book")
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Your book"].firstMatch.waitForExistence(timeout: 5), "Back from the book is not the You tab")
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7793, longitude: -122.4193))
     }
 

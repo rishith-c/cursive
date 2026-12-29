@@ -121,11 +121,22 @@ struct BookPage: View {
                 }
             }
         }
-        .task { await fill() }
+        .task {
+            // The stamps come in printed: they wait a moment for the pictures of the first screen.
+            let first = visited.prefix(12).compactMap { StampPrint.Source(shot: $0.gem.shot, land: nil) }
+            let ready = Task { for s in first { _ = await StampPrint.make(s, large: false) }; here = true }
+            Task { try? await Task.sleep(for: .seconds(1.2)); here = true }
+            await ready.value
+            // The new one is laid down among the others.
+            if arriving != nil {
+                try? await Task.sleep(for: .seconds(0.45))
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.68)) { arriving = nil } completion: { Haptics.play(.click) }
+            }
+            await fill()
+        }
         .onAppear {
             arriving = BookDoor.arriving; BookDoor.arriving = nil
-            if still { here = true; arriving = nil } else { withAnimation { here = true } }
-            if arriving != nil { Task { try? await Task.sleep(for: .seconds(0.45)); withAnimation(.spring(response: 0.5, dampingFraction: 0.68)) { arriving = nil } completion: { Haptics.play(.click) } } }
+            if still { here = true; arriving = nil }
         }
     }
 
@@ -157,7 +168,7 @@ struct BookPage: View {
             ForEach(visited) { p in
                 let r = rank[p.id] ?? 0, s = page.spots[r], new = arriving == p.id
                 NavigationLink { PlaceView(gem: p.gem, sky: nil, finder: finder) } label: {
-                    Stamp(shot: p.gem.shot, land: lands[p.id], name: base >= 140 ? p.name : nil, date: p.lastVisit ?? .now).frame(width: base, height: base / StampMath.ratio)
+                    Stamp(shot: p.gem.shot, land: lands[p.id], name: base >= 140 ? p.name : nil, date: p.lastVisit ?? .now, postmark: base >= 140 ? 1 : 0).frame(width: base, height: base / StampMath.ratio)
                 }
                 .buttonStyle(Pressed())
                 .accessibilityLabel(told(p)).accessibilityIdentifier("stamp \(p.name)").accessibilitySortPriority(Double(-r))

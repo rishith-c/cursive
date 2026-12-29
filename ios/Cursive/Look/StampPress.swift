@@ -156,7 +156,8 @@ struct StampPunch: View {
         GeometryReader { g in
             if punched > 0, punched < 1 {
                 let x = punched * Double(StampMath.holes), i = Int(x), f = CGFloat(x - Double(i)), a = StampMath.hole(i, g.size), b = StampMath.hole(i + 1, g.size), side = g.size.width / CGFloat(StampMath.across) * 1.25
-                Circle().strokeBorder(Kit.ink, lineWidth: 1.5).background(Circle().fill(.white.opacity(0.35))).frame(width: side, height: side)
+                Circle().fill(Kit.ink).overlay { Circle().inset(by: side * 0.2).stroke(.white.opacity(0.28), lineWidth: 1) }
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 3).frame(width: side, height: side)
                     .position(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
             }
         }

@@ -90,8 +90,8 @@ struct StampSelvage: View {
                         .mask { Rectangle().path(in: strips[i]) }
                         .shadow(color: .black.opacity(0.12), radius: 2, y: 2)
                         .rotationEffect(.degrees(ways[i].turn * e), anchor: UnitPoint(x: strips[i].midX / w, y: strips[i].midY / h))
-                        .offset(x: ways[i].x * e * 80, y: ways[i].y * e * 80 + 40 * e * e)
-                        .opacity(1 - k * k)
+                        .offset(x: ways[i].x * e * 130, y: ways[i].y * e * 130 + 60 * e * e)
+                        .opacity(min(1, (1 - k) * 3.5))
                 }
             }
         }
@@ -120,6 +120,8 @@ struct StampSelvage: View {
                 c.setFillColor(UIColor(colour).cgColor); c.addPath(path); c.fillPath()
                 c.restoreGState()
             }
+            // At the size of the book the paper is nearly the page's colour: a hair of shade keeps its teeth.
+            if w <= 130 { c.setStrokeColor(UIColor.black.withAlphaComponent(0.17).cgColor); c.setLineWidth(0.7); c.addPath(path); c.strokePath() }
             c.addPath(path); c.clip()
             if w > 130, let grain = StampNoise.grain { c.setAlpha(0.45); c.setBlendMode(.multiply); c.draw(grain, in: CGRect(x: 0, y: 0, width: 256, height: 256), byTiling: true) }
         }

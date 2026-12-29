@@ -109,6 +109,19 @@ final class StampTests: XCTestCase {
         XCTAssertFalse(StoryCard.mayShare(Shot(file: "x.jpg", source: .lookAround, credit: "", colours: [], quality: 1)))
         XCTAssertFalse(StoryCard.mayShare(nil)); XCTAssertTrue(StoryCard.mayShare(Shot(file: "x.jpg", source: .commons, credit: "", colours: [], quality: 1)))
     }
+    /// The card itself, with the longest kind of name and with none: its size, and paper left empty where Stories has its controls.
+    @MainActor func testStoryCard() async throws {
+        let plan = Plan(placeID: "p", placeName: "Rancho Corral de Tierra Overlook at Montara Mountain", kind: .peak, lat: 37.9, lon: -122.5, shot: Shot(file: "never.jpg", source: .lookAround, credit: "Look Around", colours: [], quality: 1), moment: .now, momentName: "Sunrise")
+        let run = Run(start: Date(timeIntervalSince1970: 1_790_000_000), name: "Hill", samples: (0..<100).map { Sample(t: Double($0) * 10, d: Double($0) * 20) })
+        for name in [plan.placeName, nil] {
+            let made = await StoryCard(plan: plan, run: run, units: .miles, name: name, land: UIImage(cgImage: TestPhotos.made("bright"))).image(), card = try XCTUnwrap(made?.cgImage)
+            let a = XCTAttachment(image: UIImage(cgImage: card)); a.name = name == nil ? "card hidden" : "card long"; a.lifetime = .keepAlways; add(a)
+            XCTAssertEqual(card.width, 1080); XCTAssertEqual(card.height, 1920)
+            var px = [UInt8](repeating: 0, count: 1080 * 1920 * 4)
+            px.withUnsafeMutableBytes { b in CGContext(data: b.baseAddress, width: 1080, height: 1920, bitsPerComponent: 8, bytesPerRow: 4320, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(card, in: CGRect(x: 0, y: 0, width: 1080, height: 1920)) }
+            for y in stride(from: 1590, to: 1915, by: 5) { for x in stride(from: 5, to: 1075, by: 5) { XCTAssertGreaterThan(px[(y * 1080 + x) * 4], 235, "something at \(x), \(y), under the controls of Stories"); if px[(y * 1080 + x) * 4] <= 235 { return } } }
+        }
+    }
     func testPrintingRunsInOrder() {
         XCTAssertEqual(StampMoment(0).ink, 0); XCTAssertEqual(StampMoment(0).step, 0)
         XCTAssertEqual(StampMoment(StampMoment.inked).ink, 1); XCTAssertEqual(StampMoment(StampMoment.inked).punched, 0); XCTAssertEqual(StampMoment(StampMoment.inked).step, 4)

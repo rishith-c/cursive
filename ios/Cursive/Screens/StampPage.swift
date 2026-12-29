@@ -147,7 +147,7 @@ struct StampPage: View {
     private var finished: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(plan.placeName).kitType(.title).lineLimit(type.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-            Text(marked ? "Postmarked \(Say.day(run.start)). Drag the stamp to read its back." : "Your stamp from \(Say.day(run.start)).").kitType(.text).lineHeight(.text).padding(.top, Spacing.x4).fixedSize(horizontal: false, vertical: true)
+            Text(marked ? "Postmarked \(Say.day(run.start)). Drag the stamp to turn it over." : "Your stamp from \(Say.day(run.start)).").kitType(.text).lineHeight(.text).padding(.top, Spacing.x4).fixedSize(horizontal: false, vertical: true)
             Toggle("Hide place name", isOn: $hideName).kitType(.text).toggleStyle(KitSwitch()).padding(.top, Spacing.x12).modifier(Ready(marked))
         }
         .foregroundStyle(Kit.ink)
@@ -222,15 +222,17 @@ struct StoryCard: View {
             LinearGradient(stops: [.init(color: print.map { $0.ground } ?? Kit.paper, location: 0), .init(color: Kit.paper, location: 0.72)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 0) {
                 Stamp(shot: photo, land: land, name: name ?? "A hidden gem", date: run.start, postmark: 1)
-                    .frame(width: 272, height: 272 / StampMath.ratio).rotationEffect(.degrees(-3)).frame(maxWidth: .infinity).padding(.top, Spacing.x64)
-                Spacer(minLength: Spacing.x24)
+                    .frame(width: 246, height: 246 / StampMath.ratio).rotationEffect(.degrees(-3)).frame(maxWidth: .infinity)
+                Spacer(minLength: Spacing.x16)
                 Text(name ?? "A hidden gem").kitType(.title).lineLimit(2).minimumScaleFactor(0.6)
                 Text(([Say.day(run.start, weekday: false)] + [run.metres > 0 ? "\(units.distance(run.metres)) \(units.short)" : nil, run.climb.map { "\(units.height($0).formatted()) \(units.climb) climbed" }].compactMap { $0 }).joined(separator: " · "))
                     .kitType(.text).lineLimit(2).padding(.top, Spacing.x4)
                 Text("Found with Cursive").kitType(.text, 600).padding(.top, Spacing.x16)
                 if let credit { Text(credit).kitType(.fine).foregroundStyle(Kit.muted).lineLimit(2).minimumScaleFactor(0.7).padding(.top, Spacing.x8) }
             }
-            .foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x32).padding(.bottom, Spacing.x48)
+            .foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x32)
+            // Stories puts its own controls over the top 250 and the bottom 340 of 1920.
+            .frame(height: 446).frame(maxHeight: .infinity, alignment: .top).offset(y: 82)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .dynamicTypeSize(.large).clipped()

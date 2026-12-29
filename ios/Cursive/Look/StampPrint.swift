@@ -124,10 +124,11 @@ final class StampPrint: Sendable {
         for _ in 0..<(width > 600 ? 2 : 1) { let m = CIFilter.median(); m.inputImage = i.clampedToExtent(); i = m.outputImage?.cropped(to: frame) ?? i }
         let s = CIFilter.toneCurve(); s.inputImage = i; s.point0 = CGPoint(x: 0, y: 0.03); s.point1 = CGPoint(x: 0.25, y: 0.235); s.point2 = CGPoint(x: 0.5, y: 0.54); s.point3 = CGPoint(x: 0.75, y: 0.815); s.point4 = CGPoint(x: 1, y: 1)
         i = s.outputImage ?? i
-        let v = CIFilter.vibrance(); v.inputImage = i; v.amount = 0.4; i = v.outputImage ?? i
+        let v = CIFilter.vibrance(); v.inputImage = i; v.amount = 0.32; i = v.outputImage ?? i
         let c = CIFilter.colorControls(); c.inputImage = i; c.saturation = 1.12; c.contrast = 1.03; i = c.outputImage ?? i
-        // Fewer tones, half mixed in: flat inks without hard bands.
-        let p = CIFilter.colorPosterize(); p.inputImage = i; p.levels = 11
+        // Fewer tones, partly mixed in. The noise before the cut breaks a sky into fine stipple, where it would show contours.
+        let n = CIFilter.dither(); n.inputImage = i; n.intensity = 0.11
+        let p = CIFilter.colorPosterize(); p.inputImage = (n.outputImage ?? i).cropped(to: frame); p.levels = 11
         let d = CIFilter.dissolveTransition(); d.inputImage = i; d.targetImage = p.outputImage; d.time = 0.32; i = d.outputImage ?? i
         let u = CIFilter.unsharpMask(); u.inputImage = i.clampedToExtent(); u.radius = Float(width / 420); u.intensity = 0.6
         return (u.outputImage ?? i).cropped(to: frame)
