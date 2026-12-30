@@ -38,6 +38,7 @@ struct SettingsPage: View {
             .padding(.top, Spacing.x16)
             SignGroup {
                 NavigationLink { AlertsPage() } label: { SignLine("bell", tr("Sky alerts")) }
+                NavigationLink { ThemesPage() } label: { LooksLine() }.accessibilityElement(children: .combine).accessibilityIdentifier("themesRow")
                 NavigationLink { LanguagePage() } label: { SignLine("globe", tr("Language")) }.accessibilityIdentifier("languageRow")
                 if Sound.any { flip("waveform", tr("Sounds"), $sounds) }
             }

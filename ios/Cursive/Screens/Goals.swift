@@ -43,6 +43,8 @@ struct Tallied<Content: View>: View {
     }
     var body: some View {
         content(tally)
+            // What was earned brings its look, and that stays.
+            .onChange(of: tally.awards, initial: true) { Wardrobe.shared.take(tally.awards, tally.all) }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in times += 1 }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in times += 1 }
     }

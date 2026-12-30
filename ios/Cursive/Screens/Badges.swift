@@ -16,6 +16,8 @@ struct BadgesPage: View {
         Tallied { t in
             let earned = t.awards.latest, large = type.isAccessibilitySize
             YouPage(title: tr("Badges"), more: tr("\(earned.count) of \(t.awards.count)")) {
+                // What they bring: each comes with a look for the app.
+                LooksRow()
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: large ? 1 : 3), spacing: Spacing.x24) {
                     ForEach(earned + t.awards.filter { $0.earned == nil }) { a in open(a) { small(a, large) } }
                 }
@@ -60,8 +62,9 @@ struct BadgePage: View {
                 if let day = a.day { Text(day).kitType(.text, 500).foregroundStyle(Kit.soft).padding(.top, Spacing.x8).accessibilityIdentifier("badgeDay") }
                 Text(a.earned == nil ? badge.rule.todo : badge.rule.done).font(Kit.font("Manrope", 19, 600, .title3)).tracking(-0.5).padding(.top, Spacing.x16).accessibilityIdentifier("badgeRule")
                 if let far = a.progress { reach(a.amount / badge.target, far).padding(.top, Spacing.x24) }
+                LookOfBadge(badge: badge).overlay(alignment: .top) { Hairline() }.overlay(alignment: .bottom) { if outing == nil { Hairline() } }.padding(.top, Spacing.x32)
                 if let outing {
-                    NavigationLink { OutingView(outing: outing) } label: { OutingRow(outing: outing, dated: false) }.overlay(alignment: .top) { Hairline() }.overlay(alignment: .bottom) { Hairline() }.padding(.top, Spacing.x48)
+                    NavigationLink { OutingView(outing: outing) } label: { OutingRow(outing: outing, dated: false) }.overlay(alignment: .top) { Hairline() }.overlay(alignment: .bottom) { Hairline() }.padding(.top, Theme.of(badge) == nil ? Spacing.x32 : 0)
                 }
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

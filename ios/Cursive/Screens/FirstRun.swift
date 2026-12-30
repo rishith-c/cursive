@@ -101,6 +101,8 @@ struct FirstRun: View {
         .tint(Kit.ink)
         .demo($demo, then: onward)
         .task { await first.load(); dawn = true }
+        // Asked for by holding the app's icon: nothing opens before it is paid for, so that leads to the prices.
+        .onChange(of: QuickAction.pressed, initial: true) { if QuickAction.pressed != nil { QuickAction.pressed = nil; if step != .connect { step = .offer } } }
         #if DEBUG
         // -demo: the demo at once, to look at it.
         .task { Dump.useFixtures(); if Dump.args.contains("-demo") { try? await Task.sleep(for: .seconds(2)); watch() } }

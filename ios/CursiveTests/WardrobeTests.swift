@@ -21,8 +21,9 @@ import XCTest
     private func award(_ badge: Badge, by outing: UUID? = nil, _ amount: Double = 0) -> Award {
         Award(badge: badge, earned: outing.map { .init(outing: $0, date: noon, moment: .finish) }, amount: outing == nil ? amount : badge.target)
     }
-    /// Day everywhere, or night.
-    private let day: Wardrobe.High = { _, _ in 30 }, night: Wardrobe.High = { _, _ in -20 }
+    /// Day everywhere, or night. One line each: two closures in one `let` were compiled into the first one (Xcode 27.2).
+    private let day: Wardrobe.High = { _, _ in 30 }
+    private let night: Wardrobe.High = { _, _ in -20 }
 
     func testSixAreThereFromTheStart() {
         let w = wardrobe()
@@ -103,6 +104,11 @@ import XCTest
         let other = wardrobe(p)
         await other.settle()
         XCTAssertEqual(other.icon, .mint); XCTAssertEqual(p.asked, 0, "nothing to change, and no window that says so")
+        // What was earned could not be read: the icon stays on.
+        p.name = "Icon-gold"
+        let third = wardrobe(p)
+        await third.settle()
+        XCTAssertEqual(third.icon, .gold); XCTAssertEqual(p.asked, 0)
     }
 
     func testHowFarALookIs() {

@@ -156,11 +156,10 @@ struct ThemeStand: Equatable, Sendable, Identifiable {
         background = theme; store.set(theme.id, forKey: Key.background)
     }
 
-    /// When the app opens. About the icon the phone has the last word: a new phone begins with the first one, and an icon that
-    /// the app no longer has is taken off.
+    /// When the app opens. About the icon the phone has the last word: a new phone begins with the first one. Only an icon that
+    /// the app no longer has is taken off: nobody could put on what they had not earned.
     func settle() async {
-        let name = phone.worn()
-        if let theme = Theme.wearing(name), has(theme) { icon = theme } else { icon = .sky; try? await phone.put(nil) }
+        if let theme = Theme.wearing(phone.worn()), theme.way != nil { icon = theme } else { icon = .sky; try? await phone.put(nil) }
         store.set(icon.id, forKey: Key.icon)
     }
 

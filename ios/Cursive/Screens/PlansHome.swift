@@ -42,6 +42,8 @@ struct PlansHome: View {
             }
             .floatingBar { if guest { free } else { TabBar(tab: $tab) } }
             .wall($prices, leave: tr("Back to Plans")) { if store.pro { paid() } }
+            // A guest held the app's icon and wants more than plans.
+            .onChange(of: QuickAction.asked, initial: true) { if guest, QuickAction.asked != nil { QuickAction.asked = nil; prices = true } }
             .onChange(of: social.plans, initial: true) { listed() }
             // A friend's plan that is off goes from the list, with what waited for it, and its chat closes.
             .onChange(of: social.calledOff, initial: true) { _, off in
