@@ -62,6 +62,41 @@ final class FriendCodeTests: XCTestCase {
         }
     }
 
+    /// The picture that Save keeps, and one of it on a small screen.
+    @MainActor func testThePictureToKeepIsRead() throws {
+        let me = Profile(id: UUID(), handle: "sam", name: "Sam Ortiz"), data = try XCTUnwrap(CodePicture(me)?.image), image = try XCTUnwrap(UIImage(data: data)?.cgImage)
+        XCTAssertEqual([image.width, image.height], [1_080, 1_440]); XCTAssertEqual(try read(image), ["https://gocursive.vercel.app/add/sam"])
+        let small = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 180, height: 240), format: { $0.scale = 1; return $0 }(UIGraphicsImageRendererFormat())).image { _ in UIImage(cgImage: image).draw(in: CGRect(x: 0, y: 0, width: 180, height: 240)) }.cgImage)
+        XCTAssertEqual(try read(small), ["https://gocursive.vercel.app/add/sam"])
+        XCTAssertNil(CodePicture(Profile(id: UUID(), handle: "", name: "")))
+    }
+
+    // MARK: The screen's light
+
+    @MainActor func testTheScreenIsPutBack() {
+        var now: CGFloat = 0.4, set: [CGFloat] = []
+        let light = ScreenLight(read: { now }, write: { now = $0; set.append($0) })
+        light.back(); XCTAssertEqual(set, [], "nothing was changed")
+        light.up(); light.up(); XCTAssertEqual(now, 1)
+        light.back(); XCTAssertEqual(now, 0.4); light.back(); XCTAssertEqual(set, [1, 0.4])
+        // Turned down by hand meanwhile: that stays.
+        light.up(); now = 0.2; light.back(); XCTAssertEqual(now, 0.2)
+        light.up(); light.back(); XCTAssertEqual(now, 0.2)
+    }
+
+    // MARK: Whose link it is
+
+    func testWhatSomebodyIsToYou() {
+        let me = UUID(), her = Profile(id: UUID(), handle: "lenaruiz", name: "Lena Ruiz")
+        func bond(_ all: [(UUID, UUID, String)], asked: Bool = false) -> AddFriendPage.Bond { .of(her, me: me, among: all.map { .init(id: UUID(), requester: $0.0, addressee: $0.1, status: $0.2, from: nil, to: nil) }, asked: asked) }
+        XCTAssertEqual(bond([]), .stranger); XCTAssertEqual(bond([(me, UUID(), "accepted"), (UUID(), me, "pending")]), .stranger, "others are not her")
+        XCTAssertEqual(bond([(her.id, me, "pending")]), .asksYou); XCTAssertEqual(bond([(me, her.id, "pending")]), .asked, "asked last week")
+        XCTAssertEqual(bond([], asked: true), .asked); XCTAssertEqual(bond([(her.id, me, "accepted")], asked: true), .friends)
+        // Both asked at the same moment, and one was answered.
+        XCTAssertEqual(bond([(me, her.id, "pending"), (her.id, me, "accepted")]), .friends)
+        XCTAssertEqual(AddFriendPage.Bond.of(her, me: her.id, among: [], asked: false), .you)
+    }
+
     // MARK: Apple Wallet
 
     func testOnlyAWholeSignedCard() {

@@ -334,7 +334,7 @@ private struct LookStep: View {
             VStack(spacing: Spacing.x8) {
                 KitButton(text: tr("Use this avatar"), busy: attempt.busy, enabled: result) { if let image { use(image) } }
                 Group {
-                    if scanned { Button(action: again) { other(tr("Scan again")) } } else { PhotosPicker(selection: $photo, matching: .images) { other(tr("Choose a photo")) } }
+                    if scanned { Button(action: again) { Other(words: tr("Scan again")) } } else { PhotosPicker(selection: $photo, matching: .images) { Other(words: tr("Choose a photo")) } }
                 }
                 .buttonStyle(Pressed()).disabled(attempt.busy)
             }
@@ -347,7 +347,11 @@ private struct LookStep: View {
         }
         .modifier(AppleDraws(look: $drawing, source: made[.photo]) { look, image in made[look] = image; chosen = look; Haptics.play(.tick) })
     }
-    private func other(_ words: String) -> some View { Text(words).kitType(.secondary, 650).foregroundStyle(Kit.accent).padding(.horizontal, Spacing.x16).frame(minHeight: 44).contentShape(.rect) }
+    /// What can be done in place of the large button.
+    private struct Other: View {
+        var words: String
+        var body: some View { Text(words).kitType(.secondary, 650).foregroundStyle(Kit.accent).padding(.horizontal, Spacing.x16).frame(minHeight: 44).contentShape(.rect) }
+    }
 
     /// What will be kept, as large as it is looked at.
     @ViewBuilder private var hero: some View {
