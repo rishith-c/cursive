@@ -124,7 +124,8 @@ final class CreditTests: XCTestCase {
 
     /// Every page that shows a place's photo carries the mark, and About still names everyone else.
     func testTheMarkAndAboutStay() throws {
-        for f in ["Home", "PlaceView", "PlanView", "PlanBuilder", "PlansHome", "BestMorningsPage", "SkyMessage", "Paywall", "FirstRun"] {
+        // The way in and the prices show a drawn land and a sky, no photo.
+        for f in ["Home", "PlaceView", "PlanView", "PlanBuilder", "PlansHome", "BestMorningsPage", "SkyMessage", "SocialViews"] {
             XCTAssertTrue(try String(contentsOf: root.appending(path: "Screens/\(f).swift"), encoding: .utf8).contains("CreditMark(shot:"), "\(f) shows a photo without its mark")
         }
         let about = try String(contentsOf: root.appending(path: "Screens/About.swift"), encoding: .utf8)

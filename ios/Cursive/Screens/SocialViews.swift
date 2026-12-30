@@ -432,7 +432,8 @@ struct JoinSheet: View {
     private func found(_ plan: SharedPlan, mine: Bool) -> some View {
         ScenePage(tall: 380, words: 240) { Melt { Scenery(gem: plan.details.gem(photo), at: plan.details.moment) } } signs: {} content: {
             VStack(alignment: .leading, spacing: Spacing.x8) {
-                OpenName(name: plan.details.placeName)
+                OpenName(name: plan.details.placeName).frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) { CreditMark(shot: plan.details.shot ?? photo).aside(CreditMark.room, y: -Spacing.x48) }
                 HStack(spacing: Spacing.x12) {
                     if let host = plan.host { Avatar(host, size: 40) }
                     VStack(alignment: .leading, spacing: 0) {
