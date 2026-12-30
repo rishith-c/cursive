@@ -49,7 +49,7 @@ struct SiriAnswer: Equatable, Sendable {
     private static func whole(_ seconds: Double) -> Step.Length { .time(max(60, (seconds / 60).rounded() * 60)) }
 }
 
-/// "Take me on a 3 mile run": the lengths Siri knows by name. Everybody can say either kind; `own` are those of the units chosen.
+/// "Take me on a 3 mile run": the lengths Siri knows by name, of either kind for everybody.
 extension RunLength {
     private var size: (many: Double, of: Units) {
         switch self {
@@ -59,14 +59,8 @@ extension RunLength {
     }
     var metres: Double { size.many * size.of.metres }
     var workout: Workout { Workout(kind: .run, aim: .distance(metres)) }
-    static func own(_ units: Units) -> [RunLength] { allCases.filter { $0.size.of == units } }
-    /// As Siri hears it: "3 mile run".
-    var name: String {
-        switch self {
-        case .mile1: tr("1 mile run"); case .miles2: tr("2 mile run"); case .miles3: tr("3 mile run"); case .miles5: tr("5 mile run"); case .miles10: tr("10 mile run")
-        case .km1: tr("1 km run"); case .km2: tr("2 km run"); case .km3: tr("3 km run"); case .km5: tr("5 km run"); case .km10: tr("10 km run")
-        }
-    }
+    /// The English of its name, "3 mile run", under which every language has it.
+    var key: String { Self.caseDisplayRepresentations[self]?.title.key ?? "" }
 }
 
 extension Workout {

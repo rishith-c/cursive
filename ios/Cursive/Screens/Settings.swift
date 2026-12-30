@@ -34,6 +34,7 @@ struct SettingsPage: View {
                 flip("speaker.wave.2", tr("Spoken cues"), $cues)
                 flip("pause.circle", tr("Auto-pause"), $autoPause)
                 NavigationLink { ConnectPage() } label: { SignLine(SignLine.health, tr("Apple Health")) }.accessibilityIdentifier("connectRow")
+                NavigationLink { SiriPage() } label: { SignLine("siri", "Siri") }.accessibilityIdentifier("siriRow")
             }
             .padding(.top, Spacing.x16)
             SignGroup {

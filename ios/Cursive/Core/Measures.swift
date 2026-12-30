@@ -35,8 +35,8 @@ enum Measuring {
     /// Of a height: feet with American miles, metres with British ones.
     static var heights: Units { heights(system) }
     static func heights(_ system: Locale.MeasurementSystem) -> Units { system == .us ? .miles : .kilometres }
-    /// "mi, °F", as Settings says it beside "Units".
-    static var words: String { units.short + Tongue.comma + degree(fahrenheit) }
+    /// "Miles, °F", as Settings says it beside "Units".
+    static var words: String { (units == .miles ? tr("Miles") : tr("Kilometers")) + Tongue.comma + degree(fahrenheit) }
     static func degree(_ fahrenheit: Bool) -> String { fahrenheit ? "°F" : "°C" }
     /// What this phone is set to.
     static var region: Locale.MeasurementSystem { Locale.current.measurementSystem }

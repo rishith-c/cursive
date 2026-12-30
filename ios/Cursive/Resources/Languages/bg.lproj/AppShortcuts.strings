@@ -1,5 +1,5 @@
-"Start a ${applicationName} workout" = "Започни ${applicationName} тренировка";
-"Begin a ${applicationName} workout" = "Стартирай ${applicationName} тренировка";
+"Start a ${applicationName} workout" = "Започни тренировка ${applicationName}";
+"Begin a ${applicationName} workout" = "Стартирай тренировка ${applicationName}";
 "Start a workout with ${applicationName}" = "Започни тренировка с ${applicationName}";
 "Record a workout with ${applicationName}" = "Запиши тренировка с ${applicationName}";
 "Start a ${workoutStyle} with ${applicationName}" = "Започни ${workoutStyle} с ${applicationName}";
@@ -8,11 +8,11 @@
 "Track my ${workoutStyle} with ${applicationName}" = "Проследи ${workoutStyle} с ${applicationName}";
 "Take me on a ${length} with ${applicationName}" = "Искам ${length} с ${applicationName}";
 "Start a ${length} with ${applicationName}" = "Започни ${length} с ${applicationName}";
-"Pause my ${applicationName} workout" = "Паузирай моята ${applicationName} тренировка";
+"Pause my ${applicationName} workout" = "Паузирай тренировката ми ${applicationName}";
 "Pause my workout in ${applicationName}" = "Паузирай тренировката ми в ${applicationName}";
-"Resume my ${applicationName} workout" = "Възобнови моята ${applicationName} тренировка";
+"Resume my ${applicationName} workout" = "Възобнови тренировката ми ${applicationName}";
 "Continue my workout in ${applicationName}" = "Продължи тренировката ми в ${applicationName}";
-"Finish my ${applicationName} workout" = "Завърши моята ${applicationName} тренировка";
+"Finish my ${applicationName} workout" = "Завърши тренировката ми ${applicationName}";
 "End my workout in ${applicationName}" = "Приключи тренировката ми в ${applicationName}";
 "How is my week in ${applicationName}" = "Как върви седмицата ми в ${applicationName}";
 "How was my week in ${applicationName}" = "Как мина седмицата ми в ${applicationName}";

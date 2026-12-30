@@ -6,7 +6,7 @@
 "Start a ${workoutStyle} in ${applicationName}" = "${applicationName}, aloita ${workoutStyle}";
 "Record a ${workoutStyle} with ${applicationName}" = "Tallenna ${workoutStyle} ${applicationName}-apilla";
 "Track my ${workoutStyle} with ${applicationName}" = "Mittaa ${workoutStyle} ${applicationName}-apilla";
-"Take me on a ${length} with ${applicationName}" = "Vie minut lenkille, ${length} ${applicationName}-apilla";
+"Take me on a ${length} with ${applicationName}" = "Nyt ${length} ${applicationName}-apilla";
 "Start a ${length} with ${applicationName}" = "Aloita ${length} ${applicationName}-apilla";
 "Pause my ${applicationName} workout" = "Keskeytä ${applicationName}-treeni";
 "Pause my workout in ${applicationName}" = "Laita treenini tauolle ${applicationName}-apissa";

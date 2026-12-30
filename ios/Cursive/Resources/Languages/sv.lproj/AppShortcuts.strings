@@ -1,4 +1,4 @@
-"Start a ${applicationName} workout" = "Starta ett ${applicationName} pass";
+"Start a ${applicationName} workout" = "Starta ett ${applicationName}-pass";
 "Begin a ${applicationName} workout" = "Börja ett ${applicationName} pass";
 "Start a workout with ${applicationName}" = "Starta ett träningspass med ${applicationName}";
 "Record a workout with ${applicationName}" = "Spela in ett träningspass med ${applicationName}";
@@ -8,15 +8,15 @@
 "Track my ${workoutStyle} with ${applicationName}" = "Följ min ${workoutStyle} med ${applicationName}";
 "Take me on a ${length} with ${applicationName}" = "Ta med mig på ${length} med ${applicationName}";
 "Start a ${length} with ${applicationName}" = "Starta ${length} med ${applicationName}";
-"Pause my ${applicationName} workout" = "Pausa mitt ${applicationName} pass";
+"Pause my ${applicationName} workout" = "Pausa mitt ${applicationName}-pass";
 "Pause my workout in ${applicationName}" = "Pausa mitt träningspass i ${applicationName}";
-"Resume my ${applicationName} workout" = "Återuppta mitt ${applicationName} pass";
+"Resume my ${applicationName} workout" = "Återuppta mitt ${applicationName}-pass";
 "Continue my workout in ${applicationName}" = "Fortsätt mitt träningspass i ${applicationName}";
-"Finish my ${applicationName} workout" = "Avsluta mitt ${applicationName} pass";
+"Finish my ${applicationName} workout" = "Avsluta mitt ${applicationName}-pass";
 "End my workout in ${applicationName}" = "Avsluta mitt träningspass i ${applicationName}";
 "How is my week in ${applicationName}" = "Hur går min vecka i ${applicationName}";
 "How was my week in ${applicationName}" = "Hur var min vecka i ${applicationName}";
 "What is my streak in ${applicationName}" = "Hur många dagar i rad har jag i ${applicationName}";
-"How long is my ${applicationName} streak" = "Hur lång är min ${applicationName} svit";
+"How long is my ${applicationName} streak" = "Hur lång är min ${applicationName}-svit";
 "When is the best morning in ${applicationName}" = "När är den bästa morgonen i ${applicationName}";
 "Find the best morning with ${applicationName}" = "Hitta den bästa morgonen med ${applicationName}";

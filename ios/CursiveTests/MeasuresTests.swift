@@ -3,6 +3,13 @@ import SwiftData
 import XCTest
 @testable import Cursive
 
+extension String {
+    /// Without what the region of the phone alone decides: "8,4" for "8.4", "7:22" for "7:22 AM", a comma before "and".
+    var anywhere: String {
+        replacing(/(\d)[.,'’\u{202F}\u{00A0}](?=\d)/) { "\($0.1)." }.replacing(/\s?AM\b/, with: "").replacing(", and ", with: " and ")
+    }
+}
+
 /// Miles or kilometres, Fahrenheit or Celsius: what each choice means in each region, the texts, and that all of them change
 /// at once, also those of an outing under way.
 @MainActor final class MeasuresTests: XCTestCase {
@@ -51,25 +58,25 @@ import XCTest
         let rain = SkyHour(date: .now, low: 0, mid: 0, high: 0, rain: 0.4, wind: 5, daylight: true)
         func said() -> [String] {
             [Gem.distance(20_900), Say.distance(2_350), Say.height(784), Sky.height(1_000), Say.near(61), Trail.speed(10), PlanMath.weather(rain),
-             Trail.degrees(20), Trail.degrees(-5), Say.pace(0.36), "\(Say.speed(0.12)) \(Say.speedUnit)", Measuring.words]
+             Trail.degrees(20), Trail.degrees(-5), Say.pace(0.36), "\(Say.speed(0.12)) \(Say.speedUnit)", Measuring.words].map(\.anywhere)
         }
         Measuring.choose(distance: .miles); Measuring.choose(temperature: .fahrenheit)
         // Where miles come with metres of height the two heights are metres.
         let feet = Measuring.region != .uk
-        XCTAssertEqual(said(), ["13 mi", "1.46 mi", feet ? "2,572 ft" : "784 m", feet ? "3,281 ft" : "1,000 m", "200 ft", "22 mph", "Rain 40%, wind 11 mph", "68°", "23°", "9:39 /mi", "18.6 mph", "mi, °F"])
+        XCTAssertEqual(said(), ["13 mi", "1.46 mi", feet ? "2,572 ft" : "784 m", feet ? "3,281 ft" : "1,000 m", "200 ft", "22 mph", "Rain 40%, wind 11 mph", "68°", "23°", "9:39 /mi", "18.6 mph", "Miles, °F"].map(\.anywhere))
         Measuring.choose(distance: .kilometers)
-        XCTAssertEqual(said(), ["21 km", "2.35 km", "784 m", "1,000 m", "60 m", "36 km/h", "Rain 40%, wind 18 km/h", "68°", "23°", "6:00 /km", "30.0 km/h", "km, °F"])
+        XCTAssertEqual(said(), ["21 km", "2.35 km", "784 m", "1,000 m", "60 m", "36 km/h", "Rain 40%, wind 18 km/h", "68°", "23°", "6:00 /km", "30.0 km/h", "Kilometers, °F"].map(\.anywhere))
         Measuring.choose(temperature: .celsius)
-        XCTAssertEqual(said().suffix(5), ["20°", "-5°", "6:00 /km", "30.0 km/h", "km, °C"])
+        XCTAssertEqual(said().suffix(5), ["20°", "-5°", "6:00 /km", "30.0 km/h", "Kilometers, °C"])
     }
     func testSplitsFollow() {
         let run = Fake.run(metres: 3_300, seconds: 1_188)
         Measuring.choose(distance: .miles)
         XCTAssertEqual(run.splits(Say.units.metres).count, 3); XCTAssertEqual(Say.split(0, run.splits(Say.units.metres)[0]), "Mile 1")
-        XCTAssertEqual(Say.split(2, run.splits(Say.units.metres)[2]), "Last 0.05 mi")
+        XCTAssertEqual(Say.split(2, run.splits(Say.units.metres)[2]).anywhere, "Last 0.05 mi")
         Measuring.choose(distance: .kilometers)
         let splits = run.splits(Say.units.metres)
-        XCTAssertEqual(splits.count, 4); XCTAssertEqual(Say.split(0, splits[0]), tr("Kilometre \(1)")); XCTAssertEqual(Say.split(3, splits[3]), "Last 0.30 km")
+        XCTAssertEqual(splits.count, 4); XCTAssertEqual(Say.split(0, splits[0]), tr("Kilometre \(1)")); XCTAssertEqual(Say.split(3, splits[3]).anywhere, "Last 0.30 km")
         XCTAssertEqual(splits[0].seconds, 360)
     }
     /// Dates and numbers stay as they were: only the units of the locale are others.

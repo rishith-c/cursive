@@ -1,4 +1,4 @@
-"Start a ${applicationName} workout" = "Indíts egy ${applicationName} edzést";
+"Start a ${applicationName} workout" = "Indíts egy ${applicationName}-edzést";
 "Begin a ${applicationName} workout" = "Kezdj egy ${applicationName} edzést";
 "Start a workout with ${applicationName}" = "Edzés indítása a ${applicationName} appal";
 "Record a workout with ${applicationName}" = "Edzés rögzítése a ${applicationName} appal";
@@ -8,15 +8,15 @@
 "Track my ${workoutStyle} with ${applicationName}" = "${workoutStyle} követése a ${applicationName} appal";
 "Take me on a ${length} with ${applicationName}" = "Jöjjön egy ${length} a ${applicationName} appal";
 "Start a ${length} with ${applicationName}" = "${length} indítása a ${applicationName} appal";
-"Pause my ${applicationName} workout" = "Szüneteltesd a ${applicationName} edzésemet";
+"Pause my ${applicationName} workout" = "Szüneteltesd a ${applicationName}-edzésemet";
 "Pause my workout in ${applicationName}" = "Szüneteltesd az edzésemet a ${applicationName} appban";
-"Resume my ${applicationName} workout" = "Folytasd a ${applicationName} edzésemet";
+"Resume my ${applicationName} workout" = "Folytasd a ${applicationName}-edzésemet";
 "Continue my workout in ${applicationName}" = "Folytasd az edzésemet a ${applicationName} appban";
-"Finish my ${applicationName} workout" = "Fejezd be a ${applicationName} edzésemet";
+"Finish my ${applicationName} workout" = "Fejezd be a ${applicationName}-edzésemet";
 "End my workout in ${applicationName}" = "Fejezd be az edzésemet a ${applicationName} appban";
 "How is my week in ${applicationName}" = "Hogy áll a hetem a ${applicationName} appban";
 "How was my week in ${applicationName}" = "Milyen volt a hetem a ${applicationName} appban";
 "What is my streak in ${applicationName}" = "Mennyi a sorozatom a ${applicationName} appban";
-"How long is my ${applicationName} streak" = "Hány napos a ${applicationName} sorozatom";
+"How long is my ${applicationName} streak" = "Hány napos a ${applicationName}-sorozatom";
 "When is the best morning in ${applicationName}" = "Mikor lesz a legjobb reggel a ${applicationName} appban";
 "Find the best morning with ${applicationName}" = "Keresd meg a legjobb reggelt a ${applicationName} appal";
