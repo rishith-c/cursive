@@ -770,5 +770,21 @@
 			<string>még %lld nap</string>
 		</dict>
 	</dict>
+	<key>%lld stamps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld bélyeg</string>
+			<key>other</key>
+			<string>%lld bélyeg</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

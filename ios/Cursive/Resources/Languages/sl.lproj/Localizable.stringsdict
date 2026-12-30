@@ -962,5 +962,25 @@
 			<string>čez %lld dni</string>
 		</dict>
 	</dict>
+	<key>%lld stamps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld znamka</string>
+			<key>two</key>
+			<string>%lld znamki</string>
+			<key>few</key>
+			<string>%lld znamke</string>
+			<key>other</key>
+			<string>%lld znamk</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

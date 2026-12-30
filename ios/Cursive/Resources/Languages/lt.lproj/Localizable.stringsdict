@@ -866,5 +866,23 @@
 			<string>po %lld dienų</string>
 		</dict>
 	</dict>
+	<key>%lld stamps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld pašto ženklai</string>
+			<key>one</key>
+			<string>%lld pašto ženklas</string>
+			<key>other</key>
+			<string>%lld pašto ženklų</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

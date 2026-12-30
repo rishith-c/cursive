@@ -9,6 +9,8 @@ struct PlaceCase<Card: View, Disc: View>: View, Animatable {
     private var shot: Shot?
     /// The place's own land, where there is no photo of it.
     var land: UIImage?
+    var place: String
+    /// What stands at the lid's top.
     var name: String
     /// What stands at the lid's foot.
     var line: String
@@ -22,8 +24,8 @@ struct PlaceCase<Card: View, Disc: View>: View, Animatable {
     @Environment(\.displayScale) private var scale
     @Environment(\.accessibilityReduceMotion) private var still
 
-    init(shot: Shot?, land: UIImage? = nil, name: String, line: String, focus: Double, open: Double, @ViewBuilder card: () -> Card, @ViewBuilder disc: () -> Disc) {
-        self.shot = shot.map(Photos.widest); self.land = land; self.name = name; self.line = line; self.focus = focus; self.open = open
+    init(shot: Shot?, land: UIImage? = nil, of place: String, name: String, line: String, focus: Double, open: Double, @ViewBuilder card: () -> Card, @ViewBuilder disc: () -> Disc) {
+        self.shot = shot.map(Photos.widest); self.land = land; self.place = place; self.name = name; self.line = line; self.focus = focus; self.open = open
         self.card = card(); self.disc = disc()
     }
 
@@ -34,7 +36,7 @@ struct PlaceCase<Card: View, Disc: View>: View, Animatable {
 
     var body: some View {
         GeometryReader { g in
-            let key = CaseArt.Key(file: shot?.file ?? (land == nil ? "" : "land \(name)"), size: g.size, lettered: !(name + line).isEmpty, scale: scale)
+            let key = CaseArt.Key(file: shot?.file ?? (land == nil ? "" : "land \(place)"), size: g.size, lettered: !(name + line).isEmpty, scale: scale)
             let art = CaseArt.cached(key) ?? made
             ZStack {
                 // Reduce Motion: nothing swings, the shut case gives way to the open one.
@@ -385,7 +387,7 @@ struct CaseDisc: View {
 /// The row of cases: the next one peeks, each settles in the middle, turning a little in perspective as it passes.
 struct CaseRow: View {
     /// One case: a place, what stands on its lid, and how it is read out.
-    struct Item: Identifiable { var id: String, gem: Gem, line: String, said: String }
+    struct Item: Identifiable { var id: String, gem: Gem, top: String, line: String, said: String }
     var items: [Item]
     /// When a place was last reached.
     var been: (Gem) -> Date?
@@ -411,7 +413,7 @@ struct CaseRow: View {
                     let gem = item.gem, land = lands[gem.id]
                     let d = max(-1.5, min(1.5, Double(i) - Double(x / step))), mine = opening == item.id
                     Button { if middle == item.id || abs(d) < 0.5 { tap(item) } else { withAnimation(still ? nil : .snappy) { middle = item.id } } } label: {
-                        PlaceCase(shot: gem.shot, land: land, name: gem.name, line: item.line, focus: CaseMath.focus(d), open: mine ? open : 0) {
+                        PlaceCase(shot: gem.shot, land: land, of: gem.id, name: item.top, line: item.line, focus: CaseMath.focus(d), open: mine ? open : 0) {
                             CaseCard(gem: gem, land: land, been: been(gem))
                         } disc: { CaseDisc(gem: gem, been: been(gem)) }
                     }

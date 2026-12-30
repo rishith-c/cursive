@@ -133,7 +133,7 @@ struct StampPage: View {
     private static let inks = ["#f3c80e", "#d2375f", "#2b87bd", "#15181d"].map(Color.init(hex:))
     private func steps(_ m: StampMoment) -> some View {
         VStack(alignment: .leading, spacing: Spacing.x16) {
-            Text([tr("Yellow goes down"), tr("Red over it"), tr("Blue for the distance"), tr("Black for the detail"), tr("Holes round the edge")][min(4, m.step)])
+            Text([tr("Yellow goes down"), tr("Red over it"), tr("Blue for the distance"), tr("Black for the detail"), tr("Holes around the edge")][min(4, m.step)])
                 .kitType(.heading, 700).foregroundStyle(Kit.ink).contentTransition(.identity)
             HStack(spacing: Spacing.x12) {
                 ForEach(0..<4, id: \.self) { i in

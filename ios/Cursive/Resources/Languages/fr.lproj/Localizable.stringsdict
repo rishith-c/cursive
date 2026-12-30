@@ -770,5 +770,21 @@
 			<string>dans %lld jours</string>
 		</dict>
 	</dict>
+	<key>%lld stamps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld timbre</string>
+			<key>other</key>
+			<string>%lld timbres</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

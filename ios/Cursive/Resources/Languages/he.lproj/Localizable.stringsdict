@@ -866,5 +866,23 @@
 			<string>בעוד יומיים</string>
 		</dict>
 	</dict>
+	<key>%lld stamps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n1@</string>
+		<key>n1</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>בול אחד</string>
+			<key>two</key>
+			<string>שני בולים</string>
+			<key>other</key>
+			<string>%lld בולים</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

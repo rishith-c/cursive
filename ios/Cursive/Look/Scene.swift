@@ -118,8 +118,9 @@ struct SceneWords: View {
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let large = type.isAccessibilitySize
-        HStack(alignment: .center, spacing: Spacing.x12) {
-            VStack(alignment: .leading, spacing: Spacing.x4) {
+        VStack(alignment: .leading, spacing: large ? Spacing.x4 : 0) {
+            HStack(alignment: .center, spacing: Spacing.x12) {
+                Group {
                 if large { Whole(name).kitType(.title).lineHeight(.title).lineLimit(4).fixedSize(horizontal: false, vertical: true) } else {
                     // As large as can be on one line. A longer name is a size smaller: two such lines would be all of the page.
                     ViewThatFits(in: .horizontal) {
@@ -127,13 +128,12 @@ struct SceneWords: View {
                         Text(name).kitType(.title).lineHeight(.title).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if large { VStack(alignment: .leading, spacing: Spacing.x4) { said() } } else {
-                    // Below each other where a language needs more than the line.
-                    ViewThatFits(in: .horizontal) { HStack(spacing: Spacing.x12) { said(1) }; VStack(alignment: .leading, spacing: Spacing.x4) { said() } }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !large { Image(systemName: "arrow.up.forward").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).background(Circle().fill(Kit.paper.opacity(0.7))).overlay(Circle().strokeBorder(Kit.line)).accessibilityHidden(true) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !large { Image(systemName: "arrow.up.forward").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).background(Circle().fill(Kit.paper.opacity(0.7))).overlay(Circle().strokeBorder(Kit.line)).accessibilityHidden(true) }
+            // The whole width under the name. Below each other where a language needs more than the line.
+            if large { said() } else { ViewThatFits(in: .horizontal) { HStack(spacing: Spacing.x12) { said(1) }; VStack(alignment: .leading, spacing: Spacing.x4) { said() } } }
         }
         .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).contentShape(.rect).accessibilityElement(children: .combine)
     }

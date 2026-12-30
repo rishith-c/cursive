@@ -127,7 +127,7 @@ struct HomePage: View {
         let all = cases(ranked, centre)
         // The name, the days and the bar stay in sight under it on every phone.
         let size = CaseMath.size(width: large ? screen.width * 0.8 : screen.width, room: max(200, screen.height - 392))
-        let items = all.map { n in CaseRow.Item(id: n.id, gem: n.gem, line: n.gem.area ?? BestMornings.weekday(n.date, now: Clock.now, zone: centre.zone), said: "\(n.gem.name), \(BestMornings.brief(n.date, now: Clock.now, zone: centre.zone)), \(n.short)") }
+        let items = all.map { n in CaseRow.Item(id: n.id, gem: n.gem, top: BestMornings.weekday(n.date, now: Clock.now, zone: centre.zone), line: n.gem.reach, said: "\(n.gem.name), \(BestMornings.brief(n.date, now: Clock.now, zone: centre.zone)), \(n.short)") }
         return CaseRow(items: items, been: { g in visited.first { $0.id == g.id }?.lastVisit }, size: size, width: screen.width,
                        middle: Binding { shown?.id } set: { if let id = $0, id != shown?.id { day = id } }, opening: opening, open: lid, zoom: zoom,
                        tap: { item in if let n = all.first(where: { $0.id == item.id }) { swing(n, centre) } }, held: { if lid > 0 { shut() } })
