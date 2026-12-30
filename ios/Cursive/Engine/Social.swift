@@ -12,6 +12,8 @@ struct SocialError: Error, Equatable {
     static var closed: SocialError { .init(words: tr("Friends are not open yet. You can still send the plan as a message.")) }
     /// Right so far, and not in yet: this account has a second step.
     static var second: SocialError { .init(words: tr("Open your Passwords app and find the code for Cursive.")) }
+    /// Ten second codes in a day were asked for without a right one: our server lets nobody in by them until tomorrow.
+    static var wait: SocialError { .init(words: tr("That did not work. After too many wrong codes, wait a day.")) }
 }
 
 struct Profile: Codable, Identifiable, Hashable, Sendable {
@@ -122,28 +124,34 @@ actor SocialAPI {
         struct About: Codable, Sendable { var full_name: String? }
     }
     private let base: URL?, key: String?, vault: String
-    private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    private let send: @Sendable (URLRequest) async throws -> (Data, URLResponse), now: @Sendable () -> Date
+    /// Whose key was here as the app started.
+    nonisolated let first: UUID?
     private var session: Session?
     /// The key of someone whose second code is still to come. It is no way in, and never goes in the Keychain.
     private var halfway: Session?
-    private var renewing: Task<Session, any Error>?
+    /// How many sign-ins were begun here: what an older one is answered comes too late for anybody.
+    private var visit = 0
+    /// The renewal on its way, and the key it renews: nobody else waits for it.
+    private var renewing: (of: String, task: Task<String, any Error>)?
     /// The server refused the renewal itself (not a failure of its own).
     private var gone = false
     /// A sign-in that stood half done for more than ten minutes, or was ended from another phone: our server knows it no more.
     private(set) var ended = false
     /// The second step the code was for is not there any more: taken off elsewhere, or begun long ago and thrown away.
     private(set) var lost = false
-    /// When this phone was asked for second codes since the last right one. After ten in a day our server ends the sign-in.
-    private var asked: [Date] = []
+    /// When this phone was asked for second codes, by the step they were for, since its last right one. After ten in a day our
+    /// server ends the sign-in.
+    private var asked: [UUID: [Date]] = [:]
 
     /// Nothing the server says is kept in a file, as the app's common connection would: chats, the email address and the key
     /// were still there after signing out.
     private static let line = URLSession(configuration: .ephemeral)
 
-    init(vault: String = "account", send: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await SocialAPI.line.data(for: $0) }) {
-        let live = PlacesAPI.live
-        base = live.base; key = live.key; self.vault = vault; self.send = send
-        session = Vault.read(vault).flatMap { try? JSONDecoder().decode(Session.self, from: $0) }
+    init(vault: String = "account", send: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await SocialAPI.line.data(for: $0) }, now: @escaping @Sendable () -> Date = { .now }) {
+        let live = PlacesAPI.live, kept = Vault.read(vault).flatMap { try? JSONDecoder().decode(Session.self, from: $0) }
+        base = live.base; key = live.key; self.vault = vault; self.send = send; self.now = now
+        session = kept; first = kept?.user.id
     }
 
     var user: UUID? { session?.user.id }
@@ -151,30 +159,36 @@ actor SocialAPI {
     /// The name Google or Apple gave, to start from.
     var givenName: String? { session?.user.user_metadata?.full_name }
 
+    /// Every way in begins here, with nothing of whoever was in before. A sign-in that somebody left half done on this phone
+    /// ends too, or a wrong code would go on in their account. Gives the number of this visit, for `take`.
+    @discardableResult private func begin() -> Int { visit += 1; halfway = nil; forget(); return visit }
+
     /// Sends a code of six to eight digits, as the server is set; the account is made if the address is new.
     func sendCode(to email: String) async throws {
-        // A sign-in that somebody left half done on this phone ends here, or a wrong code would go on in their account.
-        forget()
+        begin()
         struct Ask: Encodable { var email: String, create_user = true }
         _ = try await raw("auth/v1/otp", body: try JSONEncoder().encode(Ask(email: email)), token: nil)
     }
     func enter(email: String, code: String) async throws {
-        try take(try Self.decode(Session.self, try await raw("auth/v1/verify", body: try JSONEncoder().encode(["type": "email", "email": email, "token": code]), token: nil)))
+        let v = begin()
+        try take(try Self.decode(Session.self, try await raw("auth/v1/verify", body: try JSONEncoder().encode(["type": "email", "email": email, "token": code]), token: nil)), of: v)
     }
     /// Apple gives this phone a signed note of who they are; our server checks the signature and the nonce. The name comes
     /// only the first time, and not in the note.
     func enter(apple note: String, nonce: String, name: String?) async throws {
+        let v = begin()
         var s = try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=id_token", body: try JSONEncoder().encode(["provider": "apple", "id_token": note, "nonce": nonce]), token: nil))
         if let name, !name.isEmpty { s.user.user_metadata = .init(full_name: name) }
-        try take(s)
+        try take(s, of: v)
     }
     /// What Apple wants in its request: the visit's secret, hashed.
     nonisolated static func hashed(_ nonce: String) -> String { SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined() }
     /// Before an account made with Apple is deleted: our server tells Apple that Cursive no longer has it (Apple's rule).
-    func leaveApple(_ code: String) async throws { _ = try await raw("functions/v1/leave-apple", body: try JSONEncoder().encode(["code": code]), token: try await token()) }
+    func leaveApple(_ code: String, of account: UUID? = nil) async throws { _ = try await own("functions/v1/leave-apple", body: try JSONEncoder().encode(["code": code]), of: account) }
     /// App Review's way in (docs/app-store.md): one account, with a password kept in App Store Connect.
     func enter(review password: String) async throws {
-        try take(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=password", body: try JSONEncoder().encode(["email": Review.email, "password": password]), token: nil)))
+        let v = begin()
+        try take(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=password", body: try JSONEncoder().encode(["email": Review.email, "password": password]), token: nil)), of: v)
     }
     /// The app's own public id at Google, for this bundle; the release build gets its own when it exists.
     nonisolated static let googleID = "153808833977-7apatp23iv8cvl42n6amu3j7of26k14k"
@@ -195,6 +209,7 @@ actor SocialAPI {
     /// Google gives this phone a signed note of who they are; our server checks the signature and the nonce.
     func enter(google code: String, secret: String, nonce: String) async throws {
         struct Note: Decodable { var id_token: String }
+        let v = begin()
         var r = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!, timeoutInterval: 12)
         r.httpMethod = "POST"; r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var form = URLComponents()
@@ -203,20 +218,22 @@ actor SocialAPI {
         r.httpBody = Data((form.percentEncodedQuery ?? "").replacing("+", with: "%2B").utf8)
         let (data, status) = try await ask(r)
         guard status == 200, let note = try? JSONDecoder().decode(Note.self, from: data) else { throw SocialError.server }
-        try take(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=id_token", body: try JSONEncoder().encode(["provider": "google", "id_token": note.id_token, "nonce": nonce]), token: nil)))
+        try take(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=id_token", body: try JSONEncoder().encode(["provider": "google", "id_token": note.id_token, "nonce": nonce]), token: nil)), of: v)
     }
     /// How they sign in, from what the server last said.
     var account: (email: String?, way: Way) { (session?.user.email, Way(rawValue: session?.user.app_metadata?.provider ?? "") ?? .email) }
     enum Way: String, Sendable { case email, apple, google }
     /// Ends every other phone's key; this one stays.
-    func leaveOthers() async throws { _ = try await raw("auth/v1/logout?scope=others", token: try await token()) }
+    func leaveOthers(of account: UUID? = nil) async throws { _ = try await own("auth/v1/logout?scope=others", of: account) }
 
     // MARK: A second step
 
     /// In, or half way: whoever turned the second step on is asked for its code, and until then this phone has no account.
-    private func take(_ s: Session) throws {
-        guard s.user.second != nil, Self.level(s.access_token) != "aal2" else { halfway = nil; return keep(s) }
-        halfway = s; forget(); throw SocialError.second
+    private func take(_ s: Session, of v: Int) throws {
+        // Somebody has begun again since, or somebody else has.
+        guard v == visit else { throw SocialError.server }
+        guard s.user.second != nil, Self.level(s.access_token) != "aal2" else { return keep(s) }
+        halfway = s; throw SocialError.second
     }
     /// How far they came: "aal2" once a second code was right. The server writes it into the key and signs it.
     nonisolated static func level(_ key: String) -> String? {
@@ -226,22 +243,31 @@ actor SocialAPI {
     }
     func enter(second code: String) async throws {
         guard let s = halfway, let f = s.user.second else { throw SocialError.server }
-        do { keep(try await prove(f.id, code, key: s.access_token)); halfway = nil } catch { if ended || lost { halfway = nil }; throw error }
+        let v = visit
+        do {
+            let new = try await prove(f.id, code, key: s.access_token)
+            // Started over meanwhile, or somebody else signs in here: it opens nothing.
+            guard v == visit, new.user.id == s.user.id else { throw SocialError.server }
+            keep(new); halfway = nil
+        } catch { if v == visit, ended || lost || error as? SocialError == .wait { halfway = nil }; throw error }
     }
     var isHalfway: Bool { halfway != nil }
     /// Back to the start of signing in.
-    func startOver() { halfway = nil }
+    func startOver() { visit += 1; halfway = nil }
     /// A question from the server, and the code as its answer: a key that went through both steps.
     private func prove(_ factor: UUID, _ code: String, key: String) async throws -> Session {
         struct Question: Decodable { var id: UUID }
         let path = "auth/v1/factors/" + factor.uuidString.lowercased(); ended = false; lost = false
+        // Only what was asked about this step, and today.
+        let before = (asked[factor] ?? []).filter { $0 > now() - 86_400 }
         do {
-            let q = try Self.decode(Question.self, try await raw(path + "/challenge", body: Data("{}".utf8), token: key, again: false))
-            asked = asked.filter { $0 > .now - 86_400 } + [.now]
-            let new = try Self.decode(Session.self, try await raw(path + "/verify", body: try JSONEncoder().encode(["challenge_id": q.id.uuidString.lowercased(), "code": code]), token: key, again: false))
-            asked = []; return new
-        } catch let e as SocialError where e == .server && ended {
-            throw SocialError(words: asked.count < 10 ? tr("That took too long. Sign in again.") : tr("That did not work. After too many wrong codes, wait a day."))
+            let q = try Self.decode(Question.self, try await raw(path + "/challenge", body: Data("{}".utf8), token: key))
+            asked[factor] = before + [now()]
+            let new = try Self.decode(Session.self, try await raw(path + "/verify", body: try JSONEncoder().encode(["challenge_id": q.id.uuidString.lowercased(), "code": code]), token: key))
+            asked[factor] = nil; return new
+        // After ten the right code is refused as well, and the sign-in server may only say that it failed.
+        } catch let e as SocialError where e == .server && (ended || before.count >= 10) {
+            throw before.count >= 10 ? SocialError.wait : SocialError(words: tr("That took too long. Sign in again."))
         }
     }
     /// Whether our server keeps everyone with a second step to it. Until it does, the app does not offer one: a question that
@@ -250,20 +276,21 @@ actor SocialAPI {
     /// Whether they have one, asked of the server: another phone may have changed it.
     func hasSecond() async throws -> Bool { try await person().second != nil }
     private func person() async throws -> Session.User {
-        let u = try Self.decode(Session.User.self, try await raw("auth/v1/user", method: "GET", token: try await token()))
+        let u = try Self.decode(Session.User.self, try await own("auth/v1/user", method: "GET"))
         if var s = session, s.user.id == u.id { s.user.factors = u.factors; keep(s) }
         return u
     }
     /// What an app for codes needs to know: a link it opens with, or the key typed in by hand.
     struct Second: Hashable, Sendable { var id: UUID, link: URL?, key: String }
     func beginSecond() async throws -> Second {
+        guard let who = user else { throw SocialError.closed }
         // What was begun before and left goes first.
-        for f in try await person().factors ?? [] where f.status == "unverified" { try? await drop(f.id) }
+        for f in try await person().factors ?? [] where f.status == "unverified" { try? await drop(f.id, of: who) }
         struct New: Decodable { struct Codes: Decodable { var secret: String, uri: String }; var id: UUID, totp: Codes }
         // The server wants each of them to have a name of its own.
-        let new = try Self.decode(New.self, try await raw("auth/v1/factors", body: try JSONEncoder().encode(["factor_type": "totp", "friendly_name": "Cursive " + UUID().uuidString.prefix(8), "issuer": "Cursive"]), token: try await token()))
+        let new = try Self.decode(New.self, try await own("auth/v1/factors", body: try JSONEncoder().encode(["factor_type": "totp", "friendly_name": "Cursive " + UUID().uuidString.prefix(8), "issuer": "Cursive"]), of: who))
         // One that nothing was asked about for five minutes may be thrown away, while they are still in their other app.
-        _ = try? await raw("auth/v1/factors/" + new.id.uuidString.lowercased() + "/challenge", body: Data("{}".utf8), token: try await token())
+        _ = try? await own("auth/v1/factors/" + new.id.uuidString.lowercased() + "/challenge", body: Data("{}".utf8), of: who)
         return Second(id: new.id, link: Self.passwords(new.totp.uri), key: new.totp.secret)
     }
     /// The link in Apple's own form, which opens the Passwords app whatever app they chose for codes. Its page finds an
@@ -276,61 +303,87 @@ actor SocialAPI {
     }
     /// On from here, and every other phone is out: it comes back in with both steps.
     func finishSecond(_ s: Second, code: String) async throws {
-        keep(try await prove(s.id, code, key: try await token()))
-        try? await leaveOthers()
+        guard let who = user else { throw SocialError.closed }
+        let new = try await prove(s.id, code, key: try await token(of: who))
+        // Signed out meanwhile, or somebody else is in: their key stays as it is.
+        guard user == who, new.user.id == who else { throw SocialError.closed }
+        keep(new)
+        try? await leaveOthers(of: who)
         _ = try? await person()
     }
     func endSecond() async throws {
-        for f in try await person().factors ?? [] { try await drop(f.id) }
+        guard let who = user else { throw SocialError.closed }
+        for f in try await person().factors ?? [] { try await drop(f.id, of: who) }
         // This key still says "both steps": a new one says what is true now.
-        _ = try? await token(not: session?.access_token)
+        _ = try? await token(of: who, not: session?.access_token)
         _ = try? await person()
     }
-    private func drop(_ factor: UUID) async throws { _ = try await raw("auth/v1/factors/" + factor.uuidString.lowercased(), method: "DELETE", token: try await token()) }
+    private func drop(_ factor: UUID, of account: UUID) async throws { _ = try await own("auth/v1/factors/" + factor.uuidString.lowercased(), method: "DELETE", of: account) }
 
     // MARK: Photos
 
-    func upload(_ jpeg: Data, to path: String) async throws { _ = try await raw("storage/v1/object/avatars/" + path, body: jpeg, type: "image/jpeg", token: try await token()) }
-    func erase(_ paths: [String]) async throws { _ = try await raw("storage/v1/object/avatars", method: "DELETE", body: try JSONEncoder().encode(["prefixes": paths]), token: try await token()) }
-    /// Every photo in someone's own folder, also one that a lost connection left behind.
+    func upload(_ jpeg: Data, to path: String, of account: UUID? = nil) async throws { _ = try await own("storage/v1/object/avatars/" + path, body: jpeg, type: "image/jpeg", of: account) }
+    func erase(_ paths: [String], of account: UUID? = nil) async throws { _ = try await own("storage/v1/object/avatars", method: "DELETE", body: try JSONEncoder().encode(["prefixes": paths]), of: account) }
+    /// Every photo in your own folder, also one that a lost connection left behind.
     func photos(of id: UUID) async throws -> [String] {
         struct File: Decodable { var name: String }
         let folder = id.uuidString.lowercased()
-        return try Self.decode([File].self, try await raw("storage/v1/object/list/avatars", body: try JSONEncoder().encode(["prefix": folder]), token: try await token())).map { folder + "/" + $0.name }
+        return try Self.decode([File].self, try await own("storage/v1/object/list/avatars", body: try JSONEncoder().encode(["prefix": folder]), of: id)).map { folder + "/" + $0.name }
     }
-    func photo(_ path: String) async throws -> Data { try await raw("storage/v1/object/authenticated/avatars/" + path, method: "GET", token: try await token()) }
+    func photo(_ path: String, of account: UUID? = nil) async throws -> Data { try await own("storage/v1/object/authenticated/avatars/" + path, method: "GET", of: account) }
     /// Ends this phone's key on the server too, when it can be reached.
     func leave() async {
-        if let t = try? await token() { _ = try? await raw("auth/v1/logout?scope=local", token: t) }
-        forget()
+        let v = visit
+        _ = try? await own("auth/v1/logout?scope=local")
+        // Somebody can have begun to sign in meanwhile: what they get is theirs.
+        if v == visit { forget() }
     }
-    func forget() { session = nil; Vault.delete(vault) }
+    /// The account is gone: so is its key, and nobody else's.
+    func forget(_ account: UUID) { if user == account { forget() } }
+    private func forget() { session = nil; Vault.delete(vault) }
     private func keep(_ s: Session) { session = s; if let d = try? JSONEncoder().encode(s) { Vault.write(vault, d) } }
 
-    /// The key, renewed a minute before it runs out; everyone who asks meanwhile waits for the same renewal, since each
-    /// renewal key works once. `refused`: a key the server would not have, renewed whatever the phone's clock says.
-    private func token(not refused: String? = nil) async throws -> String {
-        guard let s = session else { throw SocialError.closed }
-        if s.access_token != refused, s.expires_at > Date.now.timeIntervalSince1970 + 60 { return s.access_token }
-        if let renewing { return try await renewing.value.access_token }
-        let body = try JSONEncoder().encode(["refresh_token": s.refresh_token])
-        let task = Task { try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=refresh_token", body: body, token: nil)) }
-        renewing = task; defer { renewing = nil }
+    /// The key of `account`, where that is who is in here, renewed a minute before it runs out; everyone who asks for it
+    /// meanwhile waits for the same renewal, since each renewal key works once. `refused`: a key the server would not have,
+    /// renewed whatever the phone's clock says.
+    private func token(of account: UUID, not refused: String? = nil) async throws -> String {
+        guard let s = session, s.user.id == account else { throw SocialError.closed }
+        if s.access_token != refused, s.expires_at > now().timeIntervalSince1970 + 60 { return s.access_token }
+        if let renewing, renewing.of == s.refresh_token { return try await renewing.task.value }
+        let task = Task { try await renew(s) }
+        renewing = (s.refresh_token, task)
+        return try await task.value
+    }
+    private func renew(_ s: Session) async throws -> String {
+        defer { if renewing?.of == s.refresh_token { renewing = nil } }
         let new: Session
-        do { new = try await task.value }
+        do { new = try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=refresh_token", body: try JSONEncoder().encode(["refresh_token": s.refresh_token]), token: nil)) }
         // The account is gone from the server: start again rather than ask for ever.
         catch let e as SocialError where e == .server { if gone, session?.refresh_token == s.refresh_token { forget() }; throw e }
         // Signed out while it was on its way, or somebody else has signed in: it comes too late for anybody.
-        guard session?.refresh_token == s.refresh_token else { throw SocialError.server }
+        guard session?.refresh_token == s.refresh_token, new.user.id == s.user.id else { throw SocialError.server }
         // The second step was turned on somewhere else, and this phone never took it: it signs in again, with both.
         if new.user.second != nil, Self.level(new.access_token) != "aal2" { halfway = new; forget(); throw SocialError.second }
         keep(new)
         return new.access_token
     }
+    /// The server holds this account to its second step, and nothing it gave the phone named one: which it is, it says when
+    /// asked, and the phone waits for its code as after any first step.
+    private func holdBack(_ account: UUID, _ key: String) async throws {
+        let u = try Self.decode(Session.User.self, try await raw("auth/v1/user", method: "GET", token: key))
+        guard var s = session, s.user.id == account, u.id == account, u.second != nil else { return }
+        s.user = u; halfway = s; forget(); throw SocialError.second
+    }
 
-    func get<T: Decodable & Sendable>(_ path: String) async throws -> T { try Self.decode(T.self, try await raw("rest/v1/" + path, method: "GET", token: try await token())) }
-    @discardableResult func call(_ path: String, _ method: String = "POST", _ body: (any Encodable & Sendable)? = nil) async throws -> Data {
-        try await raw("rest/v1/" + path, method: method, body: try body.map { try Self.encoder.encode($0) }, token: try await token())
+    /// One request under the key of whoever is in. `account`: who that has to be. Somebody else can have signed in since it was
+    /// meant, and under their key it does not go out, nor is it asked again.
+    private func own(_ path: String, method: String = "POST", body: Data? = nil, type: String = "application/json", of account: UUID? = nil) async throws -> Data {
+        guard let who = account ?? user else { throw SocialError.closed }
+        return try await raw(path, method: method, body: body, type: type, token: try await token(of: who), of: who)
+    }
+    func get<T: Decodable & Sendable>(_ path: String, of account: UUID? = nil) async throws -> T { try Self.decode(T.self, try await own("rest/v1/" + path, method: "GET", of: account)) }
+    @discardableResult func call(_ path: String, _ method: String = "POST", _ body: (any Encodable & Sendable)? = nil, of account: UUID? = nil) async throws -> Data {
+        try await own("rest/v1/" + path, method: method, body: try body.map { try Self.encoder.encode($0) }, of: account)
     }
 
     /// One request, its failures in our words.
@@ -342,7 +395,8 @@ actor SocialAPI {
     /// What the list of signed-in phones shows for this one.
     private static let device = "iPhone, iOS \(ProcessInfo.processInfo.operatingSystemVersion.majorVersion).\(ProcessInfo.processInfo.operatingSystemVersion.minorVersion)"
 
-    private func raw(_ path: String, method: String = "POST", body: Data? = nil, type: String = "application/json", token: String?, again: Bool = true) async throws -> Data {
+    /// `account`: whose key it is. Only then is it asked a second time.
+    private func raw(_ path: String, method: String = "POST", body: Data? = nil, type: String = "application/json", token: String?, of account: UUID? = nil, again: Bool = true) async throws -> Data {
         guard let base, let key, let url = URL(string: base.absoluteString + "/" + path) else { throw SocialError.closed }
         var r = URLRequest(url: url, timeoutInterval: 12)
         r.httpMethod = method; r.httpBody = body
@@ -361,9 +415,13 @@ actor SocialAPI {
             ended = [401, 403].contains(status) && ["session_not_found", "session_expired", "bad_jwt"].contains { said.contains($0) }
             lost = status == 404 && said.contains("mfa_factor_not_found") || status == 403 && said.contains("user_not_found")
         }
-        // The key has run out though the phone's clock, set back, says it has not, or it is from before a second step: once
-        // more with a new one.
-        if status == 401 || status == 403 && String(decoding: data, as: UTF8.self).contains("second step needed"), again, let token { return try await raw(path, method: method, body: body, type: type, token: try await self.token(not: token), again: false) }
+        if let account, let token {
+            let held = status == 403 && String(decoding: data, as: UTF8.self).contains("second step needed")
+            // The key has run out though the phone's clock, set back, says it has not, or it is from before a second step: once
+            // more with a new one.
+            if status == 401 || held, again { return try await raw(path, method: method, body: body, type: type, token: try await self.token(of: account, not: token), of: account, again: false) }
+            if held { try await holdBack(account, token) }
+        }
         guard (200..<300).contains(status) else { throw Self.problem(status, String(decoding: data, as: UTF8.self)) }
         return data
     }
@@ -377,8 +435,9 @@ actor SocialAPI {
             ("too many plans", tr("That is a lot of plans for one week. Try again later.")), ("plan is full", tr("This plan is full.")),
             ("otp_expired", tr("That code is wrong or too old.")), ("mfa_verification_failed", tr("That code is wrong or too old.")), ("mfa_challenge_expired", tr("That code is wrong or too old.")), ("invalid_credentials", tr("That password is wrong.")), ("email_address_invalid", tr("That email address does not work.")), ("validation_failed", tr("That email address does not work.")),
             ("over_email_send_rate_limit", tr("Too many codes were sent. Try again in a few minutes.")), ("over_request_rate_limit", tr("Too many tries. Wait a few minutes.")),
-            // Somebody with a second step came half way in too often that day: our server lets no more begin, and this is all the sign-in server says of it.
-            ("error granting user", tr("That did not work. After too many wrong codes, wait a day.")), ("error creating new session", tr("That did not work. After too many wrong codes, wait a day.")), ("friendships_requester_addressee", tr("You have already asked.")),
+            // Ten second codes were asked for that day without a right one: our server lets no sign-in begin, and refuses the right code
+            // too. Of the first the sign-in server may say no more than that it failed.
+            ("too many second codes", SocialError.wait.words), ("error granting user", SocialError.wait.words), ("error creating new session", SocialError.wait.words), ("friendships_requester_addressee", tr("You have already asked.")),
         ]
         if let hit = words.first(where: { text.contains($0.0) }) { return SocialError(words: hit.1) }
         if ["provider is not enabled", "email_provider_disabled", "signup_disabled", "email_address_not_authorized"].contains(where: text.contains) { return .closed }
@@ -481,6 +540,8 @@ enum Sent {
     /// one, or was asked for before a plan was cancelled here, says nothing any more.
     @ObservationIgnored private var asks = 0
     @ObservationIgnored private var taken = 0
+    /// How many sign-ins were begun here. What was asked before one is not taken after it.
+    @ObservationIgnored private var visit = 0
     #if DEBUG
     @ObservationIgnored private var demo = false
     #endif
@@ -491,7 +552,9 @@ enum Sent {
     }) {
         self.api = api; self.defaults = defaults; self.hush = hush
         me = defaults.data(forKey: "me").flatMap { try? JSONDecoder().decode(Profile.self, from: $0) }
-        waiting = defaults.data(forKey: "unsent").flatMap { try? JSONDecoder().decode([ChatMessage].self, from: $0) } ?? []
+        // What is kept here goes by the key: of another account nothing is shown, not for a moment.
+        if let id = api.first, let me, me.id != id { clear(); defaults.set(true, forKey: Vault.mark) }
+        waiting = (defaults.data(forKey: "unsent").flatMap { try? JSONDecoder().decode([ChatMessage].self, from: $0) } ?? []).filter { $0.sender == me?.id }
         failed = Set(waiting.map(\.id))
         #if DEBUG
         if Dump.args.contains("-social") { sample() }
@@ -534,11 +597,37 @@ enum Sent {
 
     // MARK: You
 
+    /// Every way in begins with nothing of the account before: its name, friends, chats and pictures go first, its key with the
+    /// first question.
+    private func begin() { visit += 1; if me != nil { clear() } }
+    /// Whose key this phone holds. What is shown here is theirs: a name that came with another key goes, and all that came
+    /// with it. Nil also when somebody has begun to sign in meanwhile.
+    private func here() async -> UUID? {
+        let v = visit, id = await api.user
+        guard v == visit else { return nil }
+        if let id, let me, me.id != id { clear(); defaults.set(true, forKey: Vault.mark) }
+        return id
+    }
+    /// A question for whoever is shown here. It goes out under no other key, and an answer that comes after somebody else is
+    /// in is nobody's.
+    private func get<T: Decodable & Sendable>(_ path: String) async throws -> T {
+        guard let who = me?.id else { throw SocialError.closed }
+        let new: T = try await api.get(path, of: who)
+        guard me?.id == who else { throw SocialError.closed }
+        return new
+    }
+    @discardableResult private func call(_ path: String, _ method: String = "POST", _ body: (any Encodable & Sendable)? = nil) async throws -> Data {
+        guard let who = me?.id else { throw SocialError.closed }
+        let new = try await api.call(path, method, body, of: who)
+        guard me?.id == who else { throw SocialError.closed }
+        return new
+    }
+
     func sendCode(to email: String) async throws {
         #if DEBUG
         if demo { return }
         #endif
-        try await api.sendCode(to: email)
+        begin(); try await api.sendCode(to: email)
     }
     /// True when they had an account with a name; false when the name is still to be asked.
     func enter(email: String, code: String) async throws -> Bool {
@@ -549,11 +638,11 @@ enum Sent {
             return false
         }
         #endif
-        try await api.enter(email: email, code: code); return try await known()
+        begin(); try await api.enter(email: email, code: code); return try await known()
     }
-    func enter(google code: String, secret: String, nonce: String) async throws -> Bool { try await api.enter(google: code, secret: secret, nonce: nonce); return try await known() }
-    func enter(apple note: String, nonce: String, name: String?) async throws -> Bool { try await api.enter(apple: note, nonce: nonce, name: name); return try await known() }
-    func enter(review password: String) async throws -> Bool { try await api.enter(review: password); return try await known() }
+    func enter(google code: String, secret: String, nonce: String) async throws -> Bool { begin(); try await api.enter(google: code, secret: secret, nonce: nonce); return try await known() }
+    func enter(apple note: String, nonce: String, name: String?) async throws -> Bool { begin(); try await api.enter(apple: note, nonce: nonce, name: name); return try await known() }
+    func enter(review password: String) async throws -> Bool { begin(); try await api.enter(review: password); return try await known() }
     /// The second code, for whoever has that step.
     func enter(second code: String) async throws -> Bool {
         #if DEBUG
@@ -605,19 +694,37 @@ enum Sent {
         #endif
         try await api.endSecond()
     }
+    /// Somebody made their account here, or came in to it: they may be asked once whether they want a second step.
+    private func cameIn(_ who: UUID) { if !defaults.bool(forKey: "offered \(who)") { defaults.set(Date.now, forKey: "came in") } }
+    /// Whether to ask them now: within a day of that, where our server holds people to a second step and they have none.
+    func asksToProtect() async -> Bool {
+        #if DEBUG
+        if demo { return signedIn && Dump.args.contains("-protect") }
+        #endif
+        guard let who = me?.id, let at = defaults.object(forKey: "came in") as? Date, abs(at.timeIntervalSinceNow) < 86_400 else { return false }
+        return await second() == false && me?.id == who
+    }
+    /// They have answered, whichever way: from here on it is a switch in Account and security.
+    func answeredProtect() {
+        defaults.removeObject(forKey: "came in")
+        if let me { defaults.set(true, forKey: "offered \(me.id)") }
+    }
     /// The account's profile, asked of the server and not guessed: a lost answer must not ask an old friend for a new name.
     func known() async throws -> Bool {
-        guard me == nil, let id = await api.user else { return signedIn }
+        let v = visit
+        guard let id = await here(), me == nil else { return signedIn }
         defaults.set(true, forKey: Vault.mark)
-        let mine: [Profile] = try await api.get("profiles?select=\(Profile.own)&id=eq.\(id)")
+        let mine: [Profile] = try await api.get("profiles?select=\(Profile.own)&id=eq.\(id)", of: id)
         // Meanwhile somebody else can have begun to sign in here.
-        if let p = mine.first, await api.user == id { remember(p); await refresh() }
-        return signedIn
+        guard await api.user == id, v == visit else { throw SocialError.closed }
+        if me == nil, let p = mine.first(where: { $0.id == id }) { cameIn(id); remember(p); await refresh() }
+        return me?.id == id
     }
     /// This phone forgets the account; the account and its plans stay on the server.
     func signOut() async {
+        let v = visit
         await api.leave()
-        clear()
+        if v == visit { clear() }
     }
     private func clear() {
         // What was said stays in Notification Centre otherwise. By the marks, too: the list of plans is empty when iOS has
@@ -626,7 +733,8 @@ enum Sent {
         hush(Set(said + plans.map(\.id.uuidString)).flatMap { ["chat \($0)", "invite \($0)"] })
         // Friends' plans were for this account: they are no business of the next one's.
         for p in PlanStore.all() where defaults.object(forKey: "host \(p.id)") as? Bool == false { PlanStore.remove(p.id); hush([TripWatch.id(p.id)]) }
-        defaults.removeObject(forKey: Vault.mark); Sent.clean(); URLCache.shared.removeAllCachedResponses()
+        for key in [Vault.mark, "came in"] { defaults.removeObject(forKey: key) }
+        Sent.clean(); URLCache.shared.removeAllCachedResponses()
         remember(nil); home = nil; faces = [:]; try? FileManager.default.removeItem(at: Self.facesFolder); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = []
         // What was known of friends' plans stays, without the names, so another account does not take them for called off.
         calledOff = []; moved = []; theirs = theirs.map { var t = $0; t.host = nil; return t }
@@ -640,16 +748,21 @@ enum Sent {
         // The one the invented friends and plans know, so what was theirs before they signed out is theirs again.
         if demo { var p = me ?? Profile(id: plans.first?.owner ?? UUID(), handle: handle, name: name); p.name = name; p.handle = handle; me = p; return }
         #endif
-        guard let id = await api.user else { throw SocialError.closed }
+        let v = visit
+        guard let id = await here() else { throw SocialError.closed }
         await comeBack()
         var new = me ?? Profile(id: id, handle: handle, name: name); new.name = name; new.handle = handle
-        if me == nil { try await api.call("profiles", "POST", new) }
-        else { try await api.call("profiles?id=eq.\(id)", "PATCH", ["name": name, "handle": handle]) }
+        if me == nil { try await api.call("profiles", "POST", new, of: id) }
+        else { try await api.call("profiles?id=eq.\(id)", "PATCH", ["name": name, "handle": handle], of: id) }
+        guard await api.user == id, v == visit else { throw SocialError.closed }
+        if me == nil { cameIn(id) }
         remember(new)
     }
     /// After the app was deleted and installed again, the Keychain still has the account: its profile comes back.
     private func comeBack() async {
-        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=\(Profile.own)&id=eq.\(id)"), let p = mine.first, await api.user == id else { return }
+        let v = visit
+        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=\(Profile.own)&id=eq.\(id)", of: id), let p = mine.first(where: { $0.id == id }),
+              await api.user == id, v == visit, me == nil else { return }
         remember(p)
     }
     private func remember(_ p: Profile?) {
@@ -663,21 +776,25 @@ enum Sent {
         #if DEBUG
         if demo { clear(); return }
         #endif
+        // Only ever the account they were looking at as they said so. Under another key nothing goes: that one is shown first.
+        let seen = me?.id, v = visit
+        guard let id = await here() else { throw SocialError.closed }
+        guard seen == nil || seen == id else { await refresh(); throw SocialError.server }
         // A failure here must not keep the account alive; Cursive can still be taken off in the iPhone's Settings.
-        if let apple { try? await api.leaveApple(apple) }
+        if let apple { try? await api.leaveApple(apple, of: id) }
         // The photo first: its file does not go with the account's rows.
         var photos = Set([me?.avatar_path].compactMap { $0 })
-        if let id = me?.id, let all = try? await api.photos(of: id) { photos.formUnion(all) }
-        if !photos.isEmpty { try await api.erase(Array(photos)) }
-        try await api.call("rpc/delete_account")
+        if seen != nil, let all = try? await api.photos(of: id) { photos.formUnion(all) }
+        if !photos.isEmpty { try await api.erase(Array(photos), of: id) }
+        try await api.call("rpc/delete_account", of: id)
+        await api.forget(id)
+        // Somebody else signs in here already: what is on the phone by now is theirs.
+        guard v == visit else { return }
         // The plans you shared went from the server with it: here they are the phone's own again. Friends' plans go.
-        if let id = me?.id {
-            for p in PlanStore.all() {
-                if defaults.string(forKey: "owner \(p.id)") == id.uuidString { for key in ["host", "owner"] { defaults.removeObject(forKey: "\(key) \(p.id)") } }
-                else if theirs.contains(where: { $0.id == p.id && $0.account == id }) { forget(p.id) }
-            }
+        for p in PlanStore.all() {
+            if defaults.string(forKey: "owner \(p.id)") == id.uuidString { for key in ["host", "owner"] { defaults.removeObject(forKey: "\(key) \(p.id)") } }
+            else if theirs.contains(where: { $0.id == p.id && $0.account == id }) { forget(p.id) }
         }
-        await api.forget()
         clear()
         // No friend's plan is left on the phone that could be taken for called off.
         theirs = []
@@ -692,7 +809,7 @@ enum Sent {
         #if DEBUG
         if demo { return id == me?.id ? home : "Berkeley, California" }
         #endif
-        let rows: [Home]? = try? await api.get("profile_private?select=user_id,home_area&user_id=eq.\(id)")
+        let rows: [Home]? = try? await get("profile_private?select=user_id,home_area&user_id=eq.\(id)")
         let said = rows?.first?.home_area
         if id == me?.id, rows != nil { home = said }
         return said?.plain
@@ -704,9 +821,9 @@ enum Sent {
         #if DEBUG
         if demo { home = new; return }
         #endif
-        let there: [Home] = try await api.get("profile_private?select=user_id,home_area&user_id=eq.\(me.id)")
-        if there.isEmpty { try await api.call("profile_private", "POST", Home(user_id: me.id, home_area: new)) }
-        else { try await api.call("profile_private?user_id=eq.\(me.id)", "PATCH", ["home_area": new]) }
+        let there: [Home] = try await get("profile_private?select=user_id,home_area&user_id=eq.\(me.id)")
+        if there.isEmpty { try await call("profile_private", "POST", Home(user_id: me.id, home_area: new)) }
+        else { try await call("profile_private?user_id=eq.\(me.id)", "PATCH", ["home_area": new]) }
         home = new
     }
 
@@ -714,14 +831,15 @@ enum Sent {
     private(set) var faces: [String: UIImage] = [:]
     nonisolated static let facesFolder = URL.cachesDirectory.appending(path: "faces")
     func fetchFace(_ path: String) async {
-        guard faces[path] == nil else { return }
-        let file = Self.facesFolder.appending(path: path.replacing("/", with: " "))
+        guard faces[path] == nil, let who = me?.id else { return }
+        // In a folder for each account: who may see a photo is the server's to say, and it said so to this one.
+        let folder = Self.facesFolder.appending(path: who.uuidString), file = folder.appending(path: path.replacing("/", with: " "))
         if let d = try? Data(contentsOf: file) {
             if let i = Self.face(d) { faces[path] = i; return }
             try? FileManager.default.removeItem(at: file)
         }
-        guard signedIn, let d = try? await api.photo(path), let i = Self.face(d) else { return }
-        try? FileManager.default.createDirectory(at: Self.facesFolder, withIntermediateDirectories: true)
+        guard let d = try? await api.photo(path, of: who), me?.id == who, let i = Self.face(d) else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? d.write(to: file); faces[path] = i
     }
     /// The photo in a file somebody else put there. A small file can hold a picture that takes all the phone's memory, so
@@ -743,14 +861,14 @@ enum Sent {
         #endif
         // What a bad connection left behind goes first: the server keeps ten at most. Which photo is in use, the server says:
         // another phone can have changed it.
-        if jpeg != nil, let all = try? await api.photos(of: p.id), let mine: [Profile] = try? await api.get("profiles?select=\(Profile.own)&id=eq.\(p.id)"), let now = mine.first {
+        if jpeg != nil, let all = try? await api.photos(of: p.id), let mine: [Profile] = try? await get("profiles?select=\(Profile.own)&id=eq.\(p.id)"), let now = mine.first {
             let loose = all.filter { $0 != now.avatar_path }
-            if !loose.isEmpty { try? await api.erase(loose) }
+            if !loose.isEmpty { try? await api.erase(loose, of: p.id) }
         }
-        if let path = p.avatar_path, let jpeg { try await api.upload(jpeg, to: path) }
-        try await api.call("profiles?id=eq.\(p.id)", "PATCH", ["avatar_path": p.avatar_path])
+        if let path = p.avatar_path, let jpeg { try await api.upload(jpeg, to: path, of: p.id) }
+        try await call("profiles?id=eq.\(p.id)", "PATCH", ["avatar_path": p.avatar_path])
         remember(p)
-        if let old { try? await api.erase([old]) }
+        if let old { try? await api.erase([old], of: p.id) }
     }
     nonisolated static func square(_ image: UIImage) -> Data {
         let side = 512.0, scale = side / max(1, min(image.size.width, image.size.height))
@@ -769,33 +887,34 @@ enum Sent {
         #if DEBUG
         if demo { me = p; return }
         #endif
-        try await api.call("profiles?id=eq.\(p.id)", "PATCH", ["findable": on]); remember(p)
+        try await call("profiles?id=eq.\(p.id)", "PATCH", ["findable": on]); remember(p)
     }
     func devices() async throws -> [SignedIn] {
         #if DEBUG
         if demo { return [.init(id: UUID(), device: "iPhone, iOS 27.2", started: .now - 86_400 * 9, seen: .now, this: true), .init(id: UUID(), device: "iPhone, iOS 26.4", started: .now - 86_400 * 80, seen: .now - 86_400 * 12, this: false)] }
         #endif
-        return try SocialAPI.decode([SignedIn].self, try await api.call("rpc/my_sessions"))
+        return try SocialAPI.decode([SignedIn].self, try await call("rpc/my_sessions"))
     }
     func signOut(_ d: SignedIn) async throws {
         #if DEBUG
         if demo { return }
         #endif
-        try await api.call("rpc/end_session", "POST", ["sid": d.id])
+        try await call("rpc/end_session", "POST", ["sid": d.id])
     }
     func signOutOthers() async throws {
         #if DEBUG
         if demo { return }
         #endif
-        try await api.leaveOthers()
+        guard let me else { throw SocialError.closed }
+        try await api.leaveOthers(of: me.id)
     }
     /// Everything the server has about you, as a file for the share sheet.
     func myData() async throws -> URL {
         var data = Data("{}".utf8)
         #if DEBUG
-        if !demo { data = try await api.call("rpc/my_data") }
+        if !demo { data = try await call("rpc/my_data") }
         #else
-        data = try await api.call("rpc/my_data")
+        data = try await call("rpc/my_data")
         #endif
         let any = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
         let file = URL.temporaryDirectory.appending(path: "Cursive data.json")
@@ -807,7 +926,7 @@ enum Sent {
         #if DEBUG
         if demo { return }
         #endif
-        if let d = try? await api.call("rpc/my_blocks"), let list = try? SocialAPI.decode([Profile].self, d) { blocked = list }
+        if let d = try? await call("rpc/my_blocks"), let list = try? SocialAPI.decode([Profile].self, d) { blocked = list }
     }
 
     // MARK: Reading
@@ -817,13 +936,14 @@ enum Sent {
         #if DEBUG
         if demo { return }
         #endif
+        _ = await here()
         await comeBack()
         guard let me else { return }
         asks += 1; let ask = asks
-        async let f: [Friendship]? = try? api.get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(\(Profile.fields)),to:profiles!friendships_addressee_fkey(\(Profile.fields))")
+        async let f: [Friendship]? = try? get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(\(Profile.fields)),to:profiles!friendships_addressee_fkey(\(Profile.fields))")
         let day = Date.now.addingTimeInterval(-86_400).formatted(.iso8601)
-        async let p: [Readable]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(\(Profile.fields)))&starts_at=gt.\(day)&order=starts_at")
-        if let f = await f { friendships = f }
+        async let p: [Readable]? = try? get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(\(Profile.fields)))&starts_at=gt.\(day)&order=starts_at")
+        if let f = await f, self.me?.id == me.id { friendships = f }
         if let all = await p, ask > taken {
             let p = all.compactMap(\.plan)
             let gone = await missing(in: p, for: me.id)
@@ -834,9 +954,12 @@ enum Sent {
                 plans = p; follow()
             }
         }
+        let out = await api.user == nil
+        guard self.me?.id == me.id else { return }
         // Signed out from another phone: as if it was done here, since the next to sign in can be someone else.
-        if await api.user == nil { clear(); return }
+        if out { clear(); return }
         for plan in plans where [.yes, .maybe].contains(plan.answer(of: me.id)) {
+            guard self.me?.id == me.id else { return }
             guard await read(plan.id) else { continue }
             // There is a connection again: what did not go before goes now.
             for m in waiting where m.plan_id == plan.id && failed.contains(m.id) && refused[m.id] == nil { await post(m) }
@@ -848,7 +971,7 @@ enum Sent {
         #if DEBUG
         if demo { return true }
         #endif
-        guard let new: [ChatMessage] = try? await api.get("messages?plan_id=eq.\(plan)&order=created_at.desc&limit=100") else { return false }
+        guard let new: [ChatMessage] = try? await get("messages?plan_id=eq.\(plan)&order=created_at.desc&limit=100") else { return false }
         let sorted = Array(new.reversed())
         if chats[plan] != sorted { chats[plan] = sorted }
         let there = Set(new.map(\.id))
@@ -890,13 +1013,14 @@ enum Sent {
     }
     /// Sends it, or sends it again. The same id both times, so it can never be there twice.
     func post(_ m: ChatMessage) async {
+        guard m.sender == me?.id else { return }
         if !waiting.contains(where: { $0.id == m.id }) { waiting.append(m) }
         failed.remove(m.id); refused[m.id] = nil
         #if DEBUG
         if demo { waiting.removeAll { $0.id == m.id }; chats[m.plan_id, default: []].append(m); return }
         #endif
         struct New: Encodable { var id: UUID, plan_id: UUID, sender: UUID, body: String }
-        do { try await api.call("messages", "POST", New(id: m.id, plan_id: m.plan_id, sender: m.sender, body: m.body)); await read(m.plan_id) }
+        do { try await call("messages", "POST", New(id: m.id, plan_id: m.plan_id, sender: m.sender, body: m.body)); await read(m.plan_id) }
         catch {
             // It may have arrived with only the answer lost.
             await read(m.plan_id)
@@ -917,7 +1041,7 @@ enum Sent {
         struct New: Encodable { var id: UUID, owner: UUID, place_ref: String, place_name: String, place_lat: Double, place_lon: Double, starts_at: Date, details: Plan }
         let p = plan.forFriends
         do {
-            try await api.call("plans", "POST", New(id: p.id, owner: me.id, place_ref: p.placeID, place_name: p.placeName, place_lat: p.lat, place_lon: p.lon, starts_at: p.moment, details: p))
+            try await call("plans", "POST", New(id: p.id, owner: me.id, place_ref: p.placeID, place_name: p.placeName, place_lat: p.lat, place_lon: p.lon, starts_at: p.moment, details: p))
             // Known at once, also when the list does not come after it.
             markOwn(p.id, of: me.id)
         }
@@ -941,7 +1065,7 @@ enum Sent {
             #if DEBUG
             if demo { if let i = plans.firstIndex(of: there) { plans[i] = changed }; PlanStore.save(plan); return }
             #endif
-            try await api.call("plans?id=eq.\(there.id)", "PATCH", New(starts_at: plan.moment, details: changed.details))
+            try await call("plans?id=eq.\(there.id)", "PATCH", New(starts_at: plan.moment, details: changed.details))
             // A list asked for before this would move it back.
             taken = asks
             if let i = plans.firstIndex(of: there) { plans[i] = changed }
@@ -969,7 +1093,7 @@ enum Sent {
             #if DEBUG
             if demo { forget(plan.id); return }
             #endif
-            try await api.call("plans?id=eq.\(plan.id)", "DELETE")
+            try await call("plans?id=eq.\(plan.id)", "DELETE")
             taken = asks
         }
         forget(plan.id)
@@ -1028,7 +1152,7 @@ enum Sent {
         let gone = known.filter { k in k.account == me && k.moment > .now && !list.contains { $0.id == k.id } }
         guard !gone.isEmpty else { return [] }
         struct Mine: Decodable { var plan_id: UUID, rsvp: Member.Answer }
-        guard let mine: [Mine] = try? await api.get("plan_members?select=plan_id,rsvp&user_id=eq.\(me)&plan_id=in.(\(gone.map(\.id.uuidString).joined(separator: ",")))") else { return [] }
+        guard let mine: [Mine] = try? await get("plan_members?select=plan_id,rsvp&user_id=eq.\(me)&plan_id=in.(\(gone.map(\.id.uuidString).joined(separator: ",")))") else { return [] }
         return gone.compactMap { g in
             switch mine.first(where: { $0.plan_id == g.id })?.rsvp {
             case nil: (g, own.contains { $0.id == g.id })
@@ -1088,7 +1212,7 @@ enum Sent {
         let there = (plans.first { $0.id == plan.id } ?? plan).plan_members
         let new = friends.filter { f in !there.contains { $0.user_id == f } }, able = new.filter { f in self.friends.contains { $0.id == f } }
         if able.isEmpty, !new.isEmpty { throw SocialError.server }
-        if !able.isEmpty { try await api.call("plan_members", "POST", able.map { New(plan_id: plan.id, user_id: $0) }) }
+        if !able.isEmpty { try await call("plan_members", "POST", able.map { New(plan_id: plan.id, user_id: $0) }) }
         await refresh()
         return able.count
     }
@@ -1102,7 +1226,7 @@ enum Sent {
             return plans[i]
         }
         #endif
-        let id = try JSONDecoder().decode(UUID?.self, from: try await api.call("rpc/join_plan", "POST", ["code": code]))
+        let id = try JSONDecoder().decode(UUID?.self, from: try await call("rpc/join_plan", "POST", ["code": code]))
         guard let id else { return nil }
         saw(invitation: id)
         await refresh()
@@ -1116,7 +1240,7 @@ enum Sent {
         #if DEBUG
         if demo { if let i = plans.firstIndex(of: plan), let j = plan.plan_members.firstIndex(where: { $0.user_id == me.id }) { plans[i].plan_members[j].rsvp = a }; return }
         #endif
-        try await api.call("plan_members?plan_id=eq.\(plan.id)&user_id=eq.\(me.id)", "PATCH", ["rsvp": a.rawValue])
+        try await call("plan_members?plan_id=eq.\(plan.id)&user_id=eq.\(me.id)", "PATCH", ["rsvp": a.rawValue])
         taken = asks
         if a == .no { forget(plan.id) } else { PlanStore.save(plan.details, fromFriend: true) }
         await refresh()
@@ -1125,7 +1249,7 @@ enum Sent {
     // MARK: Friends
 
     func find(_ handle: String) async throws -> Profile? {
-        let found: [Profile] = try SocialAPI.decode([Profile].self, try await api.call("rpc/find_profile", "POST", ["h": Social.handle(handle)]))
+        let found: [Profile] = try SocialAPI.decode([Profile].self, try await call("rpc/find_profile", "POST", ["h": Social.handle(handle)]))
         return found.first
     }
     func ask(_ p: Profile) async throws {
@@ -1135,17 +1259,17 @@ enum Sent {
         if friends.contains(where: { $0.id == p.id }) { return }
         if let theirs = asking.first(where: { $0.requester == p.id }) { return try await accept(theirs) }
         struct New: Encodable { var requester: UUID, addressee: UUID }
-        try await api.call("friendships", "POST", New(requester: me.id, addressee: p.id))
+        try await call("friendships", "POST", New(requester: me.id, addressee: p.id))
         await refresh()
     }
-    func accept(_ f: Friendship) async throws { try await api.call("friendships?id=eq.\(f.id)", "PATCH", ["status": "accepted"]); await refresh() }
+    func accept(_ f: Friendship) async throws { try await call("friendships?id=eq.\(f.id)", "PATCH", ["status": "accepted"]); await refresh() }
     /// Ends a friendship, or says no to a request.
     func remove(_ p: Profile) async throws {
         let all = friendships.filter { $0.requester == p.id || $0.addressee == p.id }
         #if DEBUG
         if demo { friendships.removeAll(where: all.contains); return }
         #endif
-        for f in all { try await api.call("friendships?id=eq.\(f.id)", "DELETE") }
+        for f in all { try await call("friendships?id=eq.\(f.id)", "DELETE") }
         await refresh()
     }
 
@@ -1159,21 +1283,21 @@ enum Sent {
         #if DEBUG
         if demo { friendships.removeAll { $0.requester == p.id || $0.addressee == p.id }; return }
         #endif
-        try await api.call("blocks", "POST", ["blocker": me.id, "blocked": p.id])
+        try await call("blocks", "POST", ["blocker": me.id, "blocked": p.id])
         blocked = blocked.filter { $0.id != p.id } + [p]
         // The server takes you out of the plans they host.
         taken = asks
         for plan in plans where plan.owner == p.id { forget(plan.id) }
         await refresh()
     }
-    func unblock(_ p: Profile) async throws { try await api.call("blocks?blocked=eq.\(p.id)", "DELETE"); blocked.removeAll { $0.id == p.id }; await refresh() }
+    func unblock(_ p: Profile) async throws { try await call("blocks?blocked=eq.\(p.id)", "DELETE"); blocked.removeAll { $0.id == p.id }; await refresh() }
     func report(message: ChatMessage? = nil, person: Profile? = nil, reason: String) async throws {
         guard let me else { return }
         #if DEBUG
         if demo { return }
         #endif
         struct New: Encodable { var reporter: UUID, target_user: UUID?, message_id: UUID?, reason: String }
-        try await api.call("reports", "POST", New(reporter: me.id, target_user: person?.id, message_id: message?.id, reason: reason))
+        try await call("reports", "POST", New(reporter: me.id, target_user: person?.id, message_id: message?.id, reason: reason))
     }
 
     // MARK: Words

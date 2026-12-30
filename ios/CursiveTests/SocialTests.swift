@@ -9,7 +9,12 @@ private final class FakeServer: @unchecked Sendable {
     private(set) var renewals = 0
     /// Codes sent on to Apple as an account was deleted.
     private(set) var left: [String] = []
+    /// Who has an account, by the way in: their address, or what Apple or Google says they are.
     private var people: [String: String] = [:]
+    /// What was asked, and under whose key.
+    private(set) var heard: [(who: String, what: String)] = []
+    private var blocks: [(by: String, whom: String)] = [], homes: [String: String] = [:]
+    func has(_ handle: String) -> Bool { profiles.values.contains { $0["handle"] as? String == handle } }
     var reason = "refresh_token_not_found"
     /// The photos on it, by path.
     var photos: Set<String> = []
@@ -32,6 +37,16 @@ private final class FakeServer: @unchecked Sendable {
     func clearAway(afterADay: Bool) { factors = factors.filter { f in f.value.done || !afterADay && questions.values.contains(f.key) } }
     /// Whether it keeps people to their second step, and says so.
     var enforces = true
+    /// What it answers to a sign-in and to a renewal leaves the second step out.
+    var quiet = false
+    /// Its clean-up is late: who has asked ten times still stands half way in, and only the right code is refused.
+    var slow = false
+    /// It says that something failed, and not what.
+    var mum = false
+    /// The day is over: what was asked before counts no more.
+    func nextDay() { questions = [:] }
+    /// The key has run out at these questions, once at each, as "POST plans".
+    var runsOut: Set<String> = []
     /// Names of second steps it was given: each has to be a new one.
     private var called: Set<String> = []
     /// Somebody writes to it by hand: what every plan on it says of itself.
@@ -50,11 +65,20 @@ private final class FakeServer: @unchecked Sendable {
             (try! JSONSerialization.data(withJSONObject: x, options: .fragmentsAllowed), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
         }
         func person(_ id: String) -> [String: Any] {
-            ["id": id, "factors": factors.filter { $0.value.owner == id.uppercased() }.map { ["id": $0.key, "factor_type": "totp", "status": $0.value.done ? "verified" : "unverified"] }]
+            let steps = factors.filter { $0.value.owner == id.uppercased() }.map { ["id": $0.key, "factor_type": "totp", "status": $0.value.done ? "verified" : "unverified"] }
+            let email = people.first { $0.value == id && $0.key.contains("@") }?.key
+            return ["id": id, "email": email as Any? ?? NSNull(), "factors": steps]
         }
         func session(_ id: String, both: Bool = false) -> [String: Any] {
             let key = both ? "h." + Data(#"{"aal":"aal2"}"#.utf8).base64url + "." + id : id
-            return ["access_token": key, "refresh_token": "r" + key, "expires_at": Date.now.timeIntervalSince1970 + lasts, "user": person(id)]
+            let user: [String: Any] = quiet ? ["id": id] : person(id)
+            return ["access_token": key, "refresh_token": "r" + key, "expires_at": Date.now.timeIntervalSince1970 + lasts, "user": user]
+        }
+        /// In by any first step: the account is made if there is none, and nobody comes in who has asked ten times that day.
+        func enter(_ way: String, _ said: [String: Any] = [:]) -> (Data, URLResponse) {
+            let id = people[way] ?? UUID().uuidString; people[way] = id
+            if shut(id) { return give(mum ? ["code": "unexpected_failure", "message": "Database error granting user"] : ["code": "P0001", "message": "error granting user: too many second codes"], 500) }
+            var s = session(id); s["user"] = (s["user"] as! [String: Any]).merging(said) { _, b in b }; return give(s)
         }
         func eq(_ name: String) -> String { (q[name] ?? "").replacingOccurrences(of: "eq.", with: "").uppercased() }
         func same(_ a: Any?, _ b: String) -> Bool { (a as? String)?.uppercased() == b }
@@ -62,26 +86,25 @@ private final class FakeServer: @unchecked Sendable {
         func time(_ a: Any?) -> Date? { (a as? String).flatMap { try? Date($0.replacingOccurrences(of: "gt.", with: ""), strategy: .iso8601) } }
         /// Ten questions without a right answer: whoever stands half way is out, and nobody comes that far again that day.
         func shut(_ id: String) -> Bool { factors.contains { f in f.value.owner == id && f.value.done && questions.values.count(where: { $0 == f.key }) >= 10 } }
+        heard.append((me, "\(method) \(path)"))
         if refuse.contains("\(method) \(path)") { return give(["message": says], 500) }
+        if runsOut.remove("\(method) \(path)") != nil { return give(["message": "JWT expired"], 401) }
         if stale, !path.hasPrefix("/auth") { return give(["message": "JWT expired"], 401) }
         if enforces, !both, !path.hasPrefix("/auth"), factors.values.contains(where: { $0.owner == me && $0.done }) { return give(["code": "PT403", "message": "second step needed"], 403) }
         switch (method, path) {
         case ("POST", "/auth/v1/otp"): return give([:])
         case ("POST", "/auth/v1/verify"):
             guard body["token"] as? String == "123456" else { return give(["error_code": "otp_expired"], 403) }
-            let email = body["email"] as! String; if people[email] == nil { people[email] = UUID().uuidString }
-            if shut(people[email]!) { return give(["code": 500, "error_code": "unexpected_failure", "msg": "Database error granting user"], 500) }
-            return give(session(people[email]!))
+            return enter(body["email"] as! String)
         case ("POST", "/token") where url.host() == "oauth2.googleapis.com":
             let form = Dictionary(uniqueKeysWithValues: (URLComponents(string: "?" + String(decoding: r.httpBody ?? Data(), as: UTF8.self))?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
             return form["code"] == "good" && form["code_verifier"]?.count == 43 && form["client_secret"] == nil ? give(["id_token": "note"]) : give([:], 400)
         case ("POST", "/auth/v1/token") where q["grant_type"] == "id_token":
             guard body["id_token"] as? String == (body["provider"] as? String == "apple" ? "apple note" : "note"), (body["nonce"] as? String)?.count == 43 else { return give([:], 400) }
-            if body["provider"] as? String == "apple" { return give(session(UUID().uuidString).merging(["user": ["id": UUID().uuidString, "app_metadata": ["provider": "apple"]]]) { _, b in b }) }
-            return give(session(UUID().uuidString).merging(["user": ["id": UUID().uuidString, "user_metadata": ["full_name": "Ana Ruiz"]]]) { _, b in b })
+            return body["provider"] as? String == "apple" ? enter("apple", ["app_metadata": ["provider": "apple"]]) : enter("google", ["app_metadata": ["provider": "google"], "user_metadata": ["full_name": "Ana Ruiz"]])
         case ("POST", "/auth/v1/token") where q["grant_type"] == "password":
             guard body["email"] as? String == Review.email, body["password"] as? String == "right" else { return give(["error_code": "invalid_credentials"], 400) }
-            return give(session(UUID().uuidString))
+            return enter(Review.email)
         case ("POST", "/functions/v1/leave-apple"): left.append(body["code"] as? String ?? ""); return give([:], 502)
         case ("POST", "/auth/v1/logout"): return give([:])
         case ("POST", "/storage/v1/object/list/avatars"):
@@ -91,6 +114,9 @@ private final class FakeServer: @unchecked Sendable {
             let new = String(path.dropFirst("/storage/v1/object/avatars/".count)), folder = new.split(separator: "/")[0] + "/"
             guard photos.count(where: { $0.hasPrefix(folder) }) < 10 else { return give(["message": "new row violates row-level security policy"], 403) }
             photos.insert(new); return give([:])
+        case ("GET", _) where path.hasPrefix("/storage/v1/object/authenticated/avatars/"):
+            let picture = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).jpegData(withCompressionQuality: 0.8) { $0.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
+            return (picture, HTTPURLResponse(url: url, statusCode: photos.contains(String(path.dropFirst("/storage/v1/object/authenticated/avatars/".count))) ? 200 : 404, httpVersion: nil, headerFields: nil)!)
         case ("DELETE", "/storage/v1/object/avatars"): photos.subtract(body["prefixes"] as? [String] ?? []); return give([:])
         case ("POST", "/auth/v1/token"):
             renewals += 1; stale = staysStale
@@ -103,12 +129,14 @@ private final class FakeServer: @unchecked Sendable {
             return give(["id": id.lowercased(), "type": "totp", "totp": ["qr_code": "<svg/>", "secret": "JBSWY3DPEHPK3PXP", "uri": "otpauth://totp/Cursive:ana@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Cursive"]])
         case ("POST", _) where path.hasPrefix("/auth/v1/factors/"):
             let parts = path.split(separator: "/").map(String.init), id = parts[3].uppercased(), asks = parts[4] == "challenge"
-            if late || asks && !both && shut(me) { return give(["code": 403, "error_code": "session_not_found", "msg": "Session from session_id claim in JWT does not exist"], 403) }
+            if late || asks && !both && !slow && shut(me) { return give(["code": 403, "error_code": "session_not_found", "msg": "Session from session_id claim in JWT does not exist"], 403) }
             guard factors[id]?.owner == me else { return give(["error_code": "mfa_factor_not_found"], 404) }
             if asks { let new = UUID().uuidString; questions[new] = id; return give(["id": new.lowercased(), "type": "totp", "expires_at": Date.now.timeIntervalSince1970 + 300]) }
             // Only a question that was asked about this step, and that has had no right answer yet.
             guard questions[(body["challenge_id"] as? String ?? "").uppercased()] == id else { return give(["error_code": "mfa_factor_not_found", "msg": "MFA factor with the provided challenge ID not found"], 422) }
             guard body["code"] as? String == "654321" else { return give(["error_code": "mfa_verification_failed"], 422) }
+            // This one is counted too, and it is no wrong one.
+            if questions.values.count(where: { $0 == id }) > 10 { return give(mum ? ["code": "unexpected_failure", "message": "Unexpected failure, please check server logs for more information"] : ["code": "P0001", "message": "too many second codes"], 500) }
             // A right answer forgives the wrong ones before it.
             questions = questions.filter { $0.value != id }; factors[id] = (me, true); return give(session(me, both: true))
         case ("DELETE", _) where path.hasPrefix("/auth/v1/factors/"):
@@ -123,7 +151,10 @@ private final class FakeServer: @unchecked Sendable {
         case ("PATCH", "profiles"):
             guard eq("id") == me, profiles[me] != nil else { return give([:]) }
             profiles[me]!.merge(body) { _, b in b }; return give([:])
-        case ("GET", "profiles"): return give(profiles[me].map { [$0] } ?? [])
+        case ("GET", "profiles"): return give(eq("id") == me ? profiles[me].map { [$0] } ?? [] : [])
+        case ("GET", "profile_private"): return give(eq("user_id") == me && homes[me] != nil ? [["user_id": me, "home_area": homes[me]!]] : [])
+        case ("POST", "profile_private"): homes[me] = body["home_area"] as? String; return give([:], 201)
+        case ("POST", "rpc/my_blocks"): return give(blocks.filter { $0.by == me }.compactMap { profiles[$0.whom] })
         case ("POST", "rpc/find_profile"): return give(profiles.values.filter { $0["handle"] as? String == body["h"] as? String })
         case ("GET", "friendships"):
             return give(friendships.filter { same($0["requester"], me) || same($0["addressee"], me) }.map { f in
@@ -151,6 +182,7 @@ private final class FakeServer: @unchecked Sendable {
         case ("GET", "plan_members"): return give(members.filter { same($0["user_id"], me) && eq("user_id") == me && (q["plan_id"] ?? "").uppercased().contains(($0["plan_id"] as! String).uppercased()) })
         // Whoever is blocked is out of the plans of whoever blocks them.
         case ("POST", "blocks"):
+            blocks.append((me, (body["blocked"] as! String).uppercased()))
             members.removeAll { m in same(m["user_id"], (body["blocked"] as! String).uppercased()) && plans.contains { same($0["id"], (m["plan_id"] as! String).uppercased()) && same($0["owner"], me) } }
             return give([:], 201)
         case ("DELETE", "blocks"): return give([:], 204)
@@ -188,6 +220,14 @@ private actor Gate {
     /// Until the answer is here and waits.
     func holds() async { if !held { await withCheckedContinuation { came = $0 } } }
     func letGo() { answer?.resume(); answer = nil }
+}
+
+/// A clock that can be put forward.
+private final class HandClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ahead: TimeInterval = 0
+    var now: Date { lock.withLock { .now + ahead } }
+    func pass(_ seconds: TimeInterval) { lock.withLock { ahead += seconds } }
 }
 
 private extension Social {
@@ -285,8 +325,11 @@ private extension Social {
         server.late = false; do { _ = try await new.enter(email: email, code: "123456"); XCTFail("in with one step") } catch let e as SocialError { XCTAssertEqual(e, .second) }
         server.offline = true; do { _ = try await new.enter(second: "654321"); XCTFail("in without a connection") } catch let e as SocialError { XCTAssertEqual(e, .offline) }
         server.offline = false; half = await new.api.isHalfway; XCTAssertTrue(half); _ = try await new.enter(second: "654321"); await new.signOut()
-        server.refuse = ["POST /auth/v1/verify"]; server.says = "Database error granting user"
-        do { _ = try await new.enter(email: email, code: "123456"); XCTFail("one more that day") } catch let e as SocialError { XCTAssertEqual(e.words, "That did not work. After too many wrong codes, wait a day.") }
+        // Its own words, or only that it failed.
+        for says in ["error granting user: too many second codes", "Database error granting user", "too many second codes"] {
+            server.refuse = ["POST /auth/v1/verify"]; server.says = says
+            do { _ = try await new.enter(email: email, code: "123456"); XCTFail("one more that day") } catch let e as SocialError { XCTAssertEqual(e, .wait, says) }
+        }
     }
 
     /// Ten wrong codes are enough for a day: the server ends the sign-in, and the phone says to wait and is back at the start.
@@ -1032,5 +1075,182 @@ private extension Social {
         XCTAssertEqual(phone(server, vault: vault, suite: suite).messages(plan.id).map(\.body).joined(), long)
         await gate.letGo(); await sending.value
         XCTAssertEqual(a.messages(plan.id).map(\.body).joined(), long); XCTAssertEqual(a.messages(plan.id).count, 3); XCTAssertTrue(a.waiting.isEmpty)
+    }
+
+    // MARK: One account at a time
+
+    /// Every way in. Ben is the one who comes.
+    private let ways: [(name: String, enter: @MainActor (Social) async throws -> Bool)] = [
+        ("email", { try await $0.enter(email: "ben@example.com", code: "123456") }),
+        ("Google", { try await $0.enter(google: "good", secret: SocialAPI.secret(), nonce: SocialAPI.secret()) }),
+        ("Apple", { try await $0.enter(apple: "apple note", nonce: SocialAPI.secret(), name: "Ben") }),
+        ("review", { try await $0.enter(review: "right") })]
+    private let picture = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { $0.fill(CGRect(x: 0, y: 0, width: 40, height: 40)) }
+    /// A phone with Ana in, and something of all that is kept for an account.
+    private func full(_ server: FakeServer, vault: String = UUID().uuidString, suite: String = "test " + UUID().uuidString, gate: Gate? = nil) async throws -> Social {
+        let ana = phone(server, vault: vault, suite: suite, gate: gate), cy = phone(server), dee = phone(server), plan = PlanStore.fixture()[0]
+        try await ana.join(name: "Ana", handle: "ana", email: "ana@example.com"); try await cy.join(name: "Cy", handle: "cy"); try await dee.join(name: "Dee", handle: "dee")
+        try await ana.ask(try XCTUnwrap(cy.me)); await cy.refresh(); try await cy.accept(cy.asking[0]); try await ana.block(try XCTUnwrap(dee.me))
+        try await ana.share(plan); await ana.say("Bring a torch", in: plan.id); try await ana.setHome("Oakland"); try await ana.setFace(picture); await ana.refresh()
+        XCTAssertEqual([ana.friends.count, ana.plans.count, ana.messages(plan.id).count, ana.blocked.count, ana.faces.count], [1, 1, 1, 1, 1]); XCTAssertNotNil(ana.home)
+        return ana
+    }
+    private func nothingOfAna(_ here: Social, _ why: String) {
+        XCTAssertEqual([here.friendships.count, here.plans.count, here.chats.count, here.waiting.count, here.blocked.count, here.faces.count], [0, 0, 0, 0, 0, 0], why); XCTAssertNil(here.home, why)
+    }
+
+    /// Somebody signs in on a phone that still shows another account, whichever way: they are shown themselves, everything is
+    /// asked under their key, and nothing of the one before is left.
+    func testEverySignInBeginsWithNothing() async throws {
+        for way in ways {
+            let server = FakeServer(), there = phone(server); _ = try await way.enter(there); try await there.introduce(name: "Ben", handle: "ben")
+            let here = try await full(server), ana = try XCTUnwrap(here.me?.id).uuidString, said = server.heard.count
+            let known = try await way.enter(here), user = await here.api.user
+            XCTAssertTrue(known, way.name); XCTAssertEqual(here.me?.handle, "ben", way.name); XCTAssertEqual(user, there.me?.id, way.name); nothingOfAna(here, way.name)
+            XCTAssertEqual(server.heard.dropFirst(said).filter { $0.who == ana }.map(\.what), [], way.name)
+        }
+    }
+    /// The same where the sign-in fails: a wrong code leaves nobody in.
+    func testAFailedSignInLeavesNobodyIn() async throws {
+        let server = FakeServer(), here = try await full(server)
+        do { _ = try await here.enter(google: "bad", secret: SocialAPI.secret(), nonce: SocialAPI.secret()); XCTFail("a wrong answer went in") } catch {}
+        let user = await here.api.user; XCTAssertNil(user); XCTAssertNil(here.me, "one account is shown, and none is in"); nothingOfAna(here, "after a failed sign-in")
+    }
+    /// Two at once: the one begun last counts, and what the other is answered opens nothing.
+    func testTheLastSignInCounts() async throws {
+        let server = FakeServer(), gate = Gate("POST", "/auth/v1/verify"), here = phone(server, gate: gate); try await phone(server).join(name: "Ana", handle: "ana", email: "ana@example.com")
+        await gate.arm(); let late = Task { try? await here.enter(email: "ana@example.com", code: "123456") }; await gate.holds()
+        _ = try await ways[1].enter(here); try await here.introduce(name: "Ben", handle: "ben"); let ben = here.me?.id
+        await gate.letGo(); _ = await late.value; let user = await here.api.user
+        XCTAssertEqual(user, ben, "Ben is shown, and Ana is in"); XCTAssertEqual(here.me?.handle, "ben")
+    }
+    /// The name that was kept is not the one of the key: it is not shown for a moment, nor is anything that came with it.
+    func testAKeptNameGoesByTheKey() async throws {
+        let server = FakeServer(), vault = UUID().uuidString, suite = "test " + UUID().uuidString; _ = try await full(server, vault: vault, suite: suite)
+        let there = phone(server, vault: vault); _ = try await ways[0].enter(there); try await there.introduce(name: "Ben", handle: "ben")
+        let here = phone(server, vault: vault, suite: suite); XCTAssertNil(here.me, "under the name of the one before"); nothingOfAna(here, "as the app starts")
+        await here.refresh(); XCTAssertEqual(here.me?.handle, "ben"); nothingOfAna(here, "once it has asked")
+    }
+    /// The account that goes is the one that is shown. Under another key nothing is deleted, and the right name comes.
+    func testOnlyTheShownAccountIsDeleted() async throws {
+        let server = FakeServer(), here = phone(server); try await phone(server).join(name: "Ben", handle: "ben", email: "ben@example.com"); try await here.join(name: "Ana", handle: "ana")
+        try await here.api.enter(email: "ben@example.com", code: "123456")
+        do { try await here.deleteAccount(); XCTFail("deleted, and it was not theirs") } catch {}
+        XCTAssertTrue(server.has("ben"), "the wrong account is gone"); XCTAssertTrue(server.has("ana")); XCTAssertEqual(here.me?.handle, "ben")
+    }
+    /// A key has run out just as its account is to be deleted, and before the new one is here somebody else is in: the second
+    /// try is not made under their key.
+    func testTheSecondTryIsNotUnderAnotherKey() async throws {
+        let server = FakeServer(), gate = Gate("POST", "rpc/delete_account"), here = phone(server, gate: gate)
+        try await phone(server).join(name: "Ben", handle: "ben", email: "ben@example.com"); try await here.join(name: "Ana", handle: "ana")
+        server.runsOut = ["POST rpc/delete_account"]; await gate.arm(); let late = Task { try? await here.deleteAccount() }; await gate.holds()
+        _ = try await ways[0].enter(here); await gate.letGo(); _ = await late.value
+        XCTAssertTrue(server.has("ben"), "the wrong account is gone"); XCTAssertEqual(here.me?.handle, "ben"); let user = await here.api.user; XCTAssertNotNil(user)
+    }
+    /// Asked for one account and answered when another is in: friends, plans, chats, who is blocked, home and pictures are not
+    /// the next one's.
+    func testWhatComesLateIsNotTheNextOnes() async throws {
+        let asks: [(String, String, @MainActor (Social) async -> Void)] = [
+            ("GET", "/friendships", { await $0.refresh() }), ("GET", "/plans", { await $0.refresh() }), ("GET", "/messages", { await $0.refresh() }), ("POST", "/rpc/my_blocks", { await $0.loadBlocked() }),
+            ("GET", "/profile_private", { s in if let me = s.me { _ = await s.homeOf(me.id) } }), ("GET", "/storage/", { await $0.fetchFace("cy/1.jpg") })]
+        for (method, part, ask) in asks {
+            let server = FakeServer(), gate = Gate(method, part), here = try await full(server, gate: gate); server.photos.insert("cy/1.jpg")
+            try await phone(server).join(name: "Ben", handle: "ben", email: "ben@example.com")
+            await gate.arm(); let late = Task { await ask(here) }; await gate.holds()
+            _ = try await ways[0].enter(here); await gate.letGo(); await late.value
+            XCTAssertEqual(here.me?.handle, "ben", part); nothingOfAna(here, part)
+            let kept = (try? FileManager.default.subpathsOfDirectory(atPath: Social.facesFolder.path())) ?? []; XCTAssertEqual(kept.filter { $0.hasSuffix(".jpg") }, [], part)
+        }
+    }
+    /// A renewal on its way is for the account it was asked for: whoever signs in meanwhile gets their own, and asks nothing
+    /// under the other key.
+    func testARenewalIsForItsOwnAccount() async throws {
+        let server = FakeServer(), gate = Gate("POST", "grant_type=refresh_token"), vault = UUID().uuidString; try await phone(server).join(name: "Ben", handle: "ben", email: "ben@example.com")
+        server.lasts = 30; let first = phone(server, vault: vault); try await first.join(name: "Ana", handle: "ana"); let ana = try XCTUnwrap(first.me?.id).uuidString
+        let here = phone(server, vault: vault, gate: gate); await gate.arm(); let late = Task { _ = try? await here.known() }; await gate.holds()
+        let said = server.heard.count, enter = Task { try? await ways[0].enter(here) }
+        // Long enough for one who would wait for the other's renewal to be waiting.
+        try await Task.sleep(for: .milliseconds(200)); await gate.letGo(); await late.value; let known = await enter.value
+        XCTAssertEqual(server.heard.dropFirst(said).filter { $0.who == ana }.map(\.what), [], "asked under the key of the one before"); XCTAssertEqual(known, true); XCTAssertEqual(here.me?.handle, "ben")
+    }
+    /// Signing out waits for the server, and somebody else is in before it answers: they stay in.
+    func testALateSignOutLeavesTheNextOneIn() async throws {
+        let server = FakeServer(), gate = Gate("POST", "/logout"), here = phone(server, gate: gate)
+        try await phone(server).join(name: "Ben", handle: "ben", email: "ben@example.com"); try await here.join(name: "Ana", handle: "ana")
+        await gate.arm(); let late = Task { await here.signOut() }; await gate.holds()
+        _ = try await ways[0].enter(here); await gate.letGo(); await late.value
+        let user = await here.api.user; XCTAssertNotNil(user, "signed out by the one before"); XCTAssertEqual(here.me?.handle, "ben")
+    }
+
+    // MARK: The second code on every way in
+
+    /// With the second step on, each way in asks for its code before anything of the account is here, on this phone after signing
+    /// out as on a new one; and so it does where the server's answer to the sign-in does not name the step.
+    func testEveryWayInAsksForTheSecondCode() async throws {
+        for way in ways where way.name != "review" { for quiet in [false, true] {
+            let why = way.name + (quiet ? ", unnamed" : ""), server = FakeServer(), here = phone(server); _ = try await way.enter(here); try await here.introduce(name: "Ben", handle: "ben")
+            try await here.finishSecond(try await here.beginSecond(), code: "654321"); await here.signOut(); server.quiet = quiet
+            for p in [here, phone(server)] {
+                do { _ = try await way.enter(p); XCTFail("in with one step: \(why)") } catch { XCTAssertEqual(error as? SocialError, .second, why) }
+                for code in ["", "111111"] {
+                    if !code.isEmpty { do { _ = try await p.enter(second: code); XCTFail("in with a wrong code: \(why)") } catch { XCTAssertEqual((error as? SocialError)?.words, "That code is wrong or too old.", why) } }
+                    let user = await p.api.user, given = await p.api.givenName, email = await p.api.account.email, half = await p.isHalfway()
+                    XCTAssertNil(p.me, why); XCTAssertNil(user, why); XCTAssertNil(given, why); XCTAssertNil(email, why); XCTAssertTrue(half, why)
+                }
+                let known = try await p.enter(second: "654321"); XCTAssertTrue(known, why); XCTAssertEqual(p.me?.handle, "ben", why); await p.signOut()
+            }
+        } }
+    }
+    /// App Review has a password and nothing else: in without a second code each time, and never offered one.
+    func testTheReviewerNeedsNoSecondCode() async throws {
+        let server = FakeServer(), a = phone(server); _ = try await a.enter(review: "right"); try await a.introduce(name: "App Review", handle: "review")
+        for _ in 0..<2 {
+            let has = await a.second(), asks = await a.asksToProtect(); XCTAssertNil(has, "the switch is there"); XCTAssertFalse(asks, "the page comes")
+            await a.signOut(); let known = try await a.enter(review: "right"); XCTAssertTrue(known)
+        }
+    }
+    /// The page that offers a second step comes once: after the account was made, or at the next sign-in to an older one. It does
+    /// not come where the server keeps nobody to it, to somebody who has one, nor days later.
+    func testTheSecondStepIsOfferedOnce() async throws {
+        let server = FakeServer(), suite = "test " + UUID().uuidString, a = phone(server, suite: suite), b = phone(server), d = try XCTUnwrap(UserDefaults(suiteName: suite))
+        func asks(_ s: Social) async -> Bool { await s.asksToProtect() }
+        try await a.join(name: "Ana", handle: "ana", email: "ana@example.com"); var due = await asks(a); XCTAssertTrue(due, "a new account, and nothing is offered")
+        server.enforces = false; due = await asks(a); XCTAssertFalse(due, "offered, and the server would ask nobody"); server.enforces = true
+        d.set(Date.now - 90_000, forKey: "came in"); due = await asks(a); XCTAssertFalse(due, "out of the blue a day later"); d.set(Date.now, forKey: "came in")
+        a.answeredProtect(); due = await asks(a); XCTAssertFalse(due, "asked twice")
+        await a.signOut(); due = await asks(a); XCTAssertFalse(due); _ = try await a.enter(email: "ana@example.com", code: "123456"); due = await asks(a); XCTAssertFalse(due, "asked again at the next sign-in")
+        // An account from before, on another phone; then with the step on.
+        _ = try await b.enter(email: "ana@example.com", code: "123456"); due = await asks(b); XCTAssertTrue(due, "in to an older account, and nothing is offered")
+        try await b.finishSecond(try await b.beginSecond(), code: "654321"); due = await asks(b); XCTAssertFalse(due, "offered what is on")
+        // Another person on the phone is asked for themselves.
+        await a.signOut(); try await a.join(name: "Ben", handle: "ben"); due = await asks(a); XCTAssertTrue(due)
+    }
+
+    // MARK: Ten codes a day
+
+    /// The ten that are enough for a day are counted for each account, and of today: after one person's ten, or yesterday's, a
+    /// sign-in that stood too long is only that.
+    func testTheTenAreTheirOwnAndOfToday() async throws {
+        let server = FakeServer(), clock = HandClock(), vault = UUID().uuidString; vaults.append(vault)
+        let here = Social(api: SocialAPI(vault: vault, send: { try server.answer($0) }, now: { clock.now }), defaults: UserDefaults(suiteName: "test " + vault)!, hush: { _ in }); suites.append("test " + vault)
+        for name in ["ana", "ben"] { let p = phone(server); try await p.join(name: name, handle: name, email: name + "@example.com"); try await p.finishSecond(try await p.beginSecond(), code: "654321") }
+        func half(_ name: String) async { do { _ = try await here.enter(email: name + "@example.com", code: "123456"); XCTFail("in with one step") } catch { XCTAssertEqual(error as? SocialError, .second, name) } }
+        func says(_ code: String) async -> String? { do { _ = try await here.enter(second: code); return nil } catch { return (error as? SocialError)?.words } }
+        await half("ana"); for _ in 1...10 { let said = await says("111111"); XCTAssertEqual(said, "That code is wrong or too old.") }
+        await half("ben"); server.late = true; var said = await says("654321"); XCTAssertEqual(said, "That took too long. Sign in again.", "Ben waits a day for Ana's wrong codes")
+        server.late = false; server.nextDay(); clock.pass(90_000)
+        await half("ana"); server.late = true; said = await says("654321"); XCTAssertEqual(said, "That took too long. Sign in again.", "yesterday's are counted")
+    }
+    /// The server's clean-up comes a moment late, so after ten wrong codes they still stand half way in: the right one is refused
+    /// all the same, and the phone says to wait and is back at the start, also where the server only says that it failed.
+    func testTheRightCodeAfterTenWrongOnes() async throws {
+        for mum in [false, true] {
+            let server = FakeServer(), old = phone(server), new = phone(server), email = "ana@example.com"; server.slow = true; server.mum = mum
+            try await old.join(name: "Ana", handle: "ana", email: email); try await old.finishSecond(try await old.beginSecond(), code: "654321")
+            do { _ = try await new.enter(email: email, code: "123456"); XCTFail("in with one step") } catch { XCTAssertEqual(error as? SocialError, .second) }
+            for _ in 1...10 { do { _ = try await new.enter(second: "111111"); XCTFail("in with a wrong code") } catch { XCTAssertEqual((error as? SocialError)?.words, "That code is wrong or too old.") } }
+            do { _ = try await new.enter(second: "654321"); XCTFail("in after ten wrong codes") } catch { XCTAssertEqual(error as? SocialError, .wait, mum ? "it only says that it failed" : "its own words") }
+            let half = await new.isHalfway(), user = await new.api.user; XCTAssertFalse(half, "the page would go on asking for a code that opens nothing"); XCTAssertNil(user)
+        }
     }
 }
