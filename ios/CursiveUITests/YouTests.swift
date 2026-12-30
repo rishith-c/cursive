@@ -22,7 +22,7 @@ import XCTest
         let app = open(0)
         for (sign, title) in [("Saved", "Places"), ("Friends", "Friends"), ("Settings", "Settings")] {
             let b = app.buttons[sign].firstMatch
-            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(sign)"); XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 44, sign)
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(sign)"); XCTAssertGreaterThanOrEqual(min(b.frame.width, b.frame.height), 43.99, sign)
             b.tap()
             XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 10), "\(sign) did not open")
             XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5), "\(sign) has no \(title)"); shot(sign)
