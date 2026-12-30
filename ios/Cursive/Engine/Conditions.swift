@@ -319,13 +319,13 @@ enum Trail {
 
     // MARK: Words
 
-    /// "54°", in the phone's own unit.
-    static func degrees(_ celsius: Double, locale: Locale = Tongue.locale) -> String {
-        let us = locale.measurementSystem == .us
-        return "\(Int((us ? celsius * 9 / 5 + 32 : celsius).rounded()))°"
+    /// "54°", in the unit chosen in Settings; or in that of a place, when one is asked for.
+    static func degrees(_ celsius: Double, locale: Locale? = nil) -> String {
+        let warm = locale.map { $0.measurementSystem == .us } ?? Measuring.fahrenheit
+        return "\(Int((warm ? celsius * 9 / 5 + 32 : celsius).rounded()))°"
     }
-    static func speed(_ ms: Double, locale: Locale = Tongue.locale) -> String {
-        let metric = locale.measurementSystem == .metric
+    static func speed(_ ms: Double, locale: Locale? = nil) -> String {
+        let metric = Measuring.units(locale?.measurementSystem ?? Measuring.system) == .kilometres
         return "\(Int((metric ? ms * 3.6 : ms * 2.23694).rounded())) \(metric ? tr("km/h") : tr("mph"))"
     }
 

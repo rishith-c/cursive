@@ -130,11 +130,11 @@ enum Sky {
         #endif
     }
 
-    /// A height in the phone's own units: feet in the US, metres elsewhere.
-    static func height(_ metres: Double, locale: Locale = Tongue.locale) -> String {
-        let feet = locale.measurementSystem == .us
+    /// A height in the units chosen in Settings; or in those of a place, when one is asked for.
+    static func height(_ metres: Double, locale: Locale? = nil) -> String {
+        let feet = (locale?.measurementSystem ?? Measuring.system) == .us
         let v = Measurement(value: feet ? metres / 0.3048 : metres, unit: feet ? UnitLength.feet : UnitLength.meters)
-        return v.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
+        return v.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale ?? Tongue.locale))
     }
 
     /// Light to see by: the sun above -6 degrees. At a moment; or, for an hour as a whole, at any time it is told for, from

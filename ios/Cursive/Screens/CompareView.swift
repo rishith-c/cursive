@@ -182,7 +182,7 @@ struct SplitsView: View {
 
     init(run: Run, place: Point?, name: String) {
         self.run = run; self.place = place; self.name = name
-        way = run.way(); profile = run.profile(); splits = run.splits(Say.units.metres); climbs = run.climbs(Say.units.metres, Say.units)
+        way = run.way(); profile = run.profile(); splits = run.splits(Say.units.metres); climbs = run.climbs(Say.units.metres, Say.heights)
         kind = OutingKind(rawValue: run.mode) ?? .hike; trace = Trace(run, way)
         _picked = State(initialValue: Self.middle(of: splits.count - 1, run, way))
     }
@@ -233,5 +233,5 @@ struct SplitsView: View {
     private var heads: [String?] { [tr("Distance"), tr("Moving"), kind == .ride ? Say.speedUnit : tr("Pace /\(Say.units.short)"), climbs == nil ? nil : tr("Climb")] }
     private func near(_ sample: Int) -> Int { way.indices.min { abs(way[$0] - sample) < abs(way[$1] - sample) } ?? 0 }
     private func rate(_ p: Double) -> String { kind == .ride ? Say.speed(p) : Say.units.pace(p) }
-    private func climb(_ n: Int) -> String { "\(n.formatted()) \(Say.units.climb)" }
+    private func climb(_ n: Int) -> String { "\(n.formatted()) \(Say.heights.climb)" }
 }

@@ -103,7 +103,7 @@ struct Measure: Identifiable {
         kind == .ride ? .init(icon: "gauge.with.needle", name: now ? tr("Current speed") : tr("Average speed"), value: Say.speed(p), unit: Say.speedUnit)
             : .init(icon: "gauge.with.needle", name: now ? tr("Current pace") : tr("Average pace"), value: Say.units.pace(p), unit: "/\(Say.units.short)")
     }
-    @MainActor static func climb(_ m: Double) -> Self { .init(icon: "mountain.2", name: tr("Climb"), value: Say.units.height(m).formatted(), unit: Say.units.climb) }
+    @MainActor static func climb(_ m: Double) -> Self { .init(icon: "mountain.2", name: tr("Climb"), value: Say.heights.height(m).formatted(), unit: Say.heights.climb) }
     static func heart(_ beats: Double, _ name: String = tr("Heart rate")) -> Self { .init(icon: "heart", name: name, value: "\(Int(beats.rounded()))", unit: tr("bpm")) }
 }
 
@@ -447,8 +447,10 @@ struct GainRow: View {
 /// Numbers as the outing screens say them.
 @MainActor enum Say {
     static var units: Units { Tracker.units }
+    /// Britain goes by miles and climbs in metres.
+    static var heights: Units { Measuring.heights }
     static func distance(_ m: Double) -> String { whole(m / units.metres, units == .miles ? .miles : .kilometers, 2) }
-    static func height(_ m: Double) -> String { whole(Double(units.height(m)), units == .miles ? .feet : .meters) }
+    static func height(_ m: Double) -> String { whole(Double(heights.height(m)), heights == .miles ? .feet : .meters) }
     /// A number with its unit as the language itself writes the two, the same on every page: "1.46 mi", "14公里".
     private static func whole(_ value: Double, _ unit: UnitLength, _ places: Int = 0) -> String {
         Measurement(value: value, unit: unit).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(places))))

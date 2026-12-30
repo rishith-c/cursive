@@ -148,7 +148,7 @@ struct OutingDetails: View {
         let kind = OutingKind(rawValue: run.mode) ?? .hike, last = run.spot(run.samples.count - 1), splits = Self.splits(run, moving)
         let all: [Measure?] = [.distance(run.metres), .time(moving), .init(icon: "clock", name: tr("Elapsed"), value: clock(elapsed)), pace.map { .rate($0, kind, now: true) },
                                run.metres >= 50 ? .rate(moving / run.metres, kind) : nil, run.climb.map { .climb($0) },
-                               last.height.map { .init(icon: "arrow.up.to.line", name: tr("Elevation"), value: Say.units.height($0).formatted(), unit: Say.units.climb) }, last.heart.map { .heart($0) }]
+                               last.height.map { .init(icon: "arrow.up.to.line", name: tr("Elevation"), value: Say.heights.height($0).formatted(), unit: Say.heights.climb) }, last.heart.map { .heart($0) }]
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Self.title(kind)).kitType(.heading, 750).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader).padding(.bottom, Spacing.x12)

@@ -45,7 +45,7 @@ import UniformTypeIdentifiers
     /// that it knows the app still runs.
     func show(_ live: LiveRun, sure: Bool = false) {
         guard live.demo == nil else { return }
-        if activity != nil, let shown, shown.mode == mode(live), shown.sure == sure, shown.land == picture?.data, shown.step == live.step?.words, Date.now.timeIntervalSince(shown.read) < Self.every { return }
+        if activity != nil, let shown, shown.mode == mode(live), shown.sure == sure, shown.land == picture?.data, shown.unit == live.units.short, shown.step == live.step?.words, Date.now.timeIntervalSince(shown.read) < Self.every { return }
         let front = UIApplication.shared.applicationState == .active
         if front { draw(live) }
         if let a = activity, !Self.ids.contains(a) || Self.old(up, front: front) { Self.clear(); activity = nil }

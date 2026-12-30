@@ -91,7 +91,7 @@ struct Coach: Codable, Sendable, Equatable {
 
     private let steps: [Step]
     private let aim: Step.Length?         // without steps: the distance or the time to reach; nil when open
-    private let unit: Double              // metres in a mile or a kilometre
+    private var unit: Double              // metres in a mile or a kilometre
     private var last = Mark()             // the tick before
     private var from = Mark()             // where the step under way began
     private var at: Int                   // the step under way; past the last one when there is none
@@ -108,6 +108,14 @@ struct Coach: Codable, Sendable, Equatable {
         steps = workout.steps; unit = units.metres
         at = steps.firstIndex { $0.length.counts } ?? steps.count
         aim = at < steps.count ? nil : workout.whole
+    }
+
+    /// Goes on in miles or in kilometres. What is behind counts as said. `seconds`: the moving seconds at so many metres.
+    mutating func count(in units: Units, seconds: (Double) -> Double) {
+        guard units.metres != unit else { return }
+        unit = units.metres
+        behind = Int((last.metres + 1e-6) / unit)
+        since = behind > 0 ? seconds(Double(behind) * unit) : 0
     }
 
     /// Everything since the last tick, in the order it happened. Seconds are moving seconds: a pause is not in them.

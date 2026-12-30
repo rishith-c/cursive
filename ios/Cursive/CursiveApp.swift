@@ -15,7 +15,7 @@ import UserNotifications
     @Environment(\.scenePhase) private var phase
 
     init() {
-        Tongue.speaks = Voice.speaks
+        Tongue.speaks = Voice.speaks; Tongue.system = { Measuring.system }
         Kit.bolder = UIAccessibility.isBoldTextEnabled ? 150 : 0
         // A store that cannot open stops the app, as before: going on without it would lose what is recorded next.
         var store: URL?
