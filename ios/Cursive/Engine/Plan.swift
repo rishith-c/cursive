@@ -379,7 +379,7 @@ enum PlanStore {
         if Task.isCancelled, isGone(plan.id) { return true }
         gone.withLock { _ = $0.remove(plan.id) }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        do { try JSONEncoder().encode(fromFriend ? all().filter { $0.id != plan.id } + [plan] : merged(all(), plan)).write(to: url, options: .atomic); return true }
+        do { try JSONEncoder().encode(fromFriend ? all().filter { $0.id != plan.id } + [plan] : merged(all(), plan)).write(to: url, options: .atomic); Glances.soon(); return true }
         catch { return false }
     }
     static func remove(_ id: UUID) {
@@ -389,6 +389,7 @@ enum PlanStore {
         if ProcessInfo.processInfo.arguments.contains(where: ["-planfixture", "-tripfixture"].contains) { return }
         #endif
         try? JSONEncoder().encode(all().filter { $0.id != id }).write(to: url, options: .atomic)
+        Glances.soon()
     }
     /// The stored plans with this one in: a plan for the same place at the same minute replaces the old one, never a
     /// second copy (each "Plan it" makes a new id, so the same plan made twice was kept twice).
