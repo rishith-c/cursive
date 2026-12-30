@@ -27,6 +27,8 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>Cursive uses the camera to make your avatar and to read a friend’s QR code. What it sees stays on this iPhone. Only the picture you choose goes to your profile.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Cursive asks for Face ID before two-step sign-in is changed, and before your account is deleted.</string>
 	<key>NSHealthShareUsageDescription</key>

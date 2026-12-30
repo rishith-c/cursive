@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive używa aparatu, żeby zrobić twój awatar i odczytać kod QR znajomej osoby. To, co widzi aparat, zostaje na tym iPhonie. Na twój profil trafia tylko obraz, który wybierzesz.";
 "NSFaceIDUsageDescription" = "Cursive prosi o Face ID przed zmianą weryfikacji dwuetapowej oraz zanim usuniesz swoje konto.";
 "NSHealthShareUsageDescription" = "Cursive pokazuje twoje tętno podczas aktywności, ocenia je na podstawie twojego wieku i tętna spoczynkowego, a na twoją prośbę importuje wcześniejsze treningi. Nigdy nie widzimy tych danych.";
 "NSHealthUpdateUsageDescription" = "Cursive dodaje każdą zakończoną aktywność do aplikacji Zdrowie jako trening z trasą, więc liczy się ona razem z resztą twojej aktywności.";

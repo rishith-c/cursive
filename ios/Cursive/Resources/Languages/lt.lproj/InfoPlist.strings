@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive naudoja kamerą tavo avatarui sukurti ir draugo QR kodui nuskaityti. Tai, ką ji mato, lieka šiame iPhone. Į tavo profilį patenka tik tavo pasirinktas paveikslėlis.";
 "NSFaceIDUsageDescription" = "Cursive prašo Face ID prieš keičiant dviejų veiksmų patvirtinimą ir prieš tau ištrinant savo paskyrą.";
 "NSHealthShareUsageDescription" = "Cursive per išvyką rodo tavo pulsą, vertina jį pagal tavo amžių ir ramybės pulsą, o jei paprašai, importuoja ankstesnes treniruotes. Mes niekada nieko iš to nematome.";
 "NSHealthUpdateUsageDescription" = "Cursive kiekvieną baigtą išvyką įtraukia į „Sveikatą“ kaip treniruotę su maršrutu, kad ji būtų įskaityta kartu su kita tavo veikla.";

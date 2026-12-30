@@ -67,6 +67,8 @@ struct YouHome: View {
         case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
         case _ where TrainingPage.names.contains(name): TrainingPage(name: name)
         case _ where ThemesDebug.names.contains(name): ThemesDebug(name: name)
+        case "avatar": AvatarPage(); case "scan": AvatarPage(step: .scan); case "looks": if let p = FaceDump.drawn { AvatarPage(step: .looks(p, scanned: true)) }
+        case "code": CodePage(); case "reader": ScanPage { _ in }; case "addfriend": AddFriendPage(name: Dump.args.firstIndex(of: "-friend").flatMap { $0 + 1 < Dump.args.count ? Dump.args[$0 + 1] : nil } ?? "lenaruiz")
         default: if let page = Page(rawValue: name) { open(page) } else { SettingsPage() }
         }
     }

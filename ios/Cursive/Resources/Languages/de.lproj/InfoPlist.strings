@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive braucht die Kamera für deinen Avatar und um den QR-Code von Freunden zu lesen. Was sie sieht, bleibt auf diesem iPhone. Nur das Bild, das du auswählst, kommt in dein Profil.";
 "NSFaceIDUsageDescription" = "Cursive fragt nach Face ID, bevor die Zwei-Faktor-Anmeldung geändert wird und bevor dein Konto gelöscht wird.";
 "NSHealthShareUsageDescription" = "Cursive zeigt während einer Tour deine Herzfrequenz, ordnet sie nach deinem Alter und deinem Ruhepuls ein und importiert frühere Trainings, wenn du das möchtest. Wir sehen nie etwas davon.";
 "NSHealthUpdateUsageDescription" = "Cursive fügt jede beendete Tour als Training mit Route zu Health hinzu, damit sie bei deinen übrigen Aktivitäten mitzählt.";

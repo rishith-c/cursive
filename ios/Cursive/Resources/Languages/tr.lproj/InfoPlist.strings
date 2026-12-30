@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive, avatarını oluşturmak ve bir arkadaşının QR kodunu okumak için kamerayı kullanır. Kameranın gördükleri bu iPhone’da kalır. Profiline yalnızca seçtiğin görsel gider.";
 "NSFaceIDUsageDescription" = "Cursive, iki adımlı doğrulama değiştirilmeden önce, ayrıca hesabın silinmeden önce Face ID ister.";
 "NSHealthShareUsageDescription" = "Cursive, aktivite sırasında nabzını gösterir, yaşına ve dinlenme nabzına göre değerlendirir ve istersen geçmiş antrenmanlarını içe aktarır. Bu verilerin hiçbirini asla görmeyiz.";
 "NSHealthUpdateUsageDescription" = "Cursive, bitirdiğin her aktiviteyi rotasıyla birlikte Sağlık’a antrenman olarak ekler; böylece diğer hareketlerinle birlikte sayılır.";

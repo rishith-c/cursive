@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive bruker kameraet til å lage avataren din og lese QR-koden til en venn. Det kameraet ser, blir på denne iPhonen. Bare bildet du velger, havner på profilen din.";
 "NSFaceIDUsageDescription" = "Cursive ber om Face ID før totrinnsbekreftelsen endres, og før du sletter kontoen din.";
 "NSHealthShareUsageDescription" = "Cursive viser pulsen din under turen, vurderer den ut fra alderen og hvilepulsen din og importerer tidligere økter hvis du ber om det. Vi ser aldri noe av dette.";
 "NSHealthUpdateUsageDescription" = "Cursive legger til hver tur du fullfører i Helse som en treningsøkt med rute, slik at den teller sammen med den andre aktiviteten din.";

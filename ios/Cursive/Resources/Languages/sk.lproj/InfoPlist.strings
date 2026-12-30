@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive používa fotoaparát na vytvorenie tvojho avatara a na prečítanie QR kódu priateľov. Čo vidí, zostáva v tomto iPhone. Do tvojho profilu ide len obrázok, ktorý si vyberieš.";
 "NSFaceIDUsageDescription" = "Cursive žiada o Face ID pred zmenou dvojstupňového overenia a tiež predtým, než vymažeš svoj účet.";
 "NSHealthShareUsageDescription" = "Cursive ukazuje tvoj tep počas aktivity, hodnotí ho podľa tvojho veku a pokojového tepu, a ak o to požiadaš, importuje aj staršie tréningy. Nič z toho nikdy nevidíme.";
 "NSHealthUpdateUsageDescription" = "Cursive pridá každú dokončenú aktivitu do apky Zdravie ako tréning s trasou, takže sa počíta s tvojím ostatným pohybom.";

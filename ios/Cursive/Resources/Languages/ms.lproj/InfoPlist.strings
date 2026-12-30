@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive menggunakan kamera untuk membuat avatar anda dan membaca kod QR rakan. Apa yang dilihat kamera kekal pada iPhone ini. Hanya gambar yang anda pilih masuk ke profil anda.";
 "NSFaceIDUsageDescription" = "Cursive meminta Face ID sebelum pengesahan dua langkah diubah, dan sebelum anda memadamkan akaun anda.";
 "NSHealthShareUsageDescription" = "Cursive menunjukkan kadar jantung anda semasa aktiviti, menilainya berdasarkan umur dan kadar jantung rehat anda, serta membawa masuk senaman terdahulu jika anda memintanya. Kami tidak sekali-kali melihat mana-mana data ini.";
 "NSHealthUpdateUsageDescription" = "Cursive menambah setiap aktiviti yang anda tamatkan ke Kesihatan sebagai senaman beserta laluannya, supaya ia dikira bersama aktiviti anda yang lain.";

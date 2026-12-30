@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive 使用相機來製作你的頭像，以及讀取朋友的 QR 碼。相機看到的內容只會留在這部 iPhone 上，只有你選擇的圖片才會放到你的個人檔案。";
 "NSFaceIDUsageDescription" = "Cursive 會在更改兩步驗證前，以及你刪除帳户前要求 Face ID 驗證。";
 "NSHealthShareUsageDescription" = "Cursive 會在活動期間顯示你的心率，根據你的年齡和靜止心率評估心率高低，並在你要求時匯入過去的體能訓練。我們永遠看不到其中任何資料。";
 "NSHealthUpdateUsageDescription" = "Cursive 會將你完成的每次活動連同路線加入「健康」，存為體能訓練，與你的其他活動一起計算。";

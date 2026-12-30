@@ -147,7 +147,7 @@ struct KeepsRecording: ViewModifier {
             .onChange(of: tracker.watched) { asked() }
             .onChange(of: QuickAction.pressed, initial: true) { held() }
             // A tap on the Lock Screen card.
-            .onOpenURL { url in if url.host() != "join", let live = tracker.live, !tracker.watched { show(live) } }
+            .onOpenURL { url in if url.host() != "join", FriendLink.handle(in: url) == nil, let live = tracker.live, !tracker.watched { show(live) } }
             .onChange(of: tracker.resumed?.id, initial: true) { if let run = tracker.resumed { tracker.resumed = nil; if !tracker.watched { show(run) } } }
             .task(id: may) {
                 if may {

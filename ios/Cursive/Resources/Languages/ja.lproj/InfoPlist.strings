@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "アバターの作成と、友だちのQRコードの読み取りにカメラを使います。カメラに映ったものはこのiPhoneの中だけで扱われ、選んだ画像だけがプロフィールに使われます。";
 "NSFaceIDUsageDescription" = "Cursiveは、2段階認証の設定を変更する前と、アカウントを削除する前に、Face IDで確認します。";
 "NSHealthShareUsageDescription" = "Cursiveは、おでかけ中に心拍数を表示し、年齢と安静時心拍数をもとに評価します。ご希望に応じて、過去のワークアウトも取り込みます。私たちがこれらのデータを見ることは一切ありません。";
 "NSHealthUpdateUsageDescription" = "Cursiveは、終えたおでかけをルート付きのワークアウトとして「ヘルスケア」に追加します。ほかのアクティビティと一緒に集計されます。";

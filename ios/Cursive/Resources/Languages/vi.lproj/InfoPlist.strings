@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "Cursive dùng camera để tạo ảnh đại diện của bạn và đọc mã QR của bạn bè. Những gì camera thấy chỉ ở lại trên iPhone này. Chỉ hình ảnh bạn chọn mới lên hồ sơ của bạn.";
 "NSFaceIDUsageDescription" = "Cursive yêu cầu Face ID trước khi thay đổi xác minh hai bước, và trước khi bạn xóa tài khoản của mình.";
 "NSHealthShareUsageDescription" = "Cursive hiển thị nhịp tim của bạn trong lúc hoạt động, đánh giá theo tuổi và nhịp tim lúc nghỉ của bạn, và nhập các bài tập trước đây nếu bạn yêu cầu. Chúng tôi không bao giờ thấy bất kỳ dữ liệu nào trong số này.";
 "NSHealthUpdateUsageDescription" = "Cursive thêm mỗi hoạt động bạn hoàn thành vào Sức khỏe dưới dạng bài tập kèm lộ trình, để được tính chung với các hoạt động khác của bạn.";
