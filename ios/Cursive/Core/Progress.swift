@@ -13,6 +13,8 @@ struct Effort: Equatable, Sendable, Identifiable {
     var at: Point?
     /// The clock where it was made. Nil: the phone's.
     var zone: TimeZone?
+    /// Its best stretches, from its recording. Nil: nobody has looked yet.
+    var bests: Bests?
 
     /// Under a minute on the move is a slip of the finger, or a test at the door: the same line as for Apple Health.
     static let least = 60.0
