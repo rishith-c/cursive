@@ -21,7 +21,7 @@ struct SettingsPage: View {
         PaperPage(title: tr("Settings")) {
             Group {
                 if let me = social.me { NavigationLink { ProfilePage() } label: { who(Avatar(me, size: 64), me.name) } }
-                else { Button { naming = true } label: { who(SkySign(icon: "person", fill: SkyLook.fog.gradient, size: 64), tr("Sign in")) } }
+                else { Button { naming = true } label: { who(SkySign(icon: "person", fill: .blue, size: 64), tr("Sign in")) } }
             }
             // All of it on one screen.
             .padding(.top, -Spacing.x8)
@@ -33,7 +33,7 @@ struct SettingsPage: View {
             SignGroup {
                 flip("speaker.wave.2", tr("Spoken cues"), $cues)
                 flip("pause.circle", tr("Auto-pause"), $autoPause)
-                NavigationLink { ConnectPage() } label: { SignLine("heart", tr("Apple Health and Watch")) }.accessibilityIdentifier("connectRow")
+                NavigationLink { ConnectPage() } label: { SignLine(SignLine.health, tr("Apple Health")) }.accessibilityIdentifier("connectRow")
             }
             .padding(.top, Spacing.x16)
             SignGroup {
@@ -106,13 +106,16 @@ struct SignLine: View {
     var value: String?
     var end = End.further
     var tall: CGFloat = 48
+    /// Not a sign of the system: Apple's own icon of Health.
+    static let health = "health"
     init(_ icon: String, _ text: String, under: String? = nil, value: String? = nil, end: End = .further, tall: CGFloat = 48) {
         self.icon = icon; self.text = text; self.under = under; self.value = value; self.end = end; self.tall = tall
     }
     var body: some View {
         HStack(spacing: Spacing.x12) {
             // The mountains are drawn twice as wide as any other sign.
-            Image(systemName: icon).font(.system(size: icon == "mountain.2" ? 15 : 19, weight: .regular)).frame(width: 28).accessibilityHidden(true)
+            if icon == Self.health { HealthIcon(size: 28) }
+            else { Image(systemName: icon).font(.system(size: icon == "mountain.2" ? 15 : 19, weight: .regular)).frame(width: 28).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 0) {
                 Whole(text).kitType(.text, 550)
                 if let under { Whole(under).kitType(.fine).foregroundStyle(Kit.muted) }

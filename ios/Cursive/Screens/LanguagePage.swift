@@ -99,9 +99,9 @@ struct Languages: View {
                 let on = code == chosen
                 Button { pick(code) } label: {
                     HStack(spacing: Spacing.x12) {
-                        Text(Tongue.name(code)).kitType(.text, on ? 700 : 500).foregroundStyle(on ? Kit.deep : Kit.ink).typesettingLanguage(Locale.Language(identifier: code))
+                        Text(Tongue.name(code)).kitType(.text, on ? 700 : 500).foregroundStyle(on ? Kit.accent : Kit.ink).typesettingLanguage(Locale.Language(identifier: code))
                         Spacer(minLength: 0)
-                        if on { Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Kit.deep) }
+                        if on { Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Kit.accent) }
                     }
                     .multilineTextAlignment(.leading).padding(.vertical, Spacing.x12).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                     .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }.contentShape(.rect)

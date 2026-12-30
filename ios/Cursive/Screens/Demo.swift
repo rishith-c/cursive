@@ -5,7 +5,7 @@ struct SeeDemo: View {
     /// One word on a frosted pill, over a picture.
     var pill = false
     var action: () -> Void
-    var body: some View { if pill { button.buttonStyle(FrostPill()) } else { button.buttonStyle(Pressed()) } }
+    var body: some View { if pill { button.buttonStyle(GlassPill()) } else { button.buttonStyle(Pressed()) } }
     private var button: some View {
         Button(action: action) {
             HStack(spacing: Spacing.x8) {

@@ -38,7 +38,7 @@ struct SunPath: View {
             GeometryReader { g in
                 let w = g.size.width, h = g.size.height, hs = heights
                 ZStack(alignment: .topLeading) {
-                    Group { if let picture { Image(decorative: picture, scale: scale).resizable().transition(.opacity) } else { Kit.warm } }
+                    Group { if let picture { Image(decorative: picture, scale: scale).resizable().transition(.opacity) } else { Kit.quiet } }
                         .clipShape(RoundedRectangle(cornerRadius: Kit.radiusSmall))
                     curve(w, h, hs).stroke(.white, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                         .clipShape(RoundedRectangle(cornerRadius: Kit.radiusSmall))

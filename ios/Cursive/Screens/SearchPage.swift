@@ -70,7 +70,7 @@ struct SearchPage: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).accessibilityHidden(true)
                 ZStack(alignment: .leading) {
                     if text.isEmpty { Text(Self.prompt).kitType(.text, 450).foregroundStyle(Kit.muted).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) }
-                    TextField("", text: $text).kitType(.text, 500).tint(Kit.deep).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
+                    TextField("", text: $text).kitType(.text, 500).tint(Kit.accent).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
                         .onSubmit(go).accessibilityLabel(Self.prompt).accessibilityIdentifier("searchField")
                 }
                 if !text.isEmpty {
@@ -81,7 +81,7 @@ struct SearchPage: View {
                 }
             }
             .foregroundStyle(Kit.ink).padding(.leading, Spacing.x16).padding(.trailing, text.isEmpty ? Spacing.x16 : Spacing.x4).frame(minHeight: 44)
-            .frostedPill(0.83)
+            .glassEffect(.regular.interactive(), in: .capsule)
             .contentShape(.capsule).onTapGesture { typing = true }
             Button { typing = false; close() } label: { Text(tr("Cancel")).kitType(.text, 500).foregroundStyle(Kit.ink).lineLimit(1).fixedSize().frame(minHeight: 44).contentShape(.rect) }
                 .buttonStyle(Pressed()).accessibilityIdentifier("cancelSearch")

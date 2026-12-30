@@ -30,7 +30,7 @@ struct BestMorningsPage: View {
                     Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
                 }
             }
-            .buttonStyle(FrostPill()).accessibilityHint(tr("Changes the town")).accessibilityIdentifier("town")
+            .buttonStyle(GlassPill()).accessibilityHint(tr("Changes the town")).accessibilityIdentifier("town")
         } content: {
             VStack(alignment: .leading, spacing: 0) {
                 PageTitle(tr("Best mornings")).accessibilityAddTraits(.isHeader)

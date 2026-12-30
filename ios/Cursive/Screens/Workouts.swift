@@ -75,7 +75,7 @@ struct WorkoutsHome: View {
         .scrollDismissesKeyboard(.immediately)
         .animation(ease, value: sport).animation(ease, value: setup.aim)
         .actionBar {} main: {
-            if tracker?.live == nil, !typing { StartAlong { KitButton(text: tr("Start"), icon: "play.fill") { take(); Haptics.play(.click); begin(setup.workout(sport)) }.accessibilityIdentifier("start") } }
+            if tracker?.live == nil, !typing { KitButton(text: tr("Start"), icon: "play.fill") { take(); Haptics.play(.click); begin(setup.workout(sport)) }.accessibilityIdentifier("start") }
         }
         .onChange(of: typing) { if !$1 { take() } }
     }
@@ -88,8 +88,8 @@ struct WorkoutsHome: View {
                 let on = k == sport
                 Button { take(); if !on { sport = k; Haptics.play(.tick) } } label: {
                     (type.isAccessibilitySize ? AnyLayout(HStackLayout(spacing: Spacing.x16)) : AnyLayout(VStackLayout(spacing: Spacing.x8))) {
-                        Image(systemName: k.icon).font(.system(size: 26, weight: .regular)).foregroundStyle(on ? Kit.paper : Kit.ink).frame(width: 64, height: 64)
-                            .background(Circle().fill(on ? Kit.ink : Kit.track.opacity(0.92)))
+                        Image(systemName: k.icon).font(.system(size: 26, weight: .regular)).foregroundStyle(on ? Kit.onAccent : Kit.ink).frame(width: 64, height: 64)
+                            .background(Circle().fill(on ? Kit.accent : Kit.track.opacity(0.92)))
                         Text(k.name).kitType(.secondary, on ? 700 : 500).foregroundStyle(on ? Kit.ink : Kit.soft)
                     }
                     .frame(maxWidth: type.isAccessibilitySize ? nil : .infinity).contentShape(.rect)
@@ -150,7 +150,7 @@ struct WorkoutBars: View {
     /// Seconds; a distance at an easy ten kilometres an hour, only to draw it.
     private static func length(_ s: Step) -> CGFloat { switch s.length { case .time(let t): CGFloat(t); case .distance(let m): CGFloat(m / 2.8); default: 60 } }
     private static func tall(_ e: Step.Effort) -> CGFloat { switch e { case .hard: 1; case .steady: 0.74; default: 0.42 } }
-    static func colour(_ e: Step.Effort) -> Color { switch e { case .hard: Kit.deep; case .steady: Color(hex: "#58ab9e"); default: Color(hex: "#b7d8d1") } }
+    static func colour(_ e: Step.Effort) -> Color { switch e { case .hard: Kit.accent; case .steady: Color(hex: "#5E9CEB"); default: Color(hex: "#B5D6FA") } }
 }
 
 private extension Animation {
@@ -336,7 +336,7 @@ private struct LoopsPage: View {
         .background(Kit.paper)
         .actionBar {} main: {
             // While something is recorded there is nothing to start: the way back to it stands at the top.
-            if tracker?.live == nil, loop != nil || waits { StartAlong { KitButton(text: tr("Start"), icon: "play.fill", enabled: loop != nil) { go(loop) } } }
+            if tracker?.live == nil, loop != nil || waits { KitButton(text: tr("Start"), icon: "play.fill", enabled: loop != nil) { go(loop) } }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
         .kitSheet(isPresented: $turns) { if let loop { TurnList(route: loop) } }
@@ -466,7 +466,7 @@ private struct StepsPage: View {
             .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
         }
         .actionBar {} main: {
-            if tracker?.live == nil { StartAlong { KitButton(text: tr("Start"), icon: "play.fill") { Haptics.play(.click); begin(workout) } } }
+            if tracker?.live == nil { KitButton(text: tr("Start"), icon: "play.fill") { Haptics.play(.click); begin(workout) } }
         }
     }
     /// "Fast 1 min". The first and the last part are easy ones: that they warm up and cool down is said on the way.

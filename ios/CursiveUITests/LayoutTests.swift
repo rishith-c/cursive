@@ -31,8 +31,9 @@ import XCTest
     func test14TicketLargest() { check(Self.plans + ["-screen", "ticket"] + Self.largest, ready: "ticketName", .button) }
     func test15Invite() { check(Self.plans + ["-screen", "invite"], ready: "Send", .button) }
     func test15InviteLargest() { check(Self.plans + ["-screen", "invite"] + Self.largest, ready: "Send", .button) }
-    func test32Prices() { check(["-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], ready: "prices", .none) }
-    func test32PricesLargest() { check(["-osmfixture", "-notpro", "-trybuy", "-screen", "pro"] + Self.largest, ready: "prices", .none) }
+    /// Known by the button's words, which come with the prices: until then the page is shorter.
+    func test32Prices() { check(["-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], ready: "Get Cursive for life", .none) }
+    func test32PricesLargest() { check(["-osmfixture", "-notpro", "-trybuy", "-screen", "pro"] + Self.largest, ready: "Get Cursive for life", .none) }
     func testMap() { check(Self.home + ["-screen", "map"], ready: "chosen", .none) }
     func testMapLargest() { check(Self.home + ["-screen", "map"] + Self.largest, ready: "chosen", .none) }
     func testPlans() { check(Self.plans, ready: "East Peak", .tabs) }

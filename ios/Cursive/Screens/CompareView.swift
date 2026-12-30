@@ -89,11 +89,11 @@ struct CompareView: View {
     @ViewBuilder private func row(_ v: Visit, _ note: String, best: Bool = false) -> some View {
         let on = v.id == chosen, large = type.isAccessibilitySize
         let words = (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: 0))) {
-            if !large { VisitPicture(run: v.run, side: 56).overlay(alignment: .leading) { if on { RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(Kit.deep, lineWidth: 2).frame(width: 64, height: 64).padding(.leading, -Spacing.x4) } } }
+            if !large { VisitPicture(run: v.run, side: 56).overlay(alignment: .leading) { if on { RoundedRectangle(cornerRadius: Kit.radiusSmall).strokeBorder(Kit.accent, lineWidth: 2).frame(width: 64, height: 64).padding(.leading, -Spacing.x4) } } }
             VStack(alignment: .leading, spacing: 0) {
                 Text(Say.day(v.start, weekday: false, zone: v.outing.local)).kitType(.text, on ? 700 : 550)
                 HStack(spacing: Spacing.x4) {
-                    if best { Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Kit.deep).accessibilityHidden(true) }
+                    if best { Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Kit.accent).accessibilityHidden(true) }
                     Text(note).kitType(.secondary).foregroundStyle(Kit.muted)
                 }
             }

@@ -101,9 +101,9 @@ struct PlanView: SamePage {
                 HStack(spacing: Spacing.x12) {
                     KitButton(text: tr("Directions"), icon: "arrow.triangle.turn.up.right.diamond") { leading = true }.directions($leading, to: place, finder)
                     Button { Haptics.play(.click); go = true } label: {
-                        Image(systemName: "play.fill").font(.system(size: 22)).foregroundStyle(Kit.ink).frame(width: 64, height: 64).background(Kit.sea, in: .circle).contentShape([.interaction, .accessibility], .circle)
+                        Image(systemName: "play.fill").font(.system(size: 22)).foregroundStyle(Kit.ink).frame(width: 64, height: 64).contentShape([.interaction, .accessibility], .circle).glassEffect(.regular.interactive(), in: .circle)
                     }
-                    .buttonStyle(Pressed()).accessibilityLabel(tr("Go"))
+                    .buttonStyle(.plain).accessibilityLabel(tr("Go"))
                 }
                 // Not while it is being cancelled: an outing would begin on a plan that is gone.
                 .disabled(ending.busy)

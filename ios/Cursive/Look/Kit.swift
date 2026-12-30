@@ -1,34 +1,34 @@
 import SwiftUI
 import UIKit
 
-/// Cursive's own controls. The tokens are neutral on purpose: the chosen design direction fills them in.
-/// Screens use only these and the real Toggle (docs/feel.md, Controls); never Form, List, Picker or system blue.
+/// Cursive's own controls and colours: "Sky" (Mario, 2026-12-29). White paper, near-black ink, and one blue that says only
+/// one thing: this can be touched, or this is done. Whatever floats over a page is Apple's Liquid Glass.
+/// Screens use only these and the real Toggle (docs/feel.md, Controls); never Form, List or Picker.
 enum Kit {
-    // The standard: docs/look-standard.png (Rishith, 2026-12-20). Colours sampled from it. Change them here only.
-    static let paper = Color(hex: "#fffefa")
-    /// The warm white the photo fades into at the top of a page.
-    static let warm = Color(hex: "#f3efe7")
-    static let surface = Color(hex: "#fffefa").opacity(0.93)
+    // Change them here only.
+    static let paper = Color(hex: "#FFFFFF")
+    /// Behind a picture that is still to come.
+    static let quiet = Color(hex: "#F0F2F5")
+    static let surface = Color(hex: "#FFFFFF").opacity(0.93)
     static let ink = Color(hex: "#0B0C0E")
-    /// The one bright colour: sea glass, daylight on water. On land, black and photos; `deep` is the same for words and thin
-    /// marks on paper (6.7:1). At most once or twice on a page.
-    static let sea = Color(hex: "#86E4D5")
-    static let deep = Color(hex: "#006858")
-    /// Quiet words on sea glass.
-    static let pine = Color(hex: "#173D37")
+    /// The one blue: the tint of the main button (white on it 5.5:1), words and thin marks on paper, a switch that is on, the
+    /// way on a map. One tinted button a page.
+    static let accent = Color(hex: "#0063D9")
+    static let onAccent = Color.white
+    /// The same air, light: a ground for ink.
+    static let sky = Color(hex: "#7CC2FF")
+    /// What is chosen lies on it.
+    static let selection = Color(hex: "#E6F2FF")
     /// Secondary text on paper. On a photo's glass (cards, the Sky screen) secondary text is ink, lighter in weight.
-    static let muted = Color(hex: "#686e65")
+    static let muted = Color(hex: "#545C66")
     static let line = Color(hex: "#0B0C0E").opacity(0.12)
     static let control = Color(hex: "#0B0C0E").opacity(0.05)
     /// The quiet track a choice slides on, and the pill of the tab that is open.
-    static let track = Color(hex: "#efefea")
+    static let track = Color(hex: "#F0F2F5")
     /// A choice that is not taken, a tab that is not open: 7:1 on the track.
-    static let soft = Color(hex: "#4b534b")
-    /// The one filled button and selected text: deep navy (Rishith's direction 3, docs/gems.md).
-    static let accent = Color(hex: "#142b48")
-    static let onAccent = Color.white
+    static let soft = Color(hex: "#49515B")
     /// Small line icons beside rows.
-    static let icon = Color(hex: "#67726a")
+    static let icon = Color(hex: "#5E6772")
     static let radius: CGFloat = 28
     /// Small tiles.
     static let radiusSmall: CGFloat = 20
@@ -132,24 +132,17 @@ extension View {
         lineSpacing(max(0, t.lineHeight - Kit.uiFont(t.family, t.size, t.weight).lineHeight))
     }
 
-    /// The bottom of a page: the action bar's buttons on the page, with scrolling content inset by its height + 24 so
-    /// the last row can scroll clear of it. Page text scrolling under it fades into paper over 32 pt and is gone by
-    /// the bar's top, so no text ever shares pixels with a bar label (audit 9). No hairline, no edge blur.
+    /// The bottom of a page: the action bar's glass buttons over the page, with scrolling content inset by its height + 24 so
+    /// the last row can scroll clear of it.
     func actionBar<Quiet: View, Main: View>(@ViewBuilder quiet: () -> Quiet, @ViewBuilder main: () -> Main) -> some View {
-        floatingBar { ActionBar(quiet: quiet(), main: main()).background(alignment: .top) { PaperUnderBar() } }
+        floatingBar { ActionBar(quiet: quiet(), main: main()) }
     }
-    /// Something that floats over the bottom of a page on its own (the word bar, the action bar): content scrolls
-    /// underneath it to the screen's edge, and only the thing itself has any surface. The system's scroll-edge
-    /// effect is off, so there is no strip or line behind it.
-    /// With `fade`, scrolling content marked `fadesUnderBar()` fades to clear over that many points and is clear by
-    /// the bar's top, so no words show through the bar; photos may pass behind it (A18).
-    func floatingBar<Bar: View>(fade: CGFloat? = nil, @ViewBuilder _ bar: () -> Bar) -> some View {
-        modifier(FloatingBar(fade: fade, bar: bar()))
+    /// Glass that floats over the bottom of a page (the tab bar, the action bar): the page goes on under it to the screen's
+    /// edge, where the system softens it. Nothing of our own lies behind the glass, neither paper nor a line (Apple's rules
+    /// for Liquid Glass).
+    func floatingBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        safeAreaBar(edge: .bottom, spacing: Spacing.x24) { bar() }.scrollEdgeEffectStyle(.soft, for: .bottom)
     }
-
-    /// Text and controls fade out above the floating bar and are clear by its top. A mask on this content only: photos
-    /// and paper behind it are untouched.
-    func fadesUnderBar() -> some View { modifier(FadeUnderBar()) }
 
     /// Scrolling content is clear behind the clock and whole 16 pt below the status area, so no text runs into it.
     /// `bar`: as far again below it, where a page's Back floats.
@@ -170,40 +163,8 @@ extension View {
 extension EnvironmentValues {
     /// How tall a quiet text action is: 56 in a page, 44 in the action bar's row above the filled action.
     @Entry var quietHeight: CGFloat = Pill.height
-    /// Where the floating bar starts, in global points, and the length of the fade above it; nil without a fade.
-    @Entry var barFade: (top: CGFloat, length: CGFloat)? = nil
-}
-
-private struct FloatingBar<Bar: View>: ViewModifier {
-    var fade: CGFloat?
-    var bar: Bar
-    @State private var top: CGFloat?
-    func body(content: Content) -> some View {
-        content
-            .environment(\.barFade, fade.flatMap { f in top.map { ($0, f) } })
-            .scrollEdgeEffectHidden(true, for: .bottom)
-            .safeAreaInset(edge: .bottom, spacing: Spacing.x24) {
-                bar.onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
-            }
-    }
-}
-
-private struct FadeUnderBar: ViewModifier {
-    @Environment(\.barFade) private var fade
-    func body(content: Content) -> some View {
-        content.mask {
-            GeometryReader { g in
-                let f = g.frame(in: .global), h = max(1, f.height)
-                let clear = (fade?.top ?? .greatestFiniteMagnitude / 4) - f.minY, length = fade?.length ?? 0
-                LinearGradient(stops: [.init(color: .black, location: 0),
-                                       .init(color: .black, location: min(1, max(0, (clear - length) / h))),
-                                       .init(color: .clear, location: min(1, max(0, clear / h))),
-                                       .init(color: .clear, location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-            }
-            .ignoresSafeArea()
-        }
-    }
+    /// In the bar at the foot of a page: there a quiet action is clear glass beside the blue one.
+    @Entry var inBar = false
 }
 
 /// A row that scrolls sideways past the margin (chips, faces, small tiles).
@@ -218,7 +179,7 @@ struct HRow<Content: View>: View {
 enum Pill {
     static let height: CGFloat = 60
     static let padding: CGFloat = 28
-    static let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+    static let shape = Capsule()
 }
 
 extension Color {
@@ -252,35 +213,32 @@ struct Photo: View {
     }
 }
 
-/// Cursive's switch: on is an ink track, off a 20 % ink track; the knob is white either way, so off reads as off and
-/// never as disabled. The whole row is a 44 pt target. While `turning` the knob waits, wide, in the middle (A27).
+/// The system's switch, blue when it is on, in a row that is a target from end to end. While `turning` it waits, its knob in
+/// the middle (A27).
 struct KitSwitch: ToggleStyle {
     var turning = false
     /// Beside a label of several lines at the largest text: at its first line.
     var alignment = VerticalAlignment.center
     func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle(); Haptics.play(.click) } label: {
-            HStack(alignment: alignment, spacing: Spacing.x16) {
-                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-                SwitchTrack(on: configuration.isOn, turning: turning)
-            }
-            .frame(minHeight: 44)
+        HStack(alignment: alignment, spacing: Spacing.x16) {
+            configuration.label.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+                .onTapGesture { configuration.isOn.toggle(); Haptics.play(.click) }
+            if turning { SwitchTrack(on: configuration.isOn, turning: true) }
+            else { Toggle("", isOn: configuration.$isOn).labelsHidden().toggleStyle(.switch).tint(Kit.accent) }
         }
-        .buttonStyle(Pressed())
+        .frame(minHeight: 44)
         .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 
-/// The switch as drawn, for a row that is itself the button.
+/// The same switch as drawn, for a row that is itself the button.
 struct SwitchTrack: View {
     var on: Bool
     var turning = false
     var body: some View {
-        Capsule().fill(turning ? Color(hex: "#424246") : on ? Kit.ink : Kit.ink.opacity(0.2))
-            .frame(width: 51, height: 31)
-            .overlay(alignment: turning ? .center : on ? .trailing : .leading) {
-                Capsule().fill(.white).frame(width: turning ? 35 : 27, height: 27).frame(width: turning ? 39 : 31, height: 31).shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-            }
+        Capsule().fill(on || turning ? Kit.accent.opacity(turning ? 0.5 : 1) : Kit.ink.opacity(0.18))
+            .frame(width: 63, height: 28)
+            .overlay(alignment: turning ? .center : on ? .trailing : .leading) { Capsule().fill(.white).frame(width: 37, height: 24).frame(width: 41) }
             .animation(.spring(response: 0.3, dampingFraction: 0.85), value: on)
             .animation(.spring(response: 0.3, dampingFraction: 0.85), value: turning)
     }
@@ -295,23 +253,25 @@ struct Pressed: ButtonStyle {
     }
 }
 
-/// The one filled look and the one quiet look (TOKENS.md, buttons.css, A8 column 1). Filled: ink with white text,
-/// the full content width, 56 tall, 16 pt continuous corners, a single-line 17 pt label at 550; off, #E5E6E5 with
-/// #404348 text. Quiet: ink text with no fill, 56 tall in a page and in the 44 pt row of the action bar. Also for
+/// The buttons with words. Main: Liquid Glass in our blue with white words, the full width, 60 tall, one a page. Clear: the
+/// same glass without the tint, beside a tinted one or where the bar's Start already is. Quiet: words alone. Also for
 /// ShareLink and other labels.
 struct PillLook: ViewModifier {
     var main = true
+    var clear = false
     var enabled = true
     @Environment(\.quietHeight) private var quietHeight
+    @Environment(\.inBar) private var inBar
     @ViewBuilder func body(content: Content) -> some View {
-        if main {
-            content.font(Kit.inter(17, 550)).lineLimit(1).minimumScaleFactor(0.5)
+        let clear = clear || (inBar && !main)
+        if main || clear {
+            content.font(Kit.inter(17, 600)).lineLimit(1).minimumScaleFactor(0.5)
                 .padding(.horizontal, Pill.padding).padding(.vertical, Spacing.x8)
                 // Taller only when the words are (the largest text sizes).
-                .frame(maxWidth: .infinity, minHeight: Pill.height)
-                .foregroundStyle(enabled ? Color.white : Color(hex: "#404348"))
-                .background(Pill.shape.fill(enabled ? Kit.ink : Color(hex: "#E5E6E5")))
+                .frame(maxWidth: inBar && !main ? nil : .infinity, minHeight: Pill.height)
+                .foregroundStyle(!enabled ? Kit.soft : clear ? Kit.ink : Kit.onAccent)
                 .contentShape([.interaction, .accessibility], Pill.shape)
+                .glassEffect(!enabled ? .regular : clear ? .regular.interactive() : .regular.tint(Kit.accent).interactive(), in: Pill.shape)
         } else {
             content.font(Kit.inter(17, 550))
                 .frame(minWidth: 44).frame(minHeight: quietHeight)
@@ -322,8 +282,8 @@ struct PillLook: ViewModifier {
 }
 
 struct KitButton: View {
-    /// main: the one filled action; quiet: a text action.
-    enum Style { case main, quiet }
+    /// main: the one blue action; clear: the same without the blue; quiet: a text action.
+    enum Style { case main, clear, quiet }
     var text: String
     var icon: String?
     var style = Style.main
@@ -337,9 +297,9 @@ struct KitButton: View {
                 Text(busy ? tr("One moment…") : text).lineLimit(style == .quiet ? 2 : 1)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .modifier(PillLook(main: style == .main, enabled: enabled))
+            .modifier(PillLook(main: style == .main, clear: style == .clear, enabled: enabled))
         }
-        .buttonStyle(Pressed())
+        .buttonStyle(.plain)
         .disabled(busy || !enabled)
         .accessibilityIdentifier(style == .quiet ? "" : "actionMain")
     }
@@ -366,35 +326,22 @@ struct KitWaiting: View {
     }
 }
 
-/// Paper behind the action bar to the screen's foot, rising from clear over the 32 pt above it.
-struct PaperUnderBar: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            LinearGradient(colors: [Kit.paper.opacity(0), Kit.paper], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x32)
-            Kit.paper
-        }
-        .padding(.top, -Spacing.x32)
-        .ignoresSafeArea(edges: .bottom)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The bottom of a page (TOKENS.md, A8 column 1): the quiet text action centred in the 44 pt row above the one
-/// full-width filled action; 16 above, 12 above the home indicator. It stops growing at accessibility size 2 so a
-/// label always fits.
+/// The bottom of a page: the main action in blue glass, and beside it the other one in clear glass. It stops growing at
+/// accessibility size 2 so a label always fits.
 struct ActionBar<Quiet: View, Main: View>: View {
     var quiet: Quiet
     var main: Main
     var body: some View {
-        Group {
+        // Glass beside glass is drawn together.
+        GlassEffectContainer(spacing: Spacing.x8) {
             if Quiet.self == EmptyView.self { main }
             // Side by side; one over the other where the words need the width.
             else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Spacing.x24) { quiet.fixedSize(); main }
-                    VStack(spacing: 0) { quiet.environment(\.quietHeight, 44); main }
+                    HStack(spacing: Spacing.x8) { quiet.fixedSize(); main }
+                    VStack(spacing: Spacing.x8) { quiet; main }
                 }
+                .environment(\.inBar, true)
             }
         }
         .frame(maxWidth: .infinity)
@@ -442,8 +389,7 @@ struct KitField: View {
             }
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8).frame(minHeight: 56)
-        .background(Kit.paper, in: .capsule)
-        .overlay { Capsule().strokeBorder(Kit.line) }
+        .background(Kit.track, in: .capsule)
         // The whole capsule is the target: a tap anywhere on it starts typing.
         .contentShape(.capsule)
         .onTapGesture { focused = true }
@@ -455,25 +401,22 @@ struct KitField: View {
 }
 
 extension View {
-    /// A sheet in Cursive's colours.
+    /// A sheet as the system draws it: glass while it is half open, solid when it is whole.
     func kitSheet<Content: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented, onDismiss: onDismiss) {
-            content().presentationBackground(Kit.paper).presentationDragIndicator(.visible).presentationCornerRadius(Kit.radius + 10)
+            content().presentationDragIndicator(.visible)
         }
     }
 }
 
-/// The round frosted button over photos: matte, light, a dark line icon, and only as much shadow as lifts it off the picture.
+/// The round glass button over a page or a photo, with a dark line icon.
 struct Circled: ButtonStyle {
-    var folded = 0.0
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 17, weight: .medium)).foregroundStyle(Kit.ink)
             .frame(width: 44, height: 44)
             // The finger has the whole square, the eye the circle.
             .contentShape(.interaction, .rect).contentShape(.accessibility, .circle)
-            .background(Circle().fill(Kit.paper.opacity(0.66 * (1 - folded))).background(.ultraThinMaterial.opacity(1 - folded), in: .circle).shadow(color: .black.opacity(0.06 * (1 - folded)), radius: 6, y: 2))
-            .overlay(Circle().strokeBorder(.white.opacity(0.6 * (1 - folded)), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.92 : 1).animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .glassEffect(.regular.interactive(), in: .circle)
     }
 }
 

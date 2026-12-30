@@ -30,10 +30,11 @@ import XCTest
         } else {
             XCTAssertEqual(main.label, "Try again")
             XCTAssertTrue(app.staticTexts["storeProblem"].exists, "no line saying the prices did not load")
-            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '% off'")).firstMatch.exists, "a saving is named with no product loaded")
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '% off' OR label CONTAINS 'percent off'")).firstMatch.exists, "a saving is named with no product loaded")
         }
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'free' OR label CONTAINS[c] 'trial'")).firstMatch.exists, "something is promised for free")
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "(?s).*\\bPro\\b.*")).firstMatch.exists, "the membership is called Pro")
-        for r in rows { XCTAssertLessThanOrEqual(r.frame.maxY, main.frame.minY - 16, "\(r.label) ends at \(r.frame.maxY), the button starts at \(main.frame.minY)") }
+        // 16 apart where the page is tight, and a frame is rounded to the pixel.
+        for r in rows { XCTAssertLessThanOrEqual(r.frame.maxY, main.frame.minY - 15.5, "\(r.label) ends at \(r.frame.maxY), the button starts at \(main.frame.minY)") }
     }
 }

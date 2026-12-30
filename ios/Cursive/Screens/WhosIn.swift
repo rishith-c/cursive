@@ -84,8 +84,8 @@ struct WhosIn: View {
     }
     /// Chosen, and on Send on its way.
     private func mark(_ gone: Bool) -> some View {
-        Image(systemName: gone ? "paperplane.fill" : "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(gone ? Kit.ink : Kit.paper).contentTransition(.symbolEffect(.replace))
-            .frame(width: 24, height: 24).background(gone ? Kit.sea : Kit.ink, in: .circle).overlay { Circle().stroke(Kit.paper, lineWidth: 2) }
+        Image(systemName: gone ? "paperplane.fill" : "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Kit.onAccent).contentTransition(.symbolEffect(.replace))
+            .frame(width: 24, height: 24).background(Kit.accent, in: .circle).overlay { Circle().stroke(Kit.paper, lineWidth: 2) }
     }
 
     private func add(_ picked: [Friend]) {

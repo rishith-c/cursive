@@ -38,10 +38,15 @@ import XCTest
         morning.tap(); opened(app, "the morning")
     }
 
-    /// The free plan a week went with the free version: unpaid, the way in stands before everything.
+    /// The free plan a week went with the free version: who was here before and has not paid starts at the prices, with none of
+    /// the first screens before them, nothing of the app on them and no way round.
     func testNothingIsOpenUnpaid() {
-        let app = Trip.open(places + ["-paywall"]), way = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'firstRun.' OR identifier == 'prices'")).firstMatch
-        XCTAssertTrue(way.waitForExistence(timeout: 30), "no way in"); moment(3); picture("unpaid")
-        for id in ["tabBar", "startWorkout", "Plan it"] { XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, "\(id) is there unpaid") }
+        // The first visit: from then on the phone keeps the places near, and by them it is known who was here before.
+        let before = Trip.open(places); OutingTests.allowLocation(1)
+        XCTAssertTrue(before.staticTexts["Nearby"].firstMatch.waitForExistence(timeout: 30), "no places on Home"); before.terminate()
+        let app = Trip.open(places + ["-paywall"]), prices = app.staticTexts["prices"].firstMatch
+        XCTAssertTrue(prices.waitForExistence(timeout: 30), "it does not start at the prices"); moment(3); picture("unpaid")
+        XCTAssertTrue(prices.exists, "the prices did not stay")
+        for id in ["firstRun.promise", "tabBar", "startWorkout", "search", "morning", "nearby", "Plan it", "notNow", "Back", "Skip"] { XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, "\(id) is there unpaid") }
     }
 }

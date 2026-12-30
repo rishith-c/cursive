@@ -271,8 +271,8 @@ struct TraceWorld: View {
     private func step(_ by: Int) { mover.change { [last = trace.last] in $0.go(to: $0.goal + Double(by) * max(1, last / 20)) } }
 }
 
-/// The one button that begins or goes on: sea glass on the land, read with one look and hit without one.
-struct SeaButton: View {
+/// The one button that begins or goes on: blue glass on the land, read with one look and hit without one.
+struct GoButton: View {
     var text: String, icon: String?
     var action: () -> Void
     init(_ text: String, icon: String? = nil, action: @escaping () -> Void) { self.text = text; self.icon = icon; self.action = action }
@@ -282,22 +282,22 @@ struct SeaButton: View {
                 if let icon { Image(systemName: icon).font(.system(size: 21, weight: .bold)).accessibilityHidden(true) }
                 Text(text).font(Kit.font("Manrope", 23, 760, .title2)).tracking(-1).lineLimit(1).minimumScaleFactor(0.6)
             }
-            .foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x24).frame(maxWidth: .infinity).frame(height: 72)
-            .background(Capsule().fill(Kit.sea)).contentShape([.interaction, .accessibility], .capsule)
+            .foregroundStyle(Kit.onAccent).padding(.horizontal, Spacing.x24).frame(maxWidth: .infinity).frame(height: 72)
+            .contentShape([.interaction, .accessibility], .capsule).glassEffect(.regular.tint(Kit.accent).interactive(), in: .capsule)
         }
-        .buttonStyle(Pressed()).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
-/// A round sign on the land: matte and pale, or in sea glass for the one that matters.
+/// A round sign of glass on the land, blue for the one that matters.
 struct WorldFace: View {
     var icon: String
     var side: CGFloat = 54
     var main = false
     var body: some View {
-        Image(systemName: icon).font(.system(size: main ? side * 0.4 : 21, weight: main ? .bold : .medium)).foregroundStyle(Kit.ink)
+        Image(systemName: icon).font(.system(size: main ? side * 0.4 : 21, weight: main ? .bold : .medium)).foregroundStyle(main ? Kit.onAccent : Kit.ink)
             .contentTransition(.symbolEffect(.replace)).frame(width: side, height: side)
-            .background { if main { Circle().fill(Kit.sea) } else { Circle().fill(Kit.paper.opacity(0.76)).background(.ultraThinMaterial, in: .circle).overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1)) } }
             .contentShape([.interaction, .accessibility], .circle)
+            .glassEffect(main ? .regular.tint(Kit.accent).interactive() : .regular.interactive(), in: .circle)
     }
 }

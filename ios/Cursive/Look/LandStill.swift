@@ -31,8 +31,8 @@ import SwiftUI
                 let q = CGPoint(x: CGFloat(p.x) * side, y: CGFloat(p.y) * side)
                 if i == 0 { line.move(to: q) } else { line.addLine(to: q) }
             }
-            UIColor(Kit.accent).setStroke(); line.lineWidth = side / 14; line.stroke()
-            UIColor(Kit.sea).setStroke(); line.lineWidth = side / 24; line.stroke()
+            UIColor.white.setStroke(); line.lineWidth = side / 11; line.stroke()
+            UIColor(Kit.accent).setStroke(); line.lineWidth = side / 19; line.stroke()
         }
         // Still painted where there are photos from the air: made again next time, when they may have come.
         if land.photos != nil || !Aerial.covers(place.coordinate) { kept.setObject(image, forKey: key, cost: Int(side * side) * 36) }

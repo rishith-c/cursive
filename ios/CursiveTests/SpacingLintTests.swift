@@ -62,8 +62,8 @@ final class SpacingLintTests: XCTestCase {
 }
 
 /// docs/feel.md, Controls: one filled button (KitButton main, HoldButton), one quiet text button (KitButton quiet), one chip
-/// (KitChip), the real Toggle, the round frosted button on photos (Circled) and its pill (FrostPill), a small dark one in a
-/// list (InkPill), one radius scale, flat grounds. Fails when a
+/// (KitChip), the real Toggle, the round glass button (Circled) and its pill (GlassPill), a small blue one in a
+/// list (LinePill), one radius scale, flat grounds. Fails when a
 /// screen draws a control any other way.
 final class ControlsLintTests: XCTestCase {
     func testScreensUseOnlyTheCountedControls() throws {
@@ -73,7 +73,7 @@ final class ControlsLintTests: XCTestCase {
             (".bordered", "a system button look"), ("Stepper(", "a stepper"), ("Picker(selection", "a picker"), ("Menu {", "a menu button"),
             ("Capsule().fill(Kit.", "a hand-made filled button"), ("background(Kit.accent", "a second filled button"),
             ("background(Kit.ink", "a black filled button"), ("background(Kit.selected", "a filled selection"),
-            ("LinearGradient(colors: [Kit.warm", "a cream gradient ground"),
+            ("LinearGradient(colors: [Kit.", "a gradient ground of its own"), (".glassEffect(", "glass of its own"),
         ]
         let radius = try NSRegularExpression(pattern: #"cornerRadius: (\d+)"#)
         // 14 on a picture of a finger's size, in a list.
@@ -83,10 +83,14 @@ final class ControlsLintTests: XCTestCase {
             for (i, line) in try String(contentsOf: screens.appending(path: name), encoding: .utf8).components(separatedBy: "\n").enumerated() {
                 // Apple's photo picker is a plain text button here, not a wheel or a menu.
                 let line = line.replacingOccurrences(of: "PhotosPicker(", with: "")
-                for (token, what) in forbidden where line.contains(token) { bad.append("\(name):\(i + 1) \(what)") }
+                    // A small round sign (a check, a count) may stand on the blue: nobody taps it.
+                    .replacingOccurrences(of: #"\.background\(Kit\.accent, in: \.(circle|capsule)\)"#, with: "", options: .regularExpression)
+                // The search field, the chat's field and the sign that plays a film are glass of their own.
+                let glass = ["SearchPage.swift", "SocialViews.swift", "PlanView.swift"].contains(name)
+                for (token, what) in forbidden where line.contains(token) && !(glass && token == ".glassEffect(") { bad.append("\(name):\(i + 1) \(what)") }
                 if let style = line.range(of: ".buttonStyle(") {
                     let arg = line[style.upperBound...]
-                    if !["Pressed()", "Circled(", "FrostPill()", "InkPill()", ".plain)"].contains(where: arg.hasPrefix) { bad.append("\(name):\(i + 1) button style \(arg.prefix(20))") }
+                    if !["Pressed()", "Circled(", "GlassPill()", "LinePill()", ".plain)"].contains(where: arg.hasPrefix) { bad.append("\(name):\(i + 1) button style \(arg.prefix(20))") }
                 }
                 for m in radius.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
                     let v = Int(line[Range(m.range(at: 1), in: line)!])!

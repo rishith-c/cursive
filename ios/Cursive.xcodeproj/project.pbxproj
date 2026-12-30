@@ -86,11 +86,10 @@
 				C50000000000000000000008 /* Frameworks */,
 				C50000000000000000000009 /* Resources */,
 				C5000000000000000000005C /* Embed Foundation Extensions */,
-				C5000000000000000000006C /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
-			dependencies = (C50000000000000000000059 /* PBXTargetDependency */, C50000000000000000000069 /* PBXTargetDependency */);
+			dependencies = (C50000000000000000000059 /* PBXTargetDependency */);
 			fileSystemSynchronizedGroups = (C50000000000000000000004 /* Cursive */);
 			name = Cursive;
 			productName = Cursive;

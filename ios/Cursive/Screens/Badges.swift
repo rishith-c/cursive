@@ -53,7 +53,7 @@ struct BadgePage: View {
 
     private func page(_ a: Award, _ outing: Outing?) -> some View {
         let side: CGFloat = type.isAccessibilitySize ? 180 : 266
-        return ScenePage(tall: 520) { SkyGround(look: a.sky) } signs: { BackSign(); Spacer(minLength: 0) } content: {
+        return ScenePage(tall: 520) { SkyGround() } signs: { BackSign(); Spacer(minLength: 0) } content: {
             VStack(spacing: 0) {
                 BadgeArt(award: a).frame(width: side, height: side).padding(.bottom, Spacing.x24)
                 Text(badge.name).kitType(type.isAccessibilitySize ? .title : .hero).lineHeight(.hero).accessibilityAddTraits(.isHeader)
@@ -152,7 +152,7 @@ struct BadgePicture: Transferable {
             let a = picture.award
             ZStack(alignment: .top) {
                 Kit.paper
-                SkyGround(look: a.sky).frame(height: 420)
+                SkyGround().frame(height: 420)
                 BadgeArt(a.badge).frame(width: 232, height: 232).position(x: 180, y: 250)
                 line(a.badge.name, "Manrope", 88, 700, y: 1200)
                 if let day = a.earned.map({ $0.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).at($0.zone ?? .current)) }) { line(day, "Inter", 40, 400, y: 1300) }

@@ -128,41 +128,41 @@ struct Wall: View {
 
     // MARK: What it is
 
-    /// "Join" and the word, which rises to the right and leaves the page as the c leaves the icon. One picture, laid out
-    /// from left to right in every language and no larger with larger text; it is read aloud as the sentence it is.
+    /// "Join" and under it the word, level and as wide as the page. Laid out from left to right in every language and no larger
+    /// with larger text; it is read aloud as the sentence it is.
     private func title(_ width: CGFloat, _ small: Bool) -> some View {
         let said = store.pro ? tr("You’re in.") : tr("Join Cursive"), (before, after) = member ? (nil, said) : Self.around(said)
-        let k = (width - 12) / 390, size: CGFloat = small ? 44 : 54, long = before.map { Self.width($0, size) > 206 * k } ?? false
-        let head: CGFloat = before == nil ? 16 : small ? 48 : 56, down: CGFloat = long ? 16 : 0
-        return VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: head + down + 94 * k)
-                .overlay(alignment: .topLeading) {
-                    if let before { Text(before).font(Font(Kit.uiFont("Manrope", long ? size * 0.63 : size, 750))).tracking(long ? -1.4 : size * -0.06).lineLimit(1).minimumScaleFactor(0.5) }
-                }
-                .overlay {
-                    TimelineView(.animation(paused: still || morning)) { t in
-                        let now = still || morning ? Daybreak.ends : t.date.timeIntervalSince(began)
-                        Lettering(written: Daybreak.pen(now), dot: Daybreak.sun(now), sun: Daybreak.yellow).frame(width: 390 * k).rotationEffect(.degrees(-8))
-                    }
-                    .position(x: width / 2 + 16 - Kit.margin, y: head + down + 23 * k)
-                }
-            if let after { Text(after).font(Kit.font("Manrope", member ? 48 : 34, 750, .largeTitle)).tracking(-1.8).lineLimit(2).minimumScaleFactor(0.6).padding(.top, member ? Spacing.x24 : 0).padding(.bottom, Spacing.x8).frame(maxWidth: .infinity, alignment: member ? .center : .leading) }
+        return VStack(alignment: .leading, spacing: Spacing.x16) {
+            if let before { word(before) }
+            TimelineView(.animation(paused: still || morning)) { t in
+                let now = still || morning ? Daybreak.ends : t.date.timeIntervalSince(began)
+                Lettering(written: Daybreak.pen(now), up: Daybreak.sun(now))
+            }
+            .frame(maxWidth: 420).offset(x: -2)
+            if let after { word(after) }
         }
+        .padding(.bottom, Spacing.x24).fixedSize(horizontal: false, vertical: true)
         .environment(\.layoutDirection, .leftToRight).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .ignore).accessibilityLabel(said).accessibilityAddTraits([.isHeader, .isStaticText]).accessibilityIdentifier("prices")
     }
+    private func word(_ s: String) -> some View { Text(s).font(Kit.font("Manrope", 30, 640, .title)).tracking(Tongue.latin ? -1.2 : 0).lineLimit(1).minimumScaleFactor(0.6) }
     /// What stands before and after the name, where a language writes it as a word of its own. Else the name says enough.
     static func around(_ said: String) -> (before: String?, after: String?) {
         if said.hasSuffix(" Cursive") { return (String(said.dropLast(8)), nil) }
         if said.hasPrefix("Cursive ") { return (nil, String(said.dropFirst(8))) }
         return (nil, nil)
     }
-    private static func width(_ s: String, _ size: CGFloat) -> CGFloat { (s as NSString).size(withAttributes: [.font: Kit.uiFont("Manrope", size, 750), .kern: size * -0.06]).width }
 
     private var words: some View {
         // Nobody has to pay to stay in a friend's plan.
-        Text(guest ? tr("Your invitation works without paying.") : Self.sentences([tr("Best mornings"), tr("Plans with friends"), tr("Every workout")], TongueNow.shared.code))
-            .kitType(.secondary, 500).lineHeight(.secondary).fixedSize(horizontal: false, vertical: true)
+        let said = Text(guest ? tr("Your invitation works without paying.") : Self.sentences([tr("Best mornings"), tr("Plans with friends"), tr("Every workout")], TongueNow.shared.code))
+        // On one line where it can be: a hair closer or a little smaller, before the last word falls to a second one.
+        return ViewThatFits(in: .horizontal) {
+            said.kitType(.secondary, 500).lineLimit(1)
+            said.tracking(-0.2).kitType(.secondary, 500).lineLimit(1)
+            said.kitType(.fine, 500).lineLimit(1)
+            said.kitType(.secondary, 500).lineHeight(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
     }
     /// Each a sentence of its own, ended as its script ends one.
     static func sentences(_ all: [String], _ code: String) -> String {
@@ -189,10 +189,10 @@ struct Wall: View {
                     ForEach(store.offers) { Text($0.terms.first).hidden().accessibilityHidden(true) }
                     if let offer { Text(offer.terms.first) }
                 }
-                .kitType(.secondary, 550)
+                .tracking(Tongue.latin ? -0.1 : 0).kitType(.secondary, 550)
                 // Keeps its place under Lifetime, which has nothing to cancel.
                 let stop = store.offers.compactMap(\.terms.second).first, renews = offer?.terms.second != nil
-                Text(stop ?? " ").kitType(.fine, 500).foregroundStyle(Kit.pine).opacity(renews ? 1 : 0).accessibilityHidden(!renews)
+                Text(stop ?? " ").kitType(.fine, 500).foregroundStyle(Kit.muted).opacity(renews ? 1 : 0).accessibilityHidden(!renews)
             }
             #if DEBUG
             if store.pretending { Text(verbatim: "Test build. Nothing is charged.").kitType(.fine).accessibilityIdentifier("pretending") }
@@ -232,56 +232,21 @@ struct Wall: View {
     }
     @ViewBuilder private var gap: some View { if !large { Spacer(minLength: Spacing.x4) } }
     private func link(_ text: String) -> some View {
-        Text(text).kitType(.secondary, 550).foregroundStyle(Kit.pine).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 44, minHeight: 44).contentShape([.interaction, .accessibility], .rect)
+        Text(text).kitType(.secondary, 550).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 44, minHeight: 44).contentShape([.interaction, .accessibility], .rect)
     }
 }
 
-/// The wall's sunrise, moment by moment, as Astra timed it: the pen writes the word, the dot of the i comes up from behind
-/// it, and the sky turns from the last minutes of night over a pale yellow to sea glass. Then only the light goes on moving,
-/// so slowly that one feels it more than one sees it. Black on it is never under 4.5 to 1.
+/// The wall's first moments: the pen writes the word, and the dot of its i comes up behind it like the sun.
 enum Daybreak {
-    /// Astra's seconds, and how much slower they pass here: the hand is there to be seen writing.
-    private static let pace = 1.8
-    static let ends = 1.6 * pace, yellow = Color(hex: "#FFF1AD")
-
-    private static func curve(_ x: Double, _ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
-        UnitCurve.bezier(startControlPoint: .init(x: a, y: b), endControlPoint: .init(x: c, y: d)).value(at: min(1, max(0, x)))
-    }
-    private static func between(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-
-    static func pen(_ now: Double) -> Double {
-        let t = now / pace
-        return t < 0.1 ? 0 : t < 0.4 ? curve((t - 0.1) / 0.3, 0.45, 0, 0.8, 0.4) / 2 : 0.5 + curve((t - 0.4) / 0.1, 0.2, 0.2, 0.6, 1) / 2
-    }
-    static func sun(_ now: Double) -> Lettering.Dot? {
-        let t = now / pace, half = Lettering.Dot(x: 2772.2, y: 183.45, wide: 140)
-        func mixed(_ a: Lettering.Dot, _ b: Lettering.Dot, _ k: Double) -> Lettering.Dot { .init(x: between(a.x, b.x, k), y: between(a.y, b.y, k), wide: between(a.wide, b.wide, k)) }
-        if t < 0.5 { return nil }
-        return t < 0.84 ? mixed(.init(x: 2754, y: 237, wide: 140), half, curve((t - 0.5) / 0.34, 0.42, 0, 0.7, 0.5)) : mixed(half, .up, curve((t - 0.84) / 0.76, 0.25, 0.27, 0.31, 1))
-    }
-
-    private static let night: [Int] = [0x398D88, 0x56ABA5, 0x71BFB4, 0x77CBBF, 0x7ED5C6], sunrise: [Int] = [0x439F9F, 0x74C7B9, 0xDFF4CC, 0x95E4CF, 0x79D7C8]
-    private static let day: [Int] = [0x4EB0AF, 0x6BD3C5, 0xACF1DD, 0x86E4D5, 0x86E4D5]
-    /// The sky's five colours, red, green and blue, and where each stands, from the top.
-    static func sky(_ now: Double) -> [(rgb: SIMD3<Double>, at: Double)] {
-        let t = now / pace
-        func parts(_ c: Int) -> SIMD3<Double> { .init(Double(c >> 16 & 255), Double(c >> 8 & 255), Double(c & 255)) / 255 }
-        let (from, to, k) = t < 0.84 ? (night, sunrise, curve((t - 0.5) / 0.34, 0.42, 0, 0.58, 1)) : (sunrise, day, curve((t - 0.84) / 0.76, 0.42, 0, 0.58, 1))
-        // Up and down again in twenty-eight seconds.
-        let turn = max(0, now - ends).truncatingRemainder(dividingBy: 28) / 14, tide = curve(turn < 1 ? turn : 2 - turn, 0.42, 0, 0.58, 1)
-        return zip(zip(from, to), [0, 0.18, 0.35 + 0.05 * tide, 0.54, 1]).map { c, at in (parts(c.0) + (parts(c.1) - parts(c.0)) * k, at) }
-    }
+    static let ends = 2.4
+    private static func eased(_ x: Double) -> Double { UnitCurve.bezier(startControlPoint: .init(x: 0.45, y: 0.05), endControlPoint: .init(x: 0.35, y: 1)).value(at: min(1, max(0, x))) }
+    static func pen(_ now: Double) -> Double { eased((now - 0.25) / 1.35) }
+    static func sun(_ now: Double) -> Double { eased((now - 1.45) / 0.8) }
 
     struct Sky: View {
         var began: Date, still: Bool
-        @State private var slow = false
-        @Environment(\.scenePhase) private var phase
         var body: some View {
-            TimelineView(.animation(minimumInterval: slow ? 1 / 12 : nil, paused: still || phase != .active)) { t in
-                LinearGradient(stops: Daybreak.sky(still ? Daybreak.ends : t.date.timeIntervalSince(began)).map { .init(color: Color(red: $0.rgb.x, green: $0.rgb.y, blue: $0.rgb.z), location: $0.at) }, startPoint: .top, endPoint: .bottom)
-            }
-            .task { try? await Task.sleep(for: .seconds(Daybreak.ends)); slow = true }
-            .accessibilityHidden(true)
+            LinearGradient(stops: [(0, "#3595FF"), (0.22, "#86CBFF"), (0.42, "#CFEBFF"), (0.62, "#F4FAFF"), (0.78, "#FFFFFF")].map { .init(color: Color(hex: $0.1), location: $0.0) }, startPoint: .top, endPoint: .bottom).accessibilityHidden(true)
         }
     }
 }
@@ -294,7 +259,7 @@ private struct StillRenewing: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SkySign(icon: "ticket", fill: SkyLook.fog.gradient, size: 56)
+                SkySign(icon: "ticket", fill: .blue, size: 56)
                 PageTitle(tr("Lifetime is yours.")).accessibilityAddTraits(.isHeader).padding(.top, Spacing.x16)
                 Text(tr("Your Cursive subscription will still renew. Cancel it to avoid another charge. You’ll keep Lifetime.")).kitType(.text).lineHeight(.text).padding(.top, Spacing.x8)
                 KitButton(text: tr("Manage subscriptions")) { manage = true }.padding(.top, Spacing.x32)

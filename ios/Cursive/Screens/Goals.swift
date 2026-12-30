@@ -58,7 +58,7 @@ extension Streak {
     static var rule: String { tr("Two days off are fine. A third ends it.") }
 }
 
-/// This week: its days as small skies, how many of them are wanted, the days in a row, and every month with a day out in it.
+/// This week: its days, how many of them are wanted, the days in a row, and every month with a day out in it.
 struct WeekPage: View {
     @AppStorage(Goal.key) private var stored: Data?
     @Environment(\.dynamicTypeSize) private var type
@@ -85,8 +85,8 @@ struct WeekPage: View {
                 let some = day.efforts.compactMap(t.outing), today = Calendar.current.isDate(day.date, inSameDayAs: t.now)
                 DayLink(date: day.date, outings: some) {
                     VStack(spacing: Spacing.x8) {
-                        DayDisc(light: some.first?.light, today: today)
-                        Text(day.date.formatted(.dateTime.weekday(.abbreviated))).kitType(.fine, today ? 700 : 500).foregroundStyle(today ? Kit.ink : Kit.soft).lineLimit(1).minimumScaleFactor(0.7)
+                        DayDisc(out: !some.isEmpty, today: today)
+                        Text(day.date.formatted(.dateTime.weekday(.abbreviated))).kitType(.fine, today ? 700 : 500).foregroundStyle(today ? Kit.accent : Kit.soft).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity).contentShape(.rect)
                 }
@@ -110,26 +110,19 @@ struct WeekPage: View {
             withAnimation(still ? nil : .easeOut(duration: 0.18)) { stored = days > 0 ? Goal(amount: Double(days)).stored : nil }
             Haptics.play(days > 0 ? .tick : .click)
         } label: { Image(systemName: icon) }
-            .buttonStyle(Circled()).overlay { Circle().strokeBorder(Kit.line).allowsHitTesting(false) }
+            .buttonStyle(Circled())
             .accessibilityLabel(name).accessibilityValue(now)
     }
 
     // MARK: The days in a row
 
     private func streak(_ s: Streak) -> some View {
-        VStack(spacing: Spacing.x16) {
-            (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x16))) {
-                StreakFlame(days: s.days, pale: Kit.track, counts: false).frame(width: 93, height: 93)
-                VStack(alignment: type.isAccessibilitySize ? .center : .leading, spacing: 0) {
-                    PageTitle(s.days == 1 ? tr("1 day") : tr("\(s.days) days"))
-                    if s.best > s.days { Text(tr("Best \(s.best)")).kitType(.text).foregroundStyle(Kit.muted) }
-                }
-                .monospacedDigit()
-            }
-            .accessibilityElement(children: .ignore).accessibilityLabel(tr("Day streak")).accessibilityValue(tr("\(s.days), best \(s.best)")).accessibilityIdentifier("streak")
-            Text(Streak.rule).kitType(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: Spacing.x12) {
+            DayCount(days: s.days) { if s.best > s.days { Text(tr("Best \(s.best)")).kitType(.secondary).foregroundStyle(Kit.muted) } }
+                .accessibilityElement(children: .ignore).accessibilityLabel(tr("Day streak")).accessibilityValue(tr("\(s.days), best \(s.best)")).accessibilityIdentifier("streak")
+            Text(Streak.rule).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: The months
@@ -142,7 +135,7 @@ struct WeekPage: View {
     }
 }
 
-/// A month as a calendar: the days out are small round skies, today has a ring.
+/// A month as a calendar: the days out are blue, today has a ring.
 private struct MonthOut: View {
     /// Its first moment.
     var month: Date, now: Date
@@ -179,8 +172,8 @@ private struct MonthOut: View {
             DayLink(date: day, outings: some) {
                 Text("\(i + 1)").font(Kit.font("Manrope", 15, 620, .subheadline))
                     .foregroundStyle(!some.isEmpty ? .white : day > now ? Kit.muted : Kit.ink).frame(width: 32, height: 32)
-                    .background { if let light = some.first?.light { Circle().fill(light.deep) } }
-                    .padding(Spacing.x4).overlay { if today { Circle().strokeBorder(Kit.ink, lineWidth: 2) } }
+                    .background { if !some.isEmpty { Circle().fill(Kit.accent) } }
+                    .padding(Spacing.x4).overlay { if today { Circle().strokeBorder(Kit.accent, lineWidth: 2) } }
                     .frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
             }
         } else { Color.clear }

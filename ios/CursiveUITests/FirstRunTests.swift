@@ -415,7 +415,7 @@ private extension XCTestCase {
     /// lead straight to Home, with no place open on it.
     func testThePricesThenHome() throws {
         let shop = try ProPriceTests.shop(); defer { shop.clearTransactions() }
-        // The made-up mornings need no place of the phone's, so iOS need not be asked for one.
+        // With these made-up mornings Home has one whatever iOS says of the phone's place.
         let app = open(3, ["-health", "connected", "-watch", "none", "-mornings", "near"])
         XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 20), "no prices")
         ProPriceTests.waitForPrices(app); picture("prices"); alone(app)

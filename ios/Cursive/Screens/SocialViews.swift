@@ -359,17 +359,15 @@ struct ChatPage: View {
                 let said = text; text = ""; Haptics.play(.click)
                 Task { await social.say(said, in: plan.id) }
             } label: {
-                Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(empty ? Kit.icon : Kit.paper).frame(width: 40, height: 40)
-                    .background(empty ? Kit.track : Kit.ink, in: .circle).frame(width: 44, height: 48).contentShape([.interaction, .accessibility], .rect)
+                Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(empty ? Kit.icon : Kit.onAccent).frame(width: 40, height: 40)
+                    .background(empty ? Kit.control : Kit.accent, in: .circle).frame(width: 44, height: 48).contentShape([.interaction, .accessibility], .rect)
             }
             .buttonStyle(Pressed()).disabled(empty).accessibilityLabel(tr("Send")).animation(.easeOut(duration: 0.15), value: empty)
         }
         .padding(.leading, Spacing.x16).padding(.trailing, Spacing.x4)
-        .background { RoundedRectangle(cornerRadius: Kit.radius, style: .continuous).fill(Kit.paper.opacity(0.7)).background(.regularMaterial, in: .rect(cornerRadius: Kit.radius, style: .continuous)).shadow(color: .black.opacity(0.08), radius: 12, y: 4) }
-        .overlay { RoundedRectangle(cornerRadius: Kit.radius, style: .continuous).strokeBorder(Kit.line) }
+        .glassEffect(.regular, in: .rect(cornerRadius: Kit.radius, style: .continuous))
         .contentShape(.rect).onTapGesture { typing = true }
         .padding(.horizontal, Kit.margin).padding(.vertical, Spacing.x8)
-        .background(alignment: .bottom) { PaperUnderBar() }
     }
     private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
@@ -504,8 +502,8 @@ struct NewCount: View {
     var count: Int
     var body: some View {
         if count > 0 {
-            Text("\(count)").font(Kit.font("Manrope", 12, 760, .footnote)).monospacedDigit().foregroundStyle(Kit.ink).dynamicTypeSize(.large).padding(.horizontal, Spacing.x4).frame(minWidth: 18, minHeight: 18)
-                .background(Kit.sea, in: .capsule).aside(6, y: -4).accessibilityHidden(true)
+            Text("\(count)").font(Kit.font("Manrope", 12, 760, .footnote)).monospacedDigit().foregroundStyle(Kit.onAccent).dynamicTypeSize(.large).padding(.horizontal, Spacing.x4).frame(minWidth: 18, minHeight: 18)
+                .background(Kit.accent, in: .capsule).aside(6, y: -4).accessibilityHidden(true)
         }
     }
 }

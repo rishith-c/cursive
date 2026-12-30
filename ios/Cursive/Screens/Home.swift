@@ -37,7 +37,7 @@ struct HomePage: View {
                 if let found, let m = shown { words(m, found.ranked, found.centre); days(found.ranked, found.centre) } else { waiting }
                 below
             }
-            .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
+            .floatingBar { TabBar(tab: $tab) }
             .accessibilityHidden(searching)
             .overlay {
                 if searching {
@@ -115,7 +115,7 @@ struct HomePage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(FrostPill()).accessibilityIdentifier("search")
+        .buttonStyle(GlassPill()).accessibilityIdentifier("search")
         RoundSign("map", tr("Map")) { mapping = true }
     }
 
@@ -151,7 +151,7 @@ struct HomePage: View {
         VStack(alignment: .leading, spacing: Spacing.x8) {
             if finder.needTown {
                 Text(tr("Where are you?")).kitType(large ? .title : .hero).fixedSize(horizontal: false, vertical: true)
-                KitButton(text: tr("Choose a town")) { choosing = true }.padding(.top, Spacing.x16)
+                KitButton(text: tr("Choose a town"), style: .clear) { choosing = true }.padding(.top, Spacing.x16)
                 LocationWayBack(finder: finder)
             } else if case .stopped(let sentence, let again) = finder.mornings.state {
                 Text(sentence).kitType(.heading).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("morningsStopped")

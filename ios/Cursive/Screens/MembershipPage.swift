@@ -1,7 +1,7 @@
 import StoreKit
 import SwiftUI
 
-/// The membership: the pass, what happens next and when, what can be done about it, and at its foot the way to cancel.
+/// The membership: whose it is and since when, what happens next and when, what can be done about it, and at its foot the way to cancel.
 /// Everything Apple decides is asked of Apple, and the page says only what the App Store has confirmed.
 struct MembershipPage: View {
     @Environment(Store.self) private var store
@@ -23,7 +23,7 @@ struct MembershipPage: View {
     }
 
     var body: some View {
-        PaperPage(title: tr("Membership")) {
+        PaperPage(title: membership == nil ? tr("Membership") : "") {
             if let m = membership { mine(m) }
             else if store.pro || !store.checked { Text(tr("Checking membership…")).kitType(.text).foregroundStyle(Kit.muted) }
             else {
@@ -53,8 +53,8 @@ struct MembershipPage: View {
     }
 
     @ViewBuilder private func mine(_ m: Membership) -> some View {
-        Pass(name: social.me?.name, since: m.since)
-        next(m).padding(.top, Spacing.x16)
+        head(m)
+        next(m).padding(.top, Spacing.x32)
         // What it needs of them, if anything, stands out.
         if m.renews, m.failing { KitButton(text: tr("Update payment"), icon: "creditcard") { openURL(Self.billing) }.padding(.top, Spacing.x16) }
         else if !m.renews, m.plan != .lifetime { KitButton(text: tr("Keep membership")) { manage(m, stop: false) }.accessibilityIdentifier("keepMembership").padding(.top, Spacing.x16) }
@@ -66,6 +66,18 @@ struct MembershipPage: View {
         }
         .padding(.top, Spacing.x24)
         if m.renews { Button { manage(m, stop: true) } label: { SignLine("minus.circle", m.plan == .lifetime ? tr("Manage subscriptions") : tr("Cancel membership"), under: tr("Opens Apple Subscriptions"), end: .outside, tall: 64) }.accessibilityIdentifier("cancelMembership").padding(.top, Spacing.x24) }
+    }
+
+    /// The name of the app in its own hand, and under it who is a member and since when. No card: it is theirs, not a ticket.
+    private func head(_ m: Membership) -> some View {
+        let day = m.since.formatted(.dateTime.month(.wide).year()), name = social.me?.name, since = name == nil ? tr("Since \(day)") : tr("Member since \(day)")
+        return VStack(alignment: .leading, spacing: Spacing.x4) {
+            Lettering().frame(maxWidth: 248).padding(.bottom, Spacing.x32)
+            Text(name ?? tr("Member")).kitType(.title).lineHeight(.title).fixedSize(horizontal: false, vertical: true)
+            Text(since).kitType(.text).foregroundStyle(Kit.soft).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, Spacing.x16)
+        .accessibilityElement(children: .ignore).accessibilityLabel(tr("Membership")).accessibilityValue([name ?? tr("Member"), since].joined(separator: Tongue.comma)).accessibilityAddTraits([.isHeader, .isStaticText])
     }
 
     /// The plan, when it goes on and for how much, on one line. Whatever else there is to say is said in a sentence.

@@ -43,7 +43,7 @@ struct AskResults: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(FrostPill()).accessibilityHint(tr("Search again")).accessibilityIdentifier("asked")
+            .buttonStyle(GlassPill()).accessibilityHint(tr("Search again")).accessibilityIdentifier("asked")
             if !all.isEmpty { RoundSign("slider.horizontal.3", Filters.word(hiddenKinds)) { filtering = true } }
         } content: {
             VStack(alignment: .leading, spacing: 0) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)

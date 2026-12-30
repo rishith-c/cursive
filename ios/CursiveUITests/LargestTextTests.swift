@@ -22,7 +22,8 @@ import XCTest
     func test13Builder() { check("13-builder", args: Self.peak + ["-screen", "builder"], ready: "Make plan") }
     func test14Ticket() { check("14-ticket", args: Self.plans + ["-screen", "ticket"], ready: "ticketName") }
     func test15Invite() { check("15-invite", args: Self.plans + ["-screen", "invite"], ready: "Send") }
-    func test32Pro() { check("32-pro", args: ["-doorless", "-noaccount", "-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], ready: "prices") }
+    /// Known by the button's words, which come with the prices: until then the page is shorter.
+    func test32Pro() { check("32-pro", args: ["-doorless", "-noaccount", "-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], ready: "Get Cursive for life") }
     func testPlans() { check("plans", args: Self.plans, ready: "countdown") }
     func testYou() { check("you", args: Self.you, ready: "history") }
     func testSettings() { check("settings", args: Self.you + ["-screen", "settings"], ready: "connectRow") }
@@ -71,7 +72,7 @@ import XCTest
     }
 
     /// What stays at the top while the page passes behind it, by its words and by its identifier.
-    private static let signs = ["Back", "Close", "Not now", "Skip", "Map", "Saved", "Save", "Friends", "Settings", "Enter invite code"], marks = ["notNow", "search", "asked", "seeDemo"]
+    private static let signs = ["Back", "Close", "Not now", "Skip", "Map", "Saved", "Save", "Friends", "Settings", "Enter invite code"], marks = ["notNow", "search", "asked"]
     /// The bar at the foot by its words, for a page that shows it in parts.
     private static let tabs = ["Home", "Plans", "You", "Start a workout"]
 
@@ -94,7 +95,9 @@ import XCTest
             // A pill with a word in it is taller at the largest text than a round sign.
             if e.elementType == .button, signs.contains(e.label) && e.frame.maxY < 140 || marks.contains(e.identifier) && e.frame.maxY < 170 { top = max(top, e.frame.maxY + 8); above.append(e.frame); chrome = true }
             for s in [e.label, e.placeholderValue ?? "", (e.value as? String) ?? ""] where !s.isEmpty { labels.append(s) }
-            if [.staticText, .button, .textField].contains(e.elementType), !e.label.isEmpty, e.frame.intersects(screen), e.frame.width > 1 {
+            // The heading of the prices is one drawn picture as wide as the page: its word stands in no line of type, and the
+            // round cross stands in its empty corner.
+            if [.staticText, .button, .textField].contains(e.elementType), !e.label.isEmpty, e.identifier != "prices", e.frame.intersects(screen), e.frame.width > 1 {
                 boxes.append((e.label, e.frame, chrome))
             }
             // A row that scrolls sideways may run past the edge, but holds nothing too wide to ever show whole; nothing

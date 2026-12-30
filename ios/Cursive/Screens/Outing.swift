@@ -5,7 +5,6 @@ import SwiftUI
 struct TrackingView: View {
     var plan: Plan
     @Environment(Tracker.self) private var tracker
-    @Environment(WatchLink.self) private var watch: WatchLink?
     @State private var finished: Run?
     /// The recording Finish ended, still shown under the summary. It cannot be resumed (audit 13).
     @State private var over: LiveRun?
@@ -32,7 +31,7 @@ struct TrackingView: View {
             if let live { LiveSign(live: live) }
             WorldSign(eye: eye, follows: live != nil)
         } content: {
-            if let live { Glance(live, leg: leg, watch: watch) } else { before(plan) }
+            if let live { Glance(live, leg: leg) } else { before(plan) }
         } foot: {
             VStack(spacing: 0) { LiveProblems(tracker: tracker, led: denied, settings: settings); controls }
         }
@@ -66,8 +65,8 @@ struct TrackingView: View {
         let on = k == kind
         return Button { if !on { kind = k; Haptics.play(.tick) } } label: {
             HStack(spacing: Spacing.x12) {
-                Image(systemName: k.icon).font(.system(size: 22, weight: .medium)).foregroundStyle(on ? Kit.ink : .white).frame(width: 54, height: 54)
-                    .background(Circle().fill(on ? Kit.sea : Color(hex: "#102832").opacity(0.55))).overlay { if !on { Circle().strokeBorder(.white.opacity(0.32), lineWidth: 1) } }
+                Image(systemName: k.icon).font(.system(size: 22, weight: .medium)).foregroundStyle(.white).frame(width: 54, height: 54)
+                    .background(Circle().fill(on ? Kit.accent : Color(hex: "#102832").opacity(0.55))).overlay { if !on { Circle().strokeBorder(.white.opacity(0.32), lineWidth: 1) } }
                 Text(k.name).kitType(.text, 640).foregroundStyle(.white)
             }
             .contentShape([.interaction, .accessibility], .rect)
@@ -116,11 +115,11 @@ struct TrackingView: View {
     }
 
     @ViewBuilder private var controls: some View {
-        if over != nil { SeaButton(tr("Done")) { goHome(.you) } }
+        if over != nil { GoButton(tr("Done")) { goHome(.you) } }
         else if let live { LiveControls(live: live) { details = true } finish: { over = tracker.live; finished = tracker.finish() } }
         // Without location nothing can start: the way to allow it takes the button's place.
-        else if denied { SeaButton(tr("Open Settings"), action: settings) }
-        else if tracker.location != .restricted, tracker.location != .unavailable { StartAlong(land: true) { SeaButton(tr("Start"), icon: "play.fill") { Haptics.play(.click); Task { await tracker.start(plan, kind: kind) } }.accessibilityIdentifier("actionMain") } }
+        else if denied { GoButton(tr("Open Settings"), action: settings) }
+        else if tracker.location != .restricted, tracker.location != .unavailable { GoButton(tr("Start"), icon: "play.fill") { Haptics.play(.click); Task { await tracker.start(plan, kind: kind) } }.accessibilityIdentifier("actionMain") }
     }
 }
 
@@ -222,12 +221,12 @@ struct Patch: View {
             if shot != nil { Photo(shot: shot) }
             else if let land { Image(uiImage: land).resizable().scaledToFill() }
             // Neither is known: the flag that marks the place on every route.
-            else { GeometryReader { g in ZStack { Kit.warm; Image(systemName: "flag").resizable().scaledToFit().foregroundStyle(Kit.ink).frame(width: g.size.width * 0.36) } } }
+            else { GeometryReader { g in ZStack { Kit.quiet; Image(systemName: "flag").resizable().scaledToFit().foregroundStyle(Kit.ink).frame(width: g.size.width * 0.36) } } }
         }
         .clipShape(.circle).accessibilityHidden(true)
     }
-    /// As something earned: in a thin ring of sea glass.
-    func framed() -> some View { padding(Spacing.x8).background(Circle().fill(Kit.paper)).overlay { Circle().strokeBorder(Kit.sea, lineWidth: 2) } }
+    /// As something earned: in a thin blue ring.
+    func framed() -> some View { padding(Spacing.x8).background(Circle().fill(Kit.paper)).overlay { Circle().strokeBorder(Kit.accent, lineWidth: 2) } }
 }
 
 /// The patch on its morning sky, to share: where, how far, how long and how high.

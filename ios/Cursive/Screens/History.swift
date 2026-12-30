@@ -49,7 +49,7 @@ private struct HistoryPage: View {
         Words(all: HistoryView.Period.allCases, chosen: $period) { $0.name }.padding(.top, Spacing.x12)
         Group { if t.count > 0, t.metres == 0 { Reading(value: clock(t.moving)) } else { Reading(value: t.count > 0 ? Say.units.distance(t.metres) : "0", unit: Say.units.short) } }.padding(.top, Spacing.x24)
         Text(t.count > 0 ? HistoryView.sums(t) : period.empty).kitType(.text).foregroundStyle(Kit.soft).monospacedDigit().fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("sums")
-        SkyBars(slots: slots, width: period == .week ? 24 : period == .month ? 8 : 16).padding(.horizontal, -Spacing.x4).padding(.top, Spacing.x24).accessibilityHidden(true)
+        DayBars(slots: slots, width: period == .week ? 24 : period == .month ? 8 : 16).padding(.horizontal, -Spacing.x4).padding(.top, Spacing.x24).accessibilityHidden(true)
         OutingRows(outings: rows).padding(.top, Spacing.x16)
         VStack(alignment: .leading, spacing: 0) {
             if all.count > rows.count { NavigationLink { AllOutings() } label: { SignRow(icon: "list.bullet", text: tr("All outings"), value: "\(all.count)") }.accessibilityIdentifier("allOutings") }
@@ -68,7 +68,7 @@ private struct HistoryPage: View {
     }
 
     /// The days of the week or the month, or the months of the year, with how far each went.
-    private var slots: [SkyBars.Slot] {
+    private var slots: [DayBars.Slot] {
         let c = Calendar.current, unit: Calendar.Component = period == .year ? .month : .day
         guard let span = c.dateInterval(of: period.component, for: Clock.now) else { return [] }
         var parts: [(day: Date, outings: [Outing])] = [], from = span.start
@@ -78,7 +78,7 @@ private struct HistoryPage: View {
             parts.append((from, near.filter { from <= $0.day && $0.day < to }.map { $0.outing })); from = to
         }
         let far = parts.map { $0.outings.reduce(0) { $0 + $1.metres } }, most = max(1, far.max() ?? 1)
-        return parts.indices.map { i in .init(name: name(parts[i].day, i), part: far[i] / most, light: parts[i].outings.max { $0.moving < $1.moving }?.light) }
+        return parts.indices.map { i in .init(name: name(parts[i].day, i), part: far[i] / most, out: !parts[i].outings.isEmpty) }
     }
     private func name(_ day: Date, _ i: Int) -> String? {
         switch period {
@@ -180,14 +180,14 @@ private struct WayMark: View {
     @State private var way: [Point] = []
     var body: some View {
         Group {
-            if outing.metres <= 0 { Image(systemName: outing.kind.icon).font(.system(size: 26, weight: .regular)).foregroundStyle(Kit.deep) }
+            if outing.metres <= 0 { Image(systemName: outing.kind.icon).font(.system(size: 26, weight: .regular)).foregroundStyle(Kit.accent) }
             else {
                 Canvas { ctx, size in
                     let line = RouteShape(way: way).path(in: CGRect(origin: .zero, size: size).insetBy(dx: 6, dy: 6))
                     guard let start = line.cgPath.first else { return }
-                    ctx.stroke(line, with: .color(Kit.deep), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    ctx.stroke(line, with: .color(Kit.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     let ring = Path(ellipseIn: CGRect(x: start.x - 4.5, y: start.y - 4.5, width: 9, height: 9))
-                    ctx.fill(ring, with: .color(Kit.paper)); ctx.stroke(ring, with: .color(Kit.deep), lineWidth: 2.5)
+                    ctx.fill(ring, with: .color(Kit.paper)); ctx.stroke(ring, with: .color(Kit.accent), lineWidth: 2.5)
                 }
             }
         }

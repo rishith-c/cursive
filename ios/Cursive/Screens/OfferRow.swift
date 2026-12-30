@@ -5,7 +5,7 @@ import SwiftUI
 struct Offers: View {
     var plans: [Offer.Plan]
     var chosen: Offer.Plan?
-    /// On a white page the chosen one lies on sea glass instead.
+    /// On a white page the chosen one lies on the palest blue instead.
     var paper = false
     /// On a small phone they are a size smaller.
     var small = false
@@ -50,18 +50,19 @@ struct OfferRow: View {
                 Text(plan.name).font(Kit.font("Manrope", star ? small ? 21 : 23 : 18, 670, star ? .title2 : .body)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
                     .padding(.trailing, Spacing.x32)
                 price.frame(minHeight: star ? small ? 60 : 76 : 28, alignment: .leading).padding(.top, star || small ? Spacing.x4 : Spacing.x8)
-                if star { note.kitType(.secondary, 550).foregroundStyle(on ? Kit.deep : Kit.pine).lineLimit(large ? 3 : 1).minimumScaleFactor(0.7).frame(minHeight: 20, alignment: .leading).padding(.top, Spacing.x4) }
+                if star { note.kitType(.secondary, 550).foregroundStyle(on ? Kit.accent : Kit.muted).lineLimit(large ? 3 : 1).minimumScaleFactor(0.7).frame(minHeight: 20, alignment: .leading).padding(.top, Spacing.x4) }
             }
-            .foregroundStyle(star && !on ? Kit.pine : Kit.ink).multilineTextAlignment(.leading)
+            .foregroundStyle(star && !on ? Kit.muted : Kit.ink).multilineTextAlignment(.leading)
             .padding(small ? Spacing.x16 : Spacing.x24)
             .frame(maxWidth: .infinity, maxHeight: star ? nil : .infinity, alignment: .topLeading)
             .overlay(alignment: .topTrailing) {
                 if on {
                     Image(systemName: "checkmark").font(.system(size: star ? 13 : 11, weight: .bold)).foregroundStyle(Kit.paper)
-                        .frame(width: star ? 28 : 22, height: star ? 28 : 22).background(Kit.ink, in: .circle).padding(small ? Spacing.x16 : Spacing.x24)
+                        .frame(width: star ? 28 : 22, height: star ? 28 : 22).background(Kit.accent, in: .circle).padding(small ? Spacing.x16 : Spacing.x24)
                 }
             }
-            .background(ground, in: .rect(cornerRadius: Kit.radiusSmall, style: .continuous))
+            .background(ground, in: .rect(cornerRadius: 28, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(on ? Kit.accent : .clear, lineWidth: 2) }
             .contentShape(.rect)
         }
         .buttonStyle(Pressed())
@@ -70,7 +71,7 @@ struct OfferRow: View {
     }
 
     private var ground: Color {
-        if paper { on ? Kit.sea : Kit.sea.opacity(0.24) } else { on ? Kit.paper : Kit.deep.opacity(0.09) }
+        if paper { on ? Kit.selection : Kit.track } else { on ? Kit.paper : Kit.paper.opacity(0.5) }
     }
 
     /// The amount and what it is for, on one line where they fit whole: a price is never cut off. Until the prices have come
@@ -85,7 +86,7 @@ struct OfferRow: View {
     }
     private func amount(_ offer: Offer, _ size: CGFloat) -> some View {
         let amount = Text(star ? offer.display(size) : AttributedString(offer.shown)).font(Kit.font("Manrope", size, 760, star ? .largeTitle : .title3)).tracking(star ? size * -0.06 : -1.2)
-        let per = Text(plan.per).font(star ? Kit.inter(20, 470) : Kit.inter(15, 470)).foregroundStyle(star && on ? Kit.ink : Kit.pine)
+        let per = Text(plan.per).font(star ? Kit.inter(20, 470) : Kit.inter(15, 470)).foregroundStyle(star && on ? Kit.ink : Kit.muted)
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: star ? Spacing.x8 : Spacing.x4) { amount; per }.fixedSize()
             VStack(alignment: .leading, spacing: 0) { amount; per }.lineLimit(1).minimumScaleFactor(0.5)

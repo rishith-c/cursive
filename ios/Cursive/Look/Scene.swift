@@ -15,8 +15,8 @@ struct Scenery: View {
 
     var body: some View {
         ZStack {
-            // Until either is here: a morning's sky, never a grey box.
-            SkyGround()
+            // Until either is here: a clear sky, never a grey box.
+            LinearGradient(colors: [Color(hex: "#8FCBFF"), Color(hex: "#D9F0FF")], startPoint: .top, endPoint: .bottom)
             if photo != nil { Photo(shot: photo, small: side < 200) } else if let land, whose == gem.id { Color.clear.overlay { Image(uiImage: land).resizable().scaledToFill() }.clipped().transition(.opacity) }
         }
         .task(id: "\(gem.id) \(photo == nil) \(coming)") {
@@ -77,7 +77,6 @@ struct ScenePage<Picture: View, Signs: View, Content: View>: View {
     @ViewBuilder var picture: Picture
     @ViewBuilder var signs: Signs
     @ViewBuilder var content: Content
-    @State private var gone = 0.0
 
     var body: some View {
         GeometryReader { g in
@@ -87,25 +86,20 @@ struct ScenePage<Picture: View, Signs: View, Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, top)
+                    .padding(.top, top - head)
                     // With few words the page is still as long as its picture, which melts and is not cut off.
-                    .frame(minHeight: tall * k, alignment: .top)
+                    .frame(minHeight: tall * k - head, alignment: .top)
                     .background(alignment: .top) {
+                        // Up to the top of the glass, under the signs.
                         picture.frame(height: tall * k)
                             // Pulled down it grows from its foot, so the words stay on paper.
                             .visualEffect { v, p in v.scaleEffect(1 + max(0, p.frame(in: .scrollView(axis: .vertical)).minY) / max(1, p.size.height), anchor: .bottom) }
+                            .padding(.top, -head)
                     }
-                    .fadesUnderBar()
             }
-            .ignoresSafeArea(edges: .top)
-            .scrollEdgeEffectHidden(true, for: .top)
-            .onScrollGeometryChange(for: Double.self) { min(1, max(0, ($0.contentOffset.y + $0.contentInsets.top - top + head) / 24)) } action: { gone = $1 }
-            .overlay(alignment: .top) {
-                // Whole paper behind a title beside the way back, so nothing that scrolls past shows through its letters.
-                LinearGradient(stops: [.init(color: Kit.paper, location: 0), .init(color: Kit.paper, location: (head - Spacing.x8) / (head + Spacing.x16)), .init(color: Kit.paper.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: head + Spacing.x16).opacity(gone).ignoresSafeArea(edges: .top).allowsHitTesting(false).accessibilityHidden(true)
-            }
-            .overlay(alignment: .top) { HStack(spacing: Spacing.x8) { signs }.padding(.horizontal, Kit.margin).padding(.top, Spacing.x8).dynamicTypeSize(...DynamicTypeSize.accessibility2) }
+            // The signs float in glass, and what scrolls past goes soft under them, as in Apple's own apps. No bar.
+            .safeAreaBar(edge: .top, spacing: 0) { HStack(spacing: Spacing.x8) { signs }.padding(.horizontal, Kit.margin).padding(.vertical, Spacing.x8).frame(minHeight: 60).dynamicTypeSize(...DynamicTypeSize.accessibility2) }
+            .scrollEdgeEffectStyle(.soft, for: .top)
         }
         .background(Kit.paper)
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -133,7 +127,7 @@ struct SceneWords: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !large { Image(systemName: "arrow.up.forward").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).background(Circle().fill(Kit.paper.opacity(0.7))).overlay(Circle().strokeBorder(Kit.line)).accessibilityHidden(true) }
+            if !large { Image(systemName: "arrow.up.forward").font(.system(size: 18, weight: .medium)).foregroundStyle(Kit.accent).frame(width: 44, height: 44).background(Circle().fill(Kit.selection)).accessibilityHidden(true) }
         }
         .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).contentShape(.rect).accessibilityElement(children: .combine)
     }
@@ -155,7 +149,7 @@ struct BackSign: View {
     var body: some View { RoundSign(closes ? "xmark" : "chevron.backward", closes ? tr("Close") : tr("Back")) { dismiss() } }
 }
 
-/// A round frosted button over a picture: matte and light, with a thin line sign.
+/// A round glass button over a picture, with a thin line sign.
 struct RoundSign: View {
     var icon: String, name: String
     var action: () -> Void
@@ -165,28 +159,20 @@ struct RoundSign: View {
     }
 }
 
-extension View {
-    /// The frosted ground of a pill: matte, with a thin bright edge.
-    func frostedPill(_ thick: Double = 0.66) -> some View {
-        background(Capsule().fill(Kit.paper.opacity(thick)).background(.ultraThinMaterial, in: .capsule).shadow(color: .black.opacity(0.06), radius: 6, y: 2))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 1))
-    }
-}
-
-/// Words on a frosted pill, beside the round buttons.
-struct FrostPill: ButtonStyle {
+/// Words on a glass pill, beside the round buttons.
+struct GlassPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x16).frame(minHeight: 44)
-            .contentShape([.interaction, .accessibility], .capsule).frostedPill()
-            .scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .contentShape([.interaction, .accessibility], .capsule).glassEffect(.regular.interactive(), in: .capsule)
     }
 }
 
-/// Words on a small dark pill: what a line of a list can do now, where the page has no large button for it.
-struct InkPill: ButtonStyle {
+/// Blue words on a small pale pill, as the App Store says "Get": what a line of a list can do now, where the page has no large
+/// button for it.
+struct LinePill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.kitType(.secondary, 650).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
-            .padding(.horizontal, Spacing.x16).padding(.vertical, Spacing.x8).frame(minHeight: 44).background(Capsule().fill(Kit.ink)).contentShape([.interaction, .accessibility], .capsule)
+        configuration.label.kitType(.secondary, 680).foregroundStyle(Kit.accent).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            .padding(.horizontal, Spacing.x16).padding(.vertical, Spacing.x8).frame(minHeight: 44).background(Capsule().fill(Kit.selection)).contentShape([.interaction, .accessibility], .capsule)
             .scaleEffect(configuration.isPressed ? 0.96 : 1).animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }

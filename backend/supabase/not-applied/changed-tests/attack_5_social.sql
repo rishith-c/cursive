@@ -1,0 +1,51 @@
+-- Attack test 5: what the app itself does for friends and chat, as accounts without an email, and the word filter.
+-- As the others: everything is rolled back, and the "error" that starts with RESULTS is the report.
+do $$
+declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); c uuid := gen_random_uuid(); p uuid := gen_random_uuid(); m uuid := gen_random_uuid(); code text; n int; t text; r text := ''; i int; got uuid;
+begin
+  insert into auth.users (id, is_anonymous) values (a,true),(b,true),(c,true);
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated','is_anonymous',true)::text, true); execute 'set local role authenticated';
+  insert into public.profiles (id, handle, name) values (a,'zz_test_a','Ana');
+  begin update public.profiles set name='kill yourself' where id=a; r := r||E'\n01 abusive name: ALLOWED (want not allowed here)'; exception when others then r := r||E'\n01 abusive name: '||sqlerrm||' (want not allowed here)'; end;
+  insert into public.plans (id, owner, place_ref, place_name, place_lat, place_lon, starts_at, details) values (p,a,'x','Peak',1,1,now()+interval '1 day','{"placeName":"Peak"}');
+  select invite_code into code from public.plans where id=p; r := r||E'\n02 code length: '||length(code)||' (want 12)';
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub',b,'role','authenticated','is_anonymous',true)::text, true); execute 'set local role authenticated';
+  insert into public.profiles (id, handle, name) values (b,'zz_test_b','Ben');
+  select jsonb_array_length(public.find_profile('zz_test_a')) into n; r := r||E'\n03 B finds A: '||n||' (want 1)';
+  insert into public.friendships (requester, addressee) values (b,a);
+  select public.join_plan(code) into got; r := r||E'\n04 joining gives the plan: '||(got=p)::text||' (want true)';
+  select count(*) into n from public.plans where id=p; r := r||E'\n05 invited B sees the plan: '||n||' (want 1)';
+  select count(*) into n from public.plan_members where plan_id=p; r := r||E'\n06 invited B sees the people: '||n||' (want 2)';
+  select count(*) into n from public.profiles where id=a; r := r||E'\n07 invited B sees the host name: '||n||' (want 1)';
+  begin insert into public.messages (plan_id, sender, body) values (p,b,'hi'); r := r||E'\n08 invited B talks: ALLOWED (want blocked)'; exception when others then r := r||E'\n08 invited B talks: blocked (want blocked)'; end;
+  update public.plan_members set rsvp='in' where plan_id=p and user_id=b;
+  insert into public.messages (id, plan_id, sender, body) values (m,p,b,'I am in');
+  begin insert into public.messages (id, plan_id, sender, body) values (m,p,b,'I am in'); r := r||E'\n09 the same message twice: ALLOWED (want blocked)'; exception when unique_violation then r := r||E'\n09 the same message twice: blocked (want blocked)'; end;
+  begin insert into public.messages (plan_id, sender, body) values (p,b,'you f4gg0t'); r := r||E'\n10 slur: ALLOWED (want not allowed here)'; exception when others then r := r||E'\n10 slur: '||sqlerrm||' (want not allowed here)'; end;
+  begin insert into public.messages (plan_id, sender, body) values (p,b,'chinks in the rock, spices, Scunthorpe'); r := r||E'\n11 innocent words: sent (want sent)'; exception when others then r := r||E'\n11 innocent words: '||sqlerrm||' (want sent)'; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated','is_anonymous',true)::text, true); execute 'set local role authenticated';
+  select body into t from public.messages where id=m; r := r||E'\n12 A reads: '||coalesce(t,'nothing')||' (want I am in)';
+  update public.friendships set status='accepted' where requester=b and addressee=a; get diagnostics n = row_count; r := r||E'\n13 A accepts: '||n||' (want 1)';
+  insert into public.messages (plan_id, sender, body) values (p,a,'Great');
+  insert into public.reports (reporter, message_id, reason) values (a,m,'Reported from chat');
+  for i in 1..29 loop insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (a,'x','P',1,1,now()); end loop;
+  begin insert into public.plans (owner, place_ref, place_name, place_lat, place_lon, starts_at) values (a,'x','P',1,1,now()); r := r||E'\n14 31st plan in a week: ALLOWED (want too many plans)'; exception when others then r := r||E'\n14 31st plan in a week: '||sqlerrm||' (want too many plans)'; end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub',c,'role','authenticated','is_anonymous',true)::text, true); execute 'set local role authenticated';
+  insert into public.profiles (id, handle, name) values (c,'zz_test_c','Cy');
+  select count(*) into n from public.messages; r := r||E'\n15 stranger C reads chats: '||n||' (want 0)';
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub',b,'role','authenticated','is_anonymous',true)::text, true); execute 'set local role authenticated';
+  select count(*) into n from public.messages where plan_id=p; r := r||E'\n16 B reads the chat: '||n||' (want 3)';
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub',a,'role','authenticated','is_anonymous',true)::text, true); execute 'set local role authenticated';
+  insert into public.blocks (blocker, blocked) values (a,b);
+  select count(*) into n from public.messages where plan_id=p; r := r||E'\n17 A blocked B, A sees: '||n||' (want 1)';
+  select count(*) into n from public.friendships; r := r||E'\n18 friendships after the block: '||n||' (want 0)';
+  perform public.delete_account();
+  execute 'reset role';
+  select count(*) into n from public.messages where plan_id=p; r := r||E'\n19 A deletes the account, messages left: '||n||' (want 0)';
+  raise exception 'RESULTS (all rolled back)%', r;
+end $$;

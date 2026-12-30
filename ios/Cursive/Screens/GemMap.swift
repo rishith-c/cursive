@@ -118,7 +118,7 @@ struct GemMap: View {
             if let shot = Shot.pin(gem.shot) { small(shot).frame(width: on ? 56 : 40, height: on ? 56 : 40) }
             else { Circle().fill(Kit.ink).frame(width: count > 1 ? 40 : on ? 24 : 12, height: count > 1 ? 40 : on ? 24 : 12) }
         }
-        .clipShape(.circle).overlay(Circle().strokeBorder(on ? Kit.deep : Kit.paper, lineWidth: on ? 3 : 2)).shadow(color: .black.opacity(0.16), radius: 4, y: 2)
+        .clipShape(.circle).overlay(Circle().strokeBorder(on ? Kit.accent : Kit.paper, lineWidth: on ? 3 : 2)).shadow(color: .black.opacity(0.16), radius: 4, y: 2)
         .frame(width: 56, height: 56)
         .overlay(alignment: .topTrailing) {
             if count > 1 {

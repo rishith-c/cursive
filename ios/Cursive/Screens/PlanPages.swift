@@ -18,7 +18,7 @@ struct Stop: Identifiable {
     @MainActor var time: String { said ?? Say.time(at, zone) }
 }
 
-/// Leave, arrive and the light side by side, joined by a line that runs from blue into sea glass; over it how long the drive
+/// Leave, arrive and the light side by side, joined by a thin blue line; over it how long the drive
 /// is, and how far the walk.
 struct Stops: View {
     var all: [Stop]
@@ -36,7 +36,7 @@ struct Stops: View {
                 ForEach(Array(all.enumerated()), id: \.element.id) { i, s in
                     if i > 0 { line(all[i - 1].way, last: i == all.count - 1) }
                     VStack(spacing: Spacing.x4) {
-                        Image(systemName: s.icon).font(.system(size: 23, weight: .regular)).foregroundStyle(s.light ? Kit.deep : Kit.ink).frame(height: 32)
+                        Image(systemName: s.icon).font(.system(size: 23, weight: .regular)).foregroundStyle(s.light ? Kit.accent : Kit.ink).frame(height: 32)
                         Text(s.name).kitType(.fine).foregroundStyle(Kit.muted)
                         Text(s.waits ? " " : s.time).font(Kit.font("Manrope", 18, 740, .body)).tracking(-0.7).monospacedDigit().contentTransition(.numericText())
                             .overlay { if s.waits { RoundedRectangle(cornerRadius: 4).fill(Kit.track).frame(width: 48, height: 8) } }
@@ -49,7 +49,7 @@ struct Stops: View {
         }
     }
     private func line(_ way: Stop.Way?, last: Bool) -> some View {
-        Capsule().fill(LinearGradient(colors: last ? [Color(hex: "#45708a"), Kit.sea] : [Color(hex: "#8aa6ae"), Color(hex: "#45708a")], startPoint: .leading, endPoint: .trailing)).frame(height: 2)
+        Capsule().fill(LinearGradient(colors: last ? [Color(hex: "#5E9CEB"), Kit.sky] : [Color(hex: "#0063D9"), Color(hex: "#5E9CEB")], startPoint: .leading, endPoint: .trailing)).frame(height: 2)
             .overlay(alignment: .bottom) {
                 if let way {
                     Text(way.length).kitType(.fine, 550).foregroundStyle(Kit.soft).lineLimit(1).minimumScaleFactor(0.7).frame(width: 88, height: 32, alignment: .bottom).padding(.bottom, Spacing.x8)
@@ -85,7 +85,7 @@ struct DayLine: View {
     private func row(_ p: Part) -> some View {
         let large = type.isAccessibilitySize
         return HStack(alignment: .top, spacing: Spacing.x12) {
-            Image(systemName: p.icon).font(.system(size: 20, weight: .regular)).foregroundStyle(p.light ? Kit.deep : Kit.ink).frame(width: 28, height: 24)
+            Image(systemName: p.icon).font(.system(size: 20, weight: .regular)).foregroundStyle(p.light ? Kit.accent : Kit.ink).frame(width: 28, height: 24)
             (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.x8))) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(p.name).kitType(.text, 550)
@@ -103,7 +103,7 @@ struct DayLine: View {
 
     /// From one sign down to the next, as far as the row is tall.
     private func join(_ dots: Bool, light: Bool) -> some View {
-        Line().stroke(light ? Kit.deep : Color(hex: "#b4beba"), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dots ? [0.1, 5] : []))
+        Line().stroke(light ? Kit.accent : Color(hex: "#b4beba"), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dots ? [0.1, 5] : []))
             .frame(width: 28).padding(.top, Spacing.x24).padding(.bottom, Spacing.x4).accessibilityHidden(true)
     }
     private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } } }

@@ -13,7 +13,7 @@ struct Avatar: View {
             if let path = profile?.avatar_path, let face = social.faces[path] { Image(uiImage: face).resizable().scaledToFill().frame(width: size, height: size).clipShape(.circle) }
             else if size >= 60 {
                 Text(Person(id: "", name: name).initials).font(Kit.font("Manrope", size * 0.34, 700, .title)).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(.white)
-                    .padding(Spacing.x8).frame(width: size, height: size).background(Circle().fill(SkyLook.fog.gradient))
+                    .padding(Spacing.x8).frame(width: size, height: size).background(Circle().fill(LinearGradient.blue))
             }
             else { Initials(name: name, size: size) }
         }

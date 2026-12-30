@@ -76,7 +76,7 @@ struct KeepsRecording: ViewModifier {
             if let live = tracker.live, !tracker.watched {
                 Button { show(live) } label: {
                     HStack(spacing: Spacing.x8) {
-                        Circle().fill(live.paused ? Kit.muted : Kit.deep).frame(width: 10, height: 10)
+                        Circle().fill(live.paused ? Kit.muted : Kit.accent).frame(width: 10, height: 10)
                         Text(Self.name(live.name, live.plan)).kitType(.secondary, 650)
                         Text(live.distance > 0 ? "\(Say.distance(live.distance)) · \(clock(live.shownSeconds))" : clock(live.shownSeconds)).kitType(.secondary).monospacedDigit()
                     }

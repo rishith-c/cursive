@@ -2,15 +2,13 @@ import StoreKitTest
 import Vision
 import XCTest
 
-/// The prices are a page of their own, the whole screen under one sky. Without scrolling: the word, what the money buys,
+/// The prices are a page of their own and fill the whole screen. Without scrolling: the word, what the money buys,
 /// Monthly beside Yearly, Lifetime under them across the page, the button, what will be charged and the links, in that order
 /// and clear of each other, and the largest price is Lifetime's. Whoever only glances sees everything there is to know.
 /// From inside the app a round cross leads back; on the way in there is none, and no way past them.
 @MainActor final class ProTopTests: XCTestCase {
     /// Our own places and a made-up sky, for someone who has not paid.
     private static let unpaid = ["-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-notpro"]
-    /// Their sky once the sun is up: at the top of the screen, and from the middle down (`Daybreak` in Screens/Paywall.swift).
-    private static let high = SIMD3(0x4E, 0xB0, 0xAF), low = SIMD3(0x86, 0xE4, 0xD5)
     private func any(_ id: String, _ app: XCUIApplication) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     func testEverythingInTheFirstView() throws {
@@ -27,14 +25,18 @@ import XCTest
         for ((above, a), (below, b)) in zip(order, order.dropFirst()) { XCTAssertLessThanOrEqual(a.maxY, b.minY + 1, "\(below) starts above the end of \(above)") }
         for (name, f) in order { XCTAssertTrue(screen.contains(f) && f.height > 0, "\(name) is not in the first view: \(f)"); XCTAssertGreaterThanOrEqual(f.minX, 23, name); XCTAssertLessThanOrEqual(f.maxX, screen.width - 23, name) }
         XCTAssertEqual(app.staticTexts["prices"].firstMatch.label, "Join Cursive")
-        // The cross stands in the sky at the top right, over the heading's empty corner and clear of every line that is read.
+        // The cross stands at the top right, over the heading's empty corner and clear of every line that is read.
         XCTAssertTrue(out.isHittable, "the way out cannot be tapped"); XCTAssertEqual(out.frame.maxX, screen.width - 24, accuracy: 1); XCTAssertLessThanOrEqual(out.frame.maxY, buys.minY, "the way out is not at the top")
         // Monthly and Yearly are as large as each other, side by side; Lifetime has the whole width.
         XCTAssertEqual(month.minY, year.minY, accuracy: 1, "Monthly and Yearly are not side by side"); XCTAssertLessThan(month.maxX, year.minX, "Monthly and Yearly touch")
         XCTAssertEqual(month.width, year.width, accuracy: 1); XCTAssertEqual(month.height, year.height, accuracy: 1); XCTAssertEqual(life.width, screen.width - 48, accuracy: 1, "Lifetime does not go across the page")
-        // As drawn, not only as said: how high the line stands that says each price.
-        let prices = zip(["9.99", "49.99", "80"], [month, year, life]).map { price, f in lines(d, f).first { $0.words.contains(price) }?.high ?? 0 }
+        // As drawn, not only as said: how high the line stands that says each price, and each name. A name shrinks where the
+        // page leaves its plan too little height.
+        let read = [month, year, life].map { lines(d, $0) }
+        func high(_ words: [String]) -> [CGFloat] { zip(words, read).map { w, all in all.first { $0.words.contains(w) }?.high ?? 0 } }
+        let prices = high(["9.99", "49.99", "80"]), names = high(["Monthly", "Yearly", "Lifetime"])
         XCTAssertGreaterThan(prices.min()!, 0, "a price cannot be read: \(prices)"); XCTAssertGreaterThan(prices[2], 1.5 * max(prices[0], prices[1]), "the largest price is not Lifetime's: \(prices)")
+        XCTAssertGreaterThan(names[2], 0.9 * max(names[0], names[1]), "Lifetime's name is smaller than the others: \(names)")
         XCTAssertTrue(app.buttons["plan.lifetime"].firstMatch.isSelected, "Lifetime is not chosen from the start")
         whole(links)
     }
@@ -62,29 +64,31 @@ import XCTest
         }
     }
 
-    /// From inside the app they cover everything just the same, and the cross leads back to the page one came from.
+    /// From inside the app they cover everything just the same, and the cross leads back to the page one came from. Opened by a
+    /// tap, not by `-screen pro`: that switch may open them again as Home comes back.
     func testTheCrossLeadsBack() {
-        let app = Trip.open(Self.unpaid + ["-screen", "pro"]); leaves(app, for: app.buttons["startWorkout"].firstMatch, "Home")
-        let member = Trip.open(Self.unpaid + ["-tab", "You", "-screen", "membership"]), see = member.buttons["See prices"].firstMatch
-        XCTAssertTrue(see.waitForExistence(timeout: 30), "the member's page does not lead to the prices"); see.tap(); leaves(member, for: see, "the member's page")
-    }
-    private func leaves(_ app: XCUIApplication, for page: XCUIElement, _ name: String) {
+        let app = Trip.open(Self.unpaid + ["-tab", "You", "-screen", "membership"]), see = app.buttons["See prices"].firstMatch
         let title = app.staticTexts["prices"].firstMatch, cross = app.buttons["notNow"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 30), "no prices over \(name)"); moment(3.5); fills(app, "over \(name)")
-        XCTAssertFalse(page.exists && page.isHittable, "\(name) can be touched behind the prices")
-        XCTAssertTrue(cross.exists, "no way back to \(name)"); XCTAssertEqual(cross.label, "Not now"); whole([cross]); cross.tap()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "the cross does not close the prices"); XCTAssertTrue(Trip.until(page, "isHittable == true"), "the cross does not lead back to \(name)")
+        XCTAssertTrue(see.waitForExistence(timeout: 30), "the member's page does not lead to the prices"); see.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the prices did not open"); moment(3.5); fills(app, "over the member's page")
+        XCTAssertFalse(see.exists && see.isHittable, "the member's page can be touched behind the prices")
+        XCTAssertTrue(cross.exists, "no way back"); XCTAssertEqual(cross.label, "Not now"); whole([cross]); cross.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "the cross does not close the prices"); XCTAssertTrue(Trip.until(see, "isHittable == true"), "the cross does not lead back to the member's page")
     }
 
     /// Each can be tapped, and is as large as a finger needs.
     private func whole(_ targets: [XCUIElement]) {
         for t in targets { let f = t.frame; XCTAssertTrue(t.isHittable, "\(t.label) cannot be tapped"); XCTAssertGreaterThanOrEqual(min(f.width, f.height), 43.9, "\(t.label) is a target of \(f.size)") }
     }
-    /// Their sky goes from edge to edge, under the clock and down to the foot: no sheet, and nothing beside it.
+    /// Their ground goes from edge to edge, under the clock and down to the foot, whatever its colours: along the left side,
+    /// where nothing stands, it changes only little by little, and at the other edges it is as there. A sheet would begin with
+    /// a step.
     private func fills(_ app: XCUIApplication, _ name: String) {
-        let d = Drawn(app, "prices \(name)", in: self), s = app.windows.firstMatch.frame
-        let edges: [(CGFloat, CGFloat, SIMD3<Int>)] = [(100, 2, Self.high), (s.width - 100, 2, Self.high), (2, s.height * 0.75, Self.low), (s.width - 2, s.height * 0.75, Self.low), (100, s.height - 2, Self.low), (s.width - 100, s.height - 2, Self.low)]
-        for (x, y, sky) in edges { let c = d.colour(x, y); XCTAssertTrue(Drawn.near(c, sky, 8), "\(name) another page shows at \(Int(x)), \(Int(y)): \(c)") }
+        let d = Drawn(app, "prices \(name)", in: self), s = app.windows.firstMatch.frame, foot = s.height - 2
+        let step = stride(from: CGFloat(3), through: foot, by: 1).first { !Drawn.near(d.colour(12, $0), d.colour(12, $0 - 1), 6) }
+        XCTAssertNil(step, "\(name) they do not fill the screen: another ground begins at this height")
+        let edges: [(CGFloat, CGFloat)] = [(100, 2), (s.width - 100, 2), (2, s.height * 0.75), (s.width - 2, s.height * 0.75), (100, foot), (s.width - 100, foot)]
+        for (x, y) in edges { XCTAssertTrue(Drawn.near(d.colour(x, y), d.colour(12, y), 6), "\(name) another ground shows at \(Int(x)), \(Int(y)): \(d.colour(x, y))") }
     }
     /// The lines in a frame, read off the screen: what each says, and how high it stands in points.
     private func lines(_ d: Drawn, _ r: CGRect) -> [(words: String, high: CGFloat)] {

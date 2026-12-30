@@ -7,7 +7,8 @@ enum Tab: String, CaseIterable {
     func icon(_ on: Bool) -> String { switch self { case .home: on ? "house.fill" : "house"; case .plans: "calendar"; case .you: on ? "person.fill" : "person" } }
 }
 
-/// The foot of the first pages: where you are in one matte frosted pill, and beside it the one thing to do from anywhere.
+/// The foot of the first pages: where you are, in one piece of Liquid Glass, and beside it in blue glass the one thing to do from
+/// anywhere. The two are drawn together, so they flow into each other when a workout takes Start away.
 struct TabBar: View {
     @Binding var tab: Tab
     @Environment(\.setUp) private var setUp
@@ -18,23 +19,20 @@ struct TabBar: View {
     @Namespace private var space
 
     var body: some View {
-        HStack(spacing: Spacing.x8) {
-            HStack(spacing: 0) { ForEach(Tab.allCases, id: \.self) { name($0) } }
-                .padding(Spacing.tabInset).background { frost }
-            // While something is recorded the way back to it stands at the top of every page, and there is nothing to start.
-            if tracker?.live == nil { start }
+        GlassEffectContainer(spacing: Spacing.x8) {
+            HStack(spacing: Spacing.x8) {
+                HStack(spacing: 0) { ForEach(Tab.allCases, id: \.self) { name($0) } }
+                    .padding(Spacing.x4).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("tabs", in: space)
+                // While something is recorded the way back to it stands at the top of every page, and there is nothing to start.
+                if tracker?.live == nil { start.glassEffectID("start", in: space) }
+            }
         }
         .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x4)
-        .background(alignment: .bottom) { PaperUnderBar().opacity(0.9) }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .sensoryFeedback(.selection, trigger: tab)
         .accessibilityElement(children: .contain).accessibilityIdentifier("tabBar")
     }
 
-    private var frost: some View {
-        Capsule().fill(Kit.paper.opacity(0.82)).background(.regularMaterial, in: .capsule).overlay(Capsule().strokeBorder(Kit.ink.opacity(0.07)))
-            .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
-    }
     /// Someone asked them along: a dot at Plans.
     private func news(_ t: Tab) -> Bool { t == .plans && social?.invitations.isEmpty == false }
 
@@ -43,11 +41,11 @@ struct TabBar: View {
         return Button { withAnimation(still ? nil : .spring(response: 0.34, dampingFraction: 0.82)) { tab = t } } label: {
             VStack(spacing: Spacing.tabGap) {
                 Image(systemName: t.icon(on)).font(.system(size: 19, weight: on ? .semibold : .regular)).frame(height: 24)
-                    .overlay(alignment: .topTrailing) { if news(t) { Circle().fill(Kit.deep).frame(width: 8, height: 8).aside(6, y: -1) } }
+                    .overlay(alignment: .topTrailing) { if news(t) { Circle().fill(Kit.accent).frame(width: 8, height: 8).aside(6, y: -1) } }
                 if !type.isAccessibilitySize { Text(t.name).kitType(.fine, on ? 680 : 520).lineLimit(1).minimumScaleFactor(0.5) }
             }
-            .foregroundStyle(on ? Kit.ink : Kit.soft).frame(maxWidth: .infinity, minHeight: 52)
-            .background { if on { Capsule().fill(Kit.ink.opacity(0.065)).matchedGeometryEffect(id: "tab", in: space) } }
+            .foregroundStyle(on ? Kit.ink : Kit.soft).frame(maxWidth: .infinity, minHeight: 56)
+            .background { if on { Capsule().fill(Kit.ink.opacity(0.075)).matchedGeometryEffect(id: "tab", in: space) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -62,9 +60,9 @@ struct TabBar: View {
                 Image(systemName: "play.fill").font(.system(size: 16))
                 if !type.isAccessibilitySize { Text(tr("Start")).font(Kit.font("Manrope", 17, 740, .body)).tracking(-0.5).lineLimit(1).fixedSize() }
             }
-            .foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x16).frame(minWidth: 64, minHeight: 64)
-            .background(Capsule().fill(Kit.sea)).contentShape([.interaction, .accessibility], .capsule)
+            .foregroundStyle(Kit.onAccent).padding(.horizontal, Spacing.x16).frame(minWidth: 64, minHeight: 64)
+            .contentShape([.interaction, .accessibility], .capsule).glassEffect(.regular.tint(Kit.accent).interactive(), in: .capsule)
         }
-        .buttonStyle(Pressed()).accessibilityLabel(tr("Start a workout")).accessibilityIdentifier("startWorkout")
+        .buttonStyle(.plain).accessibilityLabel(tr("Start a workout")).accessibilityIdentifier("startWorkout")
     }
 }

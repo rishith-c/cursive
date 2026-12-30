@@ -305,6 +305,20 @@ private extension Social {
         let user = await new.api.user; XCTAssertNil(user); await old.refresh(); XCTAssertEqual(old.me?.handle, "ana", "wrong codes elsewhere put this phone out")
     }
 
+    /// Nine wrong codes and then the right one: in, and the nine count no more. After nine the next time, a sign-in that stood
+    /// too long is only that, and nobody has to wait a day.
+    func testTheRightCodeForgivesTheWrongOnes() async throws {
+        let server = FakeServer(), a = phone(server), email = "ana@example.com"
+        try await a.join(name: "Ana", handle: "ana", email: email); try await a.finishSecond(try await a.beginSecond(), code: "654321")
+        func nineWrong() async throws {
+            await a.signOut(); do { _ = try await a.enter(email: email, code: "123456"); XCTFail("in with one step") } catch let e as SocialError { XCTAssertEqual(e, .second) }
+            for n in 1...9 { do { _ = try await a.enter(second: "111111"); XCTFail("in with a wrong code") } catch let e as SocialError { XCTAssertEqual(e.words, "That code is wrong or too old.", "after \(n)") } }
+        }
+        try await nineWrong(); let known = try await a.enter(second: "654321"); XCTAssertTrue(known, "nine are not ten")
+        try await nineWrong(); server.late = true
+        do { _ = try await a.enter(second: "654321"); XCTFail("in though it had ended") } catch let e as SocialError { XCTAssertEqual(e.words, "That took too long. Sign in again.") }
+    }
+
     /// The second step is turned off on another phone while this one waits for its code: there is nothing left to ask for, so
     /// it starts again, and one step is enough.
     func testTheSecondStepGoesWhileHalfway() async throws {
@@ -957,6 +971,20 @@ private extension Social {
         // Whoever asked for the code goes in, as themselves.
         let friend = try await here.enter(email: "ben@example.com", code: "123456"), ben = await here.api.user
         XCTAssertFalse(friend); XCTAssertNotNil(ben); XCTAssertNotEqual(ben, ana); XCTAssertNil(here.me)
+    }
+    /// As late, but somebody else is in by then, whether the door or the app's start was asking about the one before: that the
+    /// old key is refused does not put them out, and they do not go by the old name.
+    func testWhatComesLateLeavesTheNextOneAlone() async throws {
+        for (refused, start) in [(true, true), (true, false), (false, true), (false, false)] {
+            let server = FakeServer(), gate = refused ? Gate("POST", "grant_type=refresh_token") : Gate("GET", "/profiles"), vault = UUID().uuidString; server.lasts = 30
+            try await phone(server, vault: vault).join(name: "Ana", handle: "ana")
+            let here = phone(server, vault: vault, gate: gate); server.refuseRenewal = refused; await gate.arm()
+            let late = Task { if start { await here.refresh() } else { _ = try? await here.known() } }
+            await gate.holds(); server.refuseRenewal = false; server.lasts = 3_600
+            _ = try await here.enter(email: "ben@example.com", code: "123456"); let ben = await here.api.user; XCTAssertNotNil(ben)
+            await gate.letGo(); await late.value
+            let user = await here.api.user; XCTAssertEqual(user, ben, "put out by the key of the one before"); XCTAssertNil(here.me, "under the name of the one before")
+        }
     }
     /// Photos that a lost connection left behind go before a new one is sent: the server takes ten. The one in use stays until then.
     func testLeftoversGoBeforeANewPhoto() async throws {

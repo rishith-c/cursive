@@ -40,7 +40,7 @@ struct PlansHome: View {
                 VStack(alignment: .leading, spacing: 0) { list }
                     .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
             }
-            .floatingBar(fade: Spacing.x32) { if guest { free } else { TabBar(tab: $tab) } }
+            .floatingBar { if guest { free } else { TabBar(tab: $tab) } }
             .wall($prices, leave: tr("Back to Plans")) { if store.pro { paid() } }
             .onChange(of: social.plans, initial: true) { listed() }
             // A friend's plan that is off goes from the list, with what waited for it, and its chat closes.
@@ -146,7 +146,7 @@ struct PlansHome: View {
     private func when(_ plan: Plan) -> some View {
         let sun = Sun.near(plan.moment, lat: plan.lat, lon: plan.lon)
         return HStack(spacing: Spacing.x8) {
-            Image(systemName: sun?.icon ?? "calendar").font(.system(size: 18, weight: .medium)).foregroundStyle(sun == nil ? Kit.ink : Kit.deep).accessibilityHidden(true)
+            Image(systemName: sun?.icon ?? "calendar").font(.system(size: 18, weight: .medium)).foregroundStyle(sun == nil ? Kit.ink : Kit.accent).accessibilityHidden(true)
             Text(PlanWords.when(plan)).kitType(.text, 650).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -175,7 +175,7 @@ struct PlansHome: View {
     private var empty: some View {
         VStack(alignment: .leading, spacing: Spacing.x24) {
             OpenName(name: tr("No plans yet"))
-            if !guest { KitButton(text: tr("Find a place")) { tab = .home } }
+            if !guest { KitButton(text: tr("Find a place"), style: .clear) { tab = .home } }
         }
     }
 

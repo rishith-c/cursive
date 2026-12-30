@@ -1,9 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// Apple Health or the Apple Watch as a page says it: its state in a word or two, and the one thing to do next.
+/// Apple Health as a page says it: its state in a word or two, and the one thing to do next.
 struct Plug: Equatable {
-    enum Next { case connect, health, watch }
+    enum Next { case connect, health }
     /// Nothing to say yet: Health is still being asked.
     var state: String?
     var on = false
@@ -18,20 +18,18 @@ struct Plug: Equatable {
         case .asked(saves: true): Plug(state: tr("Connected"), on: true)
         }
     }
-    static func watch(_ state: WatchLink.State) -> Plug {
-        switch state {
-        case .none: Plug(state: tr("No watch paired"))
-        case .missing: Plug(state: tr("Not installed"), next: .watch)
-        case .ready, .joined: Plug(state: tr("Connected"), on: true)
-        case .lost: Plug(state: tr("Not reachable"))
-        }
-    }
 }
 
-/// Apple Health and the Apple Watch plugged into the phone: how each stands, what goes over, and what to do next.
+/// Apple's own icon of Health, as Apple draws it. Their rules: its shape, colours and edge stay as they are, a tenth of it
+/// stays free around it, "Apple Health" stands beside it, and it is a sign, never a button by itself.
+struct HealthIcon: View {
+    var size: CGFloat
+    var body: some View { Image("AppleHealth").resizable().interpolation(.high).frame(width: size, height: size).accessibilityHidden(true) }
+}
+
+/// Cursive and Apple Health, and the line between them: how it stands, what goes over, and what to do next.
 struct ConnectPage: View {
     @Environment(HealthImport.self) private var shared: HealthImport?
-    @Environment(WatchLink.self) private var watch: WatchLink?
     /// Only where the app has made none.
     @State private var own: HealthImport?
     @Environment(\.modelContext) private var context
@@ -41,12 +39,9 @@ struct ConnectPage: View {
     private var past: HealthImport? { shared ?? own }
 
     var body: some View {
-        let health = Plug.health(past?.link), wrist = Plug.watch(watch?.state ?? .none)
+        let health = Plug.health(past?.link)
         PaperPage(title: tr("Connect")) {
-            if type.isAccessibilitySize {
-                PlugRow(icon: "heart", fill: SkyLook.fog.gradient, name: tr("Apple Health"), plug: health, connect: connect)
-                PlugRow(icon: "applewatch", fill: SkyLook.clear.gradient, name: "Apple Watch", plug: wrist)
-            } else { plugs(health, wrist) }
+            if type.isAccessibilitySize { PlugRow(plug: health, connect: connect) } else { Joined(plug: health, connect: connect) }
             if health.next == .health { Text(tr("Health, your picture, Apps, Cursive")).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x16) }
             if past?.link != .unavailable {
                 SignGroup {
@@ -56,13 +51,6 @@ struct ConnectPage: View {
                     if let past { before(past) }
                 }
                 .padding(.top, Spacing.x32)
-            }
-            if let watch, watch.state != .none {
-                SignGroup {
-                    SignLine("location", tr("GPS and heart rate from your wrist"), end: .none)
-                    if watch.state != .missing { along(watch) }
-                }
-                .padding(.top, Spacing.x16)
             }
             SignLine("lock", tr("We never see any of it"), end: .none).padding(.top, Spacing.x16)
         }
@@ -76,19 +64,6 @@ struct ConnectPage: View {
 
     private func connect() { Task { await past?.connect(); if past?.link == .asked(saves: true) { Haptics.play(.click) } } }
 
-    /// The phone, and a line from it to each of the two: whole once it is connected.
-    private func plugs(_ health: Plug, _ wrist: Plug) -> some View {
-        VStack(spacing: 0) {
-            Image(systemName: "iphone").font(.system(size: 27, weight: .regular)).frame(width: 64, height: 64)
-                .background(Circle().fill(Kit.paper.opacity(0.9))).overlay(Circle().strokeBorder(Kit.line)).accessibilityHidden(true)
-            HStack(alignment: .top, spacing: 0) {
-                PlugColumn(icon: "heart", fill: SkyLook.fog.gradient, name: tr("Apple Health"), plug: health, first: true, connect: connect)
-                PlugColumn(icon: "applewatch", fill: SkyLook.clear.gradient, name: "Apple Watch", plug: wrist, first: false)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     /// The workouts from before: on their way in, there to be brought in, in already, or none.
     @ViewBuilder private func before(_ past: HealthImport) -> some View {
         if let going = past.going {
@@ -100,39 +75,28 @@ struct ConnectPage: View {
             else { SignLine("tray.and.arrow.down", tr("No workouts found"), end: .none) }
         }
     }
-    private func along(_ watch: WatchLink) -> some View {
-        Toggle(isOn: Binding { watch.along } set: { watch.along = $0 }) { SignLine("applewatch", tr("Start on my watch too"), end: .none) }.toggleStyle(KitSwitch()).accessibilityIdentifier("watchAlong")
-    }
 }
 
-/// What is left to do for one of the two, as a small button. Nothing where nothing helps.
+/// What is left to do, as a small button. Nothing where nothing helps.
 struct PlugButton: View {
     var plug: Plug
     var connect: () -> Void = {}
-    /// iOS could not open the Watch app: then it is said where to go.
-    @State private var closed = false
     @Environment(\.openURL) private var openURL
     var body: some View {
-        if let next = plug.next {
-            if closed { Text(tr("Open the Watch app on this iPhone")).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true) }
-            else {
-                Button(Self.words(next)) { go(next) }.buttonStyle(InkPill()).accessibilityIdentifier("plug")
-            }
-        }
+        if let next = plug.next { Button(Self.words(next)) { go(next) }.buttonStyle(LinePill()).accessibilityIdentifier("plug") }
     }
-    static func words(_ next: Plug.Next) -> String { switch next { case .connect: tr("Connect"); case .health: tr("Open Health"); case .watch: tr("Install") } }
+    static func words(_ next: Plug.Next) -> String { switch next { case .connect: tr("Connect"); case .health: tr("Open Health") } }
     private func go(_ next: Plug.Next) {
         switch next {
         case .connect: connect()
         case .health: if let url = URL(string: "x-apple-health://") { openURL(url) }
-        case .watch: if let url = URL(string: "itms-watchs://") { openURL(url) { closed = !$0 } }
         }
     }
 }
 
-/// One of the two in a line: its sign, its name, how it stands, and what to do next.
+/// Apple Health in a line: its icon, its name, how it stands, and what to do next.
 struct PlugRow: View {
-    var icon: String, fill: LinearGradient, name: String, plug: Plug
+    var plug: Plug
     /// Its button stands elsewhere on the page.
     var quiet = false
     var connect: () -> Void = {}
@@ -141,79 +105,70 @@ struct PlugRow: View {
         let large = type.isAccessibilitySize
         (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x16))) {
             HStack(spacing: Spacing.x16) {
-                SkySign(icon: icon, fill: fill, size: 56)
+                HealthIcon(size: 64)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(name).kitType(.heading).lineLimit(large ? 2 : 1).minimumScaleFactor(0.8)
-                    if let state = plug.state { Text(state).kitType(.secondary, 500).foregroundStyle(plug.on ? Kit.deep : Kit.muted) }
+                    Text(tr("Apple Health")).kitType(.heading).lineLimit(large ? 2 : 1).minimumScaleFactor(0.8)
+                    if let state = plug.state { Text(state).kitType(.secondary, 500).foregroundStyle(plug.on ? Kit.accent : Kit.muted) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             }
             .layoutPriority(1).accessibilityElement(children: .combine)
             if !large { Spacer(minLength: 0) }
-            if plug.on { if !large { Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Kit.deep).accessibilityHidden(true) } }
+            if plug.on { if !large { Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Kit.accent).accessibilityHidden(true) } }
             else if !quiet { PlugButton(plug: plug, connect: connect) }
         }
-        .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, minHeight: 76, alignment: .leading).padding(.vertical, large ? Spacing.x8 : 0)
+        .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, minHeight: 80, alignment: .leading).padding(.vertical, large ? Spacing.x8 : 0)
     }
 }
 
-/// One of the two at the end of its line from the phone.
-private struct PlugColumn: View {
-    var icon: String, fill: LinearGradient, name: String, plug: Plug
-    /// On the side where reading begins.
-    var first: Bool
+/// The two icons side by side with a line between them: dots until it is connected, then whole.
+private struct Joined: View {
+    var plug: Plug
     var connect: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        VStack(spacing: Spacing.x12) {
-            ZStack {
-                Wire(first: first).stroke(Kit.icon, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 7])).opacity(plug.on ? 0 : 1)
-                Wire(first: first).trim(from: 0, to: plug.on ? 1 : 0).stroke(Kit.deep, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+        VStack(spacing: Spacing.x16) {
+            HStack(spacing: Spacing.x12) {
+                Image("IconArt").resizable().interpolation(.high).frame(width: 88, height: 88)
+                ZStack {
+                    Rule().stroke(Kit.icon, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 9])).opacity(plug.on ? 0 : 1)
+                    Rule().trim(from: 0, to: plug.on ? 1 : 0).stroke(Kit.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                }
+                .frame(width: 56, height: 3).animation(still ? nil : .easeInOut(duration: 0.6), value: plug.on)
+                HealthIcon(size: 88)
             }
-            .frame(height: 56).padding(.bottom, -Spacing.x12).accessibilityHidden(true)
-            .animation(still ? nil : .easeInOut(duration: 0.6), value: plug.on)
-            SkySign(icon: icon, fill: fill, size: 72)
+            .accessibilityHidden(true)
             VStack(spacing: Spacing.x4) {
-                Text(name).kitType(.text, 700).foregroundStyle(Kit.ink)
+                Text(tr("Apple Health")).kitType(.heading).foregroundStyle(Kit.ink)
                 HStack(spacing: Spacing.x4) {
                     if plug.on { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).accessibilityHidden(true) }
                     Text(plug.state ?? " ").kitType(.secondary, 550)
                 }
-                .foregroundStyle(plug.on ? Kit.deep : Kit.muted)
+                .foregroundStyle(plug.on ? Kit.accent : Kit.muted)
             }
             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine)
-            PlugButton(plug: plug, connect: connect).multilineTextAlignment(.center)
+            PlugButton(plug: plug, connect: connect)
         }
-        .padding(.horizontal, Spacing.x4).frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity).padding(.top, Spacing.x8)
     }
 }
 
-/// From the phone above the middle of the page down to the middle of its column, round two corners.
-private struct Wire: Shape {
-    var first: Bool
-    /// In Arabic, Hebrew and Urdu the columns change sides, and their lines with them.
+/// A straight line across the middle, drawn from the side where reading begins.
+private struct Rule: Shape {
     var layoutDirectionBehavior: LayoutDirectionBehavior { .mirrors }
-    func path(in r: CGRect) -> Path {
-        let from = first ? r.maxX : r.minX, bend = r.midY, round: CGFloat = 16
-        return Path { p in
-            p.move(to: CGPoint(x: from, y: r.minY))
-            p.addArc(tangent1End: CGPoint(x: from, y: bend), tangent2End: CGPoint(x: r.midX, y: bend), radius: round)
-            p.addArc(tangent1End: CGPoint(x: r.midX, y: bend), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: round)
-            p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
-        }
-    }
+    func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.minX, y: r.midY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.midY)) } }
 }
 
 /// The workouts that are in Health already: how many, of which sport, and one button that brings them all in.
 struct ImportPage: View {
     var past: HealthImport
     @Environment(\.dismiss) private var dismiss
-    private static let colours = [Kit.deep, Color(hex: "#58ab9e"), Color(hex: "#b7d8d1"), Kit.track]
+    private static let colours = [Kit.accent, Color(hex: "#5E9CEB"), Color(hex: "#B5D6FA"), Kit.track]
 
     var body: some View {
         PaperPage(title: title, under: since) {
             VStack(spacing: 0) {
-                if let going = past.going { Bar(parts: [(going.done, Kit.deep), (going.of - going.done, Kit.track)]) }
+                if let going = past.going { Bar(parts: [(going.done, Kit.accent), (going.of - going.done, Kit.track)]) }
                 else if waits, let found = past.found { ready(found) }
             }
             // As tall as the sky behind it, which would end with it.
@@ -264,24 +219,5 @@ private struct Bar: View {
             HStack(spacing: Spacing.x4) { ForEach(all.indices, id: \.self) { i in Capsule().fill(all[i].colour).frame(width: max(8, room * CGFloat(all[i].count) / CGFloat(sum))) } }
         }
         .frame(height: 8).clipped().accessibilityHidden(true)
-    }
-}
-
-/// Start, and beside it whether the watch starts along. A tap on the sign leaves the watch out, or takes it along again.
-/// Without a watch that is ready there is only Start.
-struct StartAlong<Start: View>: View {
-    /// On the land, where signs are pale and tall.
-    var land = false
-    @ViewBuilder var start: Start
-    @Environment(WatchLink.self) private var watch: WatchLink?
-    var body: some View {
-        HStack(spacing: Spacing.x12) {
-            start
-            if let watch, watch.state == .ready {
-                let icon = watch.along ? "applewatch.radiowaves.left.and.right" : "applewatch.slash"
-                Button { watch.along.toggle(); Haptics.play(.click) } label: { if land { WorldFace(icon: icon, side: 72) } else { RoundFace(icon: icon) } }
-                    .buttonStyle(Pressed()).accessibilityLabel(tr("Start on my watch too")).accessibilityValue(watch.along ? tr("On") : tr("Off")).accessibilityIdentifier("startAlong")
-            }
-        }
     }
 }

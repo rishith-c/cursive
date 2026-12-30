@@ -6,7 +6,6 @@ struct WorkoutView: View {
     /// What to start. Nil: the one that is being recorded already.
     var workout: Workout? = nil
     @Environment(Tracker.self) private var tracker
-    @Environment(WatchLink.self) private var watch: WatchLink?
     /// Where the phone is until the recording has its own first reading.
     @State private var around = Around()
     @State private var finished: Run?
@@ -35,7 +34,7 @@ struct WorkoutView: View {
             if let live { LiveSign(live: live) }
             WorldSign(eye: eye, follows: true)
         } content: {
-            if let live { Glance(live, leg: leg, watch: watch) } else if !denied { ahead }
+            if let live { Glance(live, leg: leg) } else if !denied { ahead }
         } foot: {
             VStack(spacing: 0) { LiveProblems(tracker: tracker, led: denied, settings: settings); controls }
         }
@@ -107,9 +106,9 @@ struct WorkoutView: View {
     private func settings() { openURL(URL(string: UIApplication.openSettingsURLString)!) }
 
     @ViewBuilder private var controls: some View {
-        if over != nil { SeaButton(tr("Done")) { goHome(.you) } }
+        if over != nil { GoButton(tr("Done")) { goHome(.you) } }
         else if let live { LiveControls(live: live) { details = true } finish: { over = tracker.live; finished = tracker.finish() } }
-        else if denied { SeaButton(tr("Open Settings"), action: settings) }
+        else if denied { GoButton(tr("Open Settings"), action: settings) }
         else { CancelSign { leave() } }
     }
     private func leave() { if let setUpAgain { setUpAgain() } else { dismiss() } }

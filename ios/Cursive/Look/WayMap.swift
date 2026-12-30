@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 
 /// A workout with no place on Apple's map, quiet: the streets and paths around the person, the way ahead dotted, the way
-/// done in sea glass. Streets say where you are in a town, where the bare land says nothing. While nobody
+/// done in blue. Streets say where you are in a town, where the bare land says nothing. While nobody
 /// knows where the person is, there is only paper.
 struct WayMap: View {
     /// Where the person is, or stood last.
@@ -33,7 +33,7 @@ struct WayMap: View {
     /// All of the way is in view. Without a way the map stands around the person.
     fileprivate var fits: Bool { (planned.count > 1 || walked.count > 1) && (!follows || stands == nil) }
     /// The person, as on the land.
-    static var dot: some View { Circle().fill(.white).stroke(Kit.accent, lineWidth: 2).frame(width: 20, height: 20).overlay { Circle().fill(Kit.accent).frame(width: 12, height: 12) } }
+    static var dot: some View { Circle().fill(.white).frame(width: 27, height: 27).shadow(color: .black.opacity(0.2), radius: 3, y: 1).overlay { Circle().fill(Kit.accent).frame(width: 20, height: 20) } }
 }
 
 /// The map itself, once there is something to show: it opens where it should be, and does not fly there first.
@@ -55,13 +55,13 @@ private struct Streets: View {
         Map(position: $camera, interactionModes: map.touch ? [.pan, .zoom, .rotate] : []) {
             let ahead = ahead
             if ahead.count > 1 {
-                MapPolyline(coordinates: ahead).stroke(Kit.accent, style: Self.line(6))
-                MapPolyline(coordinates: ahead).stroke(.white, style: Self.line(3, [1, 7]))
+                MapPolyline(coordinates: ahead).stroke(.white, style: Self.line(9))
+                MapPolyline(coordinates: ahead).stroke(Kit.accent, style: Self.line(5, [1, 9]))
             }
             if map.walked.count > 1 {
                 let way = map.walked.map(\.coordinate)
-                MapPolyline(coordinates: way).stroke(Kit.accent, style: Self.line(6))
-                MapPolyline(coordinates: way).stroke(Kit.sea, style: Self.line(3.5))
+                MapPolyline(coordinates: way).stroke(.white, style: Self.line(9))
+                MapPolyline(coordinates: way).stroke(Kit.accent, style: Self.line(5))
             }
             if let p = map.stands {
                 Annotation("", coordinate: p.coordinate) { WayMap.dot.accessibilityHidden(true) }.annotationTitles(.hidden)

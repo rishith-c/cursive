@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// You: this week as a ring, the days in a row as a flame, the badges and the latest route. What you saved, your friends and
+/// You: the days in a row and this week, the badges and the latest route. What you saved, your friends and
 /// the settings are the round signs at the top.
 struct YouHome: View {
     var finder: Finder
@@ -29,7 +29,7 @@ struct YouHome: View {
                 }
                 .foregroundStyle(Kit.ink).buttonStyle(Pressed()).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
             }
-            .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
+            .floatingBar { TabBar(tab: $tab) }
             .navigationDestination(item: $page) { open($0) }
             #if DEBUG
             // "historyfoot" is the end of "history".
@@ -75,7 +75,7 @@ struct YouHome: View {
         RoundSign("bookmark", tr("Saved")) { page = .saved }
         // Somebody wants to be friends: a dot.
         RoundSign("person.2", tr("Friends")) { page = .friends }.accessibilityValue(asked)
-            .overlay(alignment: .topTrailing) { if !asked.isEmpty { Circle().fill(Kit.deep).stroke(Kit.paper, lineWidth: 2).frame(width: 12, height: 12).allowsHitTesting(false).accessibilityHidden(true) } }
+            .overlay(alignment: .topTrailing) { if !asked.isEmpty { Circle().fill(Kit.accent).stroke(Kit.paper, lineWidth: 2).frame(width: 12, height: 12).allowsHitTesting(false).accessibilityHidden(true) } }
         RoundSign("gearshape", tr("Settings")) { page = .settings }
     }
     private var asked: String {
@@ -85,19 +85,29 @@ struct YouHome: View {
 
     // MARK: This week
 
+    /// The days in a row, what is left of the week's goal, and the seven days. With no day in a row yet the week itself is the
+    /// headline: nobody is greeted with a zero.
     private func week(_ t: Tally) -> some View {
-        let goal = Goal.days(stored), done = Int(Goal().done(t.all, now: t.now, calendar: .current)), so = "\(done)", days = t.streak.days
-        return (type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.x24)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))) {
-            sign(goal == nil ? tr("Set a goal") : tr("This week"), goal.map { tr("\(so) of \($0) days") }) { WeekRing(done: done, goal: goal) }.accessibilityIdentifier("goal")
-            sign(tr("Day streak"), days == 1 ? tr("1 day") : tr("\(days) days")) { StreakFlame(days: days).frame(width: 128, height: 128) }.accessibilityIdentifier("streak")
+        let goal = Goal.days(stored), done = "\(Int(Goal().done(t.all, now: t.now, calendar: .current)))", days = t.streak.days
+        let so = goal.map { tr("\(done) of \($0) days") }, row = days == 1 ? tr("1 day") : tr("\(days) days")
+        return Button { page = .goal } label: {
+            VStack(alignment: .leading, spacing: Spacing.x16) {
+                if days > 0 { DayCount(days: days) { wanted(so) } } else {
+                    VStack(alignment: .leading, spacing: Spacing.x4) { Text(tr("This week")).kitType(.title); wanted(so) }
+                }
+                WeekMarks(days: t.week.marks(now: t.now)).padding(.horizontal, -Spacing.x8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
         }
+        .accessibilityElement(children: .ignore).accessibilityLabel(goal == nil ? tr("Set a goal") : tr("This week"))
+        .accessibilityValue([so, days > 0 ? tr("Day streak") + Tongue.comma + row : nil].compactMap { $0 }.joined(separator: ". ")).accessibilityAddTraits(.isButton).accessibilityIdentifier("goal")
     }
-    /// The ring and the flame, each with its word. Both open the week.
-    private func sign(_ name: String, _ value: String?, @ViewBuilder _ art: () -> some View) -> some View {
-        Button { page = .goal } label: {
-            VStack(spacing: Spacing.x12) { art(); Text(name).font(Kit.font("Manrope", 16, 680, .callout)).tracking(-0.4).multilineTextAlignment(.center) }.frame(maxWidth: .infinity).contentShape(.rect)
+    private func wanted(_ so: String?) -> some View {
+        HStack(spacing: Spacing.x4) {
+            Text(so ?? tr("Set a goal")).kitType(.secondary, so == nil ? 620 : 520)
+            Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
         }
-        .accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(value ?? "").accessibilityAddTraits(.isButton)
+        .foregroundStyle(so == nil ? Kit.accent : Kit.soft)
     }
 
     // MARK: The badges
@@ -188,7 +198,7 @@ struct YouPage<Content: View>: View {
             BackSign()
             Text(title).kitType(.heading, 740).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.leading, Spacing.x4).accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spacing.x8)
-            if let more { Text(more).font(Kit.font("Manrope", 15, 650, .subheadline)).foregroundStyle(Kit.soft) }
+            if let more { Text(more).font(Kit.font("Manrope", 15, 650, .subheadline)).foregroundStyle(Kit.ink) }
         } content: {
             VStack(alignment: .leading, spacing: 0) { content }
                 .foregroundStyle(Kit.ink).buttonStyle(Pressed())
@@ -207,7 +217,7 @@ struct NothingYet: View {
     @Environment(\.setUp) private var setUp
     var body: some View {
         VStack(spacing: Spacing.x16) {
-            SkySign(icon: icon, fill: SkyLook.fog.gradient, size: 80)
+            SkySign(icon: icon, fill: .blue, size: 80)
             Text(words).kitType(.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             if let way { KitButton(text: way == .home ? tr("Find a place") : tr("Start a workout")) { if way == .home { goHome(.home) } else { setUp() } }.padding(.top, Spacing.x16) }
         }

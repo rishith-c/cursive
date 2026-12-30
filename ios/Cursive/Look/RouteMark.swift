@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The shape of a way alone, north up, in the green of every route: a workout with no place has no land of its own, and
+/// The shape of a way alone, north up, in the blue of every route: a workout with no place has no land of its own, and
 /// asking for the ground under it would tell a public store where someone lives.
 struct RouteMark: View {
     var way: [Point]
@@ -9,7 +9,7 @@ struct RouteMark: View {
     var part: CGFloat = 1
     var body: some View {
         RouteShape(way: way).trim(from: 0, to: part)
-            .stroke(Kit.deep, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            .stroke(Kit.accent, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             .accessibilityHidden(true)
     }
 }

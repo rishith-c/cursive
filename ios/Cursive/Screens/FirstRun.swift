@@ -70,7 +70,6 @@ struct FirstRun: View {
     @FocusState private var typing: Bool
     @Environment(Store.self) private var store
     @Environment(Social.self) private var social
-    @Environment(WatchLink.self) private var wrist: WatchLink?
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
 
@@ -122,8 +121,8 @@ struct FirstRun: View {
 
     private var promise: some View {
         page(id: "firstRun.promise", centred: true) {
-            VStack(spacing: Spacing.x12) {
-                Lettering().frame(width: 272).accessibilityHidden(false).accessibilityElement().accessibilityLabel(Text(verbatim: "Cursive")).accessibilityAddTraits([.isHeader, .isStaticText])
+            VStack(spacing: Spacing.x16) {
+                Lettering().frame(width: 300).accessibilityHidden(false).accessibilityElement().accessibilityLabel(Text(verbatim: "Cursive")).accessibilityAddTraits([.isHeader, .isStaticText])
                 Text(tr("Find a sunrise worth waking up for.")).kitType(.text, 500).lineHeight(.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             KitButton(text: tr("Find my morning")) { step = .taste }.padding(.top, Spacing.x48)
@@ -170,14 +169,12 @@ struct FirstRun: View {
         }
     }
 
-    /// Health and the watch, once: each says how it stands, and nothing is asked before the tap.
+    /// Apple Health, once: it says how it stands, and nothing is asked before the tap.
     private var connect: some View {
         let theirs = Plug.health(health)
         return page(id: "firstRun.connect") {
             title(tr("Connect")).padding(.bottom, Spacing.x16)
-            PlugRow(icon: "heart", fill: SkyLook.fog.gradient, name: tr("Apple Health"), plug: theirs, quiet: theirs.next == .connect)
-            // Nobody without a watch is told about one.
-            if let wrist, wrist.state != .none { PlugRow(icon: "applewatch", fill: SkyLook.clear.gradient, name: "Apple Watch", plug: .watch(wrist.state)) }
+            PlugRow(plug: theirs, quiet: theirs.next == .connect)
             if theirs.next == .connect {
                 // One button, and it always leads to iOS's own question, where no is an answer too (Apple guideline 5.1.1).
                 KitButton(text: tr("Continue"), busy: asking) { Task { asking = true; await Health().ask(); asking = false; end() } }.padding(.top, Spacing.x24)
@@ -197,7 +194,7 @@ struct FirstRun: View {
             if [.taste, .town].contains(step) { RoundSign("chevron.backward", tr("Back"), action: goBack) }
             Spacer(minLength: 0)
             // Someone who has paid already, on a new phone, need not go through it.
-            if store.pro, step != .connect { Button(action: skip) { Text(tr("Skip")).kitType(.secondary, 650) }.buttonStyle(FrostPill()) }
+            if store.pro, step != .connect { Button(action: skip) { Text(tr("Skip")).kitType(.secondary, 650) }.buttonStyle(GlassPill()) }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, Kit.margin).padding(.top, Spacing.x8)
@@ -292,7 +289,7 @@ struct FirstRun: View {
         Task {
             let link = await Health().link()
             health = link
-            if link == .notAsked || wrist?.state == .missing { step = .connect } else { end() }
+            if link == .notAsked { step = .connect } else { end() }
         }
     }
     private func end() {

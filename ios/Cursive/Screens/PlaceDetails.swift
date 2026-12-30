@@ -69,11 +69,11 @@ struct WeatherPage: View {
                     var path = Path(); path.move(to: p[0])
                     for k in 1..<p.count { path.addQuadCurve(to: CGPoint(x: (p[k - 1].x + p[k].x) / 2, y: (p[k - 1].y + p[k].y) / 2), control: p[k - 1]) }
                     path.addLine(to: p[p.count - 1])
-                    ctx.stroke(path, with: .linearGradient(Gradient(colors: [Color(hex: "#3f7690"), Color(hex: "#3f9c8f")]), startPoint: CGPoint(x: 0, y: size.height), endPoint: CGPoint(x: 0, y: 0)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    ctx.stroke(path, with: .linearGradient(Gradient(colors: [Color(hex: "#0045A8"), Color(hex: "#3D97FF")]), startPoint: CGPoint(x: 0, y: size.height), endPoint: CGPoint(x: 0, y: 0)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     let on = CGPoint(x: min(max(p[i].x, 10), size.width - 10), y: p[i].y)
                     ctx.stroke(Path { $0.move(to: CGPoint(x: on.x, y: 0)); $0.addLine(to: CGPoint(x: on.x, y: size.height)) }, with: .color(Kit.ink.opacity(0.35)), style: StrokeStyle(lineWidth: 1.5, dash: [2, 4]))
                     ctx.fill(Path(ellipseIn: CGRect(x: on.x - 10, y: on.y - 10, width: 20, height: 20)), with: .color(Kit.paper))
-                    ctx.fill(Path(ellipseIn: CGRect(x: on.x - 7, y: on.y - 7, width: 14, height: 14)), with: .color(Kit.deep))
+                    ctx.fill(Path(ellipseIn: CGRect(x: on.x - 7, y: on.y - 7, width: 14, height: 14)), with: .color(Kit.accent))
                 }
                 .contentShape(.rect)
                 .gesture(Sideways(on: { pick(Int(($0.x / g.size.width * last).rounded()), next.count) }))
@@ -306,15 +306,15 @@ struct DrivePage: View {
         return GeometryReader { g in
             Map(position: $camera) {
                 if line.count > 1 {
-                    MapPolyline(coordinates: line).stroke(Kit.ink, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
-                    MapPolyline(coordinates: line).stroke(Kit.sea, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    MapPolyline(coordinates: line).stroke(.white, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                    MapPolyline(coordinates: line).stroke(Kit.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                     Annotation("", coordinate: line[0]) { end }
                     // Where the road ends and the walk begins.
                     if way[way.count - 1].distance(to: place) > 120 { Annotation("", coordinate: line[line.count - 1]) { end } }
                 }
                 Annotation("", coordinate: gem.coordinate) {
-                    Image(systemName: "flag.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Kit.ink).frame(width: 32, height: 32)
-                        .background(Circle().fill(Kit.sea)).overlay(Circle().strokeBorder(Kit.ink, lineWidth: 2))
+                    Image(systemName: "flag.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Kit.onAccent).frame(width: 32, height: 32)
+                        .background(Circle().fill(Kit.accent)).overlay(Circle().strokeBorder(.white, lineWidth: 2))
                 }
             }
             .mapStyle(.earth(names)).mapControls {}

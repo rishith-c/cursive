@@ -90,12 +90,26 @@ struct DayStrip: View {
     }
 }
 
-/// A sky over the top of a page, running into paper: a morning's own, or that of the hour the page speaks of. Light enough
-/// for ink all the way down.
+/// The sky over the top of a page, running into paper: the app's own, or that of the weather and the hour the page speaks of.
+/// Light enough for ink all the way down.
 struct SkyGround: View {
-    var look = SkyLook.fog
+    var look: SkyLook?
     var body: some View {
-        LinearGradient(stops: zip(look.page, [0, 0.25, 0.54, 0.74]).map { .init(color: $0, location: $1) } + [.init(color: Kit.paper, location: 1)], startPoint: .top, endPoint: .bottom).accessibilityHidden(true)
+        if let look {
+            LinearGradient(stops: zip(look.page, [0, 0.25, 0.54, 0.74]).map { .init(color: $0, location: $1) } + [.init(color: Kit.paper, location: 1)], startPoint: .top, endPoint: .bottom).accessibilityHidden(true)
+        } else { Ground() }
+    }
+}
+
+extension LinearGradient {
+    /// The same blue on a small round sign, deep enough in the middle for a white one at 3:1.
+    static let blue = LinearGradient(colors: [Color(hex: "#1470F0"), Color(hex: "#6DB9FF")], startPoint: .top, endPoint: .bottom)
+}
+
+/// The app's own ground: the clear blue of a high sky, brightest at the horizon, where it becomes paper.
+struct Ground: View {
+    var body: some View {
+        LinearGradient(stops: [(0, "#3D97FF"), (0.18, "#62B1FF"), (0.42, "#A0D6FF"), (0.66, "#D9F0FF"), (0.86, "#F7FBFF"), (1, "#FFFFFF")].map { .init(color: Color(hex: $0.1), location: $0.0) }, startPoint: .top, endPoint: .bottom).accessibilityHidden(true)
     }
 }
 
@@ -103,12 +117,12 @@ extension SkyLook {
     fileprivate var page: [Color] {
         let hex = switch self {
         case .fog, .colour: ["#b3d5e8", "#d5e3e8", "#f6e0d4", "#ffeed6"]
-        case .clear: ["#9ccbe8", "#bfe0ee", "#e2f0f0", "#f6f8f0"]
-        case .cloud: ["#b3c4ce", "#ccd6da", "#e5e9e7", "#f4f5f0"]
-        case .rain: ["#94a9b8", "#b5c5ce", "#d9e0e1", "#f0f2ee"]
-        case .snow: ["#c4d8e5", "#dbe7ed", "#edf2f2", "#f8f9f5"]
-        case .storm: ["#8c9dab", "#aebcc5", "#d3dadb", "#edefeb"]
-        case .night: ["#8ea6c0", "#b7c8d8", "#dfe3e3", "#f3f1e8"]
+        case .clear: ["#62B1FF", "#A0D6FF", "#D9F0FF", "#F7FBFF"]
+        case .cloud: ["#b3c4d2", "#ccd6e0", "#e5eaef", "#f5f7f9"]
+        case .rain: ["#94a9bb", "#b5c5d2", "#d9e1e8", "#f1f4f7"]
+        case .snow: ["#c4d8e9", "#dbe7f1", "#edf3f8", "#f9fbfd"]
+        case .storm: ["#8c9dae", "#aebcc9", "#d3dbe2", "#eef1f4"]
+        case .night: ["#8ea6c4", "#b7c8dc", "#dfe5ec", "#f4f6f8"]
         }
         return hex.map { Color(hex: $0) }
     }

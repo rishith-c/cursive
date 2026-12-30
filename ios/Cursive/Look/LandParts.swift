@@ -235,13 +235,13 @@ struct HeightLine: View {
                     ctx.fill(Path(CGRect(x: a.x * size.width, y: 0, width: (b.x - a.x) * size.width, height: size.height)), with: .color(Kit.ink.opacity(0.05)))
                 }
                 var ground = Path(); ground.addLines([CGPoint(x: 0, y: size.height)] + on + [CGPoint(x: size.width, y: size.height)])
-                ctx.fill(ground, with: .color(Color(hex: "#e2ebf2")))
+                ctx.fill(ground, with: .color(Kit.selection))
                 ctx.stroke(Path { $0.addLines(on) }, with: .color(Kit.accent), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
                 if let at, let i = points.indices.min(by: { abs(points[$0].index - at) < abs(points[$1].index - at) }) {
                     let p = CGPoint(x: min(max(on[i].x, 6), size.width - 6), y: on[i].y)   // whole at both ends
                     ctx.stroke(Path { $0.move(to: CGPoint(x: p.x, y: 0)); $0.addLine(to: CGPoint(x: p.x, y: size.height)) }, with: .color(Kit.ink), lineWidth: 1.5)
                     let dot = Path(ellipseIn: CGRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10))
-                    ctx.fill(dot, with: .color(Kit.sea)); ctx.stroke(dot, with: .color(Kit.accent), lineWidth: 2)
+                    ctx.fill(dot, with: .color(Kit.accent)); ctx.stroke(dot, with: .color(Kit.paper), lineWidth: 2)
                 }
             }
             .contentShape(.rect)
@@ -321,7 +321,6 @@ struct LandPage<Top: View, Signs: View, Content: View>: View {
                             .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, Kit.margin).padding(.top, Spacing.x16).padding(.bottom, fills ? Spacing.x8 : Spacing.x24)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !holds { words = $0 } }
-                            .fadesUnderBar()
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Spacing.x16); Color.black }.ignoresSafeArea(edges: .bottom) }
@@ -400,7 +399,7 @@ struct SplitLine: View {
             }
         }
         .foregroundStyle(Kit.ink).contentShape(.rect)
-        .overlay(alignment: .leading) { if on { Capsule().fill(Kit.deep).frame(width: 4, height: 24).aside(-Spacing.x12) } }
+        .overlay(alignment: .leading) { if on { Capsule().fill(Kit.accent).frame(width: 4, height: 24).aside(-Spacing.x12) } }
         .accessibilityElement(children: .ignore).accessibilityLabel(said)
     }
     /// For VoiceOver: each number after its name.

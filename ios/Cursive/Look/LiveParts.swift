@@ -58,8 +58,6 @@ struct Glance: View {
     var all: [Measure] = []
     /// The heart rate, larger than the rest of the line.
     var heart: Measure?
-    /// The watch records along.
-    var wrist = false
     var leg: Leg?
     /// Over the number, in the middle.
     var state: (icon: String, words: String)?
@@ -70,7 +68,7 @@ struct Glance: View {
             if let state { HStack(spacing: Spacing.x8) { Image(systemName: state.icon).font(.system(size: 14, weight: .bold)).accessibilityHidden(true); Text(state.words).kitType(.text, 650).lineLimit(1).minimumScaleFactor(0.7) }.dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityElement(children: .combine).accessibilityIdentifier("signal").padding(.bottom, Spacing.x8) }
             number(big, middle ? 96 : 124).accessibilityIdentifier("reading")
             if let second { number(second, 70).padding(.top, Spacing.x12) }
-            if !all.isEmpty || heart != nil || wrist { line.padding(.top, Spacing.x16).zIndex(-1) }
+            if !all.isEmpty || heart != nil { line.padding(.top, Spacing.x16).zIndex(-1) }
             if let leg {
                 Spacer(minLength: Spacing.x16)
                 LegSign(leg: leg)
@@ -101,29 +99,24 @@ struct Glance: View {
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(m.said).accessibilityAddTraits(.isStaticText)
             }
-            if heart != nil || wrist {
+            if let heart {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.x8) {
-                    if let heart {
-                        Image(systemName: "heart.fill").font(.system(size: 24, weight: .medium)).accessibilityHidden(true)
-                        Text(heart.value).font(Kit.font("Manrope", 36, 770, .largeTitle)).tracking(-1.8).monospacedDigit().contentTransition(.numericText())
-                    }
-                    if wrist { Image(systemName: "applewatch").font(.system(size: 17, weight: .medium)).accessibilityHidden(true) }
+                    Image(systemName: "heart.fill").font(.system(size: 24, weight: .medium)).accessibilityHidden(true)
+                    Text(heart.value).font(Kit.font("Manrope", 36, 770, .largeTitle)).tracking(-1.8).monospacedDigit().contentTransition(.numericText())
                 }
-                .accessibilityElement(children: .ignore).accessibilityLabel([heart?.said, wrist ? "Apple Watch" : nil].compactMap { $0 }.joined(separator: ", ")).accessibilityAddTraits(.isStaticText).accessibilityIdentifier("heart")
+                .accessibilityElement(children: .ignore).accessibilityLabel(heart.said).accessibilityAddTraits(.isStaticText).accessibilityIdentifier("heart")
             }
         }
         .lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.accessibility1)
         // With the heart rate the line reaches past the dusk of the page: it brings its own, as long as it is, with no edge.
-        .background { if heart != nil || wrist { Capsule().fill(Color(hex: "#061d29").opacity(0.8)).padding(.horizontal, -Spacing.x24).padding(.vertical, -Spacing.x8).blur(radius: 12).allowsHitTesting(false).accessibilityHidden(true) } }
+        .background { if heart != nil { Capsule().fill(Color(hex: "#061d29").opacity(0.8)).padding(.horizontal, -Spacing.x24).padding(.vertical, -Spacing.x8).blur(radius: 12).allowsHitTesting(false).accessibilityHidden(true) } }
     }
 }
 extension Glance {
     /// The recording as it stands. The pace leads a run and the speed a ride, the distance a walk or a hike and whatever has
     /// no pace yet. What leads is not said twice.
-    init(_ live: LiveRun, leg: Leg?, watch: WatchLink? = nil) {
-        let far = Measure.distance(live.distance), way = Number(value: far.value, unit: far.unit), wrist = watch?.state == .joined
-        // While a watch was asked to measure, only what it says now counts.
-        let felt = watch?.heart ?? (wrist || watch?.state == .lost ? nil : live.recorder.heart), heart = felt.map { Measure.heart($0) }
+    init(_ live: LiveRun, leg: Leg?) {
+        let far = Measure.distance(live.distance), way = Number(value: far.value, unit: far.unit), heart = live.recorder.heart.map { Measure.heart($0) }
         let time = Measure.time(live.shownSeconds, unit: live.lost ? tr("at last GPS") : nil)
         let climb = live.recorder.climb.flatMap { $0 >= 3 ? Measure.climb($0) : nil }
         if live.paused {
@@ -131,34 +124,19 @@ extension Glance {
             self.init(big: way, all: [.time(live.seconds), climb].compactMap { $0 }, state: LiveSign.state(live), middle: true)
         } else if live.kind.paced, let pace = live.pace {
             let now = Measure.rate(pace, live.kind), rate = [now.value, now.unit].compactMap { $0 }.joined(separator: " ")
-            self.init(big: Number(value: now.value, unit: now.unit, said: tr("\(rate) now")), second: way, all: [time], heart: heart, wrist: wrist, leg: leg)
-        } else { self.init(big: way, second: Number(value: time.value, unit: time.unit, said: time.said), all: [climb].compactMap { $0 }, heart: heart, wrist: wrist, leg: leg) }
+            self.init(big: Number(value: now.value, unit: now.unit, said: tr("\(rate) now")), second: way, all: [time], heart: heart, leg: leg)
+        } else { self.init(big: way, second: Number(value: time.value, unit: time.unit, said: time.said), all: [climb].compactMap { $0 }, heart: heart, leg: leg) }
     }
 }
 
-/// A GPS that is not heard well, on a frosted pill, and for a moment a watch that fell silent. Nothing while all is well; a
-/// pause is said by the page.
+/// A GPS that is not heard well, on a pill of glass. Nothing while all is well; a pause is said by the page.
 struct LiveSign: View {
     var live: LiveRun
-    @Environment(WatchLink.self) private var watch: WatchLink?
-    @State private var alone = false
-    private var lost: Bool { watch?.state == .lost }
     var body: some View {
-        // Always there, or nothing would hear the watch go.
-        ZStack { sign }.task(id: lost) {
-            alone = lost
-            guard lost else { return }
-            AccessibilityNotification.Announcement(Self.gone).post()
-            try? await Task.sleep(for: .seconds(6))
-            if !Task.isCancelled { alone = false }
-        }
-    }
-    private static var gone: String { tr("Watch lost, the phone goes on") }
-    @ViewBuilder private var sign: some View {
-        if let (icon, words) = alone ? ("applewatch.slash", Self.gone) : live.paused ? nil : Self.state(live) {
-            HStack(spacing: Spacing.x8) { Image(systemName: icon).font(.system(size: 14, weight: .semibold)).accessibilityHidden(true); Text(words).kitType(.secondary, 650).lineLimit(alone ? 2 : 1).minimumScaleFactor(0.7) }
+        if !live.paused, let (icon, words) = Self.state(live) {
+            HStack(spacing: Spacing.x8) { Image(systemName: icon).font(.system(size: 14, weight: .semibold)).accessibilityHidden(true); Text(words).kitType(.secondary, 650).lineLimit(1).minimumScaleFactor(0.7) }
                 .foregroundStyle(Kit.ink).padding(.horizontal, Spacing.x16).padding(.vertical, Spacing.x4).frame(minHeight: 44)
-                .background(Capsule().fill(Kit.paper.opacity(0.66)).background(.ultraThinMaterial, in: .capsule)).overlay(Capsule().strokeBorder(.white.opacity(0.6)))
+                .glassEffect(.regular, in: .capsule)
                 .accessibilityElement(children: .combine).accessibilityIdentifier("signal")
         }
     }
@@ -214,7 +192,7 @@ struct LiveControls: View {
         Group {
             if live.paused {
                 VStack(spacing: Spacing.x12) {
-                    SeaButton(tr("Resume"), icon: "play.fill", action: toggle)
+                    GoButton(tr("Resume"), icon: "play.fill", action: toggle)
                     HStack(spacing: Spacing.x8) { list; Spacer(minLength: 0); HoldToFinish(kind: live.kind, action: finish); Spacer(minLength: 0); voice }
                 }
             } else {

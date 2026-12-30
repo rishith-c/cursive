@@ -582,7 +582,7 @@ struct World: View {
 private struct OnPaper: View {
     var world: World
     var body: some View {
-        let line = world.night ? Color.white : Kit.deep, way = world.ahead.count > 1 ? world.ahead : world.walked
+        let line = world.night ? Color.white : Kit.accent, way = world.ahead.count > 1 ? world.ahead : world.walked
         GeometryReader { g in
             ZStack(alignment: .bottom) {
                 if world.night { World.dark } else { Kit.paper }
@@ -593,7 +593,7 @@ private struct OnPaper: View {
                     draw(on[..<n], 2); draw(on[n..<m], 4)
                     if world.you != nil, let p = on.last {
                         let dot = Path(ellipseIn: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16))
-                        c.fill(dot, with: .color(Kit.sea)); c.stroke(dot, with: .color(Kit.ink), lineWidth: 2)
+                        c.fill(dot, with: .color(Kit.accent)); c.stroke(dot, with: .color(Kit.paper), lineWidth: 3)
                     }
                 }
                 if g.size.height > 200 {
@@ -737,8 +737,8 @@ private struct Globe: UIViewRepresentable {
             switch l.part {
             case .shade: r.strokeColor = ink.withAlphaComponent(0.24); r.lineWidth = 4.5
             case .ahead: r.strokeColor = UIColor(Kit.paper).withAlphaComponent(0.92); r.lineWidth = 2.5
-            case .edge: r.strokeColor = ink.withAlphaComponent(0.3); r.lineWidth = 6
-            case .walked: r.strokeColor = UIColor(Kit.paper); r.lineWidth = 4
+            case .edge: r.strokeColor = UIColor(Kit.paper); r.lineWidth = 7.5
+            case .walked: r.strokeColor = UIColor(Kit.accent); r.lineWidth = 4.5
             }
             return r
         }
@@ -786,12 +786,12 @@ private struct Globe: UIViewRepresentable {
             switch kind {
             case .you:
                 frame.size = CGSize(width: 104, height: 104); centerOffset = .zero; zPriority = .max
-                round(14, paper, line: ink); round(11.5, UIColor(Kit.sea).cgColor)
+                round(14, paper); round(11.5, UIColor(Kit.accent).cgColor)
                 let p = CGMutablePath(); p.addLines(between: [CGPoint(x: 0, y: -8), CGPoint(x: 6, y: 6), CGPoint(x: 0, y: 3), CGPoint(x: -6, y: 6)]); p.closeSubpath()
-                arrow.path = p; arrow.fillColor = ink; disc.addSublayer(arrow)
+                arrow.path = p; arrow.fillColor = paper; disc.addSublayer(arrow)
             case .start:
                 frame.size = CGSize(width: 32, height: 32); centerOffset = .zero; zPriority = .defaultSelected
-                round(9, paper, line: ink); round(4, ink)
+                round(8.5, paper); round(5, UIColor(Kit.accent).cgColor)
             case .photo:
                 frame.size = CGSize(width: 48, height: 48); centerOffset = CGPoint(x: 0, y: -32); zPriority = .defaultUnselected
                 let l = CALayer(); l.frame = CGRect(x: -22, y: -22, width: 44, height: 44); l.contents = picture.map(Self.small)?.cgImage

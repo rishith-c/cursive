@@ -148,7 +148,7 @@ struct ReplayLine {
     private func seen(_ y: CGFloat) -> CGFloat { min(1, max(0, min(y - clear.lowerBound, clear.upperBound - y) / 14)) }
 
     func draw(_ c: CGContext, _ size: CGSize) {
-        let dark = UIColor(Kit.accent).cgColor, sea = UIColor(Kit.sea).cgColor, white = UIColor.white.cgColor
+        let dark = UIColor(Kit.ink).cgColor, blue = UIColor(Kit.accent).cgColor, white = UIColor.white.cgColor
         c.setLineCap(.round); c.setLineJoin(.round)
         let last = Double(max(1, points.count - 1)), here = LandTouch.point(s, on: points), up = up
         func stroke(_ p: [CGPoint?], _ colour: CGColor, _ width: CGFloat) {
@@ -164,9 +164,9 @@ struct ReplayLine {
         // Still to come: faint. Walked: full.
         let i = min(Int(s), points.count - 1), done = points.prefix(i + 1) + [here], rest = [here] + points.dropFirst(i + 1)
         if s < last {
-            stroke(Array(rest), dark.copy(alpha: 0.35)!, 5); stroke(Array(rest), sea.copy(alpha: 0.5)!, 2.5)
+            stroke(Array(rest), white.copy(alpha: 0.5)!, 7); stroke(Array(rest), blue.copy(alpha: 0.4)!, 3)
         }
-        stroke(Array(done), dark, 6); stroke(Array(done), sea, 3.5)
+        stroke(Array(done), white, 9); stroke(Array(done), blue, 5)
         if let top, seen(top.y - 20) > 0 {
             c.saveGState(); c.setAlpha(seen(top.y - 20)); defer { c.restoreGState() }
             c.move(to: top); c.addLine(to: CGPoint(x: top.x, y: top.y - 22)); c.addLine(to: CGPoint(x: top.x + 15, y: top.y - 16)); c.addLine(to: CGPoint(x: top.x, y: top.y - 10))
