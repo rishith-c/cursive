@@ -141,13 +141,13 @@ extension Comment {
 }
 
 /// One that this version cannot read is left out, not the whole list, as with plans (`Readable`).
-struct Known<T: Decodable & Sendable>: Decodable, Sendable {
+struct Legible<T: Decodable & Sendable>: Decodable, Sendable {
     var value: T?
     init(from d: any Decoder) throws { value = try? T(from: d) }
 }
 
 /// A part of the list, and where the next one begins.
-struct FeedPart: Decodable, Sendable { var posts: [Known<Post>], next: String? }
+struct FeedPart: Decodable, Sendable { var posts: [Legible<Post>], next: String? }
 
 /// What stands under a post.
 struct PostTalk: Codable, Hashable, Sendable {
@@ -162,7 +162,7 @@ struct WholePost: Decodable, Sendable {
     init(from d: any Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         post = try c.decode(Post.self, forKey: .post)
-        talk = PostTalk(comments: try c.decode([Known<Comment>].self, forKey: .comments).compactMap(\.value), people: try c.decodeIfPresent([Known<PostTalk.Given>].self, forKey: .people)?.compactMap(\.value) ?? [])
+        talk = PostTalk(comments: try c.decode([Legible<Comment>].self, forKey: .comments).compactMap(\.value), people: try c.decodeIfPresent([Legible<PostTalk.Given>].self, forKey: .people)?.compactMap(\.value) ?? [])
     }
 }
 
@@ -206,7 +206,7 @@ struct NoticeList: Decodable, Sendable {
     init(from d: any Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         mark = try c.decodeIfPresent(String.self, forKey: .mark)
-        notices = Self.gathered(try c.decode([Known<Line>].self, forKey: .notices).compactMap(\.value?.notice))
+        notices = Self.gathered(try c.decode([Legible<Line>].self, forKey: .notices).compactMap(\.value?.notice))
     }
     /// The hearts under one post as one line, at the time of the latest. Read ones do not hide among new ones: they are two.
     static func gathered(_ all: [Notice]) -> [Notice] {

@@ -13,7 +13,7 @@ extension Glances {
     /// Where the facts are. Set once, as the app starts; unit tests leave it out, and nothing is written.
     @MainActor private static var app: (outings: ModelContext, social: Social, tracker: Tracker)?
     /// The last look at the sky in this run of the app.
-    @MainActor private static var seen: Mornings?
+    @MainActor private static var seen: (list: BestMornings.Ranked, at: Date)?
 
     @MainActor static func begin(_ outings: ModelContext, _ social: Social, _ tracker: Tracker) {
         app = (outings, social, tracker)
@@ -33,7 +33,7 @@ extension Glances {
         let now = Clock.now, before = Box.one.read()
         var note = Snapshot(written: now, member: !PayGate.needed || PayGate.paid, language: Tongue.code, look: look, miles: units.miles, fahrenheit: units.fahrenheit)
         // Until somebody looks at the sky again, the last look counts for as long as it is worth showing.
-        note.mornings = seen ?? before?.mornings
+        note.mornings = seen.map { mornings($0.list, at: $0.at, drives: drives($0.list)) } ?? before?.mornings
         note.days = days(outings(app.outings), goal: Cursive.Goal.days(UserDefaults.standard.data(forKey: Cursive.Goal.key)), now: now)
         note.plans = plans(app.social, app.tracker, now)
         if var before { before.written = now; if before == note { return } }
@@ -41,7 +41,11 @@ extension Glances {
     }
 
     /// A new answer near the person, best first (`Mornings.load`).
-    @MainActor static func saw(_ ranked: BestMornings.Ranked, at: Date) { seen = mornings(ranked, at: at); write() }
+    @MainActor static func saw(_ ranked: BestMornings.Ranked, at: Date) { seen = (ranked, at); write() }
+    /// The way to each by road, as far as it is known: it comes a little later than the mornings, so it is looked up when written.
+    @MainActor private static func drives(_ r: BestMornings.Ranked) -> [String: Double] {
+        Dictionary(r.list.prefix(6).compactMap { m in Roads.shared.way(to: m.gem.id).map { (m.gem.id, $0.seconds) } }) { a, _ in a }
+    }
 
     // MARK: What is worn, and the units
 
@@ -56,12 +60,12 @@ extension Glances {
 
     // MARK: The mornings
 
-    nonisolated static func mornings(_ r: BestMornings.Ranked, at: Date) -> Mornings {
-        Mornings(at: at, best: r.poor ? [] : r.list.prefix(6).map(morning), each: r.each.prefix(12).map { Ahead(day: Day($0.date, $0.gem.zone), light: $0.date, sky: sky($0)) })
+    nonisolated static func mornings(_ r: BestMornings.Ranked, at: Date, drives: [String: Double] = [:]) -> Mornings {
+        Mornings(at: at, best: r.poor ? [] : r.list.prefix(6).map { morning($0, drives[$0.gem.id]) }, each: r.each.prefix(12).map { Ahead(day: Day($0.date, $0.gem.zone), light: $0.date, sky: sky($0)) })
     }
-    nonisolated private static func morning(_ m: BestMornings.Morning) -> Morning {
+    nonisolated private static func morning(_ m: BestMornings.Morning, _ drive: Double?) -> Morning {
         Morning(id: opaque(m.gem.id), place: m.gem.name, short: short(m.gem.name), area: town(m.gem.area), light: m.date, zone: m.gem.zone.identifier, sky: sky(m),
-                drive: m.gem.drive.map { Int(($0 / 60).rounded(.up)) }, photo: photo(m.gem.candidate.photoFile, m.gem.shot))
+                drive: drive.map { Int(($0 / 60).rounded(.up)) }, photo: photo(m.gem.candidate.photoFile, m.gem.shot))
     }
     nonisolated static func sky(_ m: BestMornings.Morning) -> Sky {
         switch m.sight { case .aboveClouds: .fog; case .colour: .colour; case .clear: .clear; case .none: m.rain == true ? .rain : .cloud }

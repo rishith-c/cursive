@@ -14,13 +14,10 @@ struct SocialError: Error, Equatable {
     static var closed: SocialError { .init(words: tr("Friends are not open yet. You can still send the plan as a message.")) }
     /// Right so far, and not in yet: this account has a second step.
     static var second: SocialError { .init(words: tr("Open your Passwords app and find the code for Cursive.")) }
-<<<<<<< HEAD
     /// Taken back, or shown by somebody who is no friend any more: the server does not say which, and neither does this.
     static var gone: SocialError { .init(words: tr("This is not shared with you any more.")) }
-=======
     /// Ten second codes in a day were asked for without a right one: our server lets nobody in by them until tomorrow.
     static var wait: SocialError { .init(words: tr("That did not work. After too many wrong codes, wait a day.")) }
->>>>>>> agent/faults
 }
 
 struct Profile: Codable, Identifiable, Hashable, Sendable {
@@ -191,13 +188,9 @@ actor SocialAPI {
     /// What Apple wants in its request: the visit's secret, hashed.
     nonisolated static func hashed(_ nonce: String) -> String { SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined() }
     /// Before an account made with Apple is deleted: our server tells Apple that Cursive no longer has it (Apple's rule).
-<<<<<<< HEAD
-    func leaveApple(_ code: String) async throws { _ = try await raw("functions/v1/leave-apple", body: try JSONEncoder().encode(["code": code]), token: try await token()) }
-    /// Your code as a card for Apple Wallet, signed there (`WalletPass`).
-    func walletPass() async throws -> Data { try await raw("functions/v1/wallet-pass", token: try await token()) }
-=======
     func leaveApple(_ code: String, of account: UUID? = nil) async throws { _ = try await own("functions/v1/leave-apple", body: try JSONEncoder().encode(["code": code]), of: account) }
->>>>>>> agent/faults
+    /// Your code as a card for Apple Wallet, signed there (`WalletPass`).
+    func walletPass() async throws -> Data { try await own("functions/v1/wallet-pass") }
     /// App Review's way in (docs/app-store.md): one account, with a password kept in App Store Connect.
     func enter(review password: String) async throws {
         let v = begin()
@@ -960,13 +953,8 @@ enum Sent {
         asks += 1; let ask = asks
         async let f: [Friendship]? = try? get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(\(Profile.fields)),to:profiles!friendships_addressee_fkey(\(Profile.fields))")
         let day = Date.now.addingTimeInterval(-86_400).formatted(.iso8601)
-<<<<<<< HEAD
-        async let p: [Readable]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(\(Profile.fields)))&starts_at=gt.\(day)&order=starts_at")
-        if let f = await f { friendships = f; feed.keep(friends.map(\.id)) }
-=======
         async let p: [Readable]? = try? get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(\(Profile.fields)))&starts_at=gt.\(day)&order=starts_at")
-        if let f = await f, self.me?.id == me.id { friendships = f }
->>>>>>> agent/faults
+        if let f = await f, self.me?.id == me.id { friendships = f; feed.keep(friends.map(\.id)) }
         if let all = await p, ask > taken {
             let p = all.compactMap(\.plan)
             let gone = await missing(in: p, for: me.id)
@@ -980,12 +968,9 @@ enum Sent {
         let out = await api.user == nil
         guard self.me?.id == me.id else { return }
         // Signed out from another phone: as if it was done here, since the next to sign in can be someone else.
-<<<<<<< HEAD
-        if await api.user == nil { clear(); return }
-        await feed.hear()
-=======
         if out { clear(); return }
->>>>>>> agent/faults
+        await feed.hear()
+        guard self.me?.id == me.id else { return }
         for plan in plans where [.yes, .maybe].contains(plan.answer(of: me.id)) {
             guard self.me?.id == me.id else { return }
             guard await read(plan.id) else { continue }
@@ -1297,12 +1282,8 @@ enum Sent {
         #if DEBUG
         if demo { friendships.removeAll(where: all.contains); feed.forget(p.id); return }
         #endif
-<<<<<<< HEAD
-        for f in all { try await api.call("friendships?id=eq.\(f.id)", "DELETE") }
-        feed.forget(p.id)
-=======
         for f in all { try await call("friendships?id=eq.\(f.id)", "DELETE") }
->>>>>>> agent/faults
+        feed.forget(p.id)
         await refresh()
     }
 
