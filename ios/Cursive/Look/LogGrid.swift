@@ -40,7 +40,8 @@ struct LogGrid: View {
                 LogLetters(log: log, measure: nil)
                 LogPlot(log: log, chosen: $chosen, measure: nil, slides: true)
             }
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // Larger, the letters would touch the squares. What the squares say stands under them at every size.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
     }
 }

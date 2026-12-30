@@ -52,13 +52,14 @@ struct WeekBars: View {
     var body: some View {
         let long = days.map { Totals($0.efforts).moving }, most = max(1_800, long.max() ?? 0)
         if numbers, type.isAccessibilitySize {
-            // At the largest text sizes each day is a line of its own.
-            VStack(alignment: .leading, spacing: Spacing.x12) { ForEach(days) { d in line(d) } }
+            // At the largest text sizes each day is a line of its own. The days to come have nothing to say yet.
+            VStack(alignment: .leading, spacing: Spacing.x12) { ForEach(days.filter { $0.date <= now }) { d in line(d) } }
         } else {
             HStack(alignment: .bottom, spacing: numbers ? Spacing.x8 : 0) {
                 ForEach(days.indices, id: \.self) { i in bar(days[i], long[i], most).frame(maxWidth: .infinity) }
             }
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // As high as it is: the name under the highest bar is not to be squeezed.
+            .fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
     }
     private func bar(_ d: OutDay, _ long: Double, _ most: Double) -> some View {
@@ -69,14 +70,15 @@ struct WeekBars: View {
             Text(d.date.formatted(.dateTime.weekday(.abbreviated))).kitType(.fine, today && numbers ? 700 : 500).foregroundStyle(today && numbers ? Kit.accent : out ? Kit.ink : Kit.muted).lineLimit(1).minimumScaleFactor(0.7)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(Say.day(d.date)).accessibilityValue(Say.heard(Totals(d.efforts))).accessibilityIdentifier("dayBar")
+        .accessibilityHidden(d.date > now)
     }
     private func line(_ d: OutDay) -> some View {
         let sum = Totals(d.efforts)
         return VStack(alignment: .leading, spacing: 0) {
             Text(Say.date(d.date, now: now)).kitType(.secondary).foregroundStyle(Kit.muted)
-            Text(sum.outings > 0 ? Say.done(sum) : tr("No outing")).figures().foregroundStyle(Kit.ink)
+            Text(sum.outings > 0 ? Say.done(sum) : tr("No outing")).figures().foregroundStyle(sum.outings > 0 ? Kit.ink : Kit.muted)
         }
-        .accessibilityElement(children: .combine).accessibilityIdentifier("dayBar")
+        .fixedSize(horizontal: false, vertical: true).accessibilityElement(children: .combine).accessibilityIdentifier("dayBar")
     }
 }
 
@@ -117,10 +119,10 @@ struct SnapshotPicture: Transferable {
                         words(Say.span(week.start, week.end, year: true), "Inter", 15, 550)
                     }
                     .padding(.top, Spacing.x24)
-                    words(Say.activities(week.sum.outings), "Manrope", 44, 760).padding(.top, Spacing.x48)
+                    words(Say.activities(week.sum.outings), "Manrope", 44, 760).padding(.top, Spacing.x32)
                     words(week.days(of: week.goal).map { tr("Weekly goal") + " · " + tr("\("\(week.out)") of \($0) days") } ?? Say.days(week.out), "Inter", 17, 520)
                     Spacer(minLength: Spacing.x24)
-                    WeekBars(days: week.days, now: .distantPast, tall: 108, numbers: false)
+                    WeekBars(days: week.days, now: .distantPast, tall: 124, numbers: false)
                     HStack(alignment: .top, spacing: Spacing.x24) { sum(tr("Moving time"), Say.long(week.sum.moving)); if week.sum.metres > 0 { sum(tr("Distance"), Say.far(week.sum.metres)) } }
                         .padding(.top, Spacing.x32).padding(.bottom, Spacing.x24)
                 }

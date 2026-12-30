@@ -47,18 +47,20 @@ private struct LogDayLine: View {
     var day: LogDay, now: Date
     var body: some View {
         if day.sum.outings > 0 {
-            NavigationLink { DayOuting(date: day.date) } label: { LogReading(day: day, now: now, leads: true) }.buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityIdentifier("logDay")
+            NavigationLink { OutingsBetween(first: day.date, last: day.date) } label: { LogReading(day: day, now: now, leads: true) }.buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityIdentifier("logDay")
         } else { LogReading(day: day, now: now).accessibilityElement(children: .combine).accessibilityIdentifier("logDay") }
     }
 }
 
-/// What was recorded on a day: the outing itself, or a list where there is more than one.
-private struct DayOuting: View {
-    var date: Date
+/// What was recorded from one day to another: the outing itself, or a list where there is more than one.
+struct OutingsBetween: View {
+    var first: Date, last: Date
     var body: some View {
         Tallied { t in
-            let some = t.outings(date, date)
-            if some.count == 1 { OutingView(outing: some[0]) } else { DayPage(date: date) }
+            let some = t.outings(first, last)
+            if some.count == 1 { OutingView(outing: some[0]) }
+            else if first == last { DayPage(date: first) }
+            else { YouPage(title: Say.span(first, last)) { OutingRows(outings: some) } }
         }
     }
 }
@@ -91,25 +93,14 @@ private struct LogYear: View {
     var body: some View {
         let day = day, at = Binding { day?.date ?? whole.today } set: { chosen = $0 }, columns = parts.map(\.weeks.count).max()
         VStack(alignment: .leading, spacing: 0) {
-            Text(Say.outings(whole.sum.outings) + (whole.sum.outings > 0 ? " · " + Say.done(whole.sum) : "")).kitType(.secondary).monospacedDigit().foregroundStyle(Kit.soft)
+            Text(Say.outings(whole.sum.outings) + (whole.sum.outings > 0 ? " · " + Say.total(whole.sum) : "")).kitType(.secondary).foregroundStyle(Kit.soft)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("yearTotal")
             // Over the squares, where the finger does not hide it.
-            if let day {
-                HStack(spacing: 0) {
-                    LogDayLine(day: day, now: now).padding(.trailing, Spacing.x8)
-                    step("chevron.backward", tr("Previous day"), -1, day)
-                    step("chevron.forward", tr("Next day"), 1, day).padding(.trailing, -Spacing.x12)
-                }
-                .padding(.top, Spacing.x16)
-            }
+            if let day { LogDayLine(day: day, now: now).padding(.top, Spacing.x16) }
             VStack(alignment: .leading, spacing: Spacing.x16) { ForEach(parts.indices, id: \.self) { i in LogGrid(log: parts[i], chosen: at, columns: columns) } }
                 .logHeard(whole, at).padding(.top, Spacing.x8)
             LogLegend().padding(.top, Spacing.x16)
         }
-    }
-    private func step(_ icon: String, _ name: String, _ days: Int, _ day: LogDay) -> some View {
-        let to = whole.moved(from: day.date, by: days).flatMap { $0.date == day.date ? nil : $0.date }
-        return Sign(icon, name) { if let to { chosen = to; Haptics.play(.tick) } }.disabled(to == nil).opacity(to == nil ? 0.3 : 1)
     }
 }
 private extension Date {
@@ -125,7 +116,7 @@ struct WeeksPage: View {
     var body: some View {
         Tallied { t in
             PaperPage(title: tr("Month")) {
-                MonthWeeks(all: t.all, now: t.now) { part = $0 }
+                MonthWeeks(all: t.all, now: t.now, leads: false) { part = $0 }
                 if let part { OutingRows(outings: t.outings(part.first, part.last)).padding(.top, Spacing.x8) }
             }
         }

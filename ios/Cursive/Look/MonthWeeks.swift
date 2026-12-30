@@ -5,6 +5,8 @@ import SwiftUI
 struct MonthWeeks: View {
     /// Every outing there is.
     var all: [Effort], now: Date
+    /// The line of the touched week leads to its outings.
+    var leads = true
     /// Told which week is chosen, at first and each time it is another one.
     var shown: (MonthInWeeks.Part?) -> Void = { _ in }
     /// Nil is the month that is running, and the week it runs in.
@@ -58,7 +60,7 @@ struct MonthWeeks: View {
     private static let tall: CGFloat = 76
     private func bars(_ m: MonthInWeeks, _ one: MonthInWeeks.Part?) -> some View {
         let top = by.top(m.parts.map(\.sum)), empty = m.sum.outings == 0
-        return HStack(alignment: .top, spacing: Spacing.x4) {
+        return HStack(alignment: .top, spacing: 0) {
             ForEach(m.parts) { part in
                 Button { touch(part) } label: { bar(part, of: top, on: part.id == one?.id, first: part.id == m.parts.first?.id, low: empty) }
                     .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(Say.span(part.first, part.last)).accessibilityValue(heard(part))
@@ -78,26 +80,38 @@ struct MonthWeeks: View {
             .frame(height: low ? 24 : Self.tall + 24, alignment: .bottom).frame(maxWidth: .infinity)
             .overlay(alignment: .bottom) { Hairline() }
             VStack(spacing: Spacing.x4) {
-                Text(first ? Say.span(p.first, p.last) : p.days.count == 1 ? "\(p.days.lowerBound)" : "\(p.days.lowerBound)–\(p.days.upperBound)").kitType(.fine, on ? 650 : 500).foregroundStyle(on ? Kit.accent : Kit.muted).lineLimit(1).minimumScaleFactor(0.7)
+                Text(dates(p, first)).kitType(.fine, on ? 650 : 500).foregroundStyle(on ? Kit.accent : Kit.muted).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, Spacing.x4)
                 Circle().fill(p.running ? Kit.accent : .clear).frame(width: 4, height: 4)
             }
         }
         .contentShape(.rect)
     }
+    /// The first with its month, "Dec 1–7", the others only with their days. Without the thin spaces some languages put there.
+    private func dates(_ p: MonthInWeeks.Part, _ first: Bool) -> String {
+        if first { return Say.span(p.first, p.last).replacing("\u{2009}", with: "") }
+        // Two numbers alone have no direction of their own: from right to left they are told it, as the first one is by its month.
+        return (Tongue.rightToLeft ? "\u{200F}" : "") + (p.days.count == 1 ? "\(p.days.lowerBound)" : "\(p.days.lowerBound)–\(p.days.upperBound)")
+    }
 
-    /// What the touched week came to.
-    private func reading(_ p: MonthInWeeks.Part) -> some View {
+    /// What the touched week came to. With an outing in it, the way to them.
+    @ViewBuilder private func reading(_ p: MonthInWeeks.Part) -> some View {
+        if leads, p.sum.outings > 0 {
+            NavigationLink { OutingsBetween(first: p.first, last: p.last) } label: { line(p) }.buttonStyle(Pressed())
+                .accessibilityElement(children: .combine).accessibilityIdentifier("weekReading")
+        } else { line(p).accessibilityElement(children: .combine).accessibilityIdentifier("weekReading") }
+    }
+    private func line(_ p: MonthInWeeks.Part) -> some View {
         HStack(spacing: Spacing.x8) {
             Text(named(p)).kitType(.secondary, 550)
             Spacer(minLength: 0)
             if p.sum.outings > 0 { Text(Say.done(p.sum)).figures(.secondary) } else { Text(p.ahead ? "" : tr("No outing")).kitType(.secondary).foregroundStyle(Kit.muted) }
+            if leads, p.sum.outings > 0 { Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.icon) }
         }
-        .foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44).padding(.top, Spacing.x4)
-        .accessibilityElement(children: .combine).accessibilityIdentifier("weekReading")
+        .foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8).frame(minHeight: 44).padding(.top, Spacing.x4).contentShape(.rect)
     }
     /// "Dec 29 – 31 · This week".
     private func named(_ p: MonthInWeeks.Part) -> String { Say.span(p.first, p.last) + (p.running ? " · " + tr("This week") : "") }
-    private func heard(_ p: MonthInWeeks.Part) -> String { [p.running ? tr("This week") : nil, Say.heard(p.sum), p.sum.outings > 1 ? Say.outings(p.sum.outings) : nil].compactMap { $0 }.joined(separator: Tongue.comma) }
+    private func heard(_ p: MonthInWeeks.Part) -> String { [p.running ? tr("This week") : nil, p.ahead ? nil : Say.heard(p.sum), p.sum.outings > 1 ? Say.outings(p.sum.outings) : nil].compactMap { $0 }.joined(separator: Tongue.comma) }
 
     // MARK: One under the other
 
@@ -109,10 +123,10 @@ struct MonthWeeks: View {
                 Button { touch(p) } label: {
                     VStack(alignment: .leading, spacing: Spacing.x4) {
                         Text(named(p)).kitType(.secondary, 550).foregroundStyle(Kit.muted)
-                        Text(p.sum.outings > 0 ? by.words(p.sum) : tr("No outing")).figures().foregroundStyle(Kit.ink)
+                        if !p.ahead { Text(p.sum.outings > 0 ? by.words(p.sum) : tr("No outing")).figures().foregroundStyle(p.sum.outings > 0 ? Kit.ink : Kit.muted) }
                         if p.sum.outings > 0 { FarLine(part: by.value(p.sum) / top) }
                     }
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                 }
                 .buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityLabel(Say.span(p.first, p.last)).accessibilityValue(heard(p))
                 .accessibilityAddTraits(p.id == one?.id ? [.isButton, .isSelected] : .isButton).accessibilityIdentifier("weekBar")

@@ -35,7 +35,7 @@ struct StreakSign: View {
     }
 
     private func count(_ size: CGFloat) -> some View {
-        Text("\(streak.days)").font(Kit.font("Manrope", size, 760, .largeTitle)).tracking(size * -0.05).monospacedDigit().contentTransition(.numericText())
+        Text("\(streak.days)").font(Kit.font("Manrope", size, 760, .largeTitle)).tracking(size * -0.05).contentTransition(.numericText())
             .foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.5)
     }
     private var name: some View {

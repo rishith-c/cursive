@@ -9,8 +9,9 @@ extension Say {
     /// How long, to the minute: "42 min", "1 h 37 min", "3 h".
     static func long(_ seconds: Double) -> String {
         let all = Snapshot.minutes(seconds), h = all / 60, m = all % 60
-        return h == 0 ? tr("\(m) min") : m == 0 ? tr("\(h) h") : tr("\(h) h \(m) min")
+        return h == 0 ? tr("\(m) min") : m == 0 ? hours(h) : tr("\(h) h \(m) min")
     }
+    private static func hours(_ n: Int) -> String { tr("\("\(n)") h") }
     /// A time to beat: to the second under an hour, "24:18", and to the minute from there on, "1 h 4 min". One beaten by less than
     /// a minute is to the second as well.
     static func best(_ seconds: Double, by gain: Double? = nil) -> String { seconds.rounded() < 3_600 || gain ?? 60 < 60 ? clock(seconds) : long(seconds) }
@@ -37,6 +38,11 @@ extension Say {
 
     /// "42 min · 3.1 mi": how long and how far. Without GPS only how long.
     static func done(_ t: Totals) -> String { long(t.moving) + (t.metres > 0 ? " · " + far(t.metres) : "") }
+    /// What many months came to, without the digits nobody asks for: "130 h · 588 mi".
+    static func total(_ t: Totals) -> String {
+        let h = (t.moving / 3_600).rounded(), far = far(t.metres, places: t.metres >= 100 * units.metres ? 0 : 1)
+        return (h >= 10 ? hours(Int(h)) : long(t.moving)) + (t.metres > 0 ? " · " + far : "")
+    }
     /// The same to be heard: "42 minutes, 3.1 miles".
     static func heard(_ t: Totals) -> String {
         guard t.outings > 0 else { return tr("No outing") }
@@ -55,6 +61,11 @@ extension Say {
     /// From one day to another as the language writes it: "Dec 21 – 27", "Dec 28 – Jan 3".
     static func span(_ first: Date, _ last: Date, year: Bool = false) -> String {
         let f = Date.IntervalFormatStyle.interval.month(.abbreviated).day()
+        // Over the New Year the years come with it, asked for or not.
+        guard year || Calendar.current.isDate(first, equalTo: last, toGranularity: .year) else {
+            let d = Date.FormatStyle.dateTime.month(.abbreviated).day()
+            return first.formatted(d) + " – " + last.formatted(d)
+        }
         return (first..<max(first, last)).formatted(year ? f.year() : f)
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// What a week, the days in a row and a month out look like: marks on a line, one number, and blue bars.
+// What a week and a month out look like: a disc for each day, and blue bars.
 
 extension SkyLook {
     /// The light of a moment over a place: before dawn, the low sun of a morning or an evening, or full day. Nobody kept what
@@ -14,50 +14,6 @@ extension SkyLook {
 extension Outing {
     /// The light it was out in, halfway through.
     var light: SkyLook { latitude == 0 && longitude == 0 ? .clear : .light(start + elapsed / 2, lat: latitude, lon: longitude) }
-}
-
-/// The days in a row: one large number and its name beside it, and whatever is said of it below.
-struct DayCount<Under: View>: View {
-    var days: Int
-    @ViewBuilder var under: Under
-    @Environment(\.dynamicTypeSize) private var type
-    var body: some View {
-        (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(spacing: Spacing.x12))) {
-            Text("\(days)").font(Kit.font("Manrope", 64, 680, .largeTitle)).tracking(-3.6).monospacedDigit().contentTransition(.numericText())
-                .lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true).padding(.vertical, -Spacing.x8)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(tr("Day streak")).font(Kit.font("Manrope", 21, 700, .title3)).tracking(Tongue.latin ? -0.8 : 0)
-                under
-            }
-        }
-    }
-}
-
-/// The seven days of a week as marks on one line: broad and blue for a day out, thin and pale for one without. On today stands
-/// a ring, and the first outing of the day fills it.
-struct WeekMarks: View {
-    struct Day: Identifiable, Equatable { var name: String, out: Bool, today: Bool; var id: String { name } }
-    var days: [Day]
-    @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        HStack(spacing: Spacing.x4) {
-            ForEach(days) { d in
-                VStack(spacing: Spacing.x4) {
-                    Text(d.name).kitType(.fine, d.today ? 700 : d.out ? 600 : 500).foregroundStyle(d.today ? Kit.accent : d.out ? Kit.ink : Kit.soft).lineLimit(1).minimumScaleFactor(0.7)
-                    Capsule().fill(d.out ? Kit.accent : Kit.ink.opacity(0.16)).frame(maxWidth: 40).frame(height: d.out ? 5 : 3)
-                        .overlay { if d.today { Circle().fill(d.out ? Kit.accent : Kit.paper).stroke(Kit.accent, lineWidth: 2).frame(width: 10, height: 10).background { Circle().fill(Kit.paper).frame(width: 18, height: 18) } } }
-                        .frame(height: 20)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .animation(still ? nil : .easeOut(duration: 0.3), value: days)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-}
-extension [OutDay] {
-    /// The week as its marks.
-    func marks(now: Date) -> [WeekMarks.Day] { map { .init(name: $0.date.formatted(.dateTime.weekday(.abbreviated)), out: !$0.efforts.isEmpty, today: Calendar.current.isDate($0.date, inSameDayAs: now)) } }
 }
 
 /// A day of this week: blue with a check where somebody was out, and clear where nobody was. Today has a ring.
