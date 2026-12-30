@@ -4,10 +4,14 @@ import UIKit
 /// The scan on a simulator, which has no camera: a drawn oval turns its head as a person would. Never a picture of somebody.
 /// `-screen scan` walks through it; `-ticks 47` stops at that many marks, for a picture; `-nocamera` and `-deniedcamera`
 /// are a phone without one and one that was told no; `-playground` draws the looks as where Apple's own maker is there.
+/// `-screen reader` is the page that reads a friend's code, before a drawn one. `-face`: both, from wherever they are opened.
 enum FaceDump {
     private static let args = ProcessInfo.processInfo.arguments
     static let without = args.contains("-nocamera"), denied = args.contains("-deniedcamera"), playground = args.contains("-playground")
     static var acts: Bool { args.contains("-face") || screen == "scan" || screen == "looks" }
+    /// A friend's code to read, and whether it only stands there.
+    static var reads: Bool { args.contains("-face") || stands }
+    static var stands: Bool { screen == "reader" }
     static var stop: Int? { args.firstIndex(of: "-ticks").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
     private static var screen: String? { args.firstIndex(of: "-screen").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
 

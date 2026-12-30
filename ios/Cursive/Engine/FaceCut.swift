@@ -1,5 +1,6 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import ImageIO
 import SwiftUI
 import UIKit
 import Vision
@@ -20,16 +21,17 @@ enum FaceCut {
     static let side = 768.0
     private static let drawing = CIContext(options: [.cacheIntermediates: false])
 
-    /// A photo somebody chose: upright, no larger than it takes, and with its face looked for.
-    static func photo(_ image: UIImage) async -> FacePicture? {
-        let short = min(image.size.width, image.size.height), k = min(1, 1_536 / max(1, short)), size = CGSize(width: (image.size.width * k).rounded(), height: (image.size.height * k).rounded())
-        guard size.width >= 1, size.height >= 1 else { return nil }
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = true
-        guard let upright = UIGraphicsImageRenderer(size: size, format: format).image(actions: { _ in image.draw(in: CGRect(origin: .zero, size: size)) }).cgImage else { return nil }
-        let find = VNDetectFaceRectanglesRequest()
-        try? VNImageRequestHandler(cgImage: upright).perform([find])
+    /// A photo somebody chose: upright, no larger than it takes, and with its face looked for. It is read small at once: whole,
+    /// one from a new iPhone fills the memory.
+    static func photo(_ data: Data) async -> FacePicture? {
+        guard let file = CGImageSourceCreateWithData(data as CFData, nil), let about = CGImageSourceCopyPropertiesAtIndex(file, 0, nil) as? [CFString: Any],
+              let wide = about[kCGImagePropertyPixelWidth] as? Int, let high = about[kCGImagePropertyPixelHeight] as? Int, min(wide, high) > 0 else { return nil }
+        let most = min(4_096, 1_536 * max(wide, high) / min(wide, high))
+        guard let image = CGImageSourceCreateThumbnailAtIndex(file, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: most] as CFDictionary) else { return nil }
+        let find = VNDetectFaceRectanglesRequest(), w = CGFloat(image.width), h = CGFloat(image.height)
+        try? VNImageRequestHandler(cgImage: image).perform([find])
         let face = find.results?.max { $0.boundingBox.width < $1.boundingBox.width }?.boundingBox
-        return FacePicture(image: upright, face: face.map { CGRect(x: $0.minX * size.width, y: (1 - $0.maxY) * size.height, width: $0.width * size.width, height: $0.height * size.height) })
+        return FacePicture(image: image, face: face.map { CGRect(x: $0.minX * w, y: (1 - $0.maxY) * h, width: $0.width * w, height: $0.height * h) })
     }
 
     /// The square round a head: hair, face and shoulders, the face a little under the middle, and nothing from outside the
@@ -45,7 +47,8 @@ enum FaceCut {
     static func plain(_ p: FacePicture, square: CGRect? = nil) -> UIImage? {
         let cut = square ?? Self.square(round: p.face, in: p.size)
         guard let part = p.image.cropping(to: cut.integral) else { return nil }
-        return draw(CIImage(cgImage: part), CGSize(width: part.width, height: part.height)).map { UIImage(cgImage: $0) }
+        // One with nothing behind it stands on white.
+        return draw(CIImage(cgImage: part).composited(over: .white), CGSize(width: part.width, height: part.height)).map { UIImage(cgImage: $0) }
     }
 
     /// The person out of the picture and in front of a softly lit ground. nil where the phone finds nobody to cut out: then
@@ -112,6 +115,22 @@ enum FaceCut {
     private static func draw(_ image: CIImage, _ size: CGSize) -> CGImage? {
         let k = min(1, side / max(1, size.width)), out = CGSize(width: (size.width * k).rounded(.down), height: (size.height * k).rounded(.down))
         return drawing.createCGImage(image.transformed(by: CGAffineTransform(scaleX: k, y: k), highQualityDownsample: true), from: CGRect(origin: .zero, size: out), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+    }
+}
+
+/// The part of a photo that is shown, moved with a finger and made larger with two. It never leaves the photo.
+struct FaceCrop: Equatable, Sendable {
+    let size: CGSize
+    private(set) var square: CGRect
+    init(_ p: FacePicture) { size = p.size; square = FaceCut.square(round: p.face, in: p.size) }
+
+    /// `by` in points of a square drawn `shown` points wide.
+    mutating func move(by d: CGSize, shown: CGFloat) { let k = square.width / max(1, shown); put(CGPoint(x: square.midX - d.width * k, y: square.midY - d.height * k), square.width) }
+    /// Above 1 comes nearer.
+    mutating func zoom(by z: CGFloat) { if z > 0 { put(CGPoint(x: square.midX, y: square.midY), square.width / z) } }
+    private mutating func put(_ c: CGPoint, _ side: CGFloat) {
+        let most = min(size.width, size.height), side = min(most, max(min(most, 256), side))
+        square = CGRect(x: min(max(0, c.x - side / 2), size.width - side), y: min(max(0, c.y - side / 2), size.height - side), width: side, height: side)
     }
 }
 

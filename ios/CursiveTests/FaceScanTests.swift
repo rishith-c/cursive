@@ -118,11 +118,24 @@ final class FaceScanTests: XCTestCase {
         let f = UIGraphicsImageRendererFormat(); f.scale = 1
         let wide = UIGraphicsImageRenderer(size: CGSize(width: 4_000, height: 2_000), format: f).image { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 2_000, height: 2_000)) }
         // As a phone held upright writes it: the picture lies on its side, and a note says so.
-        let turned = UIImage(cgImage: try XCTUnwrap(wide.cgImage), scale: 1, orientation: .right)
+        let turned = try XCTUnwrap(UIImage(cgImage: try XCTUnwrap(wide.cgImage), scale: 1, orientation: .right).jpegData(compressionQuality: 0.8))
         let found = await FaceCut.photo(turned), p = try XCTUnwrap(found)
         XCTAssertEqual(p.size, CGSize(width: 1_536, height: 3_072)); XCTAssertNil(p.face)
         XCTAssertEqual(try XCTUnwrap(FaceCut.plain(p)).size.width, FaceCut.side, accuracy: 1)
         let kept = try XCTUnwrap(UIImage(data: Social.square(try XCTUnwrap(FaceCut.plain(p))))); XCTAssertEqual(kept.size, CGSize(width: 512, height: 512))
+        let none = await FaceCut.photo(Data("no picture".utf8)); XCTAssertNil(none)
+    }
+    /// A finger moves the photo, not the window, and nothing beyond its edge is ever shown.
+    func testMovingAPhotoInItsRound() throws {
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1_000, height: 1_600), format: f).image { _ in }, all = CGRect(x: 0, y: 0, width: 1_000, height: 1_600)
+        var c = FaceCrop(FacePicture(image: try XCTUnwrap(image.cgImage), face: CGRect(x: 400, y: 600, width: 200, height: 200)))
+        let first = c.square; XCTAssertEqual(first.width, 440, accuracy: 0.01)
+        c.move(by: CGSize(width: 22, height: 0), shown: 220); XCTAssertEqual(c.square.minX, first.minX - 44, accuracy: 0.01, "to the right: more of the left is seen")
+        c.move(by: CGSize(width: 9_000, height: -9_000), shown: 220); XCTAssertEqual(c.square.origin, CGPoint(x: 0, y: 1_160)); XCTAssertEqual(c.square.width, 440, accuracy: 0.01)
+        c.zoom(by: 0.01); XCTAssertEqual(c.square.width, 1_000, accuracy: 0.01); XCTAssertTrue(all.contains(c.square))
+        c.zoom(by: 100); XCTAssertEqual(c.square.width, 256, accuracy: 0.01); c.zoom(by: 0); XCTAssertEqual(c.square.width, 256, accuracy: 0.01)
+        XCTAssertTrue(all.contains(c.square))
     }
     func testOneOrTwoLetters() {
         let us = Locale(identifier: "en_US")

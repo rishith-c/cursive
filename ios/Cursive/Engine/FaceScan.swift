@@ -180,9 +180,9 @@ final class FaceCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     func stop() { queue.async { [self] in if session.isRunning { session.stopRunning() }; picture = nil; best = BestFace(); seen = nil } }
     /// The best picture of the scan.
     func take() async -> FacePicture? { await withCheckedContinuation { c in queue.async { [self] in c.resume(returning: picture) } } }
-    /// How the phone is held, as the preview knows it: the frames are turned the same way.
+    /// The frames turned as the preview is, so that a face stands upright in both.
     func turn(to angle: CGFloat) {
-        queue.async { [self] in if let c = output.connection(with: .video), c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle } }
+        queue.async { [self] in if let c = output.connection(with: .video), c.videoRotationAngle != angle, c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle } }
     }
 
     private func prepare() -> Bool {

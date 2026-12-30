@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "A Cursive a kamerával készíti el az avatarodat, és azzal olvassa be egy barátod QR-kódját. Amit a kamera lát, ezen az iPhone-on marad. Csak az általad választott kép kerül a profilodba.";
 "NSFaceIDUsageDescription" = "A Cursive a Face ID-t kéri az app megnyitásához, ha a zár be van kapcsolva, a kétlépcsős azonosítás módosítása előtt, valamint a fiókod törlése előtt.";
 "NSHealthShareUsageDescription" = "A Cursive a kimozdulás közben mutatja a pulzusodat, az életkorod és a nyugalmi pulzusod alapján értékeli, és ha kéred, importálja a korábbi edzéseidet. Mi ezekből soha semmit nem látunk.";
 "NSHealthUpdateUsageDescription" = "A Cursive minden befejezett kimozdulást edzésként, az útvonalával együtt ad hozzá az Egészség apphoz, így az is beleszámít a többi mozgásodba.";
