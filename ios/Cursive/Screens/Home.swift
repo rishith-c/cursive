@@ -152,12 +152,12 @@ struct HomePage: View {
     }
 
     private func words(_ m: BestMornings.Morning, _ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        Button { swing(m, centre) } label: {
-            SceneWords(name: m.gem.name, when: BestMornings.brief(m.date, now: Clock.now, zone: centre.zone), icon: m.look.icon, line: ranked.poor && m.sight == .none ? tr("Least cloudy") : m.short)
+        OutThenIn(id: m.id, value: m) { m, gone in Button { swing(m, centre) } label: {
+            SceneWords(name: m.gem.name, when: BestMornings.brief(m.date, now: Clock.now, zone: centre.zone), icon: m.look.icon, line: ranked.poor && m.sight == .none ? tr("Least cloudy") : m.short, gone: gone)
         }
         .buttonStyle(Pressed()).padding(.horizontal, Kit.margin).padding(.top, Spacing.x24)
-        .contentTransition(.opacity).animation(still ? nil : .easeInOut(duration: 0.25), value: m.id)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("morning")
+        }
     }
 
     /// Each of the next days as its own small sky.

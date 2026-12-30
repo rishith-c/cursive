@@ -115,6 +115,8 @@ struct ScenePage<Picture: View, Signs: View, Content: View>: View {
 /// The words at the foot of a picture: a place, when to be there and what the sky will do, and the arrow that opens it.
 struct SceneWords: View {
     var name: String, when: String?, icon: String?, line: String?
+    /// The words are away, between one place's and the next's; the arrow stays.
+    var gone = false
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         let large = type.isAccessibilitySize
@@ -131,11 +133,11 @@ struct SceneWords: View {
                     }
                 }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading).opacity(gone ? 0 : 1)
                 if !large { Image(systemName: "arrow.up.forward").font(.system(size: 18, weight: .medium)).frame(width: 44, height: 44).background(Circle().fill(Kit.paper.opacity(0.7))).overlay(Circle().strokeBorder(Kit.line)).accessibilityHidden(true) }
             }
             // The whole width under the name. Below each other where a language needs more than the line.
-            if large { said() } else { ViewThatFits(in: .horizontal) { HStack(spacing: Spacing.x12) { said(1) }; VStack(alignment: .leading, spacing: Spacing.x4) { said() } } }
+            Group { if large { said() } else { ViewThatFits(in: .horizontal) { HStack(spacing: Spacing.x12) { said(1) }; VStack(alignment: .leading, spacing: Spacing.x4) { said() } } } }.opacity(gone ? 0 : 1)
         }
         .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).contentShape(.rect).accessibilityElement(children: .combine)
     }
@@ -147,6 +149,26 @@ struct SceneWords: View {
                 Whole(line).kitType(.text).lineLimit(lines)
             }
         }
+    }
+}
+
+/// One thing's words make way for another's: the old ones have left before the new ones come, never one over the other.
+struct OutThenIn<Value, Content: View>: View {
+    var id: String, value: Value
+    @ViewBuilder var content: (Value, Bool) -> Content
+    @State private var last: (id: String, value: Value)?
+    @State private var gone = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        content(last.map { $0.id == id ? value : $0.value } ?? value, gone)
+            .task(id: id) {
+                if let last, last.id != id, !still {
+                    withAnimation(.easeIn(duration: 0.1)) { gone = true }
+                    try? await Task.sleep(for: .seconds(0.11)); if Task.isCancelled { return }
+                }
+                last = (id, value)
+                withAnimation(still ? nil : .easeOut(duration: 0.2)) { gone = false }
+            }
     }
 }
 
