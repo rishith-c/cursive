@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive fa servir la càmera per crear el teu avatar i per llegir el codi QR d’un amic. El que veu es queda en aquest iPhone. Només la imatge que tries va al teu perfil.";
 "NSFaceIDUsageDescription" = "Cursive demana el Face ID per obrir l’app quan el bloqueig està activat, abans que canviïs la verificació en dos passos, i abans que eliminis el teu compte.";
 "NSHealthShareUsageDescription" = "Cursive mostra la teva freqüència cardíaca durant una sortida, la valora segons la teva edat i la teva freqüència cardíaca en repòs, i importa entrenaments anteriors si l’hi demanes. Nosaltres no en veiem mai res.";
 "NSHealthUpdateUsageDescription" = "Cursive afegeix cada sortida que acabes a Salut com a entrenament amb la seva ruta, perquè compti amb la resta de la teva activitat.";
 "NSLocationWhenInUseUsageDescription" = "Cursive fa servir la teva ubicació per trobar llocs a prop teu i per registrar la teva sortida, també amb la pantalla apagada.";
 "NSMotionUsageDescription" = "L’accés al moviment permet comptar els teus passos i mesurar quant puges.";
+"NSCameraUsageDescription" = "Cursive fa servir la càmera per crear el teu avatar i per llegir el codi QR d’un amic. El que veu es queda en aquest iPhone. Només la imatge que tries va al teu perfil.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive desa a les teves fotos els vídeos i les imatges que crees.";
 "NSPhotoLibraryUsageDescription" = "Cursive mostra les fotos que fas durant una sortida al punt de la ruta on les has fet. Es queden en aquest telèfon.";
 "Outing" = "Cal la teva posició exacta per mesurar la distància que fas i dibuixar la teva ruta.";

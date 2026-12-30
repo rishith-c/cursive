@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive gebruikt de camera om je avatar te maken en de QR-code van een vriend te lezen. Wat de camera ziet, blijft op deze iPhone. Alleen de afbeelding die je kiest, komt op je profiel.";
 "NSFaceIDUsageDescription" = "Cursive vraagt om Face ID om de app te openen als de vergrendeling aanstaat, voordat tweestapsverificatie wordt gewijzigd, en voordat je account wordt verwijderd.";
 "NSHealthShareUsageDescription" = "Cursive toont je hartslag tijdens een tocht, beoordeelt die op basis van je leeftijd en hartslag in rust, en importeert eerdere work-outs als je daarom vraagt. Wij zien hier nooit iets van.";
 "NSHealthUpdateUsageDescription" = "Cursive zet elke tocht die je afrondt als work-out met route in Gezondheid, zodat die meetelt met je andere activiteit.";
 "NSLocationWhenInUseUsageDescription" = "Cursive gebruikt je locatie om plekken bij jou in de buurt te vinden en je tocht vast te leggen, ook als het scherm uit is.";
 "NSMotionUsageDescription" = "Met je bewegingsgegevens telt Cursive je stappen en meet de app hoeveel je stijgt.";
+"NSCameraUsageDescription" = "Cursive gebruikt de camera om je avatar te maken en de QR-code van een vriend te lezen. Wat de camera ziet, blijft op deze iPhone. Alleen de afbeelding die je kiest, komt op je profiel.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive bewaart de films en afbeeldingen die je maakt bij je foto’s.";
 "NSPhotoLibraryUsageDescription" = "Cursive toont de foto’s die je tijdens een tocht hebt gemaakt op de plek langs de route waar je ze maakte. Ze blijven op deze telefoon.";
 "Outing" = "Je exacte positie is nodig om te meten hoe ver je gaat en om je route te tekenen.";

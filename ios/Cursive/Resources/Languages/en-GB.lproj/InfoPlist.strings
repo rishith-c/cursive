@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive uses the camera to make your avatar and to read a friend’s QR code. What it sees stays on this iPhone. Only the picture you choose goes to your profile.";
 "NSFaceIDUsageDescription" = "Cursive asks for Face ID to open the app when its lock is on, before two-step sign-in is changed, and before your account is deleted.";
 "NSHealthShareUsageDescription" = "Cursive shows your heart rate during an outing, judges it by your age and resting heart rate, and brings in past workouts if you ask it to. We never see any of it.";
 "NSHealthUpdateUsageDescription" = "Cursive adds each outing you finish to Health as a workout with its route, so it counts with your other activity.";
 "NSLocationWhenInUseUsageDescription" = "Cursive uses your location to find places near you, and to record your outing, also with the screen off.";
 "NSMotionUsageDescription" = "Motion counts your steps and measures how far you climb.";
+"NSCameraUsageDescription" = "Cursive uses the camera to make your avatar and to read a friend’s QR code. What it sees stays on this iPhone. Only the picture you choose goes to your profile.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive saves the films and pictures you make to your photos.";
 "NSPhotoLibraryUsageDescription" = "Cursive shows the photos you took during an outing where you took them on its route. They stay on this phone.";
 "Outing" = "Your exact position is needed to measure how far you go and to draw your route.";

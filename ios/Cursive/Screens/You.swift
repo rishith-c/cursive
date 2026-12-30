@@ -62,10 +62,10 @@ struct YouHome: View {
         switch name {
         case "badge": BadgePage(badge: .oneMile); case "tobadge": BadgePage(badge: .hundredMiles); case "outings": AllOutings(); case "day": DayPage(date: Clock.now)
         case "historyweek": HistoryView(period: .week); case "historyyear": HistoryView(period: .year)
-        case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage()
-        case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
         case "avatar": AvatarPage(); case "scan": AvatarPage(step: .scan); case "looks": if let p = FaceDump.drawn { AvatarPage(step: .looks(p, scanned: true)) }
         case "code": CodePage(); case "reader": ScanPage { _ in }; case "addfriend": AddFriendPage(name: Dump.args.firstIndex(of: "-friend").flatMap { $0 + 1 < Dump.args.count ? Dump.args[$0 + 1] : nil } ?? "lenaruiz")
+        case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage()
+        case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
         default: if let page = Page(rawValue: name) { open(page) } else { SettingsPage() }
         }
     }

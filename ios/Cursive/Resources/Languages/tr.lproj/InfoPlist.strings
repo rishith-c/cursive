@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive, avatarını oluşturmak ve bir arkadaşının QR kodunu okumak için kamerayı kullanır. Kameranın gördükleri bu iPhone’da kalır. Profiline yalnızca seçtiğin görsel gider.";
 "NSFaceIDUsageDescription" = "Cursive, kilit etkinse uygulama açılırken, iki adımlı doğrulama değiştirilmeden önce, ayrıca hesabın silinmeden önce Face ID ister.";
 "NSHealthShareUsageDescription" = "Cursive, aktivite sırasında nabzını gösterir, yaşına ve dinlenme nabzına göre değerlendirir ve istersen geçmiş antrenmanlarını içe aktarır. Bu verilerin hiçbirini asla görmeyiz.";
 "NSHealthUpdateUsageDescription" = "Cursive, bitirdiğin her aktiviteyi rotasıyla birlikte Sağlık’a antrenman olarak ekler; böylece diğer hareketlerinle birlikte sayılır.";
 "NSLocationWhenInUseUsageDescription" = "Cursive, yakınındaki yerleri bulmak ve ekran kapalıyken de aktiviteni kaydetmek için konumunu kullanır.";
 "NSMotionUsageDescription" = "Hareket verileri adımlarını sayar ve ne kadar tırmandığını ölçer.";
+"NSCameraUsageDescription" = "Cursive, avatarını oluşturmak ve bir arkadaşının QR kodunu okumak için kamerayı kullanır. Kameranın gördükleri bu iPhone’da kalır. Profiline yalnızca seçtiğin görsel gider.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive, hazırladığın filmleri ve görselleri fotoğraflarına kaydeder.";
 "NSPhotoLibraryUsageDescription" = "Cursive, aktivite sırasında çektiğin fotoğrafları rotada çektiğin yerlerde gösterir. Bu telefonda kalırlar.";
 "Outing" = "Ne kadar yol gittiğini ölçmek ve rotanı çizmek için tam konumun gerekir.";

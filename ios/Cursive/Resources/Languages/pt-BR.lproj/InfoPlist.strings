@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "O Cursive usa a câmera para criar seu avatar e ler o código QR de um amigo. O que ela vê fica neste iPhone. Só a imagem que você escolher vai para o seu perfil.";
 "NSFaceIDUsageDescription" = "O Cursive pede o Face ID para abrir o app quando o bloqueio está ativado, antes de a verificação em duas etapas ser alterada, e também antes de sua conta ser apagada.";
 "NSHealthShareUsageDescription" = "O Cursive mostra sua frequência cardíaca durante a atividade, avalia os valores com base na sua idade e na sua frequência cardíaca em repouso e importa treinos anteriores se você pedir. Nós nunca vemos nada disso.";
 "NSHealthUpdateUsageDescription" = "O Cursive adiciona cada atividade que você finaliza ao app Saúde como um treino com a rota, para que ela conte junto com suas outras atividades.";
 "NSLocationWhenInUseUsageDescription" = "O Cursive usa sua localização para encontrar lugares perto de você e para gravar sua atividade, também com a tela desligada.";
 "NSMotionUsageDescription" = "Os dados de movimento contam seus passos e medem quanto você sobe.";
+"NSCameraUsageDescription" = "O Cursive usa a câmera para criar seu avatar e ler o código QR de um amigo. O que ela vê fica neste iPhone. Só a imagem que você escolher vai para o seu perfil.";
 "NSPhotoLibraryAddUsageDescription" = "O Cursive salva nas suas fotos os filmes e as imagens que você cria.";
 "NSPhotoLibraryUsageDescription" = "O Cursive mostra as fotos que você tirou durante uma atividade no ponto da rota onde foram tiradas. Elas ficam neste iPhone.";
 "Outing" = "Sua posição exata é necessária para medir a distância que você percorre e desenhar sua rota.";

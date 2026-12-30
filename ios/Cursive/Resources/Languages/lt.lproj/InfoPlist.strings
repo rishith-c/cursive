@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive naudoja kamerą tavo avatarui sukurti ir draugo QR kodui nuskaityti. Tai, ką ji mato, lieka šiame iPhone. Į tavo profilį patenka tik tavo pasirinktas paveikslėlis.";
 "NSFaceIDUsageDescription" = "Cursive prašo Face ID atidarant programą, kai jos užraktas įjungtas, prieš keičiant dviejų veiksmų patvirtinimą ir prieš tau ištrinant savo paskyrą.";
 "NSHealthShareUsageDescription" = "Cursive per išvyką rodo tavo pulsą, vertina jį pagal tavo amžių ir ramybės pulsą, o jei paprašai, importuoja ankstesnes treniruotes. Mes niekada nieko iš to nematome.";
 "NSHealthUpdateUsageDescription" = "Cursive kiekvieną baigtą išvyką įtraukia į „Sveikatą“ kaip treniruotę su maršrutu, kad ji būtų įskaityta kartu su kita tavo veikla.";
 "NSLocationWhenInUseUsageDescription" = "Cursive naudoja tavo vietą, kad rastų vietų netoli tavęs ir įrašytų išvyką, net kai ekranas išjungtas.";
 "NSMotionUsageDescription" = "Judesių duomenys padeda skaičiuoti tavo žingsnius ir matuoti, kiek pakyli.";
+"NSCameraUsageDescription" = "Cursive naudoja kamerą tavo avatarui sukurti ir draugo QR kodui nuskaityti. Tai, ką ji mato, lieka šiame iPhone. Į tavo profilį patenka tik tavo pasirinktas paveikslėlis.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive išsaugo tavo sukurtus filmus ir paveikslėlius tarp tavo nuotraukų.";
 "NSPhotoLibraryUsageDescription" = "Cursive rodo per išvyką darytas nuotraukas tose maršruto vietose, kur jas padarei. Jos lieka šiame telefone.";
 "Outing" = "Tiksli tavo vieta reikalinga atstumui išmatuoti ir maršrutui nubrėžti.";

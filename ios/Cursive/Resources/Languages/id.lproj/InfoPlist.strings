@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive memakai kamera untuk membuat avatarmu dan membaca kode QR teman. Yang dilihat kamera tetap di iPhone ini. Hanya gambar yang kamu pilih yang masuk ke profilmu.";
 "NSFaceIDUsageDescription" = "Cursive meminta Face ID untuk membuka app saat kunci aktif, sebelum verifikasi dua langkah diubah, dan sebelum kamu menghapus akunmu.";
 "NSHealthShareUsageDescription" = "Cursive menampilkan detak jantungmu selama aktivitas, menilainya berdasarkan usia dan detak jantung istirahatmu, dan mengimpor latihan sebelumnya jika kamu memintanya. Kami tidak pernah melihat satu pun data ini.";
 "NSHealthUpdateUsageDescription" = "Cursive menambahkan setiap aktivitas yang kamu selesaikan ke Kesehatan sebagai latihan beserta rutenya, sehingga dihitung bersama aktivitasmu yang lain.";
 "NSLocationWhenInUseUsageDescription" = "Cursive menggunakan lokasimu untuk mencari tempat di dekatmu dan merekam aktivitasmu, juga saat layar mati.";
 "NSMotionUsageDescription" = "Data gerakan dipakai untuk menghitung langkahmu dan mengukur seberapa tinggi kamu menanjak.";
+"NSCameraUsageDescription" = "Cursive memakai kamera untuk membuat avatarmu dan membaca kode QR teman. Yang dilihat kamera tetap di iPhone ini. Hanya gambar yang kamu pilih yang masuk ke profilmu.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive menyimpan film dan gambar yang kamu buat ke perpustakaan fotomu.";
 "NSPhotoLibraryUsageDescription" = "Cursive menampilkan foto yang kamu ambil selama aktivitas di titik pengambilannya pada rute. Foto-foto itu tetap di ponsel ini.";
 "Outing" = "Posisi tepatmu diperlukan untuk mengukur jarak yang kamu tempuh dan menggambar rutemu.";

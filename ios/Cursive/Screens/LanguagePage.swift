@@ -34,6 +34,7 @@ struct InTongue<Content: View>: View {
             } else { content.id(now.code).transition(.opacity) }
         }
         .modifier(Spoken(code: now.code))
+        .modifier(OpensFriends())
     }
 }
 

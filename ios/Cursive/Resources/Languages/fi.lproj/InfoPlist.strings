@@ -1,9 +1,9 @@
-"NSCameraUsageDescription" = "Cursive käyttää kameraa avatarisi tekemiseen ja kaverin QR-koodin lukemiseen. Se, mitä kamera näkee, pysyy tässä iPhonessa. Vain valitsemasi kuva menee profiiliisi.";
 "NSFaceIDUsageDescription" = "Cursive pyytää Face ID:tä, kun avaat apin ja lukitus on käytössä, ennen kuin kaksivaiheista tunnistautumista muutetaan sekä ennen kuin poistat tilisi.";
 "NSHealthShareUsageDescription" = "Cursive näyttää sykkeesi lenkin aikana, arvioi sitä ikäsi ja leposykkeesi perusteella ja tuo aiemmat treenisi, jos pyydät. Me emme koskaan näe näitä tietoja.";
 "NSHealthUpdateUsageDescription" = "Cursive lisää jokaisen loppuun viemäsi lenkin Terveyteen treeninä reitteineen, jolloin se lasketaan mukaan muuhun liikuntaasi.";
 "NSLocationWhenInUseUsageDescription" = "Cursive käyttää sijaintiasi löytääkseen paikkoja läheltäsi ja tallentaakseen lenkkisi, myös näytön ollessa pois päältä.";
 "NSMotionUsageDescription" = "Liiketietojen avulla lasketaan askeleesi ja mitataan, kuinka paljon nouset.";
+"NSCameraUsageDescription" = "Cursive käyttää kameraa avatarisi tekemiseen ja kaverin QR-koodin lukemiseen. Se, mitä kamera näkee, pysyy tässä iPhonessa. Vain valitsemasi kuva menee profiiliisi.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive tallentaa luomasi videot ja kuvat kuvakirjastoosi.";
 "NSPhotoLibraryUsageDescription" = "Cursive näyttää lenkin aikana ottamasi kuvat reitillä niissä kohdissa, joissa otit ne. Ne pysyvät tässä puhelimessa.";
 "Outing" = "Tarkkaa sijaintiasi tarvitaan kulkemasi matkan mittaamiseen ja reitin piirtämiseen.";
