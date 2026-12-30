@@ -130,8 +130,9 @@ import XCTest
     func testThePageSaysWhatSiriWasTaught() {
         XCTAssertEqual(SiriWords.first("en"), "“Hey Siri, start a Cursive workout.”"); XCTAssertEqual(SiriWords.first("de"), "„Hey Siri, starte ein Cursive-Training.“")
         XCTAssertEqual(SiriWords.first("tr"), "“Hey Siri, Cursive antrenmanı başlat.”", "the name stays as it is written")
-        XCTAssertEqual(SiriWords.lines("en", units: .miles).map(\.words), ["Start a walk in Cursive", "Take me on a 3 mile run with Cursive", "Pause my Cursive workout", "Resume my Cursive workout", "Find the best morning with Cursive"])
-        XCTAssertEqual(SiriWords.lines("de", units: .kilometres).map(\.words).prefix(2), ["Starte Spaziergang in Cursive", "Ich will mit Cursive 5 km laufen"])
+        XCTAssertEqual(SiriWords.lines("en", units: .miles).map(\.words), ["Start a walk in Cursive.", "Take me on a 3 mile run with Cursive.", "Pause my Cursive workout.", "Resume my Cursive workout.", "Find the best morning with Cursive."])
+        XCTAssertEqual(SiriWords.lines("de", units: .kilometres).map(\.words).prefix(2), ["Starte einen Spaziergang in Cursive.", "Ich will mit Cursive 5 km laufen."])
+        XCTAssertEqual(SiriWords.lines("ja", units: .kilometres).map(\.words)[2], "Cursiveのワークアウトを一時停止して。"); XCTAssertEqual(SiriWords.lines("th", units: .kilometres).map(\.words)[0], "เริ่มเดินใน Cursive")
         for code in SiriWords.calls.keys {
             let all = [SiriWords.first(code)] + SiriWords.lines(code, units: .kilometres).map(\.words)
             XCTAssertEqual(Set(all).count, 6, code); XCTAssertTrue(all.allSatisfy { $0.contains("Cursive") && !$0.contains("$") && !$0.contains("%") }, "\(code): \(all)"); XCTAssertTrue(all[0].contains("Siri"), code)

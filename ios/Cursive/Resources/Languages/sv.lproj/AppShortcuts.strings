@@ -3,7 +3,7 @@
 "Start a workout with ${applicationName}" = "Starta ett träningspass med ${applicationName}";
 "Record a workout with ${applicationName}" = "Spela in ett träningspass med ${applicationName}";
 "Start a ${workoutStyle} with ${applicationName}" = "Starta ${workoutStyle} med ${applicationName}";
-"Start a ${workoutStyle} in ${applicationName}" = "Starta ${workoutStyle} i ${applicationName}";
+"Start a ${workoutStyle} in ${applicationName}" = "Starta en ${workoutStyle} i ${applicationName}";
 "Record a ${workoutStyle} with ${applicationName}" = "Spela in ${workoutStyle} med ${applicationName}";
 "Track my ${workoutStyle} with ${applicationName}" = "Följ min ${workoutStyle} med ${applicationName}";
 "Take me on a ${length} with ${applicationName}" = "Ta med mig på ${length} med ${applicationName}";

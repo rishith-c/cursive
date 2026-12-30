@@ -6,11 +6,11 @@ struct UnitsPage: View {
     var body: some View {
         let chosen = Measuring.choice, miles = Measuring.units == .miles, warm = Measuring.fahrenheit
         PaperPage(title: tr("Units"), under: tr("Defaults follow your iPhone region.")) {
-            PartHead(tr("Distance")).padding(.top, Spacing.x8).padding(.bottom, Spacing.x8)
+            PartHead(tr("Distance")).padding(.bottom, Spacing.x4)
             UnitLine(name: tr("Miles"), on: miles) { Measuring.choose(distance: .miles) }.accessibilityIdentifier("miles")
             Hairline()
             UnitLine(name: tr("Kilometers"), on: !miles) { Measuring.choose(distance: .kilometers) }.accessibilityIdentifier("kilometers")
-            PartHead(tr("Temperature")).padding(.top, Spacing.x32).padding(.bottom, Spacing.x8)
+            PartHead(tr("Temperature")).padding(.top, Spacing.x24).padding(.bottom, Spacing.x4)
             UnitLine(name: tr("Fahrenheit"), on: warm) { Measuring.choose(temperature: .fahrenheit) }.accessibilityIdentifier("fahrenheit")
             Hairline()
             UnitLine(name: tr("Celsius"), on: !warm) { Measuring.choose(temperature: .celsius) }.accessibilityIdentifier("celsius")
@@ -30,7 +30,7 @@ private struct UnitLine: View {
     var body: some View {
         Button { if !on { Haptics.play(.tick); pick() } } label: {
             HStack(spacing: Spacing.x12) {
-                Whole(name).kitType(.text, on ? 610 : 450)
+                Whole(name).kitType(.text, on ? 610 : 500)
                 Spacer(minLength: 0)
                 if on { Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Kit.accent).accessibilityHidden(true) }
             }

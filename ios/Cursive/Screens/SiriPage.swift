@@ -7,9 +7,11 @@ struct SiriPage: View {
         let code = SiriWords.code(SiriWords.phone), lines = SiriWords.lines(code, units: Measuring.units)
         PaperPage(title: "Siri") {
             Group {
-                Whole(SiriWords.first(code)).kitType(.title).lineHeight(.title).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x24)
+                // 34 on 42: Manrope's own lines stand further apart.
+                Whole(SiriWords.first(code)).kitType(.title).lineHeight(.multiple(factor: 42.0 / 34)).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x24)
                     .accessibilityIdentifier("siriFirst")
-                PartHead(tr("More ways to ask")).padding(.top, Spacing.x48).padding(.bottom, Spacing.x12)
+                // A heading brings room of its own, over and under it. All five rows end above the button.
+                PartHead(tr("More ways to ask")).padding(.top, Spacing.x32).padding(.bottom, Spacing.x4)
                 ForEach(lines) { line in
                     if line != lines.first { Hairline() }
                     SiriLine(line: line)
@@ -32,7 +34,7 @@ private struct SiriLine: View {
         let way = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x12)) : AnyLayout(HStackLayout(spacing: Spacing.x16))
         way {
             Image(systemName: line.icon).font(.system(size: 20)).foregroundStyle(Kit.muted).frame(width: 24).accessibilityHidden(true)
-            Whole(line.words).kitType(.text).frame(maxWidth: .infinity, alignment: .leading)
+            Whole(line.words).kitType(.text, 500).frame(maxWidth: .infinity, alignment: .leading)
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.vertical, Spacing.x12).frame(minHeight: 72)
     }

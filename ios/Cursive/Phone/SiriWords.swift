@@ -16,11 +16,12 @@ enum SiriWords {
     /// Few, one of each sort: a sport, a length, what helps on the way, and what Cursive knows. Shortcuts shows all of them.
     static func lines(_ code: String, units: Units) -> [Line] {
         let far: RunLength = units == .miles ? .miles3 : .km5
-        return [Line(icon: "point.bottomleft.forward.to.point.topright.scurvepath", words: sentence("Start a ${workoutStyle} in ${applicationName}", code, "Walk")),
-                Line(icon: "figure.run", words: sentence("Take me on a ${length} with ${applicationName}", code, far.key)),
-                Line(icon: "pause.circle", words: sentence("Pause my ${applicationName} workout", code)),
-                Line(icon: "play.fill", words: sentence("Resume my ${applicationName} workout", code)),
-                Line(icon: "sunrise", words: sentence("Find the best morning with ${applicationName}", code))]
+        func line(_ icon: String, _ key: String, _ value: String = "") -> Line { Line(icon: icon, words: sentence(key, code, value) + stop(code)) }
+        return [line("point.bottomleft.forward.to.point.topright.scurvepath", "Start a ${workoutStyle} in ${applicationName}", "Walk"),
+                line("figure.run", "Take me on a ${length} with ${applicationName}", far.key),
+                line("pause.circle", "Pause my ${applicationName} workout"),
+                line("play.fill", "Resume my ${applicationName} workout"),
+                line("sunrise", "Find the best morning with ${applicationName}")]
     }
 
     private static func sentence(_ key: String, _ code: String, _ value: String = "") -> String {
@@ -32,6 +33,8 @@ enum SiriWords {
             .replacing("${workoutStyle}", with: inside).replacing("${length}", with: inside).replacing("${applicationName}", with: app)
         return s.prefix(1).uppercased(with: Locale(identifier: code)) + s.dropFirst()
     }
+    /// The full stop of the language, as it stands in the sentence above; Thai has none.
+    private static func stop(_ code: String) -> String { (calls[code] ?? "%@.").components(separatedBy: "%@")[1].filter { ".。".contains($0) } }
     private static func small(_ s: String, _ code: String) -> String { s.prefix(1).lowercased(with: Locale(identifier: code)) + s.dropFirst() }
 
     // MARK: The language

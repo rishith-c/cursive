@@ -1,11 +1,11 @@
 "Start a ${applicationName} workout" = "Empieza un entrenamiento de ${applicationName}";
 "Begin a ${applicationName} workout" = "Inicia un entrenamiento de ${applicationName}";
-"Start a workout with ${applicationName}" = "Empezar un entrenamiento con ${applicationName}";
+"Start a workout with ${applicationName}" = "Empieza un entrenamiento con ${applicationName}";
 "Record a workout with ${applicationName}" = "Graba un entrenamiento con ${applicationName}";
-"Start a ${workoutStyle} with ${applicationName}" = "Empezar ${workoutStyle} con ${applicationName}";
-"Start a ${workoutStyle} in ${applicationName}" = "Empezar ${workoutStyle} en ${applicationName}";
-"Record a ${workoutStyle} with ${applicationName}" = "Graba ${workoutStyle} con ${applicationName}";
-"Track my ${workoutStyle} with ${applicationName}" = "Registra ${workoutStyle} con ${applicationName}";
+"Start a ${workoutStyle} with ${applicationName}" = "Empieza una ${workoutStyle} con ${applicationName}";
+"Start a ${workoutStyle} in ${applicationName}" = "Empieza un ${workoutStyle} en ${applicationName}";
+"Record a ${workoutStyle} with ${applicationName}" = "Graba una ${workoutStyle} con ${applicationName}";
+"Track my ${workoutStyle} with ${applicationName}" = "Registra mi ${workoutStyle} con ${applicationName}";
 "Take me on a ${length} with ${applicationName}" = "Quiero ${length} con ${applicationName}";
 "Start a ${length} with ${applicationName}" = "Empieza a ${length} con ${applicationName}";
 "Pause my ${applicationName} workout" = "Pausa mi entrenamiento de ${applicationName}";

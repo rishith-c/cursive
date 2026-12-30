@@ -28,7 +28,7 @@ import XCTest
     func testSiriSaysWhatToSay() {
         let app = Trip.open(["-outing", "you", "-pro", "-screen", "siri"]), first = OutingTests.any(app, "siriFirst")
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the page did not open"); XCTAssertEqual(first.label, "“Hey Siri, start a Cursive workout.”")
-        for words in ["Start a walk in Cursive", "Pause my Cursive workout", "Resume my Cursive workout"] { XCTAssertTrue(app.staticTexts[words].firstMatch.exists, "no “\(words)”") }
+        for words in ["Start a walk in Cursive.", "Pause my Cursive workout.", "Resume my Cursive workout."] { XCTAssertTrue(app.staticTexts[words].firstMatch.exists, "no “\(words)”") }
         XCTAssertTrue(app.buttons["Open Shortcuts"].firstMatch.isHittable); shot("Siri")
     }
 }

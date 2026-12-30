@@ -2,8 +2,8 @@
 "Begin a ${applicationName} workout" = "Beginne ein ${applicationName} Training";
 "Start a workout with ${applicationName}" = "Starte ein Training mit ${applicationName}";
 "Record a workout with ${applicationName}" = "Zeichne ein Training mit ${applicationName} auf";
-"Start a ${workoutStyle} with ${applicationName}" = "Starte ${workoutStyle} mit ${applicationName}";
-"Start a ${workoutStyle} in ${applicationName}" = "Starte ${workoutStyle} in ${applicationName}";
+"Start a ${workoutStyle} with ${applicationName}" = "Starte eine ${workoutStyle} mit ${applicationName}";
+"Start a ${workoutStyle} in ${applicationName}" = "Starte einen ${workoutStyle} in ${applicationName}";
 "Record a ${workoutStyle} with ${applicationName}" = "Zeichne ${workoutStyle} mit ${applicationName} auf";
 "Track my ${workoutStyle} with ${applicationName}" = "Verfolge ${workoutStyle} mit ${applicationName}";
 "Take me on a ${length} with ${applicationName}" = "Ich will mit ${applicationName} ${length}";
