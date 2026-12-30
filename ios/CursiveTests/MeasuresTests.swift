@@ -25,8 +25,17 @@ extension String {
         let c = Measuring.Choice()
         for (id, units, heights, warm) in [("en_US", Units.miles, Units.miles, true), ("en_GB", .miles, .kilometres, false), ("de_DE", .kilometres, .kilometres, false)] {
             let system = c.system(in: region(id))
-            XCTAssertEqual(Measuring.units(system), units, id); XCTAssertEqual(Measuring.heights(system), heights, id); XCTAssertEqual(c.fahrenheit(in: region(id)), warm, id)
+            XCTAssertEqual(Measuring.units(system), units, id); XCTAssertEqual(Measuring.heights(system), heights, id); XCTAssertEqual(c.fahrenheit(on: Locale(identifier: id)), warm, id)
         }
+    }
+    /// Not every land that measures in metres reads its weather in Celsius: Puerto Rico and the Bahamas do not.
+    func testTheTemperatureIsTheOneOfThePhonesWeather() {
+        for (id, warm) in [("es_PR", true), ("en_BS", true), ("en_CA", false), ("fr_FR", false), ("ja_JP", false)] {
+            XCTAssertEqual(Measuring.Choice().fahrenheit(on: Locale(identifier: id)), warm, id)
+        }
+        Measuring.choose(temperature: .automatic)
+        let own = Measurement(value: 20, unit: UnitTemperature.celsius).formatted(.measurement(width: .narrow, usage: .weather).locale(.current))
+        XCTAssertEqual(Trail.degrees(20).filter(\.isNumber), own.filter(\.isNumber), "as iOS itself writes it on this phone")
     }
     func testEachChoiceCountsInEachRegion() {
         for id in ["en_US", "en_GB", "de_DE", "ja_JP"] {
@@ -34,12 +43,12 @@ extension String {
             XCTAssertEqual(Measuring.units(Measuring.Choice(distance: .miles).system(in: r)), .miles, id)
             XCTAssertEqual(Measuring.units(Measuring.Choice(distance: .kilometers).system(in: r)), .kilometres, id)
             XCTAssertEqual(Measuring.heights(Measuring.Choice(distance: .kilometers).system(in: r)), .kilometres, id)
-            XCTAssertTrue(Measuring.Choice(temperature: .fahrenheit).fahrenheit(in: r), id); XCTAssertFalse(Measuring.Choice(temperature: .celsius).fahrenheit(in: r), id)
+            XCTAssertTrue(Measuring.Choice(temperature: .fahrenheit).fahrenheit(on: Locale(identifier: id)), id); XCTAssertFalse(Measuring.Choice(temperature: .celsius).fahrenheit(on: Locale(identifier: id)), id)
         }
         XCTAssertEqual(Measuring.heights(Measuring.Choice(distance: .miles).system(in: region("de_DE"))), .miles, "miles come with feet")
         XCTAssertEqual(Measuring.heights(Measuring.Choice(distance: .miles).system(in: region("en_GB"))), .kilometres, "but not in Britain")
         // One does not change the other: miles and Celsius go together.
-        XCTAssertFalse(Measuring.Choice(distance: .miles, temperature: .celsius).fahrenheit(in: region("en_US")))
+        XCTAssertFalse(Measuring.Choice(distance: .miles, temperature: .celsius).fahrenheit(on: Locale(identifier: "en_US")))
     }
     func testTheChoiceIsKept() throws {
         let name = "measures-test", store = try XCTUnwrap(UserDefaults(suiteName: name)); defer { store.removePersistentDomain(forName: name) }
