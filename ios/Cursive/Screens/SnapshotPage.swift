@@ -24,7 +24,7 @@ struct SnapshotPage: View {
         Turner(name: w.running ? tr("This week") : Say.span(w.start, w.end, year: !Calendar.current.isDate(w.start, equalTo: now, toGranularity: .year)), before: before, after: after)
         SnapshotGoal(week: w).padding(.top, Spacing.x24)
         SnapshotNews(week: w).padding(.top, Spacing.x32)
-        WeekBars(days: w.days, now: now).padding(.top, Spacing.x8).contentShape(.rect)
+        WeekBars(days: w.days, now: now).padding(.top, Spacing.x16).contentShape(.rect)
             .gesture(Sideways(on: { drawn = (drawn?.from ?? $0.x, $0.x) }, off: { drawn = nil }, flung: { more in
                 guard let drawn else { return }
                 let way = (drawn.to - drawn.from + more) * (direction == .rightToLeft ? -1 : 1)
@@ -114,7 +114,8 @@ private struct SnapshotTable: View {
                     Text(l.name).kitType(.text).fixedSize(horizontal: false, vertical: true)
                     if !large { Spacer(minLength: 0) }
                     Text(l.now).kitType(.heading).monospacedDigit().frame(width: large || !compared ? nil : 114, alignment: .trailing)
-                    if compared { Text(l.before).kitType(.text).monospacedDigit().foregroundStyle(Kit.muted).frame(width: large ? nil : 104, alignment: .trailing) }
+                    // One under the other there is no heading to say which week it is.
+                    if compared { Text(large ? before + " · " + l.before : l.before).kitType(large ? .secondary : .text).monospacedDigit().foregroundStyle(Kit.muted).frame(width: large ? nil : 104, alignment: .trailing) }
                 }
                 .foregroundStyle(Kit.ink).lineLimit(large ? nil : 1).minimumScaleFactor(0.7).padding(.vertical, Spacing.x12).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore).accessibilityLabel(l.name).accessibilityValue(l.now + (compared ? ". " + before + Tongue.comma + l.before : "")).accessibilityIdentifier("snapshotLine")

@@ -20,13 +20,12 @@ extension Record {
     }
     /// How much better than the one before, in seconds or metres.
     @MainActor private var by: Double? { gain(Say.units, feet: Say.feet) }
-    /// A distance beaten by less than a tenth is told to the hundredth.
-    @MainActor private var places: Int { (by ?? .infinity) < 0.1 * Say.units.metres ? 2 : 1 }
     @MainActor func words(_ m: Mark) -> String {
         switch what {
-        case .stretch, .way, .long: Say.best(m.value, by: by)
-        case .far: Say.far(m.value, places: places)
+        case .stretch, .way: Say.best(m.value, by: by)
+        case .far: Say.far(m.value)
         case .high: Say.height(m.value)
+        case .long: Say.long(m.value)
         }
     }
     /// "42 s faster", "1.2 mi farther". Nil for the first of its kind: it is the one to beat.
@@ -34,7 +33,7 @@ extension Record {
         by.map { by in
             switch what {
             case .stretch, .way: tr("\(Say.ahead(by)) faster")
-            case .far: tr("\(Say.far(by, places: places)) farther")
+            case .far: tr("\(Say.far(by)) farther")
             case .high: tr("\(Say.height(by)) more")
             case .long: tr("\(Say.ahead(by)) longer")
             }
@@ -43,28 +42,33 @@ extension Record {
     @MainActor var day: String { Say.day(best.date, weekday: false, zone: best.zone ?? .current) }
 }
 
-/// Every personal record, sport by sport: large what beat something, and in a line what is still the first of its kind.
+/// Every personal record, sport by sport: large the two that say most about it, and small all the others.
 struct RecordsPage: View {
+    /// As the design lists them.
+    private static let kinds: [OutingKind] = [.hike, .run, .walk, .ride]
     var body: some View {
         Tallied { t in
-            let all = t.records, kinds = OutingKind.allCases.filter { k in all.contains { $0.kind == k } }
+            let all = t.records
             PaperPage(title: tr("Personal records")) {
                 if all.isEmpty { NothingYet(icon: "stopwatch", words: tr("Record an outing to start."), way: .workout) }
                 VStack(alignment: .leading, spacing: Spacing.x24) {
-                    ForEach(kinds, id: \.self) { kind in
-                        let mine = all.filter { $0.kind == kind }, beat = mine.filter { $0.beaten != nil }, first = mine.filter { $0.beaten == nil }
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(kind.name).kitType(.heading, 700).accessibilityAddTraits(.isHeader)
-                            ForEach(beat) { r in opens(t.outing(r.best.outing)) { RecordRow(record: r, outing: $0) }.overlay(alignment: .top) { if r.id != beat.first?.id { Hairline() } } }
-                            ForEach(first) { r in opens(t.outing(r.best.outing)) { RecordLine(record: r, outing: $0) }.overlay(alignment: .top) { if r.id != mine.first?.id || !beat.isEmpty { Hairline() } } }
-                        }
-                    }
+                    ForEach(Self.kinds.filter { k in all.contains { $0.kind == k } }, id: \.self) { kind in sport(kind, all, t.outing) }
                 }
             }
         }
     }
-    @ViewBuilder private func opens(_ o: Outing?, @ViewBuilder _ label: (Outing) -> some View) -> some View {
-        if let o { NavigationLink { OutingView(outing: o) } label: { label(o) }.buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("record") }
+    private func sport(_ kind: OutingKind, _ all: [Record], _ outing: @escaping (UUID) -> Outing?) -> some View {
+        let telling = Record.telling(all, kind), others = all.filter { r in r.kind == kind && !telling.contains { $0.id == r.id } }, first = (telling + others).first?.id
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(kind.name).kitType(.heading, 700).accessibilityAddTraits(.isHeader)
+            ForEach(telling + others) { r in
+                if let o = outing(r.best.outing) {
+                    NavigationLink { OutingView(outing: o) } label: { RecordRow(record: r, outing: o, large: telling.contains { $0.id == r.id }) }
+                        .buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityIdentifier("record")
+                        .overlay(alignment: .top) { if r.id != first { Hairline() } }
+                }
+            }
+        }
     }
 }
 
@@ -75,7 +79,7 @@ struct RecordsPart: View {
     var outing: (UUID) -> Outing?
     var body: some View {
         if !records.isEmpty {
-            let latest = Array(Record.latest(records).prefix(3))
+            let latest = Record.glance(records)
             VStack(alignment: .leading, spacing: 0) {
                 PartLink(title: tr("Personal records"), more: tr("All")) { RecordsPage() }.accessibilityIdentifier("records")
                 ForEach(latest) { r in
@@ -92,26 +96,51 @@ struct RecordsPart: View {
     }
 }
 
-/// A record in full: what it is, the best there is and by how much, where it was made and when.
+/// A record in full: what it is, the best there is and by how much it was better, where and when. The large one is to be read from
+/// afar, the small one stands among many.
 struct RecordRow: View {
     var record: Record, outing: Outing
+    var large = true
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        let large = type.isAccessibilitySize
-        VStack(alignment: .leading, spacing: Spacing.x4) {
-            Text(record.name(outing)).kitType(.text)
-            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x8))) {
-                Text(record.words(record.best)).kitType(.title).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                if !large { Spacer(minLength: 0) }
-                if let better = record.better { Text(better).figures(.secondary, 620).foregroundStyle(Kit.accent) }
-            }
-            HStack(spacing: Spacing.x8) {
-                Text(([place, record.day] as [String?]).compactMap { $0 }.joined(separator: " · ")).kitType(.secondary).foregroundStyle(Kit.muted)
-                Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
+        let tall = type.isAccessibilitySize
+        Group {
+            if large {
+                VStack(alignment: .leading, spacing: Spacing.x4) {
+                    name
+                    side(tall) {
+                        Text(record.words(record.best)).kitType(.title).lineLimit(1).minimumScaleFactor(0.6)
+                        if !tall { Spacer(minLength: 0) }
+                        better
+                    }
+                    HStack(spacing: Spacing.x8) {
+                        Text(([place, record.day] as [String?]).compactMap { $0 }.joined(separator: " · ")).kitType(.secondary).foregroundStyle(Kit.muted)
+                        Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
+                    }
+                }
+                .padding(.vertical, Spacing.x16)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    side(tall) {
+                        name
+                        if !tall { Spacer(minLength: Spacing.x8) }
+                        Text(record.words(record.best)).figures().fixedSize()
+                    }
+                    side(tall) {
+                        better
+                        Text(record.better == nil || tall ? record.day : "· " + record.day).kitType(.secondary).foregroundStyle(Kit.muted)
+                    }
+                }
+                .padding(.vertical, Spacing.x12)
             }
         }
         .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, Spacing.x16).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+    }
+    private var name: some View { Text(record.name(outing)).kitType(.text) }
+    @ViewBuilder private var better: some View { if let better = record.better { Text(better).figures(.secondary, 620).foregroundStyle(Kit.accent) } }
+    private func side(_ tall: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        (tall ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: large ? Spacing.x8 : Spacing.x4))) { content() }
     }
     /// The place, where there was one. A way to a place has it in its name: there the length tells two ways apart.
     private var place: String? { if case .way = record.what { Say.far(outing.metres) } else { outing.placed ? outing.placeName.bare : nil } }
@@ -128,7 +157,7 @@ struct RecordLine: View {
         let large = type.isAccessibilitySize
         (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x8))) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.x8) {
-                Text(record.name(outing)).kitType(.text).lineLimit(large ? nil : 1).minimumScaleFactor(0.8)
+                Text(record.name(outing)).kitType(.text).fixedSize(horizontal: false, vertical: true)
                 if new { Text(tr("New")).kitType(.fine, 680).foregroundStyle(Kit.accent).fixedSize() }
             }
             if !large { Spacer(minLength: 0) }
@@ -189,7 +218,7 @@ struct NewRecordBody: View {
             Text(tr("New personal record")).kitType(.heading, 700).accessibilityAddTraits(.isHeader)
             Text(record.name(outing)).kitType(.text).padding(.top, Spacing.x4)
             row(large) {
-                Text(record.words(record.best)).kitType(.hero).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                Text(record.words(record.best)).kitType(.hero).lineLimit(1).minimumScaleFactor(0.6)
                 if !large { Spacer(minLength: 0) }
                 if let better = record.better { Text(better).figures(.secondary, 620).foregroundStyle(Kit.accent) }
             }

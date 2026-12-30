@@ -250,11 +250,28 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(Record.beaten(by: second.id, after), [now], "and nothing else was beaten: it was shorter, quicker and lower"); XCTAssertEqual(Record.beaten(by: first.id, after), [])
     }
     func testAsGoodIsNoRecord() {
-        let a = out(1, metres: 5000, minutes: 30, climb: 50, best: [.km5: 1500.4]), b = out(2, metres: 5003, minutes: 30, climb: 50.1, best: [.km5: 1499.6])
-        XCTAssertEqual(Record.beaten(by: b.id, all([a, b])), [], "both read 25:00, 3.11 mi and 164 ft")
-        let c = out(3, metres: 5030, minutes: 31, climb: 50.4, best: [.km5: 1498.4]), won = Record.beaten(by: c.id, all([a, b, c]))
+        let a = out(1, metres: 5000, minutes: 30, climb: 250, best: [.km5: 1500.4]), b = out(2, metres: 5003, minutes: 30, climb: 250.05, best: [.km5: 1499.6])
+        XCTAssertEqual(Record.beaten(by: b.id, all([a, b])), [], "both read 25:00, 3.11 mi and 820 ft"); XCTAssertTrue(all([a, b]).allSatisfy { $0.best.outing == a.id })
+        let c = out(3, metres: 5300, minutes: 31, climb: 254, best: [.km5: 1498.4]), won = Record.beaten(by: c.id, all([a, b, c]))
         XCTAssertEqual(won.map(\.what), [.stretch(.km5), .far, .high, .long]); XCTAssertEqual(won.map { $0.beaten?.outing }, [a.id, a.id, a.id, a.id]); XCTAssertEqual(won[0].gain(.miles, feet: true), 2)
-        XCTAssertEqual(won[1].gain(.miles, feet: true)! / 1609.344, 0.02, accuracy: 0.0001); XCTAssertEqual(won[2].gain(.miles, feet: true)! / 0.3048, 1, accuracy: 0.0001); XCTAssertEqual(won[3].gain(.miles, feet: true), 60)
+        XCTAssertEqual(won[1].gain(.miles, feet: true)! / 1609.344, 0.2, accuracy: 0.0001, "3.3 and 3.1"); XCTAssertEqual(won[2].gain(.miles, feet: true)! / 0.3048, 13, accuracy: 0.0001); XCTAssertEqual(won[3].gain(.miles, feet: true), 60)
+    }
+    /// The best is the best by whatever it is better. But nobody is told of a longest run by fifty metres, a highest climb by a foot
+    /// or a longest walk by ten seconds: the same way measures so differently twice.
+    func testByTooLittleToSaySo() {
+        let a = out(1, metres: 5000, minutes: 30, climb: 250), b = out(2, metres: 5050, minutes: 30.2, climb: 251), some = all([a, b])
+        XCTAssertEqual(some.map(\.what), [.far, .high, .long]); XCTAssertTrue(some.allSatisfy { $0.best.outing == b.id && $0.beaten == nil }); XCTAssertEqual(Record.beaten(by: b.id, some), [])
+        // The digits shown differ by a tenth, 3.2 and 3.1, and the ways by less than half of one.
+        XCTAssertNil(one(.far, in: all([out(1, metres: 5060), out(2, metres: 5080)]))?.beaten); XCTAssertNotNil(one(.far, in: all([out(1, metres: 5060), out(2, metres: 5160)]))?.beaten)
+        // A time that was raced counts to the second.
+        XCTAssertEqual(one(.stretch(.km5), in: all([out(1, best: [.km5: 1500]), out(2, best: [.km5: 1499])]))?.gain(.miles, feet: true), 1)
+        // In metres and kilometres.
+        XCTAssertEqual(one(.far, in: all([out(1, metres: 5000), out(2, metres: 5100)], .kilometres))?.gain(.kilometres, feet: false) ?? 0, 100, accuracy: 0.001)
+        XCTAssertNil(one(.high, in: all([out(1, climb: 250), out(2, climb: 252)], .kilometres))?.beaten); XCTAssertEqual(one(.high, in: all([out(1, climb: 250), out(2, climb: 253)], .kilometres))?.gain(.kilometres, feet: false), 3)
+    }
+    /// A few metres up on the way to the park are no climb.
+    func testWhatIsNoClimb() {
+        XCTAssertNil(one(.high, in: all([out(1, climb: 149)]))); XCTAssertEqual(one(.high, in: all([out(1, climb: 150)]))?.best.value, 150)
     }
     /// Three in a row: each beat the one before it, and the last one that did holds it.
     func testWhichOneItBeat() {
@@ -303,7 +320,21 @@ final class RecordTests: XCTestCase {
         let old = out(1, metres: 9000, minutes: 60, climb: 200, place: "peak", way: (2000, 2000), best: [.km: 330, .mile: 540, .km5: 1700, .ft500: 1200]), new = out(5, metres: 10_000, minutes: 61, climb: 210, place: "peak", way: (1900, 2000), best: [.km: 320, .mile: 530, .km5: 1650, .ft500: 1100])
         let ride = out(9, .ride, metres: 20_000), some = all([old, new, ride])
         XCTAssertEqual(Record.beaten(by: new.id, some).map(\.what), [.stretch(.km5), .stretch(.mile), .stretch(.km), .stretch(.ft500), .way(place: "peak", leg: 0), .far, .high, .long])
+        // On a hike the climb says more than a fast mile.
+        let hikes = [out(1, .hike, metres: 8000, best: [.mile: 1200, .ft500: 1500]), out(2, .hike, metres: 9000, best: [.mile: 1100, .ft500: 1300])]
+        XCTAssertEqual(Record.beaten(by: hikes[1].id, all(hikes)).map(\.what), [.stretch(.ft500), .stretch(.mile), .far])
         let latest = Record.latest(some)
         XCTAssertEqual(latest.prefix(3).map(\.what), [.stretch(.km5), .stretch(.mile), .stretch(.km)], "what was beaten, before the first ride of all"); XCTAssertEqual(latest.last?.kind, .ride); XCTAssertEqual(latest.count, some.count)
+    }
+    /// What a page says large of a sport, and what fits on a page with other things.
+    func testTheFewThatSayMost() {
+        let old = out(1, metres: 9000, best: [.km: 330, .mile: 540, .km5: 1700]), new = out(5, metres: 10_000, best: [.km: 320, .mile: 530, .km5: 1650])
+        let hikes = [out(2, .hike, metres: 8000, best: [.ft500: 1500, .ft1000: 3300]), out(4, .hike, metres: 7000, best: [.ft500: 1300, .ft1000: 3000])], ride = out(9, .ride, metres: 20_000), some = all([old, new, ride] + hikes)
+        XCTAssertEqual(Record.telling(some, .run).map(\.what), [.stretch(.km5), .far]); XCTAssertEqual(Record.telling(some, .hike).map(\.what), [.stretch(.ft1000)], "the longest hike is the first of its kind")
+        XCTAssertEqual(Record.telling(some, .ride), []); XCTAssertEqual(Record.telling([], .run), [])
+        // Not three from one run while there is a hike to tell of. The first ride of all has beaten nothing.
+        XCTAssertEqual(Record.glance(some).map(\.id), [.init(what: .stretch(.km5), kind: .run), .init(what: .stretch(.mile), kind: .run), .init(what: .stretch(.ft1000), kind: .hike)])
+        XCTAssertEqual(Record.glance(all([out(1, .hike, best: [.ft500: 900]), ride])).map(\.id), [.init(what: .far, kind: .ride), .init(what: .long, kind: .ride), .init(what: .stretch(.ft500), kind: .hike)])
+        XCTAssertEqual(Record.glance(all([old, new])).map(\.what), [.stretch(.km5), .stretch(.mile), .stretch(.km)]); XCTAssertEqual(Record.glance(some, 1).count, 1); XCTAssertEqual(Record.glance([]), [])
     }
 }
