@@ -31,7 +31,7 @@ struct ProtectPage: View {
     }
     /// Whoever holds the phone could lock its owner out with it, so the phone asks who they are, as the switch does.
     private func turnOn() {
-        Task { asking = true; if await Lock.ask(tr("Turn on two-step sign-in.")) { adding = true }; asking = false }
+        Task { asking = true; if await Owner.ask(tr("Turn on two-step sign-in.")) { adding = true }; asking = false }
     }
 }
 
