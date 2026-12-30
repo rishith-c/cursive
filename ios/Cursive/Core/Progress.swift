@@ -13,6 +13,8 @@ struct Effort: Equatable, Sendable, Identifiable {
     var at: Point?
     /// The clock where it was made. Nil: the phone's.
     var zone: TimeZone?
+    /// Its best stretches, from its recording. Nil: nobody has looked yet.
+    var bests: Bests?
 
     /// Under a minute on the move is a slip of the finger, or a test at the door: the same line as for Apple Health.
     static let least = 60.0
@@ -122,15 +124,16 @@ struct Goal: Codable, Equatable, Sendable {
 
 // MARK: Badges
 
-/// What can be earned, in the order it is shown. One rule each, and none of them asks anyone to hurry.
+/// What can be earned, in the order it is shown. One rule each, and only `onFire` asks anyone to hurry.
 enum Badge: String, CaseIterable, Sendable, Identifiable {
-    case firstTracks, oneMile, fiveK, tenK, tenOnWheels, highGround, hourOut, firstLight, lastLight, fivePlaces, backAgain, allFour, sevenDays, hundredMiles
+    case firstTracks, oneMile, fiveK, tenK, onFire, tenOnWheels, highGround, hourOut, firstLight, lastLight, fivePlaces, backAgain, allFour, sevenDays, hundredMiles
     var id: String { rawValue }
 
-    /// What it takes, in its own measure: miles, kilometres, feet, minutes, places, dates, sports or days.
+    /// What it takes, in its own measure: miles, kilometres, feet, minutes, places, dates, sports or days. For `onFire` the
+    /// slowest time that earns it over the time it took.
     var target: Double {
         switch self {
-        case .firstTracks, .oneMile, .firstLight, .lastLight: 1
+        case .firstTracks, .oneMile, .firstLight, .lastLight, .onFire: 1
         case .backAgain: 2
         case .allFour: Double(OutingKind.allCases.count)
         case .fiveK, .fivePlaces: 5
@@ -185,6 +188,7 @@ extension Badge {
                 case .oneMile: (far(e.metres, .miles, if: e.kind == .walk || e.kind == .hike), .metres(Units.miles.metres))
                 case .fiveK, .tenK: (far(e.metres, .kilometres, if: e.kind == .run), .metres(badge.target * Units.kilometres.metres))
                 case .tenOnWheels: (far(e.metres, .miles, if: e.kind == .ride), .metres(badge.target * Units.miles.metres))
+                case .onFire: fire(e)
                 case .highGround: (Double(Units.miles.height(e.climb)), .climb(badge.target * 0.3048))
                 case .hourOut: (e.moving.rounded() / 60, .moving(badge.target * 60))
                 case .firstLight, .lastLight: (lit == nil ? 0 : 1, .sun)
@@ -201,6 +205,14 @@ extension Badge {
         // A streak that has ended is no part of the next one.
         most[.sevenDays] = Double(Streak(all, now: now, calendar: calendar).days)
         return allCases.map { Award(badge: $0, earned: won[$0], amount: won[$0] == nil ? most[$0] ?? 0 : $0.target) }
+    }
+
+    /// Five kilometres in under 25 minutes: 24:59 is the slowest that is, in the whole seconds people read.
+    fileprivate static let fast = 1_499.0
+    /// Its fastest five kilometres against that, and when they were done.
+    private static func fire(_ e: Effort) -> (Double, Award.Moment) {
+        guard e.kind == .run, let best = e.bests?[.km5] else { return (0, .finish) }
+        return (fast / max(1, best.seconds.rounded()), .moving(best.end))
     }
 
     /// When that moment was, had the pace been even all the way.
@@ -273,6 +285,7 @@ extension Badge {
         case .oneMile: tr("One mile")
         case .fiveK: tr("Five K")
         case .tenK: tr("Ten K")
+        case .onFire: tr("On fire")
         case .tenOnWheels: tr("Ten on wheels")
         case .highGround: tr("High ground")
         case .hourOut: tr("An hour out")
@@ -292,6 +305,7 @@ extension Badge {
         case .oneMile: (tr("Walk one mile in one outing."), tr("You walked one mile in one outing."))
         case .fiveK: (tr("Run five kilometres in one outing."), tr("You ran five kilometres in one outing."))
         case .tenK: (tr("Run ten kilometres in one outing."), tr("You ran ten kilometres in one outing."))
+        case .onFire: (tr("Run five kilometers in under 25 minutes."), tr("You ran five kilometers in under 25 minutes."))
         case .tenOnWheels: (tr("Ride ten miles in one outing."), tr("You rode ten miles in one outing."))
         case .highGround: (tr("Climb 1,000 feet in one outing."), tr("You climbed 1,000 feet in one outing."))
         case .hourOut: (tr("Move for 60 minutes in one outing."), tr("You moved for 60 minutes in one outing."))
@@ -304,16 +318,17 @@ extension Badge {
         case .hundredMiles: (tr("Cover 100 miles across all outings."), tr("You covered 100 miles across all outings."))
         }
     }
-    /// "3 of 5 places", "2.1 of 5 km". Rounded down, so that what is not done never reads as if it were. Nil where it is done or
-    /// not, with nothing in between.
+    /// "3 of 5 places", "2.1 of 5 km", "Fastest so far: 26:40". Rounded down, so that what is not done never reads as if it were.
+    /// Nil where it is done or not, with nothing in between.
     fileprivate func words(_ amount: Double) -> String? {
+        if self == .onFire { return amount > 0 ? tr("Fastest so far: \(clock(Self.fast / amount))") : nil }
         let parts = switch self { case .oneMile, .tenOnWheels, .hundredMiles, .fiveK, .tenK: 10.0; default: 1.0 }
         let shown = (amount * parts + 1e-6).rounded(.down) / parts, all = Int(target)
         guard shown > 0 else { return nil }
         let far = shown.formatted(.number.precision(.fractionLength(0...1)))
         func of(_ unit: String) -> String { tr("\(far) of \(all.formatted()) \(unit)") }
         return switch self {
-        case .firstTracks, .firstLight, .lastLight: nil
+        case .firstTracks, .firstLight, .lastLight, .onFire: nil
         case .oneMile, .tenOnWheels, .hundredMiles: of(Units.miles.short)
         case .fiveK, .tenK: of(Units.kilometres.short)
         case .highGround: of(Units.miles.climb)

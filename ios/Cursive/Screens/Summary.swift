@@ -131,7 +131,10 @@ struct SummaryView: View {
         heading
         measured
         if !reached, plan != nil { notReached }
-        if after { NewBadges(outing: run.id).padding(.top, Spacing.x24) }
+        if after {
+            NewRecord(outing: run.id)
+            NewBadges(outing: run.id).padding(.top, Spacing.x24)
+        }
         if !splits.isEmpty {
             PartHead(tr("Splits")) { parts = true }.padding(.top, Spacing.x24).padding(.bottom, Spacing.x4)
             SplitBars(splits: splits)

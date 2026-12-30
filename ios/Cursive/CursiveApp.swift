@@ -79,6 +79,7 @@ import UserNotifications
                     await store.load()
                     await past.refresh()
                     await alerts.refreshIfOld(pro: store.pro)
+                    await OldBests.find(container)
                 }
                 .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
                     if now == .active, store.checked { Task { await tracker.writeToHealth() }; Task { await past.refresh() } }
