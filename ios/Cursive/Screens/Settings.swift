@@ -108,6 +108,7 @@ struct SignLine: View {
     var value: String?
     var end = End.further
     var tall: CGFloat = 48
+    @Environment(\.dynamicTypeSize) private var type
     /// Not a sign of the system: Apple's own icon of Health.
     static let health = "health"
     init(_ icon: String, _ text: String, under: String? = nil, value: String? = nil, end: End = .further, tall: CGFloat = 48) {
@@ -121,10 +122,12 @@ struct SignLine: View {
             VStack(alignment: .leading, spacing: 0) {
                 Whole(text).kitType(.text, 550)
                 if let under { Whole(under).kitType(.fine).foregroundStyle(Kit.muted) }
+                // Beside the name there is no room for it at the largest text.
+                if let value, type.isAccessibilitySize { Whole(value).kitType(.secondary).foregroundStyle(Kit.muted) }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Spacing.x8)
-            if let value { Text(value).kitType(.secondary).foregroundStyle(Kit.muted) }
+            if let value, !type.isAccessibilitySize { Text(value).kitType(.secondary).foregroundStyle(Kit.muted) }
             if end != .none { Image(systemName: end == .further ? "chevron.forward" : "arrow.up.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true) }
         }
         .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).padding(.vertical, under == nil ? 0 : Spacing.x8).frame(maxWidth: .infinity, minHeight: tall, alignment: .leading).contentShape([.interaction, .accessibility], .rect)

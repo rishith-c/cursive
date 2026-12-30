@@ -26,6 +26,8 @@ import XCTest
     func test32Pro() { check("32-pro", args: ["-doorless", "-noaccount", "-osmfixture", "-notpro", "-trybuy", "-screen", "pro"], ready: "Get Cursive for life") }
     func testPlans() { check("plans", args: Self.plans, ready: "countdown") }
     func testYou() { check("you", args: Self.you, ready: "history") }
+    func testUnits() { check("units", args: Self.you + ["-screen", "units"], ready: "celsius") }
+    func testSiri() { check("siri", args: Self.you + ["-screen", "siri"], ready: "siriFirst") }
     func testSettings() { check("settings", args: Self.you + ["-screen", "settings"], ready: "connectRow") }
     func testMembership() { check("membership", args: Self.you + ["-screen", "membership"], ready: "membership") }
     func testSecurity() { check("security", args: Self.account + ["-screen", "security"], ready: "Two-step sign-in") }
