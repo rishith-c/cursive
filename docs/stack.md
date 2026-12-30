@@ -25,7 +25,8 @@ Rule: the fewest parts that fully do the job. No server we run ourselves, nothin
 | Calendar | Apple's own event page (EventKitUI), opened with "Calendar" on a plan. It needs no permission | built |
 | Lock | Face ID, Touch ID or the passcode, if the person turns it on (`Engine/Lock.swift`) | built |
 | Live Activity, Dynamic Island | ActivityKit (`ios/CursiveWidgets`): distance, time, the way on its land, Pause, Resume, Finish | built |
-| Siri, Shortcuts, Action button | App Intents (`Phone/Shortcuts.swift`): one action, "Start a workout" | built |
+| Siri, Shortcuts, Action button | App Intents (`Phone/Shortcuts.swift`, `Phone/SiriIntents.swift`): start the last sport, a named one or a run by length; pause, resume, finish; the week, the streak, the best morning. 22 sentences in each language (`AppShortcuts.strings`) | built, not tried with Siri |
+| Units | miles or kilometers, Fahrenheit or Celsius, each as the iPhone has it until it is chosen in Settings (`Core/Measures.swift`) | built |
 | Home and Lock Screen widgets | WidgetKit | not made |
 | Film of an outing | our own land, drawn with Metal and written with AVFoundation (`Look/ReplayFilm.swift`): upright, about 12 seconds, no sound. Only for an outing to a planned place | built |
 | Sharing | Apple's share sheet: film, place and badge pictures, the route as GPX, the invitation. An Instagram Stories sticker needs a Meta app id | built; sticker not made |

@@ -96,7 +96,8 @@ only Plans.
 | 53 | Language, Privacy, Terms, About | One page each | Back |
 
 ## Outside the app
-Live Activity on the Lock Screen and in the Dynamic Island while something is recorded · Siri, Shortcuts and the Action button ("Start a
+Live Activity on the Lock Screen and in the Dynamic Island while something is recorded · Siri and Shortcuts (start, pause, resume, finish,
+the week, the streak, the best morning) and the Action button ("Start a
 workout") · notifications made on the phone (a place looks good tomorrow, the weekend, a plan's sky has changed, a new message or
 invitation, a new time, a plan called off) · Apple Watch app (built, not tried on a real watch yet).
 There are no Home or Lock Screen widgets.
