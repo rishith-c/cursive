@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 
 /// The training log: a square for every day, the darker the longer somebody was out, a week in each column and this one at the
-/// end. The days in a row stand over it, or beside it on the wide one, which also names the months.
+/// end. The day streak stands over it, or beside it on the wide one, which also names the months.
 struct GlanceLog: View {
     var face: Glances.WeekFace, size: Glances.Size
     @Environment(\.glanceWay) private var way
@@ -25,9 +25,9 @@ struct GlanceLog: View {
         default: small(w, s)
         }
     }
-    private func said(_ w: Glances.Week) -> String { Glances.said([size == .disc ? nil : tr("Training log"), Glances.inARow(w.row), Glances.status(w)]) }
+    private func said(_ w: Glances.Week) -> String { Glances.said([size == .disc ? nil : tr("Training log"), Glances.streak, Glances.days(w.row), Glances.status(w)]) }
     private func days(_ w: Glances.Week) -> String { Glances.beside(w.row, Glances.days(w.row)) }
-    private func units(_ w: Glances.Week) -> [[String]] { [[Glances.beside(w.row, Glances.inARow(w.row))], [days(w)]] }
+    private func units(_ w: Glances.Week) -> [[String]] { [[Glances.streak], [days(w)]] }
     private func count(_ w: Glances.Week, _ size: CGFloat) -> some View {
         Text(verbatim: w.row.formatted()).glanceNumber(size).foregroundStyle(way == .stand ? ink.blue : ink.ink).lineLimit(1).fixedSize().widgetAccentable()
     }

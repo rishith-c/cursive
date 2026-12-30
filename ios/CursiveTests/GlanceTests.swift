@@ -219,9 +219,9 @@ final class GlanceTests: XCTestCase {
     @MainActor func testTheWordsBesideANumber() {
         let was = Tongue.code; defer { Tongue.use(was) }
         Tongue.use("en")
-        XCTAssertEqual(Glances.beside(12, "12 days in a row"), "days in a row"); XCTAssertEqual(Glances.beside(1, "1 day"), "day"); XCTAssertEqual(Glances.beside(0, "0 days"), "days")
-        // Languages that put one and two into the word itself.
-        XCTAssertEqual(Glances.beside(1, "يوم واحد"), "يوم"); XCTAssertEqual(Glances.beside(2, "يومان على التوالي"), "على التوالي"); XCTAssertEqual(Glances.beside(2, "يومان"), "يومان")
+        XCTAssertEqual(Glances.beside(12, "12 days"), "days"); XCTAssertEqual(Glances.beside(1, "1 day"), "day"); XCTAssertEqual(Glances.beside(0, "0 days"), "days")
+        // Languages that write none, one and two as words.
+        XCTAssertEqual(Glances.beside(1, "يوم واحد"), "يوم"); XCTAssertEqual(Glances.beside(2, "يومان"), "يومان"); XCTAssertEqual(Glances.beside(0, "لا أيام"), "أيام")
     }
     /// Days in columns are named one way, as long as the columns allow.
     @MainActor func testTheNamesOfDaysInColumns() {

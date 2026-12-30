@@ -68,10 +68,11 @@ extension Glances {
 
     // MARK: Counts
 
-    static func inARow(_ days: Int) -> String { tr("\(days) days in a row") }
+    /// The app's own name for the number. Not "days in a row": up to two days off keep a streak, and the marks beside it show them.
+    static var streak: String { tr("Day streak") }
     static func days(_ days: Int) -> String { days == 1 ? tr("1 day") : tr("\(days) days") }
-    /// The words that go with a number standing large on its own: "12 days in a row" without the 12. Arabic and Hebrew say one
-    /// and two in the word itself: of "one day" the day stays, of "two days in a row" what comes after them.
+    /// The words that go with a number standing large on its own: "12 days" without the 12. Arabic and Hebrew write none, one
+    /// and two as words: of "one day" the day stays, of "no days" the days.
     static func beside(_ number: Int, _ said: String) -> String {
         for digits in [number.formatted(), "\(number)"] where said.contains(digits) {
             return said.replacing(digits, with: "", maxReplacements: 1).trimmingCharacters(in: .whitespaces)
@@ -157,7 +158,7 @@ extension Glances {
         var about: String {
             switch self {
             case .morning: tr("When and where the light will be best.")
-            case .week: tr("Your days in a row and this week.")
+            case .week: tr("Your day streak and this week.")
             case .plan: tr("Where you go next, and when to leave.")
             case .log: tr("Every day outside. The longer, the darker.")
             case .start: tr("Start a run, walk, hike or ride.")

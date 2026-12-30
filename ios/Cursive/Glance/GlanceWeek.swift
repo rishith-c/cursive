@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// The days in a row, large, and the days of this week under them.
+/// The day streak, large, and the days of this week under it.
 struct GlanceWeek: View {
     var face: Glances.WeekFace, size: Glances.Size
     @Environment(\.glanceWay) private var way
@@ -29,12 +29,11 @@ struct GlanceWeek: View {
 
     // MARK: Words
 
-    private func unit(_ w: Glances.Week) -> String { Glances.beside(w.row, Glances.inARow(w.row)) }
-    /// "days in a row", or "days" where that has no room.
-    private func units(_ w: Glances.Week) -> [[String]] { [[unit(w)], [days(w)]] }
+    /// "Day streak", or "days" where that has no room.
+    private func units(_ w: Glances.Week) -> [[String]] { [[Glances.streak], [days(w)]] }
     private func days(_ w: Glances.Week) -> String { Glances.beside(w.row, Glances.days(w.row)) }
     private func said(_ w: Glances.Week) -> String {
-        Glances.said([Glances.inARow(w.row), Glances.status(w), tr("This week") + (Glances.goal(w).map { Tongue.comma + $0 } ?? ""), w.week.filter(\.out).map { Glances.name($0.day, .wide) }.joined(separator: Tongue.comma)])
+        Glances.said([Glances.streak, Glances.days(w.row), Glances.status(w), tr("This week") + (Glances.goal(w).map { Tongue.comma + $0 } ?? ""), w.week.filter(\.out).map { Glances.name($0.day, .wide) }.joined(separator: Tongue.comma)])
     }
 
     // MARK: Faces

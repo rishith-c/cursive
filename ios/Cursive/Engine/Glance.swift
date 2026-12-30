@@ -7,7 +7,7 @@ import WidgetKit
 
 extension Glances {
     /// Whether outings brought in from Apple Health count on the widgets. They do not, so nothing of Health is written outside
-    /// the app; the days in a row there are those recorded with Cursive.
+    /// the app; the day streak there is the one of outings recorded with Cursive.
     nonisolated static let withHealth = false
 
     /// Where the facts are. Set once, as the app starts; unit tests leave it out, and nothing is written.
