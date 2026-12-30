@@ -6,15 +6,20 @@ struct PartHead: View {
     /// "4 of 14", beside the arrow.
     var more: String?
     var action: (() -> Void)?
+    @Environment(\.dynamicTypeSize) private var type
     init(_ title: String, more: String? = nil, action: (() -> Void)? = nil) { self.title = title; self.more = more; self.action = action }
     var body: some View {
         if let action { Button(action: action) { row(true) }.buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader) } else { row(false).accessibilityAddTraits(.isHeader) }
     }
     private func row(_ leads: Bool) -> some View {
         HStack(spacing: Spacing.x8) {
-            Whole(title).kitType(.heading, 700).foregroundStyle(Kit.ink)
+            // Under the title at the largest text, where side by side they break in the middle of a word.
+            VStack(alignment: .leading, spacing: 0) {
+                Whole(title).kitType(.heading, 700).foregroundStyle(Kit.ink)
+                if type.isAccessibilitySize, let more { Whole(more).kitType(.secondary, 500).foregroundStyle(Kit.muted) }
+            }
             Spacer(minLength: Spacing.x8)
-            if let more { Text(more).kitType(.secondary, 500).foregroundStyle(Kit.muted) }
+            if !type.isAccessibilitySize, let more { Text(more).kitType(.secondary, 500).foregroundStyle(Kit.muted) }
             if leads { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true) }
         }
         .multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(.rect)
