@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ iki apžvalgos aikštelės.";
 "%@ L" = "%@ l";
-"%@ a day" = "%@ per dieną";
 "%@ a day over five years" = "%@ per dieną, skaičiuojant penkerius metus";
 "%@ a day over five years." = "%@ per dieną, skaičiuojant penkerius metus.";
 "%@ a day." = "%@ per dieną.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@: %2$@, %3$@. Keliausi kartu?\nŠis planas Cursive programoje tau nemokamas.\n%4$@\nArba bakstelėk ten „Įvesti kvietimo kodą“ ir įklijuok %5$@";
 "%@ at %@, %@." = "%1$@: %2$@, %3$@.";
 "%@ away" = "%@ nuo čia";
-"%@ back" = "%@ atgal";
 "%@ climbed" = "pakilimas %@";
 "%@ compared with %@" = "%1$@, palyginti su %2$@";
 "%@ could not be opened just now." = "Vietos „%@“ šiuo metu atidaryti nepavyko.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "Planas atšauktas: %1$@, %2$@.";
 "%@ requested" = "Prašyta: %@";
 "%@ ride" = "Dviratis, %@";
-"%@ route" = "Maršrutas: %@";
 "%@ run" = "Bėgimas, %@";
 "%@ slower" = "%@ lėčiau";
 "%@ there and back" = "%@ ten ir atgal";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ šiandien.";
 "%@ today. No renewals." = "%@ šiandien. Neatsinaujina.";
 "%@ tomorrow at %@" = "%1$@ rytoj %2$@";
-"%@ vs. kilometre %lld" = "%1$@, lyginant su kilometru %2$lld";
-"%@ vs. mile %lld" = "%1$@, lyginant su mylia %2$lld";
 "%@ walk" = "Ėjimas, %@";
 "%@ was not found, so this is near you." = "Vieta „%@“ nerasta, todėl rodoma tai, kas netoli tavęs.";
 "%@ was not found. Try another town." = "Miestas „%@“ nerastas. Bandyk kitą.";
@@ -155,11 +150,9 @@
 "All outings" = "Visos išvykos";
 "Also ask for a code from your Passwords app" = "Prašyti ir kodo iš programos „Slaptažodžiai“";
 "An hour out" = "Valanda lauke";
-"Another app started a workout." = "Kita programa pradėjo treniruotę.";
 "Anyone you asked will hear it only from you." = "Pakviesti žmonės apie tai sužinos tik iš tavęs.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Sveikata";
-"Apple Health and Watch" = "Apple Sveikata ir Watch";
 "Apple Maps" = "Apple Žemėlapiai";
 "Apple Maps did not answer" = "Apple Žemėlapiai neatsakė";
 "Apple Weather, weather data sources" = "Apple Weather, orų duomenų šaltiniai";
@@ -168,7 +161,6 @@
 "Arrive" = "Atvykimas";
 "Ask for a refund" = "Prašyti grąžinti pinigus";
 "Asked" = "Pakviesta";
-"Asked after a minute away, never while you record" = "Prašoma, kai programa palikta ilgiau nei minutę, bet niekada įrašant";
 "Asked. They see it under Plans." = "Pakviesta. Kvietimą jie matys skiltyje „Planai“.";
 "Asking the App Store" = "Kreipiamasi į App Store";
 "Asking your friends" = "Kviečiami draugai";
@@ -267,7 +259,6 @@
 "Choose your language" = "Pasirink kalbą";
 "Clear" = "Išvalyti";
 "Clear above, fog below" = "Viršuje giedra, apačioje rūkas";
-"Clear above, fog below." = "Viršuje giedra, apačioje rūkas.";
 "Clear at sunrise" = "Per saulėtekį giedra";
 "Clear at sunset" = "Per saulėlydį giedra";
 "Clear recent places" = "Išvalyti neseniai ieškotas vietas";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Per saulėlydį giedras dangus";
 "Clear sky" = "Giedra";
 "Clear sky at sunrise" = "Per saulėtekį giedra";
-"Clear sky expected at sunrise" = "Per saulėtekį numatoma giedra";
 "Clear, with no fog below the peak" = "Giedra, žemiau viršūnės rūko nėra";
 "Climb" = "Pakilimas";
 "Climb 1,000 feet in one outing." = "Pakilk 1000 pėdų per vieną išvyką.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Per visas išvykas įveik 100 mylių.";
 "Current pace" = "Dabartinis tempas";
 "Current speed" = "Dabartinis greitis";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Kad galėtų įrašyti laikrodyje, Cursive reikia „Sveikatos“. Savo iPhone atidaryk „Sveikatą“, bakstelėk savo nuotrauką, tada „Programos“.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Kad išmatuotų kelią, Cursive reikia žinoti tavo vietą. Savo iPhone atidaryk: Nustatymai, Programos, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive praneš išvakarėse, kai toks artės.";
 "Damp" = "Drėgna";
 "Danger" = "Pavojinga";
 "Day streak" = "Dienų serija";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Numatomas ekstremalus šaltis";
 "Extreme heat" = "Ekstremalus karštis";
 "Extreme heat expected" = "Numatomas ekstremalus karštis";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Saulėtekiui atsisuk į rytus.";
 "Face west for the sunset." = "Saulėlydžiui atsisuk į vakarus.";
 "Fair" = "Vidutiniškai";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Ieškoma GPS";
 "Finding a loop" = "Ieškoma žiedinio maršruto";
 "Finding more" = "Ieškoma daugiau";
-"Finding your morning…" = "Ieškome tavo ryto…";
 "Finish" = "Baigti";
 "Finish an outing to see it here." = "Užbaik išvyką ir pamatysi ją čia.";
 "Finish the outing" = "Baigti išvyką";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Penki kilometrai";
 "Five places" = "Penkios vietos";
 "Fog" = "Rūkas";
-"Fog below" = "Rūkas apačioje";
 "Fog below, clear above" = "Apačioje rūkas, viršuje giedra";
 "Fog below, clear above." = "Apačioje rūkas, viršuje giedra.";
 "Fog likely below" = "Apačioje tikėtinas rūkas";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Draugų funkcija dar neveikia. Planą vis tiek gali išsiųsti žinute.";
 "Friends see this in plans and chats." = "Draugai jį mato planuose ir pokalbiuose.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS ir pulsas nuo tavo riešo";
 "GPS lost" = "GPS dingo";
 "GPS weak" = "GPS silpnas";
 "Garden" = "Sodas";
@@ -489,7 +472,6 @@
 "In %@" = "Po %@";
 "In Passwords, tap + and name it Cursive." = "Programoje „Slaptažodžiai“ bakstelėk + ir įvesk pavadinimą Cursive.";
 "In or out?" = "Keliauji ar ne?";
-"Install" = "Įdiegti";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter ir Manrope, pagal SIL Open Font License 1.1.";
 "Invite friends" = "Pakviesti draugų";
 "Island" = "Sala";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Nėra GPS signalo";
 "No GPS yet" = "GPS dar nėra";
 "No cadence yet" = "Kadencijos dar nėra";
-"No clear sunrise in this forecast." = "Šioje prognozėje giedro saulėtekio nėra.";
 "No climb yet" = "Pakilimo dar nėra";
 "No code? Use the key you kept, or write to %@." = "Neturi kodo? Naudok išsaugotą sąrankos raktą arba rašyk adresu %@.";
 "No connection. Try again when you are online." = "Nėra ryšio. Bandyk dar kartą, kai atsiras internetas.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Šioje Apple paskyroje pirkinių nerasta.";
 "No route" = "Maršruto nėra";
 "No split yet" = "Etapų dar nėra";
-"No watch paired" = "Nėra susieto laikrodžio";
 "No workouts found" = "Treniruočių nerasta";
 "Nobody has that username." = "Tokio naudotojo vardo niekas neturi.";
 "None" = "Nebus";
 "None yet. Tell a friend your username, or type theirs above." = "Draugų dar nėra. Pasakyk draugams savo naudotojo vardą arba viršuje įvesk jų.";
 "Noon" = "Vidurdienis";
 "Not connected" = "Neprijungta";
-"Not installed" = "Neįdiegta";
 "Not now" = "Ne dabar";
 "Not on this device" = "Šiame įrenginyje negalima";
-"Not reachable" = "Nepasiekiama";
 "Not recorded on both" = "Įrašyta ne abu kartus";
 "Not sent" = "Neišsiųsta";
 "Nothing could be restored." = "Nieko atkurti nepavyko.";
@@ -689,14 +667,9 @@
 "One more code" = "Dar vienas kodas";
 "One more this weekend" = "Šį savaitgalį dar viena vieta";
 "Open Cursive" = "Atidaryti Cursive";
-"Open Cursive on your iPhone" = "Atidaryk Cursive savo iPhone";
 "Open Cursive." = "Kad atidarytum Cursive.";
 "Open Health" = "Atidaryti „Sveikatą“";
 "Open Settings" = "Atidaryti nustatymus";
-"Open the Watch app on this iPhone" = "Atidaryk programą „Apple Watch“ šiame iPhone";
-"Open with Face ID" = "Atidaryti su Face ID";
-"Open with Touch ID" = "Atidaryti su Touch ID";
-"Open with your passcode" = "Atidaryti su prieigos kodu";
 "Open your Passwords app and find the code for Cursive." = "Atidaryk programą „Slaptažodžiai“ ir rask Cursive kodą.";
 "Open##an invitation" = "Atidaryti";
 "Open##no goal" = "Be tikslo";
@@ -821,15 +794,12 @@
 "Run for %@" = "Bėgimas, %@";
 "Run ten kilometres in one outing." = "Nubėk dešimt kilometrų per vieną išvyką.";
 "Run without a route" = "Bėgti be maršruto";
-"Same as kilometre %lld" = "Kaip ir kilometras %lld";
-"Same as mile %lld" = "Kaip ir mylia %lld";
 "Save" = "Išsaugoti";
 "Save a place to be told about its sky" = "Išsaugok vietą ir gausi pranešimų apie jos dangų";
 "Save film" = "Išsaugoti filmą";
 "Save or send the file" = "Išsaugoti arba siųsti failą";
 "Save your first recorded route." = "Išsaugok pirmą įrašytą maršrutą.";
 "Saved" = "Išsaugota";
-"Saved in Health" = "Išsaugota „Sveikatoje“";
 "Saving" = "Išsaugoma";
 "Say no to %@" = "Atmesti: %@";
 "Say something about the plan. Everyone who is in can read it." = "Parašyk ką nors apie planą. Tai gali perskaityti visi, kas keliauja.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Šiek tiek debesų";
 "Some cloud at sunrise" = "Per saulėtekį šiek tiek debesų";
 "Some cloud at sunset" = "Per saulėlydį šiek tiek debesų";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Numatoma šiek tiek debesų. Cursive praneš, kai artės giedras saulėtekis.";
 "Some cloud over %@" = "%@: šiek tiek debesų";
 "Some cloud to catch the light" = "Šiek tiek debesų, kuriuos apšvies saulė";
 "Some cloud to catch the light, clear horizon" = "Šiek tiek debesų, kuriuos apšvies saulė, horizontas giedras";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Stovėti virš debesų";
 "Start" = "Pradėti";
 "Start a workout" = "Pradėti treniruotę";
-"Start on my watch too" = "Pradėti ir mano laikrodyje";
 "Start over" = "Pradėti iš naujo";
 "Start##a time" = "Pradžia";
 "Started" = "Prasidėjo";
@@ -986,8 +954,6 @@
 "The way to %@" = "Kaip nuvykti: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Nepavyko patikrinti orų, todėl tikimybė būti virš debesų nežinoma.";
 "The weather for that hour could not be checked." = "Nepavyko patikrinti tos valandos orų.";
-"The workout stopped." = "Treniruotė sustojo.";
-"The workout stopped. Please start again." = "Treniruotė sustojo. Pradėk iš naujo.";
 "Their name" = "Profilio vardas";
 "Their photo" = "Profilio nuotrauka";
 "Then %@, %@ %@." = "Tada %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Per trumpa maršrutui";
 "Total" = "Iš viso";
 "Total climb" = "Bendras pakilimas";
-"Touch ID" = "Touch ID";
 "Town" = "Miestas";
 "Traction for snow" = "Ledžingiai batams";
 "Trail" = "Takas";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Bandyk visą pavadinimą arba parašyk, ką nori pamatyti.";
 "Turn left" = "Pasukti į kairę";
 "Turn off" = "Išjungti";
-"Turn off the lock." = "Kad išjungtum užraktą.";
 "Turn off two-step sign-in." = "Kad išjungtum dviejų veiksmų patvirtinimą.";
 "Turn on" = "Įjungti";
 "Turn on location" = "Įjungti vietos nustatymą";
-"Turn on the lock." = "Kad įjungtum užraktą.";
 "Turn on two-step sign-in." = "Kad įjungtum dviejų veiksmų patvirtinimą.";
 "Turn right" = "Pasukti į dešinę";
 "Turn the land" = "Pasukti vaizdą";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Atblokuoti: %@";
 "Unfinished outing" = "Nebaigta išvyka";
 "Unknown device" = "Nežinomas įrenginys";
-"Unlock" = "Atrakinti";
 "Update payment" = "Atnaujinti mokėjimo būdą";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Naudok nuo 3 iki 20 raidžių, skaičių, taškų arba pabraukimo brūkšnių.";
 "Use another app" = "Naudoti kitą programą";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Ėjimas";
 "Warm up" = "Apšilimas";
 "Warm up for %@" = "Apšilimas, %@";
-"Watch lost, the phone goes on" = "Laikrodis nepasiekiamas, telefonas tęsia";
 "Watching %@" = "Stebimas dangus: %@";
 "Water" = "Vanduo";
-"Water Lock" = "Užraktas nuo vandens";
 "Water to bring" = "Kiek vandens pasiimti";
 "Waterfall" = "Krioklys";
 "Waterfalls" = "Kriokliai";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Kas negerai?";
 "What to bring" = "Ką pasiimti";
 "What would you\nwake up for?" = "Dėl ko\nkeltumeisi anksti?";
-"What you did is saved." = "Tai, ką nuveikei, išsaugota.";
 "What’s your name?" = "Koks tavo vardas?";
 "When off, only friends and people in your plans see you" = "Kai išjungta, tave mato tik draugai ir žmonės iš tavo planų";
 "Where are you?" = "Kur tu?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Kas metus";
 "Yearly. %@ a year. Renews automatically." = "Kas metus. %@ per metus. Atsinaujina automatiškai.";
 "You" = "Tu";
-"You are back" = "Tu jau grįžai";
 "You are back where you started." = "Tu vėl ten, kur pradėjai.";
 "You are offline" = "Nėra interneto ryšio";
 "You are offline, so places cannot be looked up." = "Nėra interneto ryšio, todėl vietų ieškoti negalima.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "šį savaitgalį";
 "thrift shop" = "dėvėtų daiktų parduotuvė";
 "thunderstorms" = "perkūnija";
-"to go" = "liko";
 "today" = "šiandien";
 "today, now##typed" = "šiandien*, dabar, tuoj, tuojau, šįryt, šį rytą";
 "tomorrow" = "rytoj";
@@ -1324,7 +1281,6 @@
 "windy" = "vėjuota";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "su draugu, su drauge, su bičiuliu, su bičiule, su kolega, su kolege, su mergina, su vaikinu, su žmona, su vyru, su partneriu, su partnere, su mylimuoju, su mylimąja, dviese";
 "with friends##typed" = "su draugais, su draugėmis, su bičiuliais, su bičiulėmis, su chebra, su kompanija, su kolegomis, su bendradarbiais, su pažįstamais";
-"your passcode" = "prieigos kodas";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap talkininkai. Vietos ir takai iš OpenStreetMap, pagal Open Database License.";
 "¼ mi" = "¼ myl.";
 "½ mi" = "½ myl.";

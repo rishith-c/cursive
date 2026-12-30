@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ la %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ până la punctul de belvedere.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ pe zi";
 "%@ a day over five years" = "%@ pe zi, calculat pe cinci ani";
 "%@ a day over five years." = "%@ pe zi, calculat pe cinci ani.";
 "%@ a day." = "%@ pe zi.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ la %2$@, %3$@. Vii și tu?\nPlanul acesta e gratuit pentru tine în Cursive.\n%4$@\nSau atinge „Introdu codul de invitație” în aplicație și lipește %5$@";
 "%@ at %@, %@." = "%1$@ la %2$@, %3$@.";
 "%@ away" = "%@ până acolo";
-"%@ back" = "%@ înapoi";
 "%@ climbed" = "%@ urcare";
 "%@ compared with %@" = "%1$@ față de %2$@";
 "%@ could not be opened just now." = "Nu am putut deschide %@ acum.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: s-a anulat.";
 "%@ requested" = "Cerut: %@";
 "%@ ride" = "Cu bicicleta, %@";
-"%@ route" = "Traseu: %@";
 "%@ run" = "Alergare de %@";
 "%@ slower" = "cu %@ mai lent";
 "%@ there and back" = "%@ dus-întors";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ azi.";
 "%@ today. No renewals." = "%@ azi. Fără reînnoiri.";
 "%@ tomorrow at %@" = "%1$@, mâine la %2$@";
-"%@ vs. kilometre %lld" = "%1$@ față de kilometrul %2$lld";
-"%@ vs. mile %lld" = "%1$@ față de mila %2$lld";
 "%@ walk" = "Plimbare de %@";
 "%@ was not found, so this is near you." = "Nu am găsit %@, așa că îți arătăm locuri lângă tine.";
 "%@ was not found. Try another town." = "Nu am găsit %@. Încearcă alt oraș.";
@@ -155,11 +150,9 @@
 "All outings" = "Toate ieșirile";
 "Also ask for a code from your Passwords app" = "Cere și un cod din aplicația ta Parole";
 "An hour out" = "O oră afară";
-"Another app started a workout." = "Altă aplicație a început un antrenament.";
 "Anyone you asked will hear it only from you." = "Cei pe care i-ai invitat vor afla doar de la tine.";
 "App Review" = "Evaluare App Store";
 "Apple Health" = "Sănătate Apple";
-"Apple Health and Watch" = "Sănătate și Apple Watch";
 "Apple Maps" = "Hărți Apple";
 "Apple Maps did not answer" = "Hărți Apple nu a răspuns";
 "Apple Weather, weather data sources" = "Apple Weather, sursele datelor meteo";
@@ -168,7 +161,6 @@
 "Arrive" = "Sosire";
 "Ask for a refund" = "Cere rambursarea";
 "Asked" = "Fără răspuns";
-"Asked after a minute away, never while you record" = "Se cere după un minut în afara aplicației, niciodată în timp ce înregistrezi";
 "Asked. They see it under Plans." = "Invitații trimise. Le văd la Planuri.";
 "Asking the App Store" = "Întrebăm App Store";
 "Asking your friends" = "Îți întrebăm prietenii";
@@ -267,7 +259,6 @@
 "Choose your language" = "Alege limba";
 "Clear" = "Golește";
 "Clear above, fog below" = "Senin deasupra, ceață dedesubt";
-"Clear above, fog below." = "Senin deasupra, ceață dedesubt.";
 "Clear at sunrise" = "Senin la răsărit";
 "Clear at sunset" = "Senin la apus";
 "Clear recent places" = "Șterge locurile recente";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Cer senin la apus";
 "Clear sky" = "Cer senin";
 "Clear sky at sunrise" = "Cer senin la răsărit";
-"Clear sky expected at sunrise" = "Se anunță cer senin la răsărit";
 "Clear, with no fog below the peak" = "Senin, fără ceață sub vârf";
 "Climb" = "Urcare";
 "Climb 1,000 feet in one outing." = "Urcă 1.000 de picioare într-o singură ieșire.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Parcurge 100 de mile în total, în toate ieșirile.";
 "Current pace" = "Ritm actual";
 "Current speed" = "Viteză actuală";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive are nevoie de Sănătate ca să înregistreze pe ceas. Pe iPhone, deschide Sănătate, atinge poza ta, apoi Aplicații.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive are nevoie de localizarea ta ca să măsoare distanța. Pe iPhone, deschide Configurări, Aplicații, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive te anunță cu o seară înainte să vină unul.";
 "Damp" = "Umed";
 "Danger" = "Pericol";
 "Day streak" = "Zile la rând";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Se anunță frig extrem";
 "Extreme heat" = "Căldură extremă";
 "Extreme heat expected" = "Se anunță căldură extremă";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Privește spre est la răsărit.";
 "Face west for the sunset." = "Privește spre vest la apus.";
 "Fair" = "Acceptabil";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Se caută GPS";
 "Finding a loop" = "Căutăm un circuit";
 "Finding more" = "Căutăm mai multe";
-"Finding your morning…" = "Îți căutăm dimineața…";
 "Finish" = "Încheie";
 "Finish an outing to see it here." = "Încheie o ieșire ca să apară aici.";
 "Finish the outing" = "Încheie ieșirea";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Cinci kilometri";
 "Five places" = "Cinci locuri";
 "Fog" = "Ceață";
-"Fog below" = "Ceață dedesubt";
 "Fog below, clear above" = "Ceață dedesubt, senin deasupra";
 "Fog below, clear above." = "Ceață dedesubt, senin deasupra.";
 "Fog likely below" = "Probabil ceață dedesubt";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Funcția pentru prieteni nu e încă disponibilă. Poți trimite totuși planul ca mesaj.";
 "Friends see this in plans and chats." = "Prietenii văd asta în planuri și în chat.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS și puls de la încheietura ta";
 "GPS lost" = "GPS pierdut";
 "GPS weak" = "GPS slab";
 "Garden" = "Grădină";
@@ -489,7 +472,6 @@
 "In %@" = "Peste %@";
 "In Passwords, tap + and name it Cursive." = "În aplicația Parole, atinge + și scrie Cursive ca nume.";
 "In or out?" = "Vii sau nu?";
-"Install" = "Instalează";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter și Manrope, sub licența SIL Open Font License 1.1.";
 "Invite friends" = "Invită prieteni";
 "Island" = "Insulă";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Fără semnal GPS";
 "No GPS yet" = "Încă fără GPS";
 "No cadence yet" = "Încă fără cadență";
-"No clear sunrise in this forecast." = "Niciun răsărit senin în această prognoză.";
 "No climb yet" = "Încă fără urcare";
 "No code? Use the key you kept, or write to %@." = "Nu ai cod? Folosește cheia de configurare pe care ai păstrat-o sau scrie la %@.";
 "No connection. Try again when you are online." = "Nu există conexiune. Încearcă din nou când ai internet.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Nicio achiziție găsită pentru acest Cont Apple.";
 "No route" = "Fără traseu";
 "No split yet" = "Încă fără timp parțial";
-"No watch paired" = "Niciun ceas asociat";
 "No workouts found" = "Niciun antrenament găsit";
 "Nobody has that username." = "Nimeni nu are acest nume de utilizator.";
 "None" = "Deloc";
 "None yet. Tell a friend your username, or type theirs above." = "Încă nimeni. Dă-le prietenilor numele tău de utilizator sau scrie-l pe al lor mai sus.";
 "Noon" = "Amiază";
 "Not connected" = "Neconectat";
-"Not installed" = "Aplicație neinstalată";
 "Not now" = "Nu acum";
 "Not on this device" = "Nu e disponibil pe acest dispozitiv";
-"Not reachable" = "Indisponibil";
 "Not recorded on both" = "Nu există în ambele înregistrări";
 "Not sent" = "Netrimis";
 "Nothing could be restored." = "Nu s-a putut restaura nimic.";
@@ -689,14 +667,9 @@
 "One more code" = "Încă un cod";
 "One more this weekend" = "Încă o ocazie în weekend";
 "Open Cursive" = "Deschide Cursive";
-"Open Cursive on your iPhone" = "Deschide Cursive pe iPhone";
 "Open Cursive." = "Deschide Cursive.";
 "Open Health" = "Deschide Sănătate";
 "Open Settings" = "Deschide Configurări";
-"Open the Watch app on this iPhone" = "Deschide aplicația Watch pe acest iPhone";
-"Open with Face ID" = "Deschide cu Face ID";
-"Open with Touch ID" = "Deschide cu Touch ID";
-"Open with your passcode" = "Deschide cu codul de acces";
 "Open your Passwords app and find the code for Cursive." = "Deschide aplicația ta Parole și caută codul pentru Cursive.";
 "Open##an invitation" = "Deschide";
 "Open##no goal" = "Liber";
@@ -821,15 +794,12 @@
 "Run for %@" = "Aleargă %@";
 "Run ten kilometres in one outing." = "Aleargă zece kilometri într-o singură ieșire.";
 "Run without a route" = "Alergare fără traseu";
-"Same as kilometre %lld" = "La fel ca kilometrul %lld";
-"Same as mile %lld" = "La fel ca mila %lld";
 "Save" = "Salvează";
 "Save a place to be told about its sky" = "Salvează un loc ca să primești vești despre cerul de acolo";
 "Save film" = "Salvează filmul";
 "Save or send the file" = "Salvează sau trimite fișierul";
 "Save your first recorded route." = "Salvează primul tău traseu înregistrat.";
 "Saved" = "Salvate";
-"Saved in Health" = "Salvat în Sănătate";
 "Saving" = "Se salvează";
 "Say no to %@" = "Refuză cererea de la %@";
 "Say something about the plan. Everyone who is in can read it." = "Spune ceva despre plan. Toți cei care vin pot citi.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Câțiva nori";
 "Some cloud at sunrise" = "Câțiva nori la răsărit";
 "Some cloud at sunset" = "Câțiva nori la apus";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Se anunță câțiva nori. Cursive îți spune când vine o dimineață senină.";
 "Some cloud over %@" = "Câțiva nori la %@";
 "Some cloud to catch the light" = "Câțiva nori care prind lumina";
 "Some cloud to catch the light, clear horizon" = "Câțiva nori care prind lumina, orizont senin";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Să stai deasupra norilor";
 "Start" = "Start";
 "Start a workout" = "Începe un antrenament";
-"Start on my watch too" = "Începe și pe ceasul meu";
 "Start over" = "Ia-o de la capăt";
 "Start##a time" = "Start";
 "Started" = "A început";
@@ -986,8 +954,6 @@
 "The way to %@" = "Drumul spre %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Vremea nu a putut fi verificată, așa că nu se știe ce șanse sunt să fii deasupra norilor.";
 "The weather for that hour could not be checked." = "Vremea pentru ora aceea nu a putut fi verificată.";
-"The workout stopped." = "Antrenamentul s-a oprit.";
-"The workout stopped. Please start again." = "Antrenamentul s-a oprit. Începe din nou.";
 "Their name" = "Numele";
 "Their photo" = "Fotografia";
 "Then %@, %@ %@." = "Apoi %1$@, %2$@, %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Prea scurt pentru un traseu";
 "Total" = "Total";
 "Total climb" = "Urcare totală";
-"Touch ID" = "Touch ID";
 "Town" = "Oraș";
 "Traction for snow" = "Colțari pentru zăpadă";
 "Trail" = "Potecă";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Încearcă numele complet sau spune ce vrei să vezi.";
 "Turn left" = "Ia-o la stânga";
 "Turn off" = "Dezactivează";
-"Turn off the lock." = "Dezactivează blocarea.";
 "Turn off two-step sign-in." = "Dezactivează verificarea în doi pași.";
 "Turn on" = "Activează";
 "Turn on location" = "Activează localizarea";
-"Turn on the lock." = "Activează blocarea.";
 "Turn on two-step sign-in." = "Activează verificarea în doi pași.";
 "Turn right" = "Ia-o la dreapta";
 "Turn the land" = "Rotește relieful";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Deblochează %@";
 "Unfinished outing" = "Ieșire neîncheiată";
 "Unknown device" = "Dispozitiv necunoscut";
-"Unlock" = "Deblochează";
 "Update payment" = "Actualizează plata";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Folosește între 3 și 20 de litere, cifre, puncte sau liniuțe de subliniere.";
 "Use another app" = "Folosește altă aplicație";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Pe jos";
 "Warm up" = "Încălzire";
 "Warm up for %@" = "Încălzire, %@";
-"Watch lost, the phone goes on" = "Ceas deconectat, telefonul continuă";
 "Watching %@" = "Urmărim cerul: %@";
 "Water" = "Apă";
-"Water Lock" = "Blocare apă";
 "Water to bring" = "Apă de luat";
 "Waterfall" = "Cascadă";
 "Waterfalls" = "Cascade";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Ce nu e în regulă?";
 "What to bring" = "Ce să iei";
 "What would you\nwake up for?" = "Pentru ce\nte-ai trezi?";
-"What you did is saved." = "Ce ai făcut e salvat.";
 "What’s your name?" = "Cum te cheamă?";
 "When off, only friends and people in your plans see you" = "Când e oprită, te văd doar prietenii și cei din planurile tale";
 "Where are you?" = "Unde ești?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Anual";
 "Yearly. %@ a year. Renews automatically." = "Anual. %@ pe an. Se reînnoiește automat.";
 "You" = "Tu";
-"You are back" = "Ai revenit";
 "You are back where you started." = "Ai ajuns înapoi de unde ai plecat.";
 "You are offline" = "Nu ai internet";
 "You are offline, so places cannot be looked up." = "Nu ai internet, așa că locurile nu pot fi căutate.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "în weekend";
 "thrift shop" = "magazin second-hand";
 "thunderstorms" = "furtuni cu fulgere";
-"to go" = "de parcurs";
 "today" = "azi";
 "today, now##typed" = "azi, astăzi, acum, chiar acum";
 "tomorrow" = "mâine";
@@ -1324,7 +1281,6 @@
 "windy" = "vânt";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "cu un prieten, cu o prietenă, cu prietenul, cu prietena, cu un amic, cu o amică, cu iubita, cu iubitul, cu soția, cu soțul";
 "with friends##typed" = "cu prietenii, cu prieteni, cu prietenele, cu prietene, cu amicii, cu amici, cu gașca";
-"your passcode" = "codul de acces";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Contribuitorii OpenStreetMap. Locuri și poteci din OpenStreetMap, sub licența Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@ %2$@ %3$@";
 "%@ %@ to the lookout." = "อีก %1$@ %2$@ ถึงจุดชมวิว";
 "%@ L" = "%@ ลิตร";
-"%@ a day" = "วันละ %@";
 "%@ a day over five years" = "วันละ %@ เมื่อคิดตลอดห้าปี";
 "%@ a day over five years." = "วันละ %@ เมื่อคิดตลอดห้าปี";
 "%@ a day." = "วันละ %@";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ ที่ %2$@ %3$@ ไปด้วยกันไหม\nนัดนี้ฟรีสำหรับคุณใน Cursive\n%4$@\nหรือแตะ “ใส่รหัสเชิญ” ในแอปแล้ววาง %5$@";
 "%@ at %@, %@." = "%1$@ ที่ %2$@ %3$@";
 "%@ away" = "%@ จากที่นี่";
-"%@ back" = "%@ ขากลับ";
 "%@ climbed" = "ไต่ระดับ %@";
 "%@ compared with %@" = "%1$@ เทียบกับ %2$@";
 "%@ could not be opened just now." = "เปิด %@ ไม่ได้ในขณะนี้";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "นัดไป %1$@ %2$@ ถูกยกเลิกแล้ว";
 "%@ requested" = "ที่ขอไว้ %@";
 "%@ ride" = "ปั่น %@";
-"%@ route" = "เส้นทาง %@";
 "%@ run" = "วิ่ง %@";
 "%@ slower" = "ช้ากว่า %@";
 "%@ there and back" = "ไปกลับ %@";
@@ -66,8 +63,6 @@
 "%@ today." = "วันนี้จ่าย %@";
 "%@ today. No renewals." = "วันนี้จ่าย %@ ไม่มีการต่ออายุ";
 "%@ tomorrow at %@" = "%1$@ พรุ่งนี้ %2$@";
-"%@ vs. kilometre %lld" = "%1$@ เทียบกับกิโลเมตรที่ %2$lld";
-"%@ vs. mile %lld" = "%1$@ เทียบกับไมล์ที่ %2$lld";
 "%@ walk" = "เดิน %@";
 "%@ was not found, so this is near you." = "ไม่พบ %@ จึงแสดงที่ใกล้คุณแทน";
 "%@ was not found. Try another town." = "ไม่พบ %@ ลองเมืองอื่น";
@@ -155,11 +150,9 @@
 "All outings" = "กิจกรรมทั้งหมด";
 "Also ask for a code from your Passwords app" = "ขอรหัสจากแอป “รหัสผ่าน” ของคุณด้วย";
 "An hour out" = "ออกไปหนึ่งชั่วโมง";
-"Another app started a workout." = "แอปอื่นเริ่มการออกกำลังกาย";
 "Anyone you asked will hear it only from you." = "คนที่คุณชวนจะรู้จากคุณเท่านั้น";
 "App Review" = "App Review";
 "Apple Health" = "แอปสุขภาพ";
-"Apple Health and Watch" = "แอปสุขภาพและ Apple Watch";
 "Apple Maps" = "Apple Maps";
 "Apple Maps did not answer" = "Apple Maps ไม่ตอบสนอง";
 "Apple Weather, weather data sources" = "Apple Weather แหล่งข้อมูลสภาพอากาศ";
@@ -168,7 +161,6 @@
 "Arrive" = "ไปถึง";
 "Ask for a refund" = "ขอเงินคืน";
 "Asked" = "รอตอบ";
-"Asked after a minute away, never while you record" = "ถามเมื่อออกจากแอปเกินหนึ่งนาที ไม่ถามระหว่างบันทึก";
 "Asked. They see it under Plans." = "ชวนแล้ว เพื่อนจะเห็นในหน้านัด";
 "Asking the App Store" = "กำลังสอบถาม App Store";
 "Asking your friends" = "กำลังชวนเพื่อนของคุณ";
@@ -267,7 +259,6 @@
 "Choose your language" = "เลือกภาษาของคุณ";
 "Clear" = "ล้าง";
 "Clear above, fog below" = "ด้านบนฟ้าเปิด ด้านล่างทะเลหมอก";
-"Clear above, fog below." = "ด้านบนฟ้าเปิด ด้านล่างเป็นทะเลหมอก";
 "Clear at sunrise" = "ฟ้าเปิดตอนพระอาทิตย์ขึ้น";
 "Clear at sunset" = "ฟ้าเปิดตอนพระอาทิตย์ตก";
 "Clear recent places" = "ล้างสถานที่ล่าสุด";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "ฟ้าเปิดตอนพระอาทิตย์ตก";
 "Clear sky" = "ฟ้าเปิด";
 "Clear sky at sunrise" = "ฟ้าเปิดตอนพระอาทิตย์ขึ้น";
-"Clear sky expected at sunrise" = "คาดว่าฟ้าเปิดตอนพระอาทิตย์ขึ้น";
 "Clear, with no fog below the peak" = "ฟ้าเปิด แต่ไม่มีทะเลหมอกใต้ยอดเขา";
 "Climb" = "ไต่ระดับ";
 "Climb 1,000 feet in one outing." = "ไต่ระดับ 1,000 ฟุตในกิจกรรมเดียว";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "ไปให้ครบ 100 ไมล์จากทุกกิจกรรมรวมกัน";
 "Current pace" = "เพซตอนนี้";
 "Current speed" = "ความเร็วตอนนี้";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive ต้องใช้แอปสุขภาพเพื่อบันทึกบนนาฬิกา บน iPhone ให้เปิดแอปสุขภาพ แตะรูปของคุณ แล้วแตะ “แอป”";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive ต้องใช้ตำแหน่งที่ตั้งของคุณเพื่อวัดระยะทาง บน iPhone ให้เปิดการตั้งค่า แล้วไปที่ “แอป” และ Cursive";
-"Cursive tells you the night before one comes." = "Cursive จะบอกคุณในคืนก่อนวันที่ฟ้าเปิด";
 "Damp" = "ชื้น";
 "Danger" = "อันตราย";
 "Day streak" = "วันต่อเนื่อง";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "คาดว่าจะหนาวจัด";
 "Extreme heat" = "ร้อนจัด";
 "Extreme heat expected" = "คาดว่าจะร้อนจัด";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "หันไปทางทิศตะวันออกเพื่อดูพระอาทิตย์ขึ้น";
 "Face west for the sunset." = "หันไปทางทิศตะวันตกเพื่อดูพระอาทิตย์ตก";
 "Fair" = "พอใช้";
@@ -390,7 +376,6 @@
 "Finding GPS" = "กำลังหา GPS";
 "Finding a loop" = "กำลังหาเส้นทางวน";
 "Finding more" = "กำลังหาเพิ่ม";
-"Finding your morning…" = "กำลังหาเช้าที่ใช่สำหรับคุณ…";
 "Finish" = "จบ";
 "Finish an outing to see it here." = "ทำกิจกรรมให้จบ แล้วจะเห็นที่นี่";
 "Finish the outing" = "จบกิจกรรม";
@@ -406,7 +391,6 @@
 "Five kilometres" = "ห้ากิโลเมตร";
 "Five places" = "ห้าสถานที่";
 "Fog" = "หมอก";
-"Fog below" = "ทะเลหมอก";
 "Fog below, clear above" = "ด้านล่างทะเลหมอก ด้านบนฟ้าเปิด";
 "Fog below, clear above." = "ด้านล่างเป็นทะเลหมอก ด้านบนฟ้าเปิด";
 "Fog likely below" = "น่าจะมีทะเลหมอก";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "ฟีเจอร์เพื่อนยังไม่เปิดให้ใช้ แต่คุณส่งนัดเป็นข้อความได้";
 "Friends see this in plans and chats." = "เพื่อนๆ จะเห็นชื่อนี้ในนัดและแชท";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS และอัตราการเต้นของหัวใจจากข้อมือคุณ";
 "GPS lost" = "GPS หลุด";
 "GPS weak" = "GPS อ่อน";
 "Garden" = "สวน";
@@ -489,7 +472,6 @@
 "In %@" = "อีก %@";
 "In Passwords, tap + and name it Cursive." = "ในแอป “รหัสผ่าน” ให้แตะ + แล้วตั้งชื่อว่า Cursive";
 "In or out?" = "ไปด้วยกันไหม";
-"Install" = "ติดตั้ง";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter และ Manrope ภายใต้สัญญาอนุญาต SIL Open Font License 1.1";
 "Invite friends" = "ชวนเพื่อน";
 "Island" = "เกาะ";
@@ -623,7 +605,6 @@
 "No GPS signal" = "ไม่มีสัญญาณ GPS";
 "No GPS yet" = "ยังไม่มี GPS";
 "No cadence yet" = "ยังไม่มีรอบขา";
-"No clear sunrise in this forecast." = "พยากรณ์ช่วงนี้ยังไม่มีเช้าที่ฟ้าเปิด";
 "No climb yet" = "ยังไม่ได้ไต่ระดับ";
 "No code? Use the key you kept, or write to %@." = "ไม่มีรหัสใช่ไหม ใช้คีย์ตั้งค่าที่คุณเก็บไว้ หรือส่งอีเมลถึง %@";
 "No connection. Try again when you are online." = "ไม่มีการเชื่อมต่อ ลองอีกครั้งเมื่อคุณออนไลน์";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "ไม่พบการซื้อสำหรับบัญชี Apple นี้";
 "No route" = "ไม่มีเส้นทาง";
 "No split yet" = "ยังไม่มีสปลิต";
-"No watch paired" = "ไม่มีนาฬิกาที่จับคู่ไว้";
 "No workouts found" = "ไม่พบการออกกำลังกาย";
 "Nobody has that username." = "ไม่มีใครใช้ชื่อผู้ใช้นี้";
 "None" = "ไม่เหลือ";
 "None yet. Tell a friend your username, or type theirs above." = "ยังไม่มีเพื่อน บอกชื่อผู้ใช้ของคุณให้เพื่อน หรือพิมพ์ชื่อผู้ใช้ของเพื่อนด้านบน";
 "Noon" = "เที่ยงวัน";
 "Not connected" = "ไม่ได้เชื่อมต่อ";
-"Not installed" = "ยังไม่ได้ติดตั้ง";
 "Not now" = "ไม่ใช่ตอนนี้";
 "Not on this device" = "ใช้ไม่ได้บนอุปกรณ์นี้";
-"Not reachable" = "ติดต่อนาฬิกาไม่ได้";
 "Not recorded on both" = "ไม่ได้บันทึกไว้ทั้งสองครั้ง";
 "Not sent" = "ยังไม่ได้ส่ง";
 "Nothing could be restored." = "ไม่มีรายการที่กู้คืนได้";
@@ -689,14 +667,9 @@
 "One more code" = "ต้องใช้อีกหนึ่งรหัส";
 "One more this weekend" = "สุดสัปดาห์นี้มีอีกหนึ่งแห่ง";
 "Open Cursive" = "เปิด Cursive";
-"Open Cursive on your iPhone" = "เปิด Cursive บน iPhone ของคุณ";
 "Open Cursive." = "เปิด Cursive";
 "Open Health" = "เปิดแอปสุขภาพ";
 "Open Settings" = "เปิดการตั้งค่า";
-"Open the Watch app on this iPhone" = "เปิดแอป Watch บน iPhone เครื่องนี้";
-"Open with Face ID" = "เปิดด้วย Face ID";
-"Open with Touch ID" = "เปิดด้วย Touch ID";
-"Open with your passcode" = "เปิดด้วยรหัสของคุณ";
 "Open your Passwords app and find the code for Cursive." = "เปิดแอป “รหัสผ่าน” แล้วหารหัสสำหรับ Cursive";
 "Open##an invitation" = "เปิด";
 "Open##no goal" = "ไม่ตั้งเป้า";
@@ -821,15 +794,12 @@
 "Run for %@" = "วิ่ง %@";
 "Run ten kilometres in one outing." = "วิ่งสิบกิโลเมตรในกิจกรรมเดียว";
 "Run without a route" = "วิ่งแบบไม่มีเส้นทาง";
-"Same as kilometre %lld" = "เท่ากับกิโลเมตรที่ %lld";
-"Same as mile %lld" = "เท่ากับไมล์ที่ %lld";
 "Save" = "บันทึก";
 "Save a place to be told about its sky" = "บันทึกสถานที่ไว้เพื่อรับแจ้งเรื่องท้องฟ้าของที่นั่น";
 "Save film" = "บันทึกวิดีโอ";
 "Save or send the file" = "บันทึกหรือส่งไฟล์";
 "Save your first recorded route." = "บันทึกเส้นทางแรกของคุณ";
 "Saved" = "บันทึกไว้";
-"Saved in Health" = "บันทึกลงแอปสุขภาพแล้ว";
 "Saving" = "กำลังบันทึก";
 "Say no to %@" = "ไม่รับ %@";
 "Say something about the plan. Everyone who is in can read it." = "คุยเรื่องนัดนี้กันได้เลย ทุกคนที่ไปอ่านได้";
@@ -879,7 +849,6 @@
 "Some cloud" = "มีเมฆบ้าง";
 "Some cloud at sunrise" = "มีเมฆบ้างตอนพระอาทิตย์ขึ้น";
 "Some cloud at sunset" = "มีเมฆบ้างตอนพระอาทิตย์ตก";
-"Some cloud expected. Cursive tells you when a clear one comes." = "คาดว่ามีเมฆบ้าง Cursive จะบอกเมื่อมีเช้าที่ฟ้าเปิด";
 "Some cloud over %@" = "มีเมฆบ้างที่ %@";
 "Some cloud to catch the light" = "มีเมฆบ้างคอยรับแสง";
 "Some cloud to catch the light, clear horizon" = "มีเมฆบ้างคอยรับแสง ขอบฟ้าเปิด";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "ยืนอยู่เหนือทะเลหมอก";
 "Start" = "เริ่ม";
 "Start a workout" = "เริ่มออกกำลังกาย";
-"Start on my watch too" = "เริ่มบนนาฬิกาของฉันด้วย";
 "Start over" = "เริ่มใหม่";
 "Start##a time" = "เริ่ม";
 "Started" = "เริ่มแล้ว";
@@ -986,8 +954,6 @@
 "The way to %@" = "ทางไป %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "ตรวจสอบสภาพอากาศไม่ได้ จึงไม่รู้ว่ามีโอกาสอยู่เหนือทะเลหมอกแค่ไหน";
 "The weather for that hour could not be checked." = "ตรวจสอบสภาพอากาศของชั่วโมงนั้นไม่ได้";
-"The workout stopped." = "การออกกำลังกายหยุดลง";
-"The workout stopped. Please start again." = "การออกกำลังกายหยุดลง โปรดเริ่มใหม่อีกครั้ง";
 "Their name" = "ชื่อของคนนี้";
 "Their photo" = "รูปของคนนี้";
 "Then %@, %@ %@." = "จากนั้น %1$@ %2$@ %3$@";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "สั้นเกินกว่าจะเป็นเส้นทาง";
 "Total" = "รวม";
 "Total climb" = "ไต่ระดับรวม";
-"Touch ID" = "Touch ID";
 "Town" = "เมือง";
 "Traction for snow" = "ที่กันลื่นติดรองเท้าสำหรับหิมะ";
 "Trail" = "เส้นทางเดินป่า";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "ลองใช้ชื่อเต็ม หรือบอกว่าอยากเห็นอะไร";
 "Turn left" = "เลี้ยวซ้าย";
 "Turn off" = "ปิด";
-"Turn off the lock." = "ปิดการล็อก";
 "Turn off two-step sign-in." = "ปิดการยืนยันสองขั้นตอน";
 "Turn on" = "เปิดใช้";
 "Turn on location" = "เปิดตำแหน่งที่ตั้ง";
-"Turn on the lock." = "เปิดใช้การล็อก";
 "Turn on two-step sign-in." = "เปิดใช้การยืนยันสองขั้นตอน";
 "Turn right" = "เลี้ยวขวา";
 "Turn the land" = "หมุนภูมิประเทศ";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "เลิกบล็อก %@";
 "Unfinished outing" = "กิจกรรมที่ยังไม่จบ";
 "Unknown device" = "อุปกรณ์ที่ไม่รู้จัก";
-"Unlock" = "ปลดล็อก";
 "Update payment" = "อัปเดตการชำระเงิน";
 "Use 3 to 20 letters, numbers, dots or underscores." = "ใช้ตัวอักษร ตัวเลข จุด หรือขีดล่าง 3 ถึง 20 ตัว";
 "Use another app" = "ใช้แอปอื่น";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "ช่วงเดิน";
 "Warm up" = "วอร์มอัพ";
 "Warm up for %@" = "วอร์มอัพ %@";
-"Watch lost, the phone goes on" = "นาฬิกาหลุด โทรศัพท์บันทึกต่อ";
 "Watching %@" = "กำลังเฝ้าดูท้องฟ้าที่ %@";
 "Water" = "น้ำดื่ม";
-"Water Lock" = "ล็อคกันน้ำ";
 "Water to bring" = "น้ำที่ควรเอาไป";
 "Waterfall" = "น้ำตก";
 "Waterfalls" = "น้ำตก";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "มีปัญหาอะไร";
 "What to bring" = "ของที่ต้องเอาไป";
 "What would you\nwake up for?" = "อะไรที่ทำให้คุณ\nอยากตื่นเช้า";
-"What you did is saved." = "บันทึกส่วนที่คุณทำไปแล้ว";
 "What’s your name?" = "คุณชื่ออะไร";
 "When off, only friends and people in your plans see you" = "เมื่อปิด จะมีแค่เพื่อนและคนในนัดของคุณที่เห็นคุณ";
 "Where are you?" = "คุณอยู่ที่ไหน";
@@ -1139,7 +1098,6 @@
 "Yearly" = "รายปี";
 "Yearly. %@ a year. Renews automatically." = "รายปี ปีละ %@ ต่ออายุอัตโนมัติ";
 "You" = "คุณ";
-"You are back" = "กลับมาถึงแล้ว";
 "You are back where you started." = "คุณกลับมาถึงจุดเริ่มต้นแล้ว";
 "You are offline" = "คุณออฟไลน์อยู่";
 "You are offline, so places cannot be looked up." = "คุณออฟไลน์อยู่ จึงค้นหาสถานที่ไม่ได้";
@@ -1300,7 +1258,6 @@
 "this weekend" = "สุดสัปดาห์นี้";
 "thrift shop" = "ร้านของมือสอง";
 "thunderstorms" = "พายุฝนฟ้าคะนอง";
-"to go" = "ที่เหลือ";
 "today" = "วันนี้";
 "today, now##typed" = "วันนี้, ตอนนี้, เดี๋ยวนี้, เช้านี้, บ่ายนี้, เช้าวันนี้";
 "tomorrow" = "พรุ่งนี้";
@@ -1324,7 +1281,6 @@
 "windy" = "ลมค่อนข้างแรง";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "กับแฟน, กับเพื่อนสนิท, กับเพื่อนคนหนึ่ง, กับเพื่อนคนนึง, กับเพื่อนหนึ่งคน";
 "with friends##typed" = "กับเพื่อน, กับเพื่อนๆ, กับเพื่อน ๆ, กับกลุ่มเพื่อน, กับแก๊ง";
-"your passcode" = "รหัสของคุณ";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© ผู้ร่วมสร้าง OpenStreetMap ข้อมูลสถานที่และเส้นทางมาจาก OpenStreetMap ภายใต้สัญญาอนุญาต Open Database License";
 "¼ mi" = "¼ ไมล์";
 "½ mi" = "½ ไมล์";

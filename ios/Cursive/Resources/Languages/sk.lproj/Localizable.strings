@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ o %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ na vyhliadku.";
 "%@ L" = "%@ l";
-"%@ a day" = "%@ na deň";
 "%@ a day over five years" = "%@ na deň, rozpočítané na päť rokov";
 "%@ a day over five years." = "%@ na deň, rozpočítané na päť rokov.";
 "%@ a day." = "%@ na deň.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %3$@: %2$@. Pridáš sa?\nTento plán máš v Cursive zadarmo.\n%4$@\nAlebo tam klepni na „Zadať kód pozvánky“ a vlož %5$@";
 "%@ at %@, %@." = "%1$@, %3$@: %2$@.";
 "%@ away" = "%@ odtiaľto";
-"%@ back" = "%@ späť";
 "%@ climbed" = "prevýšenie %@";
 "%@ compared with %@" = "Porovnanie: %1$@ a %2$@";
 "%@ could not be opened just now." = "Miesto %@ sa teraz nepodarilo otvoriť.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: plán je zrušený.";
 "%@ requested" = "požadované: %@";
 "%@ ride" = "Jazda %@";
-"%@ route" = "Trasa: %@";
 "%@ run" = "Beh %@";
 "%@ slower" = "o %@ pomalšie";
 "%@ there and back" = "%@ tam a späť";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ dnes.";
 "%@ today. No renewals." = "%@ dnes. Bez obnovovania.";
 "%@ tomorrow at %@" = "%1$@ zajtra o %2$@";
-"%@ vs. kilometre %lld" = "%1$@ oproti kilometru %2$lld";
-"%@ vs. mile %lld" = "%1$@ oproti míli %2$lld";
 "%@ walk" = "Prechádzka %@";
 "%@ was not found, so this is near you." = "Miesto %@ sa nenašlo, preto ukazujeme tvoje okolie.";
 "%@ was not found. Try another town." = "Nenašlo sa: %@. Skús iné mesto.";
@@ -155,11 +150,9 @@
 "All outings" = "Všetky aktivity";
 "Also ask for a code from your Passwords app" = "Žiadať aj o kód z apky Heslá";
 "An hour out" = "Hodina vonku";
-"Another app started a workout." = "Tréning spustila iná apka.";
 "Anyone you asked will hear it only from you." = "Kto dostal pozvánku, dozvie sa to iba od teba.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Zdravie";
-"Apple Health and Watch" = "Zdravie a Apple Watch";
 "Apple Maps" = "Apple Mapy";
 "Apple Maps did not answer" = "Apple Mapy neodpovedali";
 "Apple Weather, weather data sources" = "Apple Weather, zdroje údajov o počasí";
@@ -168,7 +161,6 @@
 "Arrive" = "Príchod";
 "Ask for a refund" = "Požiadať o vrátenie peňazí";
 "Asked" = "Bez odpovede";
-"Asked after a minute away, never while you record" = "Overenie po minúte mimo apky, nikdy počas záznamu";
 "Asked. They see it under Plans." = "Pozvánky sú odoslané. Uvidia ich v časti Plány.";
 "Asking the App Store" = "Overuje sa v App Store";
 "Asking your friends" = "Pozývajú sa tvoji priatelia";
@@ -267,7 +259,6 @@
 "Choose your language" = "Vyber si jazyk";
 "Clear" = "Vymazať text";
 "Clear above, fog below" = "Hore jasno, dole hmla";
-"Clear above, fog below." = "Hore jasno, dole hmla.";
 "Clear at sunrise" = "Jasno pri východe slnka";
 "Clear at sunset" = "Jasno pri západe slnka";
 "Clear recent places" = "Vymazať nedávno hľadané miesta";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Jasná obloha pri západe slnka";
 "Clear sky" = "Jasná obloha";
 "Clear sky at sunrise" = "Jasná obloha pri východe slnka";
-"Clear sky expected at sunrise" = "Pri východe slnka sa očakáva jasná obloha";
 "Clear, with no fog below the peak" = "Jasno, pod vrcholom bez hmly";
 "Climb" = "Prevýšenie";
 "Climb 1,000 feet in one outing." = "Vystúp o 1 000 stôp v jednej aktivite.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Prekonaj 100 míľ vo všetkých aktivitách spolu.";
 "Current pace" = "Aktuálne tempo";
 "Current speed" = "Aktuálna rýchlosť";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Na záznam na hodinkách potrebuje Cursive prístup k apke Zdravie. Na iPhone otvor Zdravie, klepni na svoj obrázok a potom na Apky.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Na meranie cesty potrebuje Cursive tvoju polohu. Na iPhone otvor Nastavenia, Apky, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive ti dá vedieť večer pred najbližším jasným ránom.";
 "Damp" = "Vlhko";
 "Danger" = "Nebezpečné";
 "Day streak" = "Séria dní";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Očakáva sa extrémna zima";
 "Extreme heat" = "Extrémna horúčava";
 "Extreme heat expected" = "Očakáva sa extrémna horúčava";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Pri východe slnka sa pozeraj na východ.";
 "Face west for the sunset." = "Pri západe slnka sa pozeraj na západ.";
 "Fair" = "Priemerné";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Hľadá sa GPS";
 "Finding a loop" = "Hľadá sa okruh";
 "Finding more" = "Hľadajú sa ďalšie";
-"Finding your morning…" = "Hľadáme tvoje ráno…";
 "Finish" = "Dokončiť";
 "Finish an outing to see it here." = "Dokonči aktivitu a uvidíš ju tu.";
 "Finish the outing" = "Dokončiť aktivitu";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Päť kilometrov";
 "Five places" = "Päť miest";
 "Fog" = "Hmla";
-"Fog below" = "Dole hmla";
 "Fog below, clear above" = "Dole hmla, hore jasno";
 "Fog below, clear above." = "Dole hmla, hore jasno.";
 "Fog likely below" = "Dole pravdepodobne hmla";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Funkcia Priatelia ešte nie je spustená. Plán však môžeš poslať ako správu.";
 "Friends see this in plans and chats." = "Priatelia to vidia v plánoch a četoch.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS a tep zo zápästia";
 "GPS lost" = "GPS sa stratilo";
 "GPS weak" = "Slabé GPS";
 "Garden" = "Záhrada";
@@ -489,7 +472,6 @@
 "In %@" = "O %@";
 "In Passwords, tap + and name it Cursive." = "V apke Heslá klepni na + a zadaj názov Cursive.";
 "In or out?" = "Ideš, alebo nie?";
-"Install" = "Nainštalovať";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter a Manrope pod licenciou SIL Open Font License 1.1.";
 "Invite friends" = "Pozvať priateľov";
 "Island" = "Ostrov";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Žiadny signál GPS";
 "No GPS yet" = "Zatiaľ bez GPS";
 "No cadence yet" = "Zatiaľ bez kadencie";
-"No clear sunrise in this forecast." = "V tejto predpovedi nie je žiadny jasný východ slnka.";
 "No climb yet" = "Zatiaľ bez prevýšenia";
 "No code? Use the key you kept, or write to %@." = "Nemáš kód? Použi uschovaný nastavovací kľúč alebo napíš na %@.";
 "No connection. Try again when you are online." = "Bez pripojenia. Skús to znova, keď budeš online.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Pre tento Apple účet sa nenašiel žiadny nákup.";
 "No route" = "Bez trasy";
 "No split yet" = "Zatiaľ bez medzičasu";
-"No watch paired" = "Žiadne spárované hodinky";
 "No workouts found" = "Nenašiel sa žiadny tréning";
 "Nobody has that username." = "Toto používateľské meno nikto nemá.";
 "None" = "Žiadne";
 "None yet. Tell a friend your username, or type theirs above." = "Zatiaľ nikto. Povedz niekomu svoje používateľské meno alebo vyššie zadaj meno niekoho iného.";
 "Noon" = "Poludnie";
 "Not connected" = "Nepripojené";
-"Not installed" = "Nenainštalované";
 "Not now" = "Teraz nie";
 "Not on this device" = "Nie je na tomto zariadení";
-"Not reachable" = "Nedostupné";
 "Not recorded on both" = "Chýba záznam z jednej z návštev";
 "Not sent" = "Neodoslané";
 "Nothing could be restored." = "Nič sa nepodarilo obnoviť.";
@@ -689,14 +667,9 @@
 "One more code" = "Ešte jeden kód";
 "One more this weekend" = "Tento víkend ešte jedna možnosť";
 "Open Cursive" = "Otvoriť Cursive";
-"Open Cursive on your iPhone" = "Otvor Cursive na iPhone";
 "Open Cursive." = "Otvorenie Cursive.";
 "Open Health" = "Otvoriť Zdravie";
 "Open Settings" = "Otvoriť Nastavenia";
-"Open the Watch app on this iPhone" = "Otvor apku Watch na tomto iPhone";
-"Open with Face ID" = "Otvárať cez Face ID";
-"Open with Touch ID" = "Otvárať cez Touch ID";
-"Open with your passcode" = "Otvárať kódom iPhonu";
 "Open your Passwords app and find the code for Cursive." = "Otvor apku Heslá a nájdi kód pre Cursive.";
 "Open##an invitation" = "Otvoriť";
 "Open##no goal" = "Bez cieľa";
@@ -821,15 +794,12 @@
 "Run for %@" = "Beh, %@";
 "Run ten kilometres in one outing." = "Zabehni desať kilometrov v jednej aktivite.";
 "Run without a route" = "Behať bez trasy";
-"Same as kilometre %lld" = "Rovnako ako kilometer %lld";
-"Same as mile %lld" = "Rovnako ako míľa %lld";
 "Save" = "Uložiť";
 "Save a place to be told about its sky" = "Ulož si miesto a dáme ti vedieť o jeho oblohe";
 "Save film" = "Uložiť film";
 "Save or send the file" = "Ulož alebo pošli súbor";
 "Save your first recorded route." = "Ulož si prvú zaznamenanú trasu.";
 "Saved" = "Uložené";
-"Saved in Health" = "Uložené v Zdraví";
 "Saving" = "Ukladá sa";
 "Say no to %@" = "Odmietnuť: %@";
 "Say something about the plan. Everyone who is in can read it." = "Napíš niečo k plánu. Prečítajú si to všetci, ktorí idú.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Trochu oblakov";
 "Some cloud at sunrise" = "Trochu oblakov pri východe slnka";
 "Some cloud at sunset" = "Trochu oblakov pri západe slnka";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Očakáva sa trochu oblakov. Keď príde jasné ráno, Cursive ti dá vedieť.";
 "Some cloud over %@" = "Trochu oblakov: %@";
 "Some cloud to catch the light" = "Trochu oblakov, ktoré zachytia svetlo";
 "Some cloud to catch the light, clear horizon" = "Trochu oblakov, ktoré zachytia svetlo, čistý obzor";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Stáť nad oblakmi";
 "Start" = "Štart";
 "Start a workout" = "Spustiť tréning";
-"Start on my watch too" = "Spúšťať aj na hodinkách";
 "Start over" = "Začať odznova";
 "Start##a time" = "Začiatok";
 "Started" = "Začiatok";
@@ -986,8 +954,6 @@
 "The way to %@" = "Cesta na miesto: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Počasie sa nepodarilo overiť, preto nevieme, aká je šanca byť nad oblakmi.";
 "The weather for that hour could not be checked." = "Počasie na túto hodinu sa nepodarilo overiť.";
-"The workout stopped." = "Tréning sa zastavil.";
-"The workout stopped. Please start again." = "Tréning sa zastavil. Spusti ho znova.";
 "Their name" = "Meno";
 "Their photo" = "Fotka";
 "Then %@, %@ %@." = "Potom %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Príliš krátke na trasu";
 "Total" = "Spolu";
 "Total climb" = "Celkové prevýšenie";
-"Touch ID" = "Touch ID";
 "Town" = "Mesto";
 "Traction for snow" = "Protišmykové návleky na sneh";
 "Trail" = "Turistický chodník";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Skús celý názov alebo napíš, čo chceš vidieť.";
 "Turn left" = "Otočiť doľava";
 "Turn off" = "Vypnúť";
-"Turn off the lock." = "Vypnutie zámku.";
 "Turn off two-step sign-in." = "Vypnutie dvojstupňového overenia.";
 "Turn on" = "Zapnúť";
 "Turn on location" = "Zapnúť polohu";
-"Turn on the lock." = "Zapnutie zámku.";
 "Turn on two-step sign-in." = "Zapnutie dvojstupňového overenia.";
 "Turn right" = "Otočiť doprava";
 "Turn the land" = "Otočiť krajinu";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Odblokovať: %@";
 "Unfinished outing" = "Nedokončená aktivita";
 "Unknown device" = "Neznáme zariadenie";
-"Unlock" = "Odomknúť";
 "Update payment" = "Aktualizovať platbu";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Použi 3 až 20 písmen, číslic, bodiek alebo podčiarkovníkov.";
 "Use another app" = "Použiť inú apku";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Pešo";
 "Warm up" = "Zahriatie";
 "Warm up for %@" = "Zahriatie, %@";
-"Watch lost, the phone goes on" = "Hodinky mimo dosahu, telefón pokračuje";
 "Watching %@" = "Sledujeme: %@";
 "Water" = "Voda";
-"Water Lock" = "Zamknutie vo vode";
 "Water to bring" = "Voda na cestu";
 "Waterfall" = "Vodopád";
 "Waterfalls" = "Vodopády";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Čo nie je v poriadku?";
 "What to bring" = "Čo vziať so sebou";
 "What would you\nwake up for?" = "Čo by ťa dostalo\nz postele?";
-"What you did is saved." = "Čo máš za sebou, je uložené.";
 "What’s your name?" = "Ako sa voláš?";
 "When off, only friends and people in your plans see you" = "Keď je vypnuté, vidia ťa iba priatelia a ľudia v tvojich plánoch";
 "Where are you?" = "Kde si?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Ročné";
 "Yearly. %@ a year. Renews automatically." = "Ročné. %@ ročne. Obnovuje sa automaticky.";
 "You" = "Ty";
-"You are back" = "Si späť";
 "You are back where you started." = "Si späť na štarte.";
 "You are offline" = "Si offline";
 "You are offline, so places cannot be looked up." = "Si offline, preto sa miesta nedajú vyhľadať.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "tento víkend";
 "thrift shop" = "sekáč";
 "thunderstorms" = "búrky";
-"to go" = "do konca";
 "today" = "dnes";
 "today, now##typed" = "dnes, dneska, dnešn*, teraz, hneď, dnes ráno, dnes popoludní, dnes poobede";
 "tomorrow" = "zajtra";
@@ -1324,7 +1281,6 @@
 "windy" = "veterno";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "s priateľom, s priateľkou, s kamarátom, s kamarátkou, s kamošom, s kamoškou, s frajerom, s frajerkou, s kolegom, s kolegyňou, s manželom, s manželkou, s mužom, so ženou, s partnerom, s partnerkou";
 "with friends##typed" = "s priateľmi, s kamarátmi, s kamošmi, s priateľkami, s kamarátkami, s kamoškami, s kolegami, s partiou";
-"your passcode" = "kód iPhonu";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© prispievatelia OpenStreetMap. Miesta a cesty pochádzajú z OpenStreetMap pod licenciou Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

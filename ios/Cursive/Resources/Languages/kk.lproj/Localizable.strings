@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@, %3$@";
 "%@ %@ to the lookout." = "Шолу алаңына дейін %1$@ %2$@.";
 "%@ L" = "%@ л";
-"%@ a day" = "күніне %@";
 "%@ a day over five years" = "бес жылға бөлгенде күніне %@";
 "%@ a day over five years." = "Бес жылға бөлгенде күніне %@.";
 "%@ a day." = "Күніне %@.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@: %2$@, %3$@. Барасыз ба?\nБұл жоспар сізге Cursive-те тегін.\n%4$@\nНемесе сонда «Шақыру кодын енгізу» түймесін түртіп, мына кодты қойыңыз: %5$@";
 "%@ at %@, %@." = "%1$@: %2$@, %3$@.";
 "%@ away" = "%@ жерде";
-"%@ back" = "қайтуға %@";
 "%@ climbed" = "көтерілу %@";
 "%@ compared with %@" = "Салыстыру: %1$@ және %2$@";
 "%@ could not be opened just now." = "%@ дәл қазір ашылмады.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: жоспар тоқтатылды.";
 "%@ requested" = "Сұралғаны: %@";
 "%@ ride" = "%@ велосапар";
-"%@ route" = "Маршрут: %@";
 "%@ run" = "%@ жүгіру";
 "%@ slower" = "%@ баяуырақ";
 "%@ there and back" = "барып-қайту %@";
@@ -66,8 +63,6 @@
 "%@ today." = "Бүгін %@.";
 "%@ today. No renewals." = "Бүгін %@. Ұзартылмайды.";
 "%@ tomorrow at %@" = "%1$@, ертең %2$@";
-"%@ vs. kilometre %lld" = "%2$lld-километрге қарағанда %1$@";
-"%@ vs. mile %lld" = "%2$lld-миляға қарағанда %1$@";
 "%@ walk" = "%@ серуен";
 "%@ was not found, so this is near you." = "%@ табылмады, сондықтан жақын маңыңыздағы орын ұсынылды.";
 "%@ was not found. Try another town." = "Табылмады: %@. Басқа қаланы жазып көріңіз.";
@@ -155,11 +150,9 @@
 "All outings" = "Барлық сапар";
 "Also ask for a code from your Passwords app" = "«Құпиясөздер» қолданбасындағы кодты да сұрау";
 "An hour out" = "Далада бір сағат";
-"Another app started a workout." = "Басқа қолданба жаттығу бастады.";
 "Anyone you asked will hear it only from you." = "Шақырған адамдарыңыз мұны тек өзіңізден біледі.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Денсаулық";
-"Apple Health and Watch" = "Apple Денсаулық және Watch";
 "Apple Maps" = "Apple Карталары";
 "Apple Maps did not answer" = "Apple Карталары жауап бермеді";
 "Apple Weather, weather data sources" = "Apple Weather, ауа райы деректерінің көздері";
@@ -168,7 +161,6 @@
 "Arrive" = "Жету";
 "Ask for a refund" = "Ақшаны қайтаруды сұрау";
 "Asked" = "Шақырылды";
-"Asked after a minute away, never while you record" = "Бір минут шығып кетсеңіз сұралады, ал жазу кезінде ешқашан сұралмайды";
 "Asked. They see it under Plans." = "Шақырылды. Олар мұны «Жоспарлар» бөлімінен көреді.";
 "Asking the App Store" = "App Store-дан сұралуда";
 "Asking your friends" = "Достарыңыз шақырылуда";
@@ -267,7 +259,6 @@
 "Choose your language" = "Тіліңізді таңдаңыз";
 "Clear" = "Тазалау";
 "Clear above, fog below" = "Жоғарыда ашық, төменде тұман";
-"Clear above, fog below." = "Жоғарыда ашық, төменде тұман.";
 "Clear at sunrise" = "Күн шыққанда ашық";
 "Clear at sunset" = "Күн батқанда ашық";
 "Clear recent places" = "Соңғы ізделген орындарды тазалау";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Күн батқанда аспан ашық";
 "Clear sky" = "Ашық аспан";
 "Clear sky at sunrise" = "Күн шыққанда аспан ашық";
-"Clear sky expected at sunrise" = "Күн шыққанда аспан ашық болады деп күтіледі";
 "Clear, with no fog below the peak" = "Ашық, шыңның астында тұман жоқ";
 "Climb" = "Көтерілу";
 "Climb 1,000 feet in one outing." = "Бір сапарда 1000 фут биікке көтеріліңіз.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Барлық сапарда жалпы 100 миля жүріп өтіңіз.";
 "Current pace" = "Қазіргі қарқын";
 "Current speed" = "Қазіргі жылдамдық";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Сағатта жазу үшін Cursive-ке Денсаулық қолданбасы керек. iPhone-да Денсаулық қолданбасын ашып, суретіңізді, сосын Қолданбалар бөлімін түртіңіз.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Жолды өлшеу үшін Cursive-ке геолокация керек. iPhone-да мынаны ашыңыз: Реттеулер, Қолданбалар, Cursive.";
-"Cursive tells you the night before one comes." = "Ондай таң келерде Cursive алдыңғы кеште хабар береді.";
 "Damp" = "Дымқыл";
 "Danger" = "Қауіпті";
 "Day streak" = "Күндер тізбегі";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Аса қатты суық күтіледі";
 "Extreme heat" = "Аса қатты ыстық";
 "Extreme heat expected" = "Аса қатты ыстық күтіледі";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Күн шығуын көру үшін шығысқа қараңыз.";
 "Face west for the sunset." = "Күн батуын көру үшін батысқа қараңыз.";
 "Fair" = "Орташа";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS ізделуде";
 "Finding a loop" = "Айналма маршрут ізделуде";
 "Finding more" = "Тағы ізделуде";
-"Finding your morning…" = "Таңыңызды іздеп жатырмыз…";
 "Finish" = "Аяқтау";
 "Finish an outing to see it here." = "Сапарды аяқтасаңыз, осында көрінеді.";
 "Finish the outing" = "Сапарды аяқтау";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Бес километр";
 "Five places" = "Бес орын";
 "Fog" = "Тұман";
-"Fog below" = "Төменде тұман";
 "Fog below, clear above" = "Төменде тұман, жоғарыда ашық";
 "Fog below, clear above." = "Төменде тұман, жоғарыда ашық.";
 "Fog likely below" = "Төменде тұман болуы ықтимал";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Достар бөлімі әлі ашылған жоқ. Жоспарды хабарлама ретінде жібере аласыз.";
 "Friends see this in plans and chats." = "Достарыңыз мұны жоспарлар мен чаттарда көреді.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "Білегіңізден GPS пен жүрек соғысы";
 "GPS lost" = "GPS жоғалды";
 "GPS weak" = "GPS әлсіз";
 "Garden" = "Бақ";
@@ -489,7 +472,6 @@
 "In %@" = "%@ қалды";
 "In Passwords, tap + and name it Cursive." = "«Құпиясөздер» қолданбасында + белгісін түртіп, атауын Cursive деп жазыңыз.";
 "In or out?" = "Барасыз ба?";
-"Install" = "Орнату";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter және Manrope, SIL Open Font License 1.1 бойынша.";
 "Invite friends" = "Достарды шақыру";
 "Island" = "Арал";
@@ -623,7 +605,6 @@
 "No GPS signal" = "GPS сигналы жоқ";
 "No GPS yet" = "GPS әзірге жоқ";
 "No cadence yet" = "Қадам жиілігі әзірге жоқ";
-"No clear sunrise in this forecast." = "Бұл болжамда ашық таң жоқ.";
 "No climb yet" = "Көтерілу әзірге жоқ";
 "No code? Use the key you kept, or write to %@." = "Код жоқ па? Сақтап қойған құпия кілтіңізді пайдаланыңыз немесе мына мекенжайға жазыңыз: %@.";
 "No connection. Try again when you are online." = "Интернет жоқ. Байланыс болғанда қайталап көріңіз.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Бұл Apple аккаунтында сатып алу табылмады.";
 "No route" = "Маршрут жоқ";
 "No split yet" = "Аралық әзірге жоқ";
-"No watch paired" = "Жұпталған сағат жоқ";
 "No workouts found" = "Жаттығу табылмады";
 "Nobody has that username." = "Ондай пайдаланушы аты ешкімде жоқ.";
 "None" = "Жоқ";
 "None yet. Tell a friend your username, or type theirs above." = "Әзірге ешкім жоқ. Досыңызға пайдаланушы атыңызды айтыңыз немесе оның атын жоғарыға жазыңыз.";
 "Noon" = "Талтүс";
 "Not connected" = "Қосылмаған";
-"Not installed" = "Орнатылмаған";
 "Not now" = "Қазір емес";
 "Not on this device" = "Бұл құрылғыда жоқ";
-"Not reachable" = "Байланыс жоқ";
 "Not recorded on both" = "Салыстыратын жазба жоқ";
 "Not sent" = "Жіберілмеді";
 "Nothing could be restored." = "Ештеңе қалпына келтірілмеді.";
@@ -689,14 +667,9 @@
 "One more code" = "Тағы бір код";
 "One more this weekend" = "Осы демалыста тағы бір орын";
 "Open Cursive" = "Cursive-ті ашу";
-"Open Cursive on your iPhone" = "iPhone-да Cursive-ті ашыңыз";
 "Open Cursive." = "Cursive-ті ашу.";
 "Open Health" = "Денсаулық қолданбасын ашу";
 "Open Settings" = "Реттеулерді ашу";
-"Open the Watch app on this iPhone" = "Осы iPhone-да Watch қолданбасын ашыңыз";
-"Open with Face ID" = "Face ID арқылы ашу";
-"Open with Touch ID" = "Touch ID арқылы ашу";
-"Open with your passcode" = "Құпия кодпен ашу";
 "Open your Passwords app and find the code for Cursive." = "«Құпиясөздер» қолданбасын ашып, Cursive кодын табыңыз.";
 "Open##an invitation" = "Ашу";
 "Open##no goal" = "Еркін";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@ жүгіріңіз";
 "Run ten kilometres in one outing." = "Бір сапарда он километр жүгіріңіз.";
 "Run without a route" = "Маршрутсыз жүгіру";
-"Same as kilometre %lld" = "%lld-километрмен бірдей";
-"Same as mile %lld" = "%lld-милямен бірдей";
 "Save" = "Сақтау";
 "Save a place to be told about its sky" = "Аспаны туралы хабар алу үшін орынды сақтаңыз";
 "Save film" = "Фильмді сақтау";
 "Save or send the file" = "Файлды сақтау немесе жіберу";
 "Save your first recorded route." = "Алғаш жазылған маршрутыңызды сақтаңыз.";
 "Saved" = "Сақталған";
-"Saved in Health" = "Денсаулыққа сақталды";
 "Saving" = "Сақталуда";
 "Say no to %@" = "Қабылдамау: %@";
 "Say something about the plan. Everyone who is in can read it." = "Жоспар туралы жазыңыз. Баратындардың бәрі оқи алады.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Аздаған бұлт";
 "Some cloud at sunrise" = "Күн шыққанда аздаған бұлт";
 "Some cloud at sunset" = "Күн батқанда аздаған бұлт";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Аздап бұлт күтіледі. Ашық таң келгенде Cursive хабар береді.";
 "Some cloud over %@" = "%@: аздаған бұлт";
 "Some cloud to catch the light" = "Жарық түсетін аздаған бұлт";
 "Some cloud to catch the light, clear horizon" = "Жарық түсетін аздаған бұлт, көкжиек ашық";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Бұлттан жоғары тұру";
 "Start" = "Бастау";
 "Start a workout" = "Жаттығуды бастау";
-"Start on my watch too" = "Сағатымда да бастау";
 "Start over" = "Басынан бастау";
 "Start##a time" = "Басталуы";
 "Started" = "Басталды";
@@ -986,8 +954,6 @@
 "The way to %@" = "Баратын жол: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Ауа райын тексеру мүмкін болмады, сондықтан бұлттан жоғары болу мүмкіндігі белгісіз.";
 "The weather for that hour could not be checked." = "Сол сағаттағы ауа райын тексеру мүмкін болмады.";
-"The workout stopped." = "Жаттығу тоқтады.";
-"The workout stopped. Please start again." = "Жаттығу тоқтады. Қайта бастаңыз.";
 "Their name" = "Аты";
 "Their photo" = "Фотосы";
 "Then %@, %@ %@." = "Одан кейін %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Маршрут үшін тым қысқа";
 "Total" = "Барлығы";
 "Total climb" = "Жалпы көтерілу";
-"Touch ID" = "Touch ID";
 "Town" = "Қала";
 "Traction for snow" = "Аяқкиімге тайғаққа қарсы қаптама";
 "Trail" = "Соқпақ";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Толық атауын жазып көріңіз немесе не көргіңіз келетінін айтыңыз.";
 "Turn left" = "Солға бұрылыңыз";
 "Turn off" = "Өшіру";
-"Turn off the lock." = "Құлыпты өшіру.";
 "Turn off two-step sign-in." = "Екі қадамдық растауды өшіру.";
 "Turn on" = "Қосу";
 "Turn on location" = "Геолокацияны қосу";
-"Turn on the lock." = "Құлыпты қосу.";
 "Turn on two-step sign-in." = "Екі қадамдық растауды қосу.";
 "Turn right" = "Оңға бұрылыңыз";
 "Turn the land" = "Бедерді бұру";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Бұғаттан шығару: %@";
 "Unfinished outing" = "Аяқталмаған сапар";
 "Unknown device" = "Белгісіз құрылғы";
-"Unlock" = "Құлыпты ашу";
 "Update payment" = "Төлемді жаңарту";
 "Use 3 to 20 letters, numbers, dots or underscores." = "3–20 әріп, сан, нүкте немесе астын сызу белгісін қолданыңыз.";
 "Use another app" = "Басқа қолданбаны пайдалану";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Жаяу жол";
 "Warm up" = "Бой қыздыру";
 "Warm up for %@" = "%@ бой қыздырыңыз";
-"Watch lost, the phone goes on" = "Сағатпен байланыс жоқ, телефон жаза береді";
 "Watching %@" = "Аспаны бақылауда: %@";
 "Water" = "Су";
-"Water Lock" = "Судан қорғау";
 "Water to bring" = "Алатын су";
 "Waterfall" = "Сарқырама";
 "Waterfalls" = "Сарқырамалар";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Не дұрыс емес?";
 "What to bring" = "Не ала жүру керек";
 "What would you\nwake up for?" = "Не үшін ерте\nтұрар едіңіз?";
-"What you did is saved." = "Осыған дейінгісі сақталды.";
 "What’s your name?" = "Атыңыз кім?";
 "When off, only friends and people in your plans see you" = "Өшірулі болса, сізді тек достарыңыз бен жоспарларыңыздағы адамдар көреді";
 "Where are you?" = "Қайдасыз?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Жылдық";
 "Yearly. %@ a year. Renews automatically." = "Жылдық. Жылына %@. Автоматты түрде ұзартылады.";
 "You" = "Сіз";
-"You are back" = "Қайтып келдіңіз";
 "You are back where you started." = "Бастаған жеріңізге оралдыңыз.";
 "You are offline" = "Интернет жоқ";
 "You are offline, so places cannot be looked up." = "Интернет жоқ, сондықтан орындарды іздеу мүмкін емес.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "осы демалыста";
 "thrift shop" = "секонд-хенд дүкені";
 "thunderstorms" = "найзағай";
-"to go" = "қалды";
 "today" = "бүгін";
 "today, now##typed" = "бүгін*, қазір*";
 "tomorrow" = "ертең";
@@ -1324,7 +1281,6 @@
 "windy" = "желді";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "доспен, досыммен, құрбыммен, құрбымен, сүйіктіммен, сүйгеніммен, жігітіммен, келіншегіммен, жолдасыммен, әйеліммен, күйеуіммен";
 "with friends##typed" = "достармен, достарыммен, достарымызбен, достар*, құрбыларыммен, құрбылармен";
-"your passcode" = "құпия код";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap қатысушылары. Орындар мен жолдар OpenStreetMap дерегінен, Open Database License бойынша.";
 "¼ mi" = "¼ миля";
 "½ mi" = "½ миля";
