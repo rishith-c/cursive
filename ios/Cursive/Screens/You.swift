@@ -1,14 +1,16 @@
 import SwiftData
 import SwiftUI
 
-/// You: this week, the days in a row, the training log, the month and the records, the badges and the latest route. What you
-/// saved, your friends and the settings are the round signs at the top.
+/// You: your face with the week round it, this week, the days in a row, the training log, the month and the records, the
+/// badges and the latest route. What you saved, your friends and the settings are the round signs at the top.
 struct YouHome: View {
     var finder: Finder
     @Binding var tab: Tab
     @Environment(Social.self) private var social
     @Environment(\.dynamicTypeSize) private var type
     @State private var page: Page?
+    @State private var naming = false
+    @State private var editing = false
     #if DEBUG
     /// A page from further in, opened at once.
     @State private var debug: String?
@@ -18,10 +20,11 @@ struct YouHome: View {
 
     var body: some View {
         NavigationStack {
-            ScenePage(tall: 380) { SkyGround() } signs: { signs } content: {
+            ScenePage(tall: 512) { SkyGround() } signs: { signs } content: {
                 Tallied { t in
                     VStack(alignment: .leading, spacing: 0) {
-                        TrainingParts(tally: t).padding(.top, Spacing.x4)
+                        YouTop(week: t.week) { if social.me == nil { naming = true } else { editing = true } }.padding(.top, Spacing.x4)
+                        TrainingParts(tally: t).padding(.top, Spacing.x24)
                         badges(t.awards).padding(.top, Spacing.x24)
                         if !t.all.isEmpty { latest(t.outing(t.all.first { $0.metres > 0 }?.id)).padding(.top, Spacing.x24) }
                     }
@@ -30,6 +33,8 @@ struct YouHome: View {
             }
             .floatingBar { TabBar(tab: $tab) }
             .navigationDestination(item: $page) { open($0) }
+            .kitSheet(isPresented: $naming) { Introduction() }
+            .kitSheet(isPresented: $editing) { NamePage() }
             #if DEBUG
             // "historyfoot" is the end of "history".
             .navigationDestination(item: $debug) { name in debugged(name.replacing("foot", with: "")).defaultScrollAnchor(name.hasSuffix("foot") ? .bottom : nil) }

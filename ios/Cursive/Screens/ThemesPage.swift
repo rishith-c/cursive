@@ -339,6 +339,7 @@ extension View {
 
 /// A line of Settings: the icon that is worn, and its name.
 struct LooksLine: View {
+    var tall: CGFloat = 48
     var body: some View {
         HStack(spacing: Spacing.x12) {
             LookArt(theme: Wardrobe.shared.icon, size: 26).frame(width: 28)
@@ -347,7 +348,7 @@ struct LooksLine: View {
             Text(Wardrobe.shared.icon.name).kitType(.secondary).foregroundStyle(Kit.muted)
             Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
         }
-        .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape([.interaction, .accessibility], .rect)
+        .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: tall, alignment: .leading).contentShape([.interaction, .accessibility], .rect)
     }
 }
 

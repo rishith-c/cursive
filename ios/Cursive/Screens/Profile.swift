@@ -40,8 +40,6 @@ struct ProfilePage: View {
                     Button { editing = true } label: { SignLine("pencil", tr("Edit"), tall: 56) }.accessibilityLabel(tr("Edit profile"))
                     NavigationLink { AvatarPage() } label: { SignLine("person.crop.circle", tr("Your avatar"), tall: 56) }
                     NavigationLink { CodePage() } label: { SignLine("qrcode", tr("Your QR code"), tall: 56) }
-                    NavigationLink { MembershipPage() } label: { SignLine("ticket", tr("Membership"), tall: 56) }
-                    NavigationLink { FriendsPage() } label: { SignLine("person.2", tr("Friends"), tall: 56) }
                     NavigationLink { SecurityPage() } label: { SignLine("lock", tr("Account and security"), tall: 56) }
                 }
                 .padding(.top, Spacing.x24)
@@ -147,11 +145,10 @@ struct SecurityPage: View {
 
             PartHead(tr("Privacy")).padding(.top, Spacing.x24)
             SignGroup {
-                FaceIDRow()
                 flip("at", tr("Found by username"), tr("When off, only friends and people in your plans see you"), Binding { social.me?.findable ?? true } set: { on in attempt { try await social.setFindable(on) } })
             }
 
-            PartHead(tr("Where you are signed in")).padding(.top, Spacing.x24)
+            if !devices.isEmpty { PartHead(tr("Where you are signed in")).padding(.top, Spacing.x24) }
             SignGroup {
                 ForEach(devices) { d in
                     HStack(spacing: Spacing.x12) {

@@ -51,12 +51,8 @@ extension Glances {
 
     /// The ground somebody chose for the app.
     private static var look: String { UserDefaults.standard.string(forKey: "themeBackground") ?? "sky" }
-    /// As chosen in Settings, else as the phone's region has it.
-    private static var units: (miles: Bool, fahrenheit: Bool) {
-        let d = UserDefaults.standard, here = Locale.current.measurementSystem
-        return (d.string(forKey: "unitsDistance").flatMap { $0 == "automatic" ? nil : $0 == "miles" } ?? (here != .metric),
-                d.string(forKey: "unitsTemperature").flatMap { $0 == "automatic" ? nil : $0 == "fahrenheit" } ?? (here == .us))
-    }
+    /// As the app says them.
+    private static var units: (miles: Bool, fahrenheit: Bool) { (Measuring.units == .miles, Measuring.fahrenheit) }
 
     // MARK: The mornings
 

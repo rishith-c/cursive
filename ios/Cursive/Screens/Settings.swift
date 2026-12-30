@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// Who you are, then the lines in groups: paying and the account, recording, what it tells you and how it looks, the small
-/// print.
+/// Who you are, then the lines in three groups: what you pay for and how it looks, recording, and what it tells you. All of it
+/// is on one screen.
 struct SettingsPage: View {
     @Environment(Social.self) private var social
     @Environment(Store.self) private var store
@@ -16,44 +16,36 @@ struct SettingsPage: View {
     #if DEBUG
     @State private var connecting = false
     #endif
+    private static var row: CGFloat { 44 }
 
     var body: some View {
         PaperPage(title: tr("Settings")) {
             Group {
-                if let me = social.me { NavigationLink { ProfilePage() } label: { who(Avatar(me, size: 64), me.name) } }
-                else { Button { naming = true } label: { who(SkySign(icon: "person", fill: .blue, size: 64), tr("Sign in")) } }
+                if let me = social.me { NavigationLink { ProfilePage() } label: { who(me.name, tr("Account and security")) } }
+                else { Button { naming = true } label: { who(tr("Sign in")) } }
             }
-            // All of it on one screen.
-            .padding(.top, -Spacing.x8)
+            .padding(.top, -Spacing.x8).accessibilityIdentifier("accountRow")
             SignGroup {
-                NavigationLink { MembershipPage() } label: { SignLine("ticket", tr("Membership")) }.accessibilityIdentifier("membershipRow")
-                if social.signedIn { NavigationLink { SecurityPage() } label: { SignLine("lock", tr("Account and security")) } }
+                NavigationLink { MembershipPage() } label: { SignLine("ticket", tr("Membership"), value: store.plan?.name, tall: Self.row) }.accessibilityIdentifier("membershipRow")
+                NavigationLink { ThemesPage() } label: { LooksLine(tall: Self.row) }.accessibilityElement(children: .combine).accessibilityIdentifier("themesRow")
             }
             .padding(.top, Spacing.x16)
             SignGroup {
                 flip("speaker.wave.2", tr("Spoken cues"), $cues)
                 flip("pause.circle", tr("Auto-pause"), $autoPause)
-                NavigationLink { ConnectPage() } label: { SignLine(SignLine.health, tr("Apple Health")) }.accessibilityIdentifier("connectRow")
-                NavigationLink { SiriPage() } label: { SignLine("waveform", "Siri") }.accessibilityIdentifier("siriRow")
+                NavigationLink { ConnectPage() } label: { SignLine(SignLine.health, tr("Apple Health"), tall: Self.row) }.accessibilityIdentifier("connectRow")
+                NavigationLink { SiriPage() } label: { SignLine("waveform", "Siri", tall: Self.row) }.accessibilityIdentifier("siriRow")
             }
-            .padding(.top, Spacing.x16)
+            .padding(.top, Spacing.x24)
             SignGroup {
-                NavigationLink { AlertsPage() } label: { SignLine("bell", tr("Sky alerts")) }
-                NavigationLink { ThemesPage() } label: { LooksLine() }.accessibilityElement(children: .combine).accessibilityIdentifier("themesRow")
-                NavigationLink { LanguagePage() } label: { SignLine("globe", tr("Language")) }.accessibilityIdentifier("languageRow")
-                NavigationLink { UnitsPage() } label: { SignLine("ruler", tr("Units"), value: Measuring.words) }.accessibilityIdentifier("unitsRow")
-                if Sound.any { flip("waveform", tr("Sounds"), $sounds) }
+                NavigationLink { AlertsPage() } label: { SignLine("bell", tr("Sky alerts"), tall: Self.row) }
+                if Sound.any { flip("music.note", tr("Sounds"), $sounds) }
+                NavigationLink { UnitsPage() } label: { SignLine("ruler", tr("Units"), value: Measuring.words, tall: Self.row) }.accessibilityIdentifier("unitsRow")
+                NavigationLink { LanguagePage() } label: { SignLine("globe", tr("Language"), value: Tongue.name(TongueNow.shared.code), tall: Self.row) }.accessibilityIdentifier("languageRow")
+                FaceIDRow(tall: Self.row)
             }
-            .padding(.top, Spacing.x16)
-            SignGroup {
-                Button { privacy = true } label: { SignLine("checkmark.shield", tr("Privacy")) }
-                Button { terms = true } label: { SignLine("doc.text", tr("Terms")) }
-                NavigationLink { AboutPage() } label: { SignLine("info.circle", tr("About")) }
-                #if DEBUG
-                Button { Task { await store.startAgain() } } label: { SignLine("arrow.counterclockwise", tr("Test build: start again from the first screen"), end: .none) }
-                #endif
-            }
-            .padding(.top, Spacing.x16)
+            .padding(.top, Spacing.x24)
+            foot.padding(.top, Spacing.x16)
         }
         .kitSheet(isPresented: $privacy) { WordsPage(page: .privacy) }
         .kitSheet(isPresented: $terms) { WordsPage(page: .terms) }
@@ -70,18 +62,41 @@ struct SettingsPage: View {
         }
         #endif
     }
-    private func who(_ face: some View, _ name: String) -> some View {
+
+    /// Your face with the week round it, and your name.
+    private func who(_ name: String, _ under: String? = nil) -> some View {
         HStack(spacing: Spacing.x16) {
-            face
+            Tallied { t in FaceRings(days: t.week.ring, size: 64) { OwnAvatar(size: $0) } }.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Whole(name).kitType(.heading, 750).fixedSize(horizontal: false, vertical: true)
-                if store.pro { Text(tr("Member")).kitType(.secondary, 500).foregroundStyle(Kit.soft) }
+                Whole(name).kitType(.heading, 700)
+                if let under { Whole(under).kitType(.secondary).foregroundStyle(Kit.soft) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
+            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
         }
         .multilineTextAlignment(.leading).contentShape(.rect).accessibilityElement(children: .combine)
     }
-    private func flip(_ icon: String, _ name: String, _ on: Binding<Bool>) -> some View { Toggle(isOn: on) { SignLine(icon, name, end: .none) }.toggleStyle(KitSwitch()) }
+    /// The small print, in one line where it fits.
+    private var foot: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.x24) { links }
+                VStack(alignment: .leading, spacing: 0) { links }
+            }
+            #if DEBUG
+            small(tr("Test build: start again from the first screen")) { Task { await store.startAgain() } }
+            #endif
+        }
+    }
+    @ViewBuilder private var links: some View {
+        small(tr("Privacy")) { privacy = true }
+        small(tr("Terms")) { terms = true }
+        NavigationLink { AboutPage() } label: { print(tr("About")) }
+    }
+    private func small(_ name: String, _ action: @escaping () -> Void) -> some View { Button(action: action) { print(name) } }
+    private func print(_ name: String) -> some View { Text(name).kitType(.secondary).foregroundStyle(Kit.soft).frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect) }
+    private func flip(_ icon: String, _ name: String, _ on: Binding<Bool>) -> some View { Toggle(isOn: on) { SignLine(icon, name, end: .none, tall: Self.row) }.toggleStyle(KitSwitch()) }
 }
 
 /// Lines that belong together, with a hairline between them from the words on.
