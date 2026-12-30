@@ -60,10 +60,11 @@ struct YouHome: View {
     #if DEBUG
     @ViewBuilder private func debugged(_ name: String) -> some View {
         switch name {
+        case "units": UnitsPage(); case "siri": SiriPage(); case "siricards": SiriCards()
         case "badge": BadgePage(badge: .oneMile); case "tobadge": BadgePage(badge: .hundredMiles); case "outings": AllOutings(); case "day": DayPage(date: Clock.now)
         case "historyweek": HistoryView(period: .week); case "historyyear": HistoryView(period: .year)
         case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage()
-        case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage(); case "units": UnitsPage(); case "siri": SiriPage(); case "siricards": SiriCards()
+        case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
         default: if let page = Page(rawValue: name) { open(page) } else { SettingsPage() }
         }
     }

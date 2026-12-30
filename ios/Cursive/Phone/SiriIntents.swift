@@ -17,9 +17,10 @@ extension AppIntent {
         guard PayGate.needed, !PayGate.paid else { return }
         await open(); throw SiriRefusal(words: Tongue.aloud { tr("This needs a Cursive membership.") })
     }
-    /// Whoever locks Cursive does not want its numbers read out: the app opens and asks for the face first.
+    /// Whoever locked Cursive does not want its numbers read out: the app opens and asks for the face first, or says where the
+    /// iPhone's own lock is. By the name of the key, which outlives the lock inside Cursive.
     @MainActor fileprivate func unlocked() async throws {
-        guard UserDefaults.standard.bool(forKey: Lock.key) else { return }
+        guard UserDefaults.standard.bool(forKey: "faceLock") else { return }
         await open(); throw SiriRefusal(words: Tongue.aloud { tr("Open Cursive.") })
     }
     /// The app on screen, where it is not there yet.
