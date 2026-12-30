@@ -107,7 +107,7 @@ import XCTest
         print("FIRSTRUN \(name): the prices after \(String(format: "%.1f", Date.now.timeIntervalSince(started))) s and \(taps) taps")
         ProPriceTests.waitForPrices(app); shoot("\(name)-4-prices")
         XCTAssertTrue(app.buttons["plan.lifetime"].firstMatch.isSelected, "Lifetime is not chosen from the start")
-        for link in ["seeDemo", "Restore", "Terms", "Privacy"] { XCTAssertTrue(any(link, app).exists, "no \(link) at the foot of the prices") }
+        for link in ["Enter invite code", "seeDemo", "Restore", "Terms", "Privacy"] { XCTAssertTrue(any(link, app).exists, "no \(link) at the foot of the prices") }
         alone(app); noQuestion("the prices", for: 1)
     }
 
@@ -233,6 +233,17 @@ import XCTest
             moment(3); alone(app)
             app.terminate()
         }
+    }
+
+    /// The same where nothing tells but that they saw the prices: the app was closed before a place near came, and iOS forgets
+    /// a location that was allowed once.
+    func testBackUnpaidWithNothingKept() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
+        let app = start(Self.fresh + ["-paywall", "-slowfeed"]); toLocation(app, "once"); answer("Allow Once")
+        XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 30), "no prices"); app.terminate()
+        let again = start(["-firstrun", "-paywall", "-fresh", "-slowfeed", "-osmfixture"])
+        XCTAssertTrue(again.staticTexts["prices"].firstMatch.waitForExistence(timeout: 20), "the prices did not come"); shoot("once-again-prices")
+        XCTAssertFalse(any("firstRun.promise", again).exists, "the first screens again"); alone(again)
     }
 
     func testRefused() {

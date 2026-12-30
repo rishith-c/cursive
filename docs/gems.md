@@ -168,7 +168,7 @@ Project `cursive` (ref hkcdejhruhvtzzsunhnr, us-west-1, free plan) in Rishith's 
 
 ## What it costs
 **`docs/pricing.md` is the one place for this.** Since 2026-12-28 (Mario, to be agreed with Rishith) there is no free
-version: a new person sees their own next sunrise, then the prices. The one exception is the plan a member asks a friend to:
+version: a new person answers two short questions, then sees the prices. The one exception is the plan a member asks a friend to:
 the friend opens that plan and its chat free, until a day after it starts (`docs/business-plan.md`).
 
 ## Look: quiet outdoor

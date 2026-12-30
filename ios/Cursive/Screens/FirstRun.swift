@@ -5,6 +5,8 @@ import SwiftUI
 /// answered, a saved feed or a typed town) counts as finished. Whoever has not paid sees it all the same (`PayGate`).
 enum FirstRunGate {
     static let key = "firstRunDone"
+    /// They have been as far as the prices.
+    static let pricesKey = "firstRunPrices"
     static func due(done: Bool, locationDecided: Bool, placeKnown: Bool) -> Bool { !done && !locationDecided && !placeKnown }
 
     @MainActor static var now: Bool {
@@ -14,7 +16,7 @@ enum FirstRunGate {
         // Debug builds show it only with -firstrun, so the other UI tests start where they always did.
         // -firstrunreset forgets that it was finished; -fresh forgets the saved feed and town, as a new install has none.
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-firstrunreset") { d.removeObject(forKey: key); d.removeObject(forKey: Here.explainedKey); d.removeObject(forKey: Taste.key) }
+        if args.contains("-firstrunreset") { for k in [key, pricesKey, Here.explainedKey, Taste.key] { d.removeObject(forKey: k) } }
         if Dump.byHand { return !d.bool(forKey: key) }
         if step != nil { return true }
         guard args.contains("-firstrun") else { return false }
@@ -24,6 +26,12 @@ enum FirstRunGate {
         #endif
         return due(done: d.bool(forKey: key), locationDecided: Here.manager.authorizationStatus != .notDetermined, placeKnown: placeKnown)
     }
+    /// Been here before. A saved feed or a town says so too (`back`), but the places near can have stayed away, and a
+    /// location allowed once is forgotten by the next start.
+    static var seen: Bool { [key, pricesKey].contains { UserDefaults.standard.bool(forKey: $0) } }
+    /// Where the way in starts: at its first page once, at the prices from then on. Whoever came as a guest and has paid goes
+    /// on with the first question.
+    static func first(_ start: FirstRun.Step, back: Bool, seen: Bool) -> FirstRun.Step { back || seen && start == .promise ? .offer : start }
     #if DEBUG
     /// -step N: starts at that step, to look at it.
     @MainActor static var step: FirstRun.Step? { Dump.args.contains("-step") ? FirstRun.Step(rawValue: UserDefaults.standard.integer(forKey: "step")) : nil }
@@ -47,7 +55,7 @@ struct FirstRun: View {
     @State private var step: Step
     init(finder: Finder, start: Step = .promise, back: Bool = false, done: @escaping () -> Void) {
         self.finder = finder; self.back = back; self.done = done
-        var first = back ? .offer : start
+        var first = FirstRunGate.first(start, back: back, seen: FirstRunGate.seen)
         #if DEBUG
         first = FirstRunGate.step ?? first
         #endif
@@ -258,7 +266,7 @@ struct FirstRun: View {
         busy = false
         // Gone back meanwhile: left where they are.
         guard step == .town else { return }
-        if finder.near != nil { if store.pro { end() } else { step = .offer }; return }
+        if finder.near != nil { if store.pro { end() } else { UserDefaults.standard.set(true, forKey: FirstRunGate.pricesKey); step = .offer }; return }
         if finder.needTown {
             let off = [.denied, .restricted].contains(Here.manager.authorizationStatus)
             line = off ? tr("Location is off. Pick a town and Cursive finds places near it.") : tr("Your location did not come through. Pick a town and Cursive finds places near it.")
