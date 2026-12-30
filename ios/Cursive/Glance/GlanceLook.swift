@@ -58,9 +58,9 @@ struct GlanceGround: View {
     @Environment(\.layoutDirection) private var direction
 
     /// The sky is what every look is that this version does not know.
-    static func has(_ look: String) -> Bool { known[look] != nil }
+    nonisolated static func has(_ look: String) -> Bool { known[look] != nil }
     /// The ones that carry white words.
-    static let dark: Set<String> = ["dusk", "aurora", "forest", "fire", "alpine", "graphite", "midnight", "tailwind", "stars"]
+    nonisolated static let dark: Set<String> = ["dusk", "aurora", "forest", "fire", "alpine", "graphite", "midnight", "tailwind", "stars"]
 
     var body: some View {
         Group {
@@ -82,12 +82,12 @@ struct GlanceGround: View {
     }
 
     /// A light as the design writes it: a line of colours at an angle, 180 being straight down, and over it perhaps a glow.
-    struct Light {
+    struct Light: Sendable {
         var angle: Double, stops: [Gradient.Stop]
         var glow: Glow?
         init(_ angle: Double, _ stops: [(UInt32, Double)], _ glow: Glow? = nil) { self.angle = angle; self.stops = stops.map { .init(color: Color(glance: $0.0), location: $0.1) }; self.glow = glow }
         /// Its middle and how far it reaches, in parts of the widget. No reach: to the farthest corner. `round`: the same in all directions.
-        struct Glow { var x, y: Double, reach: CGSize? = nil, round = false, stops: [Gradient.Stop] }
+        struct Glow: Sendable { var x, y: Double, reach: CGSize? = nil, round = false, stops: [Gradient.Stop] }
     }
     private func made(_ light: Light) -> some View {
         GeometryReader { g in
@@ -109,10 +109,10 @@ struct GlanceGround: View {
         let x = max(glow.x, 1 - glow.x) * size.width, y = max(glow.y, 1 - glow.y) * size.height
         return glow.round ? CGSize(width: hypot(x, y), height: hypot(x, y)) : CGSize(width: x * 2.squareRoot(), height: y * 2.squareRoot())
     }
-    private static func stop(_ hex: UInt32, _ alpha: Double, _ at: Double) -> Gradient.Stop { .init(color: Color(glance: hex, alpha), location: at) }
+    nonisolated private static func stop(_ hex: UInt32, _ alpha: Double, _ at: Double) -> Gradient.Stop { .init(color: Color(glance: hex, alpha), location: at) }
 
     private static let sky = Light(172, [(0x419FFF, 0), (0x85C7FF, 0.25), (0xD9EEFF, 0.54), (0xFFFFFF, 0.78)])
-    private static let known: [String: Light] = [
+    nonisolated private static let known: [String: Light] = [
         "pearl": .init(180, [(0xCBD7E6, 0), (0xFFFFFF, 0.53), (0xF8E8DB, 1)]),
         "midnight": .init(180, [(0x020711, 0), (0x091932, 1)], .init(x: 0.05, y: 1.08, reach: CGSize(width: 0.72, height: 0.44), stops: [stop(0x465F87, 1, 0), stop(0x465F87, 0, 1)])),
         "graphite": .init(127, [(0x0E1217, 0), (0x45484B, 0.42), (0x595D61, 0.51), (0x252729, 1)]),

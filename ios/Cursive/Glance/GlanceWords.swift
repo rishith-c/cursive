@@ -23,7 +23,7 @@ extension Glances {
     }
     static func time(_ date: Date, _ zone: TimeZone) -> Time {
         var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: Tongue.locale); style.timeZone = zone
-        let said = style.attributed.format(date)
+        let said = style.attributedStyle.format(date)
         var out = Time(digits: "", half: nil)
         for run in said.runs {
             let words = String(said[run.range].characters)

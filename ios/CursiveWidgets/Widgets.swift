@@ -118,7 +118,8 @@ struct GlanceSource: TimelineProvider {
             if frame.size.home {
                 await Shelf.shared.keep(Set((note?.mornings?.best.map(\.photo) ?? []) + (note?.plans.map(\.photo) ?? [])).compactMap { $0?.file })
                 // Two at most: iOS gives a widget little memory. The later ones are fetched when their turn is near.
-                for photo in photos.compactMap(\.self).reduce(into: [Glances.Photo]()) { if !$0.contains($1) { $0.append($1) } }.prefix(2) {
+                let wanted = photos.compactMap(\.self).reduce(into: [Glances.Photo]()) { if !$0.contains($1) { $0.append($1) } }
+                for photo in wanted.prefix(2) {
                     if let picture = await frame.picture(photo, kind, fetch: true) { pictures[photo] = picture } else { missing = true }
                 }
             }

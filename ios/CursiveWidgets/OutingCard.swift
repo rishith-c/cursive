@@ -203,7 +203,7 @@ private struct Mark: Shape {
 }
 
 extension Color {
-    static let paper = Color(red: 1, green: 0.996, blue: 0.980), ink = Color(red: 0.043, green: 0.047, blue: 0.055)
+    static let paper = Color.white, ink = Color(red: 0.043, green: 0.047, blue: 0.055)
     /// The app's one accent, its blue: #0063D9 in words and signs on paper, and a light one on black and on the land.
     static let deep = Color(red: 0, green: 0.388, blue: 0.851), sea = Color(red: 0.486, green: 0.761, blue: 1)
 }

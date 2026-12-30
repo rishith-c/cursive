@@ -110,7 +110,7 @@ struct GlancePhoto: View {
         return LinearGradient(stops: stops, startPoint: side ? (turned ? .trailing : .leading) : .top, endPoint: side ? (turned ? .leading : .trailing) : .bottom)
     }
     /// Where it is whole, half and gone, from the top; beside words where it is gone, faint and whole, from the side they begin.
-    static func stops(_ about: About, _ size: Glances.Size, _ glass: Bool) -> (Double, Double, Double) {
+    nonisolated static func stops(_ about: About, _ size: Glances.Size, _ glass: Bool) -> (Double, Double, Double) {
         switch (size, about, glass) {
         case (.medium, _, true): (0.54, 0.635, 0.822)
         case (.medium, .morning, _): (0.43, 0.547, 0.74)
@@ -126,7 +126,7 @@ struct GlancePhoto: View {
         }
     }
     /// Its place on the face, reading from the left. It always reaches the edges and the end of its fade.
-    static func box(_ s: CGSize, _ picture: GlancePicture, _ about: About, _ size: Glances.Size) -> CGRect {
+    nonisolated static func box(_ s: CGSize, _ picture: GlancePicture, _ about: About, _ size: Glances.Size) -> CGRect {
         let a = max(0.2, picture.aspect)
         if size == .medium {
             // Its middle stands where the fade is over: what matters in a photo is seldom at its edge.
