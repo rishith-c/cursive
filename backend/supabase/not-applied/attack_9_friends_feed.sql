@@ -77,7 +77,7 @@ begin
   perform public.saw_notices(now()-interval '1 year'); select count(*) into n from jsonb_array_elements(public.my_notices() -> 'notices') e where (e ->> 'new')::boolean; r := r||E'\n36 seen backwards changes nothing: '||n||' (want 1)';
   perform public.comment_on_post(one,anas,'Yes, come along'); perform public.delete_comment(cys); select jsonb_array_length(public.one_post(one) -> 'comments') into n; r := r||E'\n37 Ana takes Cy''s comment off her own post, left: '||n||' (want 2)';
   -- Ten a day: one is there, the ones above were refused and not counted.
-  begin for i in 1..10 loop j := public.share_post(jsonb_build_object('mark',gen_random_uuid(),'kind','streak','count',i,'day',today)); two := (j ->> 'id')::uuid; perform public.take_back_post(two); end loop; r := r||E'\n38 an eleventh in a day, each taken back: ALLOWED (want stopped)'; exception when others then r := r||E'\n38 an eleventh in a day, each taken back: '||case when sqlerrm = 'slow down' then 'stopped' else sqlerrm end||' (want stopped)'; end;
+  begin for i in 1..10 loop j := public.share_post(jsonb_build_object('mark',gen_random_uuid(),'kind','streak','count',i,'day',today)); two := (j ->> 'id')::uuid; perform public.take_back_post(two); end loop; r := r||E'\n38 an eleventh in a day, each taken back: ALLOWED (want stopped)'; exception when others then r := r||E'\n38 an eleventh in a day, each taken back: '||case when sqlerrm = 'enough for today' then 'stopped' else sqlerrm end||' (want stopped)'; end;
   j := public.my_data(); r := r||E'\n39 the copy of her data: '||jsonb_array_length(j -> 'shared_with_friends')||' '||jsonb_array_length(j -> 'comments_you_wrote')||' '||jsonb_array_length(j -> 'reactions_you_gave')||' (want 1 1 0)';
   execute 'reset role';
 

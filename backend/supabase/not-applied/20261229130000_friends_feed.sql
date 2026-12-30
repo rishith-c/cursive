@@ -113,13 +113,16 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', c.id, 'author', private.person_for(c.author, me), 'text', c.body, 'at', c.created_at)
   from public.post_comments c where c.id = one;
 $$;
--- A limit for a minute and for a day. Two questions at the same moment wait for each other, so neither slips past the count.
+-- A limit for a minute and for a day. Two questions at the same moment wait for each other, so neither slips past the count. The
+-- two refusals differ, since the app says how long to wait.
 create function private.pace(who uuid, thing text, a_minute int, a_day int) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform pg_advisory_xact_lock(hashtextextended(who::text || thing, 0));
-  if (select count(*) from private.feed_ledger l where l.user_id = who and l.what = thing and l.at > now() - interval '1 minute') >= a_minute
-     or (select count(*) from private.feed_ledger l where l.user_id = who and l.what = thing and l.at > now() - interval '1 day') >= a_day then
+  if (select count(*) from private.feed_ledger l where l.user_id = who and l.what = thing and l.at > now() - interval '1 day') >= a_day then
+    raise exception 'enough for today';
+  end if;
+  if (select count(*) from private.feed_ledger l where l.user_id = who and l.what = thing and l.at > now() - interval '1 minute') >= a_minute then
     raise exception 'slow down';
   end if;
   insert into private.feed_ledger (user_id, what) values (who, thing);

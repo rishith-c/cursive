@@ -7,11 +7,15 @@ import UserNotifications
 /// What went wrong with friends or chat, in words a screen can show as they are.
 struct SocialError: Error, Equatable {
     var words: String
+    /// Our server does not know the question: the app is newer than it is.
+    var absent = false
     static var offline: SocialError { .init(words: tr("No connection. Try again when you are online.")) }
     static var server: SocialError { .init(words: tr("That did not work. Try again in a moment.")) }
     static var closed: SocialError { .init(words: tr("Friends are not open yet. You can still send the plan as a message.")) }
     /// Right so far, and not in yet: this account has a second step.
     static var second: SocialError { .init(words: tr("Open your Passwords app and find the code for Cursive.")) }
+    /// Taken back, or shown by somebody who is no friend any more: the server does not say which, and neither does this.
+    static var gone: SocialError { .init(words: tr("This is not shared with you any more.")) }
 }
 
 struct Profile: Codable, Identifiable, Hashable, Sendable {
@@ -373,6 +377,7 @@ actor SocialAPI {
         let words: [(String, String)] = [
             ("profiles_handle_key", tr("That username is taken.")), ("profiles_handle_check", tr("Use 3 to 20 letters, numbers, dots or underscores.")),
             ("not allowed here", tr("That has words we do not allow.")), ("slow down", tr("That is a lot of messages. Wait a minute.")),
+            ("enough for today", tr("That is a lot for one day. Try tomorrow.")), ("post not found", SocialError.gone.words),
             ("too many tries", tr("Too many tries. Wait an hour.")), ("too many requests", tr("That is a lot of requests for one day. Try tomorrow.")),
             ("too many plans", tr("That is a lot of plans for one week. Try again later.")), ("plan is full", tr("This plan is full.")),
             ("otp_expired", tr("That code is wrong or too old.")), ("mfa_verification_failed", tr("That code is wrong or too old.")), ("mfa_challenge_expired", tr("That code is wrong or too old.")), ("invalid_credentials", tr("That password is wrong.")), ("email_address_invalid", tr("That email address does not work.")), ("validation_failed", tr("That email address does not work.")),
@@ -381,6 +386,7 @@ actor SocialAPI {
             ("error granting user", tr("That did not work. After too many wrong codes, wait a day.")), ("error creating new session", tr("That did not work. After too many wrong codes, wait a day.")), ("friendships_requester_addressee", tr("You have already asked.")),
         ]
         if let hit = words.first(where: { text.contains($0.0) }) { return SocialError(words: hit.1) }
+        if text.contains("PGRST202") { return SocialError(words: SocialError.server.words, absent: true) }
         if ["provider is not enabled", "email_provider_disabled", "signup_disabled", "email_address_not_authorized"].contains(where: text.contains) { return .closed }
         return .server
     }
@@ -482,8 +488,10 @@ enum Sent {
     @ObservationIgnored private var asks = 0
     @ObservationIgnored private var taken = 0
     #if DEBUG
-    @ObservationIgnored private var demo = false
+    @ObservationIgnored private(set) var demo = false
     #endif
+    /// What friends showed, and what is new for you.
+    @ObservationIgnored private(set) lazy var feed = FriendsFeed(self, api: api, defaults: defaults)
 
     init(api: SocialAPI = SocialAPI(), defaults: UserDefaults = .standard, hush: @escaping ([String]) -> Void = { ids in
         let center = UNUserNotificationCenter.current()
@@ -630,6 +638,7 @@ enum Sent {
         remember(nil); home = nil; faces = [:]; try? FileManager.default.removeItem(at: Self.facesFolder); friendships = []; plans = []; chats = [:]; waiting = []; failed = []; blocked = []
         // What was known of friends' plans stays, without the names, so another account does not take them for called off.
         calledOff = []; moved = []; theirs = theirs.map { var t = $0; t.host = nil; return t }
+        feed.clear()
     }
 
     /// Makes the profile the first time; later it changes it.
@@ -823,7 +832,7 @@ enum Sent {
         async let f: [Friendship]? = try? api.get("friendships?select=id,requester,addressee,status,from:profiles!friendships_requester_fkey(\(Profile.fields)),to:profiles!friendships_addressee_fkey(\(Profile.fields))")
         let day = Date.now.addingTimeInterval(-86_400).formatted(.iso8601)
         async let p: [Readable]? = try? api.get("plans?select=id,owner,invite_code,details,plan_members(user_id,rsvp,profiles(\(Profile.fields)))&starts_at=gt.\(day)&order=starts_at")
-        if let f = await f { friendships = f }
+        if let f = await f { friendships = f; feed.keep(friends.map(\.id)) }
         if let all = await p, ask > taken {
             let p = all.compactMap(\.plan)
             let gone = await missing(in: p, for: me.id)
@@ -836,6 +845,7 @@ enum Sent {
         }
         // Signed out from another phone: as if it was done here, since the next to sign in can be someone else.
         if await api.user == nil { clear(); return }
+        await feed.hear()
         for plan in plans where [.yes, .maybe].contains(plan.answer(of: me.id)) {
             guard await read(plan.id) else { continue }
             // There is a connection again: what did not go before goes now.
@@ -1143,9 +1153,10 @@ enum Sent {
     func remove(_ p: Profile) async throws {
         let all = friendships.filter { $0.requester == p.id || $0.addressee == p.id }
         #if DEBUG
-        if demo { friendships.removeAll(where: all.contains); return }
+        if demo { friendships.removeAll(where: all.contains); feed.forget(p.id); return }
         #endif
         for f in all { try await api.call("friendships?id=eq.\(f.id)", "DELETE") }
+        feed.forget(p.id)
         await refresh()
     }
 
@@ -1157,10 +1168,11 @@ enum Sent {
     func block(_ p: Profile) async throws {
         guard let me else { return }
         #if DEBUG
-        if demo { friendships.removeAll { $0.requester == p.id || $0.addressee == p.id }; return }
+        if demo { friendships.removeAll { $0.requester == p.id || $0.addressee == p.id }; feed.forget(p.id, blocked: true); return }
         #endif
         try await api.call("blocks", "POST", ["blocker": me.id, "blocked": p.id])
         blocked = blocked.filter { $0.id != p.id } + [p]
+        feed.forget(p.id, blocked: true)
         // The server takes you out of the plans they host.
         taken = asks
         for plan in plans where plan.owner == p.id { forget(plan.id) }
