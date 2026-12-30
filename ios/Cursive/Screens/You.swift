@@ -1,12 +1,11 @@
 import SwiftData
 import SwiftUI
 
-/// You: the days in a row and this week, the badges and the latest route. What you saved, your friends and
-/// the settings are the round signs at the top.
+/// You: this week, the days in a row, the training log, the month and the records, the badges and the latest route. What you
+/// saved, your friends and the settings are the round signs at the top.
 struct YouHome: View {
     var finder: Finder
     @Binding var tab: Tab
-    @AppStorage(Goal.key) private var stored: Data?
     @Environment(Social.self) private var social
     @Environment(\.dynamicTypeSize) private var type
     @State private var page: Page?
@@ -22,7 +21,7 @@ struct YouHome: View {
             ScenePage(tall: 380) { SkyGround() } signs: { signs } content: {
                 Tallied { t in
                     VStack(alignment: .leading, spacing: 0) {
-                        week(t).padding(.top, Spacing.x4)
+                        TrainingParts(tally: t).padding(.top, Spacing.x4)
                         badges(t.awards).padding(.top, Spacing.x24)
                         if !t.all.isEmpty { latest(t.outing(t.all.first { $0.metres > 0 }?.id)).padding(.top, Spacing.x24) }
                     }
@@ -64,6 +63,7 @@ struct YouHome: View {
         case "historyweek": HistoryView(period: .week); case "historyyear": HistoryView(period: .year)
         case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage()
         case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
+        case _ where TrainingPage.names.contains(name): TrainingPage(name: name)
         default: if let page = Page(rawValue: name) { open(page) } else { SettingsPage() }
         }
     }
@@ -81,33 +81,6 @@ struct YouHome: View {
     private var asked: String {
         let all = social.asking
         return all.isEmpty ? "" : all.count == 1 ? all[0].from.map { tr("\($0.name) asked to be friends") } ?? tr("Someone asked to be friends") : tr("\(all.count) people asked to be friends")
-    }
-
-    // MARK: This week
-
-    /// The days in a row, what is left of the week's goal, and the seven days. With no day in a row yet the week itself is the
-    /// headline: nobody is greeted with a zero.
-    private func week(_ t: Tally) -> some View {
-        let goal = Goal.days(stored), done = "\(Int(Goal().done(t.all, now: t.now, calendar: .current)))", days = t.streak.days
-        let so = goal.map { tr("\(done) of \($0) days") }, row = days == 1 ? tr("1 day") : tr("\(days) days")
-        return Button { page = .goal } label: {
-            VStack(alignment: .leading, spacing: Spacing.x16) {
-                if days > 0 { DayCount(days: days) { wanted(so) } } else {
-                    VStack(alignment: .leading, spacing: Spacing.x4) { Text(tr("This week")).kitType(.title); wanted(so) }
-                }
-                WeekMarks(days: t.week.marks(now: t.now)).padding(.horizontal, -Spacing.x8)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-        }
-        .accessibilityElement(children: .ignore).accessibilityLabel(goal == nil ? tr("Set a goal") : tr("This week"))
-        .accessibilityValue([so, days > 0 ? tr("Day streak") + Tongue.comma + row : nil].compactMap { $0 }.joined(separator: ". ")).accessibilityAddTraits(.isButton).accessibilityIdentifier("goal")
-    }
-    private func wanted(_ so: String?) -> some View {
-        HStack(spacing: Spacing.x4) {
-            Text(so ?? tr("Set a goal")).kitType(.secondary, so == nil ? 620 : 520)
-            Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
-        }
-        .foregroundStyle(so == nil ? Kit.accent : Kit.soft)
     }
 
     // MARK: The badges

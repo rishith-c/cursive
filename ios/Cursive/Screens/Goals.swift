@@ -13,10 +13,13 @@ extension Outing {
 /// What the outings on this phone add up to right now. Nothing of it is ever stored.
 @MainActor struct Tally {
     let now = Clock.now, all: [Effort], streak: Streak, week: [OutDay], awards: [Award]
+    /// The best stretches of every outing are known. Until then a time can look like a record that is none.
+    let looked: Bool
     private let outings: [UUID: Outing]
 
     init(_ some: [Outing], calendar: Calendar = .current) {
         all = some.map(\.effort); outings = Dictionary(some.map { ($0.id, $0) }) { a, _ in a }
+        looked = some.allSatisfy { Bests.kept($0.bestsData) }
         streak = Streak(all, now: now, calendar: calendar); week = all.week(of: now, calendar)
         awards = Badge.awards(all, now: now, calendar: calendar) { Sun.altitude(at: $0, lat: $1.lat, lon: $1.lon) }
     }
@@ -72,7 +75,7 @@ struct WeekPage: View {
                 week(t).padding(.horizontal, -Spacing.x8).padding(.top, Spacing.x8)
                 goal.padding(.vertical, Spacing.x32)
                 Hairline()
-                streak(t.streak).padding(.vertical, Spacing.x24)
+                StreakSign(streak: t.streak, size: .large).padding(.vertical, Spacing.x24)
                 Hairline()
                 months(t).padding(.top, Spacing.x16)
             }
@@ -114,17 +117,6 @@ struct WeekPage: View {
         } label: { Image(systemName: icon) }
             .buttonStyle(Circled())
             .accessibilityLabel(name).accessibilityValue(now)
-    }
-
-    // MARK: The days in a row
-
-    private func streak(_ s: Streak) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.x12) {
-            DayCount(days: s.days) { if s.best > s.days { Text(tr("Best \(s.best)")).kitType(.secondary).foregroundStyle(Kit.muted) } }
-                .accessibilityElement(children: .ignore).accessibilityLabel(tr("Day streak")).accessibilityValue(tr("\(s.days), best \(s.best)")).accessibilityIdentifier("streak")
-            Text(Streak.rule).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: The months

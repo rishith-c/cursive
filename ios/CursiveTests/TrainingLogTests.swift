@@ -112,6 +112,25 @@ final class TrainingLogTests: XCTestCase {
         XCTAssertEqual(TrainingLog.years(all, now: date(2026, 3, 4), calendar: calendar), [date(2026, 1, 1, 0), date(2025, 1, 1, 0)])
         XCTAssertEqual(TrainingLog.years([Effort](), now: date(2026, 3, 4), calendar: calendar), [date(2026, 1, 1, 0)])
     }
+    /// The page of a year shows it in three parts: every day is in exactly one of them, and none is so long that its squares get
+    /// too small for a finger.
+    func testAYearInThreeParts() {
+        for (year, first) in [(2023, 1), (2024, 2), (2026, 1), (2026, 7), (2028, 2)] {
+            let c = ProgressTests.calendar(firstWeekday: first), all = (1...12).map { out(date(year, $0, 28), minutes: Double($0)) }
+            let parts = TrainingLog.thirds(all, year: date(year, 5, 5), now: date(2029, 1, 1), calendar: c), whole = TrainingLog(all, year: date(year, 5, 5), now: date(2029, 1, 1), calendar: c)
+            XCTAssertEqual(parts.count, 3); XCTAssertTrue(parts.allSatisfy { (17...19).contains($0.weeks.count) }, "\(year): \(parts.map(\.weeks.count))")
+            let days = parts.flatMap { $0.weeks.joined() }.filter { $0.state != .outside }.map(\.date)
+            XCTAssertEqual(days, whole.weeks.joined().filter { $0.state != .outside }.map(\.date), "\(year)"); XCTAssertEqual(days.count, year % 4 == 0 ? 366 : 365)
+            XCTAssertEqual(parts.map { $0.months.map { c.component(.month, from: $0.date) } }, [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]])
+            XCTAssertEqual(parts.reduce(0) { $0 + $1.sum.moving }, whole.sum.moving); XCTAssertEqual(parts.map(\.sum.outings), [4, 4, 4])
+            // A day of another part cannot be chosen here.
+            XCTAssertNil(parts[1].nearest(x: 0, y: 0, side: 14, gap: 4).flatMap { c.component(.month, from: $0.date) == 4 ? $0 : nil })
+        }
+        // Thirteen months in some years of the Hebrew calendar.
+        var hebrew = Calendar(identifier: .hebrew); hebrew.timeZone = calendar.timeZone; hebrew.firstWeekday = 1
+        let year = hebrew.dateInterval(of: .year, for: date(2026, 12, 29))!, parts = TrainingLog.thirds([Effort](), year: date(2026, 12, 29), now: year.end + 40 * 86_400, calendar: hebrew)
+        XCTAssertEqual(parts.flatMap { $0.weeks.joined() }.count { $0.state == .known }, hebrew.days(from: year.start, to: year.end))
+    }
 
     // MARK: Choosing a day
 

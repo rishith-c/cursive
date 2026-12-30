@@ -60,11 +60,25 @@ struct TrainingLog: Equatable, Sendable {
     }
     /// The whole year `day` is in. The days of its first and last week that belong to other years are outside.
     init(_ all: some Collection<Effort>, year day: Date, now: Date, calendar: Calendar) {
-        guard let year = calendar.dateInterval(of: .year, for: day), let first = calendar.dateInterval(of: .weekOfYear, for: year.start)?.start else {
-            self.init(all, weeks: 53, now: now, calendar: calendar); return
+        if let year = calendar.dateInterval(of: .year, for: day) { self.init(all, over: year, now: now, calendar: calendar) } else { self.init(all, weeks: 53, now: now, calendar: calendar) }
+    }
+    /// The days of a stretch of time and no others: what else is in its first and its last week is outside.
+    init(_ all: some Collection<Effort>, over span: DateInterval, now: Date, calendar: Calendar) {
+        let first = calendar.startOfDay(for: calendar.dateInterval(of: .weekOfYear, for: span.start)?.start ?? span.start)
+        self.init(all, from: first, count: Swift.max(1, (calendar.days(from: first, to: span.end) + 6) / 7), only: span, now, calendar)
+    }
+    /// The year `day` is in as three logs of four months each. Under each other they fit on a page, all of the year at once, with
+    /// squares large enough for a finger.
+    static func thirds(_ all: some Collection<Effort>, year day: Date, now: Date, calendar: Calendar) -> [TrainingLog] {
+        guard let year = calendar.dateInterval(of: .year, for: day) else { return [] }
+        var months: [DateInterval] = []
+        while let next = calendar.dateInterval(of: .month, for: months.last?.end ?? year.start), next.start < year.end, next.end > months.last?.end ?? .distantPast { months.append(next) }
+        // Some calendars have thirteen.
+        return (0..<3).compactMap { i in
+            let mine = months[(i * months.count / 3)..<((i + 1) * months.count / 3)]
+            guard let first = mine.first, let last = mine.last else { return nil }
+            return TrainingLog(all, over: DateInterval(start: first.start, end: Swift.min(last.end, year.end)), now: now, calendar: calendar)
         }
-        let days = calendar.days(from: first, to: year.end)
-        self.init(all, from: first, count: (days + 6) / 7, only: year, now, calendar)
     }
     private init(_ all: some Collection<Effort>, from first: Date, count: Int, only: DateInterval?, _ now: Date, _ calendar: Calendar) {
         let today = calendar.startOfDay(for: now)
