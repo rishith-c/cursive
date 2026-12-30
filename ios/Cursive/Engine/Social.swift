@@ -172,6 +172,8 @@ actor SocialAPI {
     nonisolated static func hashed(_ nonce: String) -> String { SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined() }
     /// Before an account made with Apple is deleted: our server tells Apple that Cursive no longer has it (Apple's rule).
     func leaveApple(_ code: String) async throws { _ = try await raw("functions/v1/leave-apple", body: try JSONEncoder().encode(["code": code]), token: try await token()) }
+    /// Your code as a card for Apple Wallet, signed there (`WalletPass`).
+    func walletPass() async throws -> Data { try await raw("functions/v1/wallet-pass", token: try await token()) }
     /// App Review's way in (docs/app-store.md): one account, with a password kept in App Store Connect.
     func enter(review password: String) async throws {
         try take(try Self.decode(Session.self, try await raw("auth/v1/token?grant_type=password", body: try JSONEncoder().encode(["email": Review.email, "password": password]), token: nil)))
@@ -190,8 +192,6 @@ actor SocialAPI {
             .init(name: "nonce", value: hashed(nonce)),
             .init(name: "code_challenge", value: Data(SHA256.hash(data: Data(secret.utf8))).base64url), .init(name: "code_challenge_method", value: "S256")])
     }
-    /// Your code as a card for Apple Wallet, signed on our server (`WalletPass`).
-    func walletPass() async throws -> Data { try await raw("functions/v1/wallet-pass", token: try await token()) }
     /// 32 random bytes, for one visit to Google.
     nonisolated static func secret() -> String { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64url }
     /// Google gives this phone a signed note of who they are; our server checks the signature and the nonce.

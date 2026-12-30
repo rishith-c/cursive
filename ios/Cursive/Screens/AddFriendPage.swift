@@ -100,6 +100,7 @@ struct OpensFriends: ViewModifier {
     @Environment(Tracker.self) private var tracker
     @Environment(SkyAlerts.self) private var alerts
     @Environment(Social.self) private var social
+    @Environment(Lock.self) private var lock
     @Environment(HealthImport.self) private var past
     @Environment(\.modelContext) private var context
     @AppStorage("languageChosen") private var chosen = false
@@ -154,7 +155,7 @@ struct OpensFriends: ViewModifier {
         if top === root { person = Person(id: name); return true }
         let new = UIHostingController(rootView: AnyView(EmptyView()))
         new.rootView = AnyView(AddFriendPage(name: name) { [weak new] in new?.presentingViewController?.dismiss(animated: true) }
-            .modifier(Spoken(code: now.code)).environment(store).environment(tracker).environment(alerts).environment(social).environment(past)
+            .modifier(Spoken(code: now.code)).environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).environment(past)
             .environment(\.modelContext, context).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking))
         new.sheetPresentationController?.prefersGrabberVisible = true
         top.present(new, animated: true); over = new

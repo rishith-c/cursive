@@ -1,9 +1,9 @@
+"NSCameraUsageDescription" = "Cursive dùng camera để tạo ảnh đại diện của bạn và đọc mã QR của bạn bè. Những gì camera thấy chỉ ở lại trên iPhone này. Chỉ hình ảnh bạn chọn mới lên hồ sơ của bạn.";
 "NSFaceIDUsageDescription" = "Cursive yêu cầu Face ID để mở ứng dụng khi khóa đang bật, trước khi thay đổi xác minh hai bước, và trước khi bạn xóa tài khoản của mình.";
 "NSHealthShareUsageDescription" = "Cursive hiển thị nhịp tim của bạn trong lúc hoạt động, đánh giá theo tuổi và nhịp tim lúc nghỉ của bạn, và nhập các bài tập trước đây nếu bạn yêu cầu. Chúng tôi không bao giờ thấy bất kỳ dữ liệu nào trong số này.";
 "NSHealthUpdateUsageDescription" = "Cursive thêm mỗi hoạt động bạn hoàn thành vào Sức khỏe dưới dạng bài tập kèm lộ trình, để được tính chung với các hoạt động khác của bạn.";
 "NSLocationWhenInUseUsageDescription" = "Cursive dùng vị trí của bạn để tìm địa điểm gần bạn và ghi lại hoạt động của bạn, cả khi màn hình tắt.";
 "NSMotionUsageDescription" = "Dữ liệu chuyển động dùng để đếm số bước và đo độ cao bạn leo.";
-"NSCameraUsageDescription" = "Cursive dùng camera để tạo ảnh đại diện của bạn và đọc mã QR của bạn bè. Những gì camera thấy chỉ ở lại trên iPhone này. Chỉ hình ảnh bạn chọn mới lên hồ sơ của bạn.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive lưu phim và hình ảnh bạn tạo vào thư viện ảnh của bạn.";
 "NSPhotoLibraryUsageDescription" = "Cursive hiển thị những ảnh bạn chụp trong lúc hoạt động tại đúng nơi bạn chụp trên lộ trình. Ảnh ở lại trên điện thoại này.";
 "Outing" = "Cần vị trí chính xác của bạn để đo quãng đường và vẽ lộ trình.";

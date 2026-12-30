@@ -1,9 +1,9 @@
+"NSCameraUsageDescription" = "Cursive používá fotoaparát k vytvoření tvého avataru a ke čtení QR kódu přátel. Co vidí, zůstává v tomto iPhonu. Do tvého profilu jde jen obrázek, který si vybereš.";
 "NSFaceIDUsageDescription" = "Cursive žádá o Face ID při otevření aplikace, když je zapnutý její zámek, před změnou dvoufázového ověření a také předtím, než smažeš svůj účet.";
 "NSHealthShareUsageDescription" = "Cursive ukazuje tvůj tep během aktivity, hodnotí ho podle tvého věku a klidového tepu, a když o to požádáš, importuje i dřívější cvičení. Nic z toho nikdy nevidíme.";
 "NSHealthUpdateUsageDescription" = "Cursive přidá každou dokončenou aktivitu do Zdraví jako cvičení s trasou, takže se počítá spolu s tvým ostatním pohybem.";
 "NSLocationWhenInUseUsageDescription" = "Cursive používá tvoji polohu k hledání míst v okolí a k záznamu aktivity, i když je obrazovka zhasnutá.";
 "NSMotionUsageDescription" = "Data o pohybu slouží k počítání kroků a měření toho, kolik nastoupáš.";
-"NSCameraUsageDescription" = "Cursive používá fotoaparát k vytvoření tvého avataru a ke čtení QR kódu přátel. Co vidí, zůstává v tomto iPhonu. Do tvého profilu jde jen obrázek, který si vybereš.";
 "NSPhotoLibraryAddUsageDescription" = "Cursive ukládá filmy a obrázky, které vytvoříš, mezi tvoje fotky.";
 "NSPhotoLibraryUsageDescription" = "Cursive ukazuje fotky z aktivity na trase tam, kde vznikly. Zůstávají v tomto telefonu.";
 "Outing" = "Přesná poloha je potřeba k měření vzdálenosti a kreslení trasy.";
