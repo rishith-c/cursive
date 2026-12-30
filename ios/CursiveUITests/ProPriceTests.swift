@@ -3,7 +3,8 @@ import XCTest
 
 /// The prices with the App Store's test products (CursiveTests/Cursive.storekit): waiting without "Loading" or a dash,
 /// then three plans with every price, saving and day's share as the products say, at the normal and the largest text, with
-/// nothing cut or covered; choosing a plan moves nothing and says what will be charged; and what comes after paying.
+/// nothing cut or covered; choosing a plan moves nothing, and says what will be charged and whether it goes on; and what
+/// comes after paying.
 @MainActor final class ProPriceTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = true }
     private func shot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
@@ -22,6 +23,11 @@ import XCTest
     }
     /// Lifetime's launch price ends on this day (Engine/Offer.swift).
     static var launch: Bool { Date.now < Calendar.current.date(from: DateComponents(year: 2027, month: 4, day: 1))! }
+    /// The links under the button, as they stand from the left. Restore and Terms are never tapped in a test: one asks for the
+    /// Apple Account, the other leaves the app.
+    static func links(_ app: XCUIApplication) -> [XCUIElement] { ["seeDemo", "Restore", "Terms", "Privacy"].map { app.descendants(matching: .any)[$0].firstMatch } }
+    /// Where it was and as large, to one point.
+    private static func same(_ a: CGRect, _ b: CGRect) -> Bool { max(abs(a.minX - b.minX), abs(a.minY - b.minY), abs(a.maxX - b.maxX), abs(a.maxY - b.maxY)) <= 1 }
 
     /// The prices as someone sees them who has not paid, on our own places.
     private static let page = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-screen", "pro", "-notpro"]
@@ -37,7 +43,7 @@ import XCTest
         try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
         let app = Trip.open(Self.page + extra)
         XCTAssertTrue(app.buttons["Try again"].firstMatch.waitForExistence(timeout: 30), "no way to try again"); shot("pro \(size) failed")
-        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '$' OR label CONTAINS '% off' OR label CONTAINS 'No price' OR label CONTAINS '—'")).firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '$' OR label CONTAINS '% off' OR label CONTAINS 'percent off' OR label CONTAINS 'No price' OR label CONTAINS '—'")).firstMatch.exists)
         let why = app.staticTexts["storeProblem"].firstMatch
         for _ in 0..<8 where !why.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(why.isHittable, "nothing says why"); shot("pro \(size) failed end")
@@ -70,20 +76,24 @@ import XCTest
         Self.waitForPrices(app); moment(0.5); shot("pro \(size) prices")
         let rows = ["monthly", "yearly", "lifetime"].map { app.buttons["plan.\($0)"].firstMatch }
         let sale = Self.launch
-        let said = ["Monthly. $9 a month. Renews automatically.",
-                    "Yearly. $49 a year. Renews automatically. 14¢ a day.",
-                    "Lifetime. $79 once. No renewals. 5¢ a day over five years." + (sale ? " 33 percent off: $119 from April 1." : "")]
+        let said = ["Monthly. $9.99 a month. Renews automatically.",
+                    "Yearly. $49.99 a year. Renews automatically. 14¢ a day.",
+                    "Lifetime. $80 once. No renewals. 5¢ a day over five years." + (sale ? " 33 percent off: $120 from April 1." : "")]
         for (row, words) in zip(rows, said) { XCTAssertEqual(row.label, words) }
         XCTAssertTrue(rows[2].isSelected, "Lifetime is not chosen from the start"); XCTAssertEqual(main.label, "Get Cursive for life")
         if size == "normal" {
-            // Choosing a plan moves nothing, and what will be charged stands by the button.
-            let still = rows.map(\.frame) + [main.frame]
-            for (i, action, charge) in [(0, "Get Cursive monthly", "$9 today, then every month until you cancel."), (1, "Get Cursive yearly", "$49 today, then every year until you cancel."),
-                                        (2, "Get Cursive for life", "$79 today. No renewals.")] {
-                rows[i].tap(); XCTAssertTrue(Trip.until(rows[i], "isSelected == true")); shot("pro chosen \(i)")
+            // Choosing a plan moves nothing: not the plans, not the button and not the links under it. What will be charged stands
+            // by the button, and how to stop it only where something renews.
+            let charges = ["$9.99 today, then every month until you cancel.", "$49.99 today, then every year until you cancel.", "$80 today. No renewals."]
+            let stop = app.staticTexts["Cancel at least a day before it renews."].firstMatch, all = rows + [main] + Self.links(app), still = all.map(\.frame)
+            XCTAssertFalse(stop.exists, "Lifetime is said to renew")
+            for (i, action) in ["Get Cursive monthly", "Get Cursive yearly", "Get Cursive for life"].enumerated() {
+                rows[i].tap(); XCTAssertTrue(Trip.until(rows[i], "isSelected == true"))
+                moment(0.6); shot("pro chosen \(i)")   // the pressed one has sprung back
                 XCTAssertEqual(rows.filter(\.isSelected).count, 1)
-                XCTAssertEqual(main.label, action); XCTAssertTrue(app.staticTexts[charge].firstMatch.exists, "not said: \(charge)")
-                XCTAssertEqual(rows.map(\.frame) + [main.frame], still, "choosing moved the page")
+                XCTAssertEqual(main.label, action); XCTAssertEqual(charges.filter { app.staticTexts[$0].firstMatch.exists }, [charges[i]], "\(action): not what is charged")
+                XCTAssertEqual(stop.exists, i < 2, "\(action): \(i < 2 ? "it does not say how to stop it" : "it is said to renew")")
+                for (e, was) in zip(all, still) { let now = e.frame; XCTAssertTrue(Self.same(now, was), "\(action) moved '\(e.label)' from \(was) to \(now)") }
             }
         }
         // To the very end: nothing cut, covered or off the screen on the way.

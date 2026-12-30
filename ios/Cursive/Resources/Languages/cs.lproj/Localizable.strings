@@ -19,7 +19,7 @@
 "%@ could not be opened just now." = "Místo %@ se teď nepodařilo otevřít.";
 "%@ elapsed" = "%@ celkem";
 "%@ evening" = "%@ večer";
-"%@ from %@" = "Od %2$@ za %1$@";
+"%@ from %@" = "od %2$@ za %1$@";
 "%@ gained" = "Zisk %@";
 "%@ h" = "%@ h";
 "%@ has the better chance of clouds below: %@." = "Lepší šanci na mraky pod sebou nabízí %1$@: %2$@.";
@@ -489,7 +489,7 @@
 "In %@" = "Za %@";
 "In Passwords, tap + and name it Cursive." = "V aplikaci Hesla klepni na + a zadej název Cursive.";
 "In or out?" = "Jdeš, nebo ne?";
-"Install on your watch" = "Nainstalovat do hodinek";
+"Install" = "Nainstalovat";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter a Manrope pod licencí SIL Open Font License 1.1.";
 "Invite friends" = "Pozvat přátele";
 "Island" = "Ostrov";

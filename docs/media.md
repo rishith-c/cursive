@@ -50,7 +50,6 @@ Made by our own agents; nothing here has an outside licence.
 
 - The app icon and logo: a pen stroke in the shape of a c on sea glass (`Assets.xcassets/AppIcon.appiconset`, light, dark and tinted).
 - The badges, pen strokes like the logo, by Astra (`Look/BadgeArt.swift`).
-- The member's pass: hills and a sun (`Assets.xcassets/Pass.imageset`, `Look/Pass.swift`).
 - The skies behind pages and signs: colours drawn in code.
 
 Not ours: Google's sign on its sign-in button (`google.imageset`), and Apple's own symbols (SF Symbols).

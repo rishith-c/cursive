@@ -35,12 +35,11 @@ They were renamed on 2026-12-28, because the app has no Pro version: use only th
 | Reference name | `Cursive Yearly` | `Cursive Monthly` |
 | Product ID | `app.cursive.yearly` | `app.cursive.monthly` |
 | Duration | 1 year | 1 month |
-| Price (United States) | $49.00 | $9.00 |
+| Price (United States) | $49.99 | $9.99 |
 | Display name | `Cursive Yearly` | `Cursive Monthly` |
 | Description | `Best mornings, trip watch and every alert` | `Best mornings, trip watch and every alert` |
 
 - [ ] Set the duration, price, availability and an English (U.S.) localization of both from the table.
-      The prices are whole dollars. If the list shows only prices like $49.99, look for **See Additional Prices**.
 - [ ] Leave **Introductory Offer** empty on both. There is no free trial, and the app says that people pay today.
 
 **One payment for life.** Your app > **In-App Purchases** > **+**, type **Non-Consumable**.
@@ -49,19 +48,20 @@ They were renamed on 2026-12-28, because the app has no Pro version: use only th
 |---|---|
 | Reference name | `Cursive Lifetime` |
 | Product ID | `app.cursive.lifetime` |
-| Price (United States) | $79.00 |
+| Price (United States) | $80.00 |
 | Display name | `Cursive Lifetime` |
 | Description | `Pay once. Everything in Cursive, for good.` |
 
 - [ ] Set the price, availability and an English (U.S.) localization from the table.
+      $80 is a whole dollar amount, and so is the $120 below. If the list shows only prices like $79.99, look for **See Additional Prices**.
 
 **All three:**
 - [ ] **Review Information**: upload [docs/store/pro-page.jpg](docs/store/pro-page.jpg). Save.
-      It has to show $9, $49 and $79. If it still says $79.99, ask your Claude for a new one first.
+      It has to show $9.99, $49.99 and $80. If it still says $79, it is the old page: ask your Claude for a new one first.
 - [ ] Each should now say **Ready to Submit**. If it says Missing Metadata, one of the lines above is empty.
 
-**Plan the price rise, for Lifetime only.** The app says "33% off" and "$119 from April 1", so it must happen. Yearly and Monthly stay as they are.
-- [ ] Lifetime: Price Schedule > **+** > price change for good, not a temporary one: April 1, 2027, **$119.00**.
+**Plan the price rise, for Lifetime only.** The app says "33% off" and "$120 from April 1", so it must happen. Yearly and Monthly stay as they are.
+- [ ] Lifetime: Price Schedule > **+** > price change for good, not a temporary one: April 1, 2027, **$120.00**.
 - [ ] If App Store Connect does not let you do this before the app is approved, leave it for step 10. Never release without it.
 
 ## 5. Get the code onto your Mac
@@ -112,9 +112,9 @@ In TestFlight add yourselves as internal testers and install Cursive. Buying in 
 - [ ] Sign in with Apple, with Google, and with an email code.
 - [ ] Sign in as the reviewer: the email address and password from step 7.
 - [ ] Places near you show up, with a sky forecast. If there is no forecast, WeatherKit is missing in step 2; it can take a while to start working.
-- [ ] Go through the first screens to the prices. All three show, Lifetime is chosen, and the cross opens nothing else.
+- [ ] Go through the first screens. Once you have said where you start, the prices come, a page of their own: all three show, Lifetime is chosen, and there is no cross and no Back.
 - [ ] Watch the demo, from the first screen and from the prices.
-- [ ] Choose Yearly and buy it, delete the app, install it again. The first screen should say **Skip**: it knows that you paid. If it shows prices instead, press Restore.
+- [ ] Choose Yearly and buy it. A page for Apple Health and your watch comes, then signing in, then Home. Delete the app and install it again. The first screen should say **Skip**: it knows that you paid. If it shows prices instead, press Restore.
 - [ ] Open You, the gear, **Membership**. It names your plan and the next payment (in TestFlight a year lasts one day). Cancel it there: the page then says the day it ends, and the app stays open. Then turn it on again, for the next line.
 - [ ] Buy Lifetime with Yearly still on (**Change plan**, on the same page): the app should tell you to cancel the subscription.
 - [ ] Make a plan, send the link to the other phone, chat both ways.
@@ -157,12 +157,12 @@ https://gocursive.vercel.app/privacy.html
 Find the places near you worth the trip, see where the sun will be, and leave at the right time. Then record the walk, run or ride, all on your phone.
 ```
 
-- [x] Description:
+- [ ] Description. Its second paragraph is new since it was filled in (2026-12-29): paste the whole text once more.
 
 ```text
 Know which morning the view is worth waking up for.
 
-Cursive is a paid app: yearly, monthly, or lifetime, paid once. A short demo and your own next sunrise come before you choose.
+Cursive is a paid app: yearly, monthly, or lifetime, paid once. A short demo shows how it works before you choose.
 
 Cursive finds places near you with a view: peaks, lookouts, beaches and quiet spots most people drive past. Each one comes with a real photo, or its land drawn from real heights, and the hour it looks best.
 
@@ -235,14 +235,14 @@ https://gocursive.vercel.app/support.html
 - [ ] **Build**: press + and choose the one you tested.
 - [ ] **In-App Purchases and Subscriptions**: add all three: yearly, monthly and lifetime. The first ones must go in with the app, so do not skip this.
 - [ ] **App Review Information**: Sign-in required on and user name `review@gocursive.vercel.app` are filled in. Missing: the password from Rishith, and your own name, phone and email.
-- [x] Review notes:
+- [ ] Review notes. The first three paragraphs are new since they were filled in (2026-12-29): paste the whole text once more.
 
 ```text
-FIRST SCREENS: Cursive is a paid app with no free version. The store page says so, and the prices come before anything else opens. First choose a language and tap "Continue". Then tap "Find my morning", choose a view, then "Use my location", or type a town, for example Oakland. It shows a real place and its next good sunrise, or says that none is in the forecast. "See prices" opens the three plans. The cross goes back to that place. "See how it works" on the first screen, and "Demo" on the prices, play one made-up morning in 20 seconds.
+FIRST SCREENS: Cursive is a paid app with no free version, and the store page says so. First choose a language and tap "Continue". Then tap "Find my morning", choose a view, then "Use my location", or type a town, for example Oakland, and pick it. The prices come next, a page of their own. It has no cross, because nothing else opens without a membership. From then on the app starts there until one is bought. "See how it works" on the first screen, and "Demo" on the prices, play one made-up morning in 20 seconds.
 
-PAYING: a membership is Monthly or Yearly, in one subscription group, or Lifetime, a one-time purchase, which is chosen when the page opens. There is no free trial. Price, renewal, Restore, Terms and Privacy are on that page. No account is needed to buy. Only Lifetime has a launch price, and it is real: it goes from $79 to $119 on April 1, 2027, and the app stops showing the offer that day. A member sees their plan and the next payment under You, Settings, Membership, and cancels from there on Apple's own page.
+PAYING: a membership is Monthly or Yearly, in one subscription group, or Lifetime, a one-time purchase, which is chosen when the page opens. There is no free trial. Price, renewal, Restore, Terms and Privacy are on that page. No account is needed to buy. Only Lifetime has a launch price, and it is real: it goes from $80 to $120 on April 1, 2027, and the app stops showing the offer that day. A member sees their plan and the next payment under You, Settings, Membership, and cancels from there on Apple's own page.
 
-SIGN IN: after buying, "Continue" opens iOS's own question about Apple Health, which is optional. Then comes the sign-in page. In the field "Or your email" type review@gocursive.vercel.app and tap Continue. This address asks for a password (in the sign-in fields above) instead of sending a code, because you cannot read our mailbox. It is an ordinary account. The first time, it asks for a name: any name works. Everyone else signs in with Apple, Google or a six-digit code by email.
+SIGN IN: after buying comes the page "Connect": "Continue" opens iOS's own question about Apple Health, which is optional. Then comes the sign-in page, then Home. In the field "Or your email" type review@gocursive.vercel.app and tap Continue. This address asks for a password (in the sign-in fields above) instead of sending a code, because you cannot read our mailbox. It is an ordinary account. The first time, it asks for a name: any name works. Everyone else signs in with Apple, Google or a six-digit code by email.
 
 GROUP CHAT: make a plan, tap "Invite friends", then "Share link". On a second device with another account open the link, or tap "Enter invite code" on the first screen (once inside: Plans, the code sign at the top), and answer "I'm in". Someone who was invited opens that plan and its chat without paying; the rest of the app needs a membership.
 

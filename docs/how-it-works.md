@@ -27,6 +27,17 @@ What stands between today and "anyone can use it":
 Who only wants to move skips all that: a run, walk, hike or ride begins with the Start button (section 7).
 A second door into step 2, **sharing a Reel from Instagram**, is planned (section 4).
 
+**The way in** (`Screens/FirstRun.swift`, built). The language, once. Then three short screens on one land:
+1. **What Cursive is:** the name in the lettering of the logo and one sentence. From here also to the demo, and to a friend's plan
+   with an invite code.
+2. **What you would wake up for:** a mountain view, the sea, or a surprise. One tap.
+3. **Where you start:** "Use my location", and only then iOS asks, or a town you type.
+
+No place is picked for you, shown or opened on the way. As soon as the app knows where you start, it looks for the places near there
+in the background and you go on: to the prices (section 9), or straight to Home if you have paid. Once you pay, one page connects
+Apple Health and Apple Watch, if something is to connect. Then you sign in, once, and you are on Home. Whoever was here before and
+has not paid starts on the prices.
+
 ## 2. The parts
 
 | Part | What it does | State |
@@ -367,6 +378,15 @@ for as well.
 
 - Prices: `pricing.md`. Everybody pays from day one, there is no trial; a demo in the app shows what is paid for. Friends
   asked to a plan open that one plan free. Purchases use StoreKit 2 on the phone (built).
+- The price page is the whole screen, in the colour of the icon (`Wall` in `Screens/Paywall.swift`, built). It opens just before
+  sunrise: the pen writes "cursive", the dot of its i comes up like the sun, and the page turns to morning. That takes about three
+  seconds, and nobody has to wait for it; with Reduce Motion it is morning at once.
+- Monthly and Yearly stand side by side, Lifetime under them across the page, chosen from the start and right over the button. Under
+  the button stands what is charged and when (`Engine/Offer.swift` makes the sentences from the App Store's own prices), then Demo,
+  Restore, Terms and Privacy, and Delete account for whoever is signed in. If the App Store does not answer, the page says so and
+  the button says "Try again".
+- On the way in the page has no cross and no Back: nothing opens until it is paid for. Everywhere else in the app the same page opens
+  with a round cross.
 - Who is a member is Apple's signed purchase, checked on the phone. Our server does not know who paid.
 - The server only stops floods: 30 plans in seven days (live).
 - `entitlements` is a table only the server can write; a person can read only their own row. Nothing writes it and the app
@@ -499,7 +519,7 @@ Five readers went through the app, the server's code and the website; four other
 gets into somebody else's account. What they found in the app is closed: a plan with impossible numbers stopped the app, a link
 showed your name and photo by itself, Siri or signing out got past the Face ID lock, a shared route showed the front door, and
 signing out left friends' plans behind. What they found on the server is written as migrations and **not applied yet**: they are
-in `report/server-fixes` on Mario's Mac, with their order, their tests, a way back and what stays open. A second look the same
+in `backend/supabase/not-applied`, with their order, their tests, a way back and what stays open. A second look the same
 day went over all of these fixes. It found ten smaller things in the app, among them a stranger who stood in a notice under a
 friend's name, and gaps in the server files; both are mended. The agent `security-check` (`.claude/agents`) looks again before
 every upload.

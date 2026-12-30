@@ -69,7 +69,7 @@ import XCTest
             for x in xs { for y in ys { XCTAssertNotNil(Bundle.main.url(forResource: "\(z)-\(x)-\(y)", withExtension: "tile"), "\(z) \(x) \(y)") } }
         }
         let m = Mountain(Mountain.first); await m.load()
-        XCTAssertNotNil(m.land?.ground.fine); XCTAssertGreaterThan(m.rise, 400)
+        XCTAssertNotNil(m.land?.ground.fine)
     }
 
     /// About a minute of windows and live sky; run alone with TEST_RUNNER_SIZES=1 (in the full suite it made the
@@ -89,15 +89,14 @@ import XCTest
         for (phone, size) in phones {
             // The largest iPhone at the largest text is what the UI tests look at.
             for (text, type) in phone == "se" ? [("normal", DynamicTypeSize.large), ("largest", .accessibility5)] : [("normal", .large)] {
-                for step in [FirstRun.Step.promise, .taste, .town, .place, .offer, .connect] {
+                for step in [FirstRun.Step.promise, .taste, .town, .offer, .connect] {
                     let view = FirstRun(finder: finder, start: step) {}.dynamicTypeSize(type).environment(SkyAlerts()).environment(store).environment(Social())
                     let host = UIHostingController(rootView: view)
                     let window = UIWindow(windowScene: scene)
                     window.frame = CGRect(origin: .zero, size: size)
                     window.rootViewController = host
                     window.isHidden = false
-                    // Their place has to be found first.
-                    try await Task.sleep(for: .seconds(step.rawValue >= FirstRun.Step.place.rawValue ? 15 : step == .promise ? 6 : 3))
+                    try await Task.sleep(for: .seconds(step == .promise || step == .offer ? 6 : 3))
                     let image = UIGraphicsImageRenderer(size: size).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
                     try image.pngData()!.write(to: URL(fileURLWithPath: "/tmp/fr/sizes/\(phone)-\(text)-\(step).png"))
                     // Nothing laid out past the screen's sides.

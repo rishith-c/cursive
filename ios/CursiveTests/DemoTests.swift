@@ -47,17 +47,16 @@ import XCTest
         let p = DemoPlayer(); p.open(lift: 0); XCTAssertFalse(p.begun)
         p.begin(paused: false); defer { p.stop() }
         run(p, 5); XCTAssertEqual(p.moment, 1); XCTAssertFalse(p.ended)
-        run(p, 15.1); XCTAssertTrue(p.ended); XCTAssertEqual(p.moment, 4); XCTAssertFalse(p.covering, "there is no morning of their own to open on")
+        run(p, 15.1); XCTAssertTrue(p.ended); XCTAssertEqual(p.moment, 4)
         p.replay(); XCTAssertFalse(p.ended); XCTAssertEqual(p.moment, 0); run(p, 1); XCTAssertEqual(p.pose, DemoDay.moments[0].pose)
     }
 
-    /// With a morning of their own under it, the cloud closes before it is over.
-    func testItEndsUnderTheCloud() {
-        let p = DemoPlayer(); p.own = true; p.open(lift: nil); XCTAssertEqual(p.pose.cloud, 1.3)
+    /// Opened over the wall it comes in as cloud, and its own land comes out of it.
+    func testItBeginsInTheCloud() {
+        let p = DemoPlayer(); p.open(lift: nil); XCTAssertEqual(p.pose.cloud, 1.3)
         p.begin(paused: false); defer { p.stop() }
         run(p, 1); XCTAssertEqual(p.pose.cloud, 0.6, accuracy: 0.001)
-        run(p, 19.1); XCTAssertTrue(p.covering); XCTAssertFalse(p.over)
-        run(p, 0.5); XCTAssertTrue(p.over); XCTAssertEqual(p.pose.cloud, 1.3)
+        run(p, 19.1); XCTAssertTrue(p.ended)
     }
 
     func testPausedNothingMoves() {

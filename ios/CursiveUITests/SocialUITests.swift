@@ -173,14 +173,19 @@ import XCTest
         XCTAssertTrue(app.staticTexts["What’s your name?"].waitForExistence(timeout: 5)); type(app, "Name", "Ana Ruiz"); keep("door name"); app.buttons["Continue"].firstMatch.tap()
         XCTAssertTrue(app.buttons["You"].firstMatch.waitForExistence(timeout: 20), "the app did not open"); XCTAssertFalse(app.staticTexts["Sign in to Cursive"].exists)
     }
-    /// Someone with a second step: after the code from the email comes the one from their app, and starting over goes back.
+    /// Someone with a second step: after the code from the email comes the one from their app. A wrong one leaves them there; a
+    /// sign-in that has ended says so and goes back to the start, as starting over does.
     func testSecondCode() {
-        let app = start(["-signin", "-account", "-second"]); type(app, "Email", "ana@example.com"); app.buttons["Email me a code"].firstMatch.tap(); emailed(app, "123456")
+        let app = start(["-signin", "-account", "-second"]), send = app.buttons["Email me a code"].firstMatch; type(app, "Email", "ana@example.com"); send.tap(); emailed(app, "123456")
         let title = app.staticTexts["One more code"]; XCTAssertTrue(title.waitForExistence(timeout: 5), "no second code is asked for"); keep("second")
         XCTAssertTrue(app.staticTexts["Open your Passwords app and find the code for Cursive."].exists); XCTAssertFalse(app.buttons["Send another code"].exists, "no mail brings this one")
-        type(app, "Code", "000000"); XCTAssertTrue(app.staticTexts["That code is wrong or too old."].waitForExistence(timeout: 5)); keep("second wrong")
-        app.buttons["Start over"].firstMatch.tap(); XCTAssertTrue(app.buttons["Email me a code"].firstMatch.waitForExistence(timeout: 5), "no way back to the start")
-        app.buttons["Email me a code"].firstMatch.tap(); emailed(app, "123456"); XCTAssertTrue(title.waitForExistence(timeout: 5))
+        type(app, "Code", "000000"); XCTAssertTrue(app.staticTexts["That code is wrong or too old."].waitForExistence(timeout: 5)); keep("second wrong"); XCTAssertTrue(title.exists, "one wrong code, and from the start again")
+        // With no server this one stands for a sign-in that waited too long.
+        type(app, "Code", "111111"); XCTAssertTrue(app.staticTexts["That took too long. Sign in again."].waitForExistence(timeout: 5), "nothing says why"); keep("second ended")
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "no way to sign in again"); XCTAssertTrue(title.waitForNonExistence(timeout: 5), "it goes on asking for a code that opens nothing")
+        send.tap(); emailed(app, "123456"); XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.buttons["Start over"].firstMatch.tap(); XCTAssertTrue(send.waitForExistence(timeout: 5), "no way back to the start")
+        send.tap(); emailed(app, "123456"); XCTAssertTrue(title.waitForExistence(timeout: 5))
         type(app, "Code", "654321"); XCTAssertTrue(app.staticTexts["What’s your name?"].waitForExistence(timeout: 5), "both codes, and not in")
     }
     /// Turning the second step on, with a wrong code first, and off again.

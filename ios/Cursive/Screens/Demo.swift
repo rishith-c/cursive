@@ -29,8 +29,6 @@ struct Demo: View {
         var lift: Double?
         /// What its last button says.
         var next: String
-        /// It ends on the person's own morning, which waits under it: no button then.
-        var own = false
         let id = UUID()
     }
     var from: Opening
@@ -78,10 +76,9 @@ struct Demo: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("demo")
         .onChange(of: still, initial: true) { player.still = still }
         .onChange(of: phase) { if phase != .active { player.pause() } }
-        .onChange(of: player.over) { if player.over { leave(then) } }
         .onDisappear { player.stop() }
         .task {
-            player.own = from.own; player.open(lift: from.lift)
+            player.open(lift: from.lift)
             // Over another land it comes in as cloud, and opens once its own mountain is there.
             if from.lift == nil { withAnimation(ease(0.24)) { shown = true } }
             await mountain.load()
@@ -102,7 +99,6 @@ struct Demo: View {
         .overlay { Text(tr("Demo")).kitType(.text, 650).accessibilityAddTraits(.isHeader) }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, Kit.margin).padding(.top, Spacing.x8)
-        .opacity(player.covering ? 0 : 1).animation(ease(0.16), value: player.covering)
     }
     /// The one button for its time: stop, go on, once more; read aloud, a step further.
     private var control: (icon: String, name: String, action: () -> Void) {
@@ -125,10 +121,8 @@ struct Demo: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = max(0, $0) }
                     DemoWalk(player: player).padding(.top, Spacing.x16)
                     Spacer(minLength: Spacing.x16)
-                    if !from.own {
-                        KitButton(text: from.next) { leave(then) }
-                            .opacity(player.ended ? 1 : 0).disabled(!player.ended).accessibilityHidden(!player.ended).animation(ease(0.24), value: player.ended)
-                    }
+                    KitButton(text: from.next) { leave(then) }
+                        .opacity(player.ended ? 1 : 0).disabled(!player.ended).accessibilityHidden(!player.ended).animation(ease(0.24), value: player.ended)
                 }
                 .frame(minHeight: max(0, g.size.height + g.safeAreaInsets.top - whole * DemoDay.top - Spacing.x12), alignment: .top)
                 .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +133,6 @@ struct Demo: View {
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: { scrolled = $1 }
             .clearOfTopBar(scrolled)
         }
-        .opacity(player.covering ? 0 : 1).animation(ease(0.16), value: player.covering)
     }
     private var said: some View {
         VStack(alignment: .leading, spacing: Spacing.x8) {
@@ -316,14 +309,10 @@ enum DemoDay {
     private(set) var begun = false
     private(set) var playing = false
     private(set) var ended = false
-    /// The cloud is closing over it, to open on their own morning; and it has closed.
-    private(set) var covering = false
-    private(set) var over = false
     /// Which sentence stands there: arriving at the lookout has one of its own.
     private(set) var line = 0
     /// Reduce Motion: five still pictures. Nothing travels, turns or drifts; only the light changes.
     @ObservationIgnored var still = false
-    @ObservationIgnored var own = false
     @ObservationIgnored private(set) var t = 0.0
     @ObservationIgnored private var held = false
     @ObservationIgnored private var risen = false
@@ -350,7 +339,7 @@ enum DemoDay {
         guard begun, !ended else { return }
         if moment < DemoDay.moments.count - 1 { go(to: moment + 1) } else { t = DemoDay.ends; show(); run() }
     }
-    func previous() { if begun, !covering { go(to: max(0, moment - 1)) } }
+    func previous() { if begun { go(to: max(0, moment - 1)) } }
     /// Taken along the walk by hand: the hour, the distance and the light go with it. Time waits meanwhile.
     func walk(to x: Double) {
         guard moment == DemoDay.walking else { return }
@@ -366,13 +355,12 @@ enum DemoDay {
         let m = DemoDay.moments[i], last = i == DemoDay.moments.count - 1
         ended = false; held = false; hand = 0; if i < DemoDay.moments.count - 1 { risen = false }
         turn(0.4)
-        t = playing ? m.starts : last && !own ? DemoDay.ends : m.starts + m.moves
+        t = playing ? m.starts : last ? DemoDay.ends : m.starts + m.moves
         show(); run()
     }
     private func turn(_ seconds: Double) { turning = (pose, 0, still ? 0.12 : seconds) }
 
     private var goal: DemoDay.Pose {
-        if covering { var p = pose; p.cloud = 1.3; return p }
         guard still else { return DemoDay.pose(at: t) }
         let i = DemoDay.moment(at: t), p = DemoDay.moments[i].pose
         return DemoDay.Pose(minute: p.minute + (i == DemoDay.walking ? 12 * hand : 0), cloud: 0.54, turn: 0.32)
@@ -403,15 +391,12 @@ enum DemoDay {
 
         var new = goal
         if let on = turning {
-            if on.done >= on.takes { turning = nil; if covering { over = true } } else { new = on.from.mixed(new, DemoDay.eased(on.done / on.takes)) }
+            if on.done >= on.takes { turning = nil } else { new = on.from.mixed(new, DemoDay.eased(on.done / on.takes)) }
         }
         if pose != new { pose = new }
         // The sun is up.
         if i == DemoDay.moments.count - 1, !risen, Int(new.minute.rounded()) == 0 { risen = true; Haptics.play(.rise) }
-        if t >= DemoDay.ends, !ended {
-            ended = true
-            if own { covering = true; if still { over = true } else { turning = (pose, 0, 0.35) } }
-        }
+        if t >= DemoDay.ends, !ended { ended = true }
     }
     private func run() {
         guard link == nil else { return }

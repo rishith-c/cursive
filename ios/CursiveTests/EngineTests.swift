@@ -134,7 +134,7 @@ final class EngineTests: XCTestCase {
         await store.load()
         XCTAssertNil(store.problem)
         XCTAssertEqual(store.products.map(\.id), [Store.monthly, Store.yearly, Store.lifetime])
-        XCTAssertEqual(store.offers.map(\.shown), ["$9", "$49", "$79"])
+        XCTAssertEqual(store.offers.map(\.shown), ["$9.99", "$49.99", "$80"])
         XCTAssertTrue(store.products.allSatisfy { $0.subscription?.introductoryOffer == nil }, "a plan starts free")
         XCTAssertFalse(store.pro)
         await store.buy(try XCTUnwrap(store.offers[.yearly]))
@@ -142,7 +142,7 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Store.yearly])
         var paid: [Transaction] = []
         for await e in Transaction.currentEntitlements { if case .verified(let v) = e { paid.append(v) } }
-        XCTAssertEqual(paid.map(\.price), [Decimal(49)]); XCTAssertNil(paid.first?.offer)
+        XCTAssertEqual(paid.map(\.price), [Decimal(string: "49.99")]); XCTAssertNil(paid.first?.offer)
     }
 
     /// Paid once: Cursive is on for good, until the money is given back.
@@ -152,10 +152,11 @@ final class EngineTests: XCTestCase {
         await store.buy(try XCTUnwrap(store.offers[.lifetime]))
         XCTAssertTrue(store.pro); XCTAssertEqual(store.plan, .lifetime); XCTAssertFalse(store.payingTwice); XCTAssertNil(store.problem)
         XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Store.lifetime])
-        // Given back, it is off again.
+        // Given back, it is off again, and nobody has to ask: the App Store tells. The app around the tests hears it too, and
+        // writes down what it reads.
         try session.refundTransaction(identifier: XCTUnwrap(session.allTransactions().first).identifier)
-        for _ in 0..<40 where store.pro { try await Task.sleep(for: .milliseconds(250)); await store.refresh() }
-        XCTAssertFalse(store.pro); XCTAssertNil(store.plan); XCTAssertFalse(PayGate.paid)
+        for _ in 0..<80 where store.pro || PayGate.paid { try await Task.sleep(for: .milliseconds(250)) }
+        XCTAssertFalse(store.pro, "given back, and still in"); XCTAssertNil(store.plan); XCTAssertFalse(PayGate.paid, "given back, and in again at the next start")
     }
 
     /// Lifetime bought over a subscription that still renews: the page says so until that one is stopped.
@@ -197,6 +198,9 @@ final class EngineTests: XCTestCase {
             guard Date.now.timeIntervalSince(start) < 120 else { throw NSError(domain: "The simulator's test App Store never started", code: 0) }
             try await Task.sleep(for: .milliseconds(250))
         }
+        // Nobody has paid yet, and a new Store begins with what was known last time. Last of all: the app around the tests
+        // reads the purchases as well, and could still write down those of the test before.
+        PayGate.paid = false
         return session
     }
 

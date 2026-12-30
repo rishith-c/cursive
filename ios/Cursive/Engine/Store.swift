@@ -6,7 +6,8 @@ import StoreKit
     var products: [Product] = []
     /// The plans for sale, as the App Store prices them.
     private(set) var offers: [Offer] = []
-    var pro = false
+    /// As it was known last time until it has been read, so that nobody who has paid is shown a price meanwhile.
+    var pro = PayGate.paid
     /// Which plan is paid for.
     private(set) var plan: Offer.Plan?
     /// All the membership page says about it. Nil until read, and without one.
@@ -28,12 +29,17 @@ import StoreKit
     @ObservationIgnored private var readings = 0
     @ObservationIgnored private var stands = 0
     @ObservationIgnored private var told = 0
+    /// Paid for and verified, and not yet in the App Store's list, which can lag behind.
+    @ObservationIgnored private var inHand: [String: Transaction] = [:]
 
     init() {
+        #if DEBUG
+        if Dump.args.contains("-notpro") { pro = false }
+        #endif
         updates = [
             Task { [weak self] in
                 for await update in Transaction.updates {
-                    if case .verified(let t) = update { await t.finish() }
+                    if case .verified(let t) = update { self?.inHand[t.productID] = t; await t.finish() }
                     await self?.refresh()
                 }
             },
@@ -78,19 +84,21 @@ import StoreKit
         return nil
     }
 
-    /// Reads what is paid for. The App Store counts a cancelled subscription until its last day, and one whose payment
-    /// failed while its grace period lasts, so both are in here; one given back is not.
-    func refresh() async {
-        readings += 1; let mine = readings
-        var active: Transaction?, once: Transaction?
-        for await entitlement in Transaction.currentEntitlements {
-            guard case .verified(let t) = entitlement, t.revocationDate == nil else { continue }
-            if t.productID == Self.lifetime { once = t }
-            // Of two subscriptions the newer: the other one was left for it.
-            else if [Self.monthly, Self.yearly].contains(t.productID), t.purchaseDate > active?.purchaseDate ?? .distantPast { active = t }
-        }
-        if once == nil, active == nil, PayGate.paid { active = await Self.unheard() }
+    /// Reads what is paid for, in a task of its own: cut off (a page that is left, a background run out of time), the App
+    /// Store's list ends early and would say that nothing was bought.
+    func refresh() async { await Task { await read() }.value }
+    private func read() async {
+        readings += 1; let mine = readings, member = PayGate.paid
+        let found = await Self.answer(within: 8) { await Self.counted(member: member) }
         guard mine > stands else { return }
+        var once = found?.once, active = found?.active
+        for (id, t) in inHand {
+            if once?.productID == id || active?.productID == id { inHand[id] = nil; continue }
+            guard t.revocationDate == nil, !t.isUpgraded, t.expirationDate ?? .distantFuture > .now else { continue }
+            if id == Self.lifetime { once = t } else if active == nil { active = t }
+        }
+        // No answer, and nothing bought just now: what was known stays.
+        guard found != nil || once != nil || active != nil else { checked = true; return }
         stands = mine
         let unpaid = checked && !pro, paid = once ?? active
         plan = paid.flatMap { Offer.Plan(id: $0.productID) }
@@ -110,7 +118,8 @@ import StoreKit
         // The app is open from here on; how the payments go on may take the App Store a moment longer.
         let seen = plan
         // Beside Lifetime, one whose card was refused no longer counts, yet it is charged for as soon as the card works.
-        if once != nil, active == nil { active = await Self.answer(within: 3) { await Self.owed() } }
+        let over = once != nil && active == nil
+        if over { active = await Self.answer(within: 3) { await Self.ended() } }
         var status: Product.SubscriptionInfo.Status?
         if let active { status = await Self.answer(within: 3) { await active.subscriptionStatus } }
         // Something else was bought meanwhile, and read after this.
@@ -118,6 +127,7 @@ import StoreKit
         told = mine
         // Without an answer it is taken to renew: better told once too often than charged twice.
         let info = try? status?.renewalInfo.payloadValue
+        if over, let info, !info.isInBillingRetry { active = nil }
         payingTwice = once != nil && active != nil && info?.willAutoRenew != false
         #if DEBUG
         // -pro with nothing bought: a year bought today, so the page has something to say.
@@ -131,9 +141,11 @@ import StoreKit
 
     /// A subscription whose last known day has passed with nobody saying that it is over: the phone had no signal since, and
     /// the App Store may well have been paid for the next month. Someone deep in the hills must not stand before the prices.
-    nonisolated private static func unheard() async -> Transaction? {
+    nonisolated private static func unheard(member: Bool) async -> Transaction? {
         for plan in [Offer.Plan.yearly, .monthly] {
             guard case .verified(let t) = await Transaction.latest(for: plan.id), t.revocationDate == nil, !t.isUpgraded, let ends = t.expirationDate else { continue }
+            if ends > .now { return t }
+            guard member else { continue }
             let status = await answer(within: 3) { await t.subscriptionStatus }, info = try? status?.renewalInfo.payloadValue
             if lasts(after: ends, renews: info.map { $0.willAutoRenew && $0.expirationReason == nil && !$0.isInBillingRetry }) { return t }
         }
@@ -144,11 +156,27 @@ import StoreKit
 
     /// A subscription that is over because the card was refused, while the App Store still tries to be paid for it, for up
     /// to 60 days. It is not among the purchases that count.
-    nonisolated private static func owed() async -> Transaction? {
+    nonisolated private static func ended() async -> Transaction? {
+        var last: Transaction?
         for plan in [Offer.Plan.yearly, .monthly] {
-            if case .verified(let t) = await Transaction.latest(for: plan.id), case .verified(let info) = await t.subscriptionStatus?.renewalInfo, info.isInBillingRetry { return t }
+            guard case .verified(let t) = await Transaction.latest(for: plan.id), t.revocationDate == nil, !t.isUpgraded, let ends = t.expirationDate, Date.now.timeIntervalSince(ends) < 60 * 86_400 else { continue }
+            if ends > last?.expirationDate ?? .distantPast { last = t }
         }
-        return nil
+        return last
+    }
+    /// The App Store's list, and when that is empty the last purchases themselves: it can be empty by mistake.
+    nonisolated private static func counted(member: Bool) async -> (once: Transaction?, active: Transaction?) {
+        var active: Transaction?, once: Transaction?
+        for await entitlement in Transaction.currentEntitlements {
+            guard case .verified(let t) = entitlement, t.revocationDate == nil else { continue }
+            if t.productID == Offer.Plan.lifetime.id { once = t }
+            else if [Offer.Plan.monthly.id, Offer.Plan.yearly.id].contains(t.productID), t.purchaseDate > active?.purchaseDate ?? .distantPast { active = t }
+        }
+        if once == nil, active == nil {
+            if case .verified(let t) = await Transaction.latest(for: Offer.Plan.lifetime.id), t.revocationDate == nil { once = t }
+            else { active = await unheard(member: member) }
+        }
+        return (once, active)
     }
 
     func buy(_ offer: Offer) async {
@@ -172,7 +200,7 @@ import StoreKit
     static let tried = "triedPlan", triedSince = "triedSince", triedEnds = "triedEnds"
     static let planned: [Offer] = {
         let dollars = Decimal.FormatStyle.Currency(code: "USD", locale: Locale(identifier: "en_US"))
-        return [Offer(plan: .monthly, price: 9, format: dollars), Offer(plan: .yearly, price: 49, format: dollars), Offer(plan: .lifetime, price: 79, format: dollars)]
+        return [Offer(plan: .monthly, price: 999 / 100, format: dollars), Offer(plan: .yearly, price: 4999 / 100, format: dollars), Offer(plan: .lifetime, price: 80, format: dollars)]
     }()
     /// The prices shown are the planned ones: the page says that nothing is charged.
     var pretending: Bool { products.isEmpty && !offers.isEmpty }
@@ -205,7 +233,7 @@ import StoreKit
         busy = true; defer { busy = false }
         do {
             switch try await product.purchase() {
-            case .success(.verified(let t)): await t.finish(); await refresh()
+            case .success(.verified(let t)): inHand[t.productID] = t; await t.finish(); await refresh()
             case .success(.unverified): problem = tr("The purchase could not be verified.")
             case .pending: problem = tr("The purchase is waiting for approval.")
             case .userCancelled: break

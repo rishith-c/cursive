@@ -76,7 +76,12 @@ struct SecondStepPage: View {
     private func finish() {
         guard let second else { return }
         attempt {
-            do { try await social.finishSecond(second, code: code) } catch { code = ""; throw error }
+            do { try await social.finishSecond(second, code: code) } catch {
+                code = ""
+                // Its key opens nothing any more: from the start of this page, with a new one.
+                if await social.api.lost { self.second = nil; added = false }
+                throw error
+            }
             done(); dismiss()
         }
     }

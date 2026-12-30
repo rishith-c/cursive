@@ -1,31 +1,36 @@
-# Pricing (2026-12-28)
+# Pricing (2026-12-29)
 
 The one place that says what Cursive costs and why. Mario decided on a full paywall, three plans, these prices and
 a launch price for Lifetime.
-**Rishith wrote another plan the same day; it is kept whole at the end of this page. Nothing goes into App Store Connect
+**Rishith wrote another plan on 2026-12-28; it is kept whole at the end of this page. Nothing goes into App Store Connect
 until you both agree on one.**
 
 ## The plans
 
 | | Launch price | From April 1, 2027 | |
 |---|---|---|---|
-| **Monthly** | **$9** a month | $9 | |
-| **Yearly** | **$49** a year | $49 | 14¢ a day |
-| **Lifetime** | **$79** once (33% off) | $119 | chosen from the start, no renewals |
+| **Monthly** | **$9.99** a month | $9.99 | |
+| **Yearly** | **$49.99** a year | $49.99 | 14¢ a day |
+| **Lifetime** | **$80** once (33% off) | $120 | chosen from the start, no renewals |
 
-This is their order on the page. **$9 is for one month.** Twelve of them come to $108, so Yearly saves $59 (54%) for whoever
-stays a year. Whoever stops within five months pays less with Monthly ($45).
+This is their order on the page. **$9.99 is for one month.** Twelve of them come to $119.88, so Yearly saves $69.89 (58%) for
+whoever stays a year. Whoever stops within four months pays less with Monthly ($39.96). Five months come to $49.95, the same
+as a year but for four cents.
 
-There is no free version and **no free trial** (Mario, 2026-12-28). Four short screens show a new person their own next
-sunrise, then the prices. The cross goes back to that sunrise and opens nothing else. Whoever wants to know what they pay
-for taps "See how it works" on the first screen or "Demo" on the prices: one made-up morning in 20 seconds.
+**Why these endings:** .99 for the two that renew, because every app store shopper is used to it and it earns a dollar more a
+month; a round $80 for the one that is paid once.
+
+There is no free version and **no free trial** (Mario, 2026-12-28). After the language come three short screens: what Cursive
+is, what you would wake up for, and where you start. Then the prices, a page of their own with no way round it. Nothing of the
+app opens before them (Mario, 2026-12-29). Whoever wants to know what they pay for taps "See how it works" on the first
+screen or "Demo" on the prices: one made-up morning in 20 seconds.
 
 One exception: a friend a member asks along opens that plan free, with its chat, until a day after it starts. It is how the
 app spreads ([business-plan.md](business-plan.md)).
 
 ## The sale has to be real
 
-The app says "33% off" and "$119 from April 1" on Lifetime. It may say so only because the price will rise.
+The app says "33% off" and "$120 from April 1" on Lifetime. It may say so only because the price will rise.
 
 - An invented "was" price is illegal in the US ([16 CFR 233.1](https://www.law.cornell.edu/cfr/text/16/233.1)). So is a
   "limited" offer that is not limited ([233.5](https://www.law.cornell.edu/cfr/text/16/233.5)).
@@ -40,32 +45,33 @@ The app says "33% off" and "$119 from April 1" on Lifetime. It may say so only b
 
 ## Why lifetime looks like the best deal
 
-It stands last, right over the button, it is the largest, and it is chosen already. It says "5¢ a day over five years":
-$79 over 1,826 days is 4.3¢, rounded up. The app works that out from the App Store's own price, so it stays true when the
-price changes. It is also less than nine monthly payments ($81).
+It stands last, across the whole page and right over the button. Its price is the largest, and it is chosen already. Under the
+price it says "33% off, $120 from April 1". A day of it over five years is 5¢: $80 over 1,826 days is 4.4¢, rounded up.
+VoiceOver says that already; from April 1 the page shows it too, by then 7¢. The app works the cents out from the App Store's
+own price, so they stay true when the price changes. $80 is also about eight monthly payments ($79.92).
 
 - In the tests that won, adding lifetime next to yearly raised income by 10 to 15% (Adapty 2026).
-- At $79 it costs 1.6 yearly payments. A yearly member pays about $74 to $86 in all, if a quarter renew after year one (the
-  health and fitness median) and half to two thirds of those each year after (my assumption). So **at $79 we earn about the
-  same from both**, sooner with Lifetime. At $119 (2.4 yearly payments) Lifetime earns more.
+- At $80 it costs 1.6 yearly payments. A yearly member pays about $75 to $87 in all, if a quarter renew after year one (the
+  health and fitness median) and half to two thirds of those each year after (my assumption). So **at $80 we earn about the
+  same from both**, sooner with Lifetime. At $120 (2.4 yearly payments) Lifetime earns more.
 - **It is paid once, so it is not monthly income.** Count it apart from the $4K to $5K. If 15 of 100 buyers take it, monthly
-  income is 15% lower, and the one-time sales bring in about 1.8 times what was lost. It is chosen from the start now, so
+  income is 15% lower, and the one-time sales bring in about 1.7 times what was lost. It is chosen from the start now, so
   more than 15 may take it. If 50 do, monthly income is half.
 
 ## Getting to $4K to $5K a month
 
-After Apple's 15% we keep $7.65 of a month, $41.65 of a year and $67.15 of a Lifetime. Leaving Lifetime out, of ten new members
+After Apple's 15% we keep $8.49 of a month, $42.49 of a year and $68.00 of a Lifetime. Leaving Lifetime out, of ten new members
 seven choose yearly and three monthly (assumed). Monthly members leave sooner, so after a year nearly nine in ten are yearly,
-and a member brings about $3.95 a month:
+and a member brings about $4.11 a month:
 
 | | $4K | $5K |
 |---|---|---|
-| Members paying at once | 1,012 | 1,264 |
-| New installs every month, if 2.9% pay (median, health and fitness) | 3,823 | 4,779 |
-| if 7% pay | 1,584 | 1,980 |
-| if 10.7% pay (median, apps with no free version) | 1,036 | 1,295 |
+| Members paying at once | 972 | 1,215 |
+| New installs every month, if 2.9% pay (median, health and fitness) | 3,675 | 4,594 |
+| if 7% pay | 1,522 | 1,903 |
+| if 10.7% pay (median, apps with no free version) | 996 | 1,245 |
 
-That is after a year of the same installs every month, and if as many people buy at $49 as would at $39.99. **How many people pay
+That is after a year of the same installs every month, and if as many people buy at $49.99 as would at $39.99. **How many people pay
 is the biggest unknown. Measure it first.**
 Two in three apps give a free trial, so without one we may land under these figures.
 
@@ -73,14 +79,15 @@ Two in three apps give a free trial, so without one we may land under these figu
 
 | Research | Cursive |
 |---|---|
-| People decide on the day they install | their own sunrise, the demo and the prices come in the first minute |
+| People decide on the day they install | the demo and the prices come in the first minute |
 | One maker sold about [10% more](https://www.revenuecat.com/blog/growth/app-value-paywall) by showing what the app does before its prices | the demo |
 | 10.7% pay without a free version, 2.1% with one | no free version |
-| 40% of buyers need more than one look | the cross keeps their sunrise; the prices come back at the next start, never twice in a row |
+| 40% of buyers need more than one look | the app opens on the prices each time until they pay, with the demo one tap away |
 | 67% of the top apps have yearly chosen already | Cursive has Lifetime chosen (Mario's decision), with what will be charged under the button |
 | One-star reviews say "surprise paywall after a long setup" | the store page says it is paid; after the language, the setup is three taps |
 
-Left out on purpose: a countdown, a crossed-out price, a discount that jumps up on leaving, and a hidden way out.
+Left out on purpose: a countdown, a crossed-out price, and a discount that jumps up on leaving. On the way in nothing leads past
+the prices, so there is no cross. Whoever opens them from inside the app sees one from the first moment.
 
 ## No free trial: what the numbers say
 
@@ -117,7 +124,7 @@ Left out on purpose: a countdown, a crossed-out price, a discount that jumps up 
 
 Nike Run Club and Apple's own Workout app are free. App Store lists keep old prices, so a few may be out of date.
 
-**Two risks to know.** Alpenglow promises nearly the same thing for $19.99 a year. And at $49 the yearly price is well above
+**Two risks to know.** Alpenglow promises nearly the same thing for $19.99 a year. And at $49.99 the yearly price is well above
 AllTrails Plus ($35.99), which is what people will compare it with, from the first day.
 
 ## What it costs to run
@@ -136,8 +143,8 @@ debug builds only.
 
 ## For developers
 
-One list of plans: `Offer.Plan`. The gate: `PayGate` (`Screens/Door.swift`), settled once as the app opens and never while an
-outing is being recorded. A guest (`Social.asked`) sees the Plans tab alone.
+One list of plans: `Offer.Plan`. The page: `Wall` (`Screens/Paywall.swift`). The gate: `PayGate` (`Screens/Door.swift`), settled
+once as the app opens and never while an outing is being recorded. A guest (`Social.asked`) sees the Plans tab alone.
 
 `FreeTier` (`Engine/Hidden.swift`) is not a free version. Its limits (one plan a week, one watched place) hold only for someone
 without a membership who is already inside: it ended while the app was open, or an outing was being recorded or waited to be

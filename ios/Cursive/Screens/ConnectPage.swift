@@ -120,7 +120,7 @@ struct PlugButton: View {
             }
         }
     }
-    static func words(_ next: Plug.Next) -> String { switch next { case .connect: tr("Connect"); case .health: tr("Open Health"); case .watch: tr("Install on your watch") } }
+    static func words(_ next: Plug.Next) -> String { switch next { case .connect: tr("Connect"); case .health: tr("Open Health"); case .watch: tr("Install") } }
     private func go(_ next: Plug.Next) {
         switch next {
         case .connect: connect()

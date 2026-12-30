@@ -22,7 +22,7 @@ struct Offer: Identifiable, Equatable, Sendable {
     var price: Decimal
     var format: Decimal.FormatStyle.Currency
     var id: String { plan.id }
-    /// "$79"; "79,99 €" where the App Store's price has cents.
+    /// "$80"; "$9.99" where the App Store's price has cents.
     var shown: String { price.money(format) }
     /// What a day of it comes to, "14¢", rounded up so that it never sounds cheaper than it is: a year of Yearly, five of
     /// Lifetime. Not a price that is charged.
@@ -85,7 +85,7 @@ struct LaunchSale: Sendable {
     /// United States prices; elsewhere the regular price is not known here, and nothing is said.
     var regular: [Offer.Plan: Decimal]
 
-    static let live = LaunchSale(rises: "2027-04-01", regular: [.lifetime: 119])
+    static let live = LaunchSale(rises: "2027-04-01", regular: [.lifetime: 120])
 
     /// Midnight, where the person is. The day is one of the common calendar, whichever one the iPhone is set to: 2027 in the
     /// Japanese one is two thousand years away.

@@ -26,6 +26,10 @@ private final class FakeServer: @unchecked Sendable {
     var stale = false, staysStale = false
     /// The second steps by their id: whose, and whether they were finished. Their code is "654321".
     private(set) var factors: [String: (owner: String, done: Bool)] = [:]
+    /// The questions for a second code that have no right answer yet, by their id: the step each is for.
+    private var questions: [String: String] = [:]
+    /// It clears away second steps nobody finished: after five minutes one that no question was asked about, after a day any.
+    func clearAway(afterADay: Bool) { factors = factors.filter { f in f.value.done || !afterADay && questions.values.contains(f.key) } }
     /// Whether it keeps people to their second step, and says so.
     var enforces = true
     /// Names of second steps it was given: each has to be a new one.
@@ -56,6 +60,8 @@ private final class FakeServer: @unchecked Sendable {
         func same(_ a: Any?, _ b: String) -> Bool { (a as? String)?.uppercased() == b }
         func inside(_ plan: String) -> Bool { members.contains { same($0["plan_id"], plan) && same($0["user_id"], me) && ["in", "maybe"].contains($0["rsvp"] as? String ?? "") } }
         func time(_ a: Any?) -> Date? { (a as? String).flatMap { try? Date($0.replacingOccurrences(of: "gt.", with: ""), strategy: .iso8601) } }
+        /// Ten questions without a right answer: whoever stands half way is out, and nobody comes that far again that day.
+        func shut(_ id: String) -> Bool { factors.contains { f in f.value.owner == id && f.value.done && questions.values.count(where: { $0 == f.key }) >= 10 } }
         if refuse.contains("\(method) \(path)") { return give(["message": says], 500) }
         if stale, !path.hasPrefix("/auth") { return give(["message": "JWT expired"], 401) }
         if enforces, !both, !path.hasPrefix("/auth"), factors.values.contains(where: { $0.owner == me && $0.done }) { return give(["code": "PT403", "message": "second step needed"], 403) }
@@ -64,6 +70,7 @@ private final class FakeServer: @unchecked Sendable {
         case ("POST", "/auth/v1/verify"):
             guard body["token"] as? String == "123456" else { return give(["error_code": "otp_expired"], 403) }
             let email = body["email"] as! String; if people[email] == nil { people[email] = UUID().uuidString }
+            if shut(people[email]!) { return give(["code": 500, "error_code": "unexpected_failure", "msg": "Database error granting user"], 500) }
             return give(session(people[email]!))
         case ("POST", "/token") where url.host() == "oauth2.googleapis.com":
             let form = Dictionary(uniqueKeysWithValues: (URLComponents(string: "?" + String(decoding: r.httpBody ?? Data(), as: UTF8.self))?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
@@ -95,12 +102,15 @@ private final class FakeServer: @unchecked Sendable {
             let id = UUID().uuidString; factors[id] = (me, false)
             return give(["id": id.lowercased(), "type": "totp", "totp": ["qr_code": "<svg/>", "secret": "JBSWY3DPEHPK3PXP", "uri": "otpauth://totp/Cursive:ana@example.com?secret=JBSWY3DPEHPK3PXP&issuer=Cursive"]])
         case ("POST", _) where path.hasPrefix("/auth/v1/factors/"):
-            if late { return give(["code": 403, "error_code": "session_not_found", "msg": "Session from session_id claim in JWT does not exist"], 403) }
-            let parts = path.split(separator: "/").map(String.init), id = parts[3].uppercased()
+            let parts = path.split(separator: "/").map(String.init), id = parts[3].uppercased(), asks = parts[4] == "challenge"
+            if late || asks && !both && shut(me) { return give(["code": 403, "error_code": "session_not_found", "msg": "Session from session_id claim in JWT does not exist"], 403) }
             guard factors[id]?.owner == me else { return give(["error_code": "mfa_factor_not_found"], 404) }
-            if parts[4] == "challenge" { return give(["id": id.lowercased(), "type": "totp", "expires_at": Date.now.timeIntervalSince1970 + 300]) }
-            guard (body["challenge_id"] as? String)?.uppercased() == id, body["code"] as? String == "654321" else { return give(["error_code": "mfa_verification_failed"], 422) }
-            factors[id] = (me, true); return give(session(me, both: true))
+            if asks { let new = UUID().uuidString; questions[new] = id; return give(["id": new.lowercased(), "type": "totp", "expires_at": Date.now.timeIntervalSince1970 + 300]) }
+            // Only a question that was asked about this step, and that has had no right answer yet.
+            guard questions[(body["challenge_id"] as? String ?? "").uppercased()] == id else { return give(["error_code": "mfa_factor_not_found", "msg": "MFA factor with the provided challenge ID not found"], 422) }
+            guard body["code"] as? String == "654321" else { return give(["error_code": "mfa_verification_failed"], 422) }
+            // A right answer forgives the wrong ones before it.
+            questions = questions.filter { $0.value != id }; factors[id] = (me, true); return give(session(me, both: true))
         case ("DELETE", _) where path.hasPrefix("/auth/v1/factors/"):
             let id = String(path.split(separator: "/").last ?? "").uppercased()
             guard factors[id]?.owner == me else { return give(["error_code": "mfa_factor_not_found"], 404) }
@@ -162,13 +172,16 @@ private final class FakeServer: @unchecked Sendable {
     }
 }
 
-/// Holds one answer back until it is let go, so that it comes after a newer one.
+/// Holds one answer back until it is let go, so that it comes after a newer one: the next to a question with this method
+/// and this in its address.
 private actor Gate {
+    private let method: String, part: String
     private var armed = false, held = false
     private var answer: CheckedContinuation<Void, Never>?, came: CheckedContinuation<Void, Never>?
+    init(_ method: String, _ part: String) { self.method = method; self.part = part }
     func arm() { armed = true }
-    func pass() async {
-        guard armed else { return }
+    func pass(_ r: URLRequest) async {
+        guard armed, r.httpMethod == method, r.url?.absoluteString.contains(part) == true else { return }
         armed = false; held = true; came?.resume(); came = nil
         await withCheckedContinuation { answer = $0 }
     }
@@ -191,13 +204,13 @@ private extension Social {
         vaults.forEach(Vault.delete); suites.forEach { UserDefaults.standard.removePersistentDomain(forName: $0) }
         PlanStore.fixture().forEach { PlanStore.remove($0.id) }
     }
-    /// The same `vault` and `suite` again is the same phone, with the app started anew. `gate` can hold back a list of
-    /// plans; `hush` hears which messages are taken back.
+    /// The same `vault` and `suite` again is the same phone, with the app started anew. `gate` can hold back one answer;
+    /// `hush` hears which messages are taken back.
     private func phone(_ server: FakeServer, vault: String = UUID().uuidString, suite: String = "test " + UUID().uuidString, gate: Gate? = nil, hush: @escaping ([String]) -> Void = { _ in }) -> Social {
         vaults.append(vault); suites.append(suite)
         let api = SocialAPI(vault: vault) { r in
             let answer = try server.answer(r)
-            if let gate, r.httpMethod == "GET", r.url?.path().hasSuffix("/plans") == true { await gate.pass() }
+            await gate?.pass(r)
             return answer
         }
         return Social(api: api, defaults: UserDefaults(suiteName: suite)!, hush: hush)
@@ -274,6 +287,49 @@ private extension Social {
         server.offline = false; half = await new.api.isHalfway; XCTAssertTrue(half); _ = try await new.enter(second: "654321"); await new.signOut()
         server.refuse = ["POST /auth/v1/verify"]; server.says = "Database error granting user"
         do { _ = try await new.enter(email: email, code: "123456"); XCTFail("one more that day") } catch let e as SocialError { XCTAssertEqual(e.words, "That did not work. After too many wrong codes, wait a day.") }
+    }
+
+    /// Ten wrong codes are enough for a day: the server ends the sign-in, and the phone says to wait and is back at the start.
+    /// The right code comes too late then, and no other sign-in begins; whoever was in stays in.
+    func testTenWrongCodes() async throws {
+        let server = FakeServer(), old = phone(server), new = phone(server), email = "ana@example.com", wait = "That did not work. After too many wrong codes, wait a day."
+        try await old.join(name: "Ana", handle: "ana", email: email); try await old.finishSecond(try await old.beginSecond(), code: "654321")
+        do { _ = try await new.enter(email: email, code: "123456"); XCTFail("in with one step") } catch let e as SocialError { XCTAssertEqual(e, .second) }
+        for n in 1...10 {
+            do { _ = try await new.enter(second: "111111"); XCTFail("in with a wrong code") } catch let e as SocialError { XCTAssertEqual(e.words, "That code is wrong or too old.", "after \(n)") }
+            let half = await new.isHalfway(); XCTAssertTrue(half, "back at the start after \(n)")
+        }
+        do { _ = try await new.enter(second: "654321"); XCTFail("in after ten wrong codes") } catch let e as SocialError { XCTAssertEqual(e.words, wait) }
+        let half = await new.isHalfway(); XCTAssertFalse(half, "the page would go on asking for a code that opens nothing")
+        do { _ = try await new.enter(email: email, code: "123456"); XCTFail("one more that day") } catch let e as SocialError { XCTAssertEqual(e.words, wait) }
+        let user = await new.api.user; XCTAssertNil(user); await old.refresh(); XCTAssertEqual(old.me?.handle, "ana", "wrong codes elsewhere put this phone out")
+    }
+
+    /// The second step is turned off on another phone while this one waits for its code: there is nothing left to ask for, so
+    /// it starts again, and one step is enough.
+    func testTheSecondStepGoesWhileHalfway() async throws {
+        let server = FakeServer(), old = phone(server), new = phone(server), email = "ana@example.com"
+        try await old.join(name: "Ana", handle: "ana", email: email); try await old.finishSecond(try await old.beginSecond(), code: "654321")
+        do { _ = try await new.enter(email: email, code: "123456"); XCTFail("in with one step") } catch let e as SocialError { XCTAssertEqual(e, .second) }
+        try await old.endSecond()
+        do { _ = try await new.enter(second: "654321"); XCTFail("in by a step that is gone") } catch let e as SocialError { XCTAssertEqual(e, .server) }
+        let half = await new.isHalfway(); XCTAssertFalse(half, "the page would go on asking for a code nobody has any more")
+        let known = try await new.enter(email: email, code: "123456"); XCTAssertTrue(known); XCTAssertEqual(new.me?.handle, "ana")
+    }
+
+    /// Begun, and gone on the server before its first code: the phone knows that its key opens nothing any more (`lost`), stays
+    /// signed in, and begins again with a new one. The few minutes in their other app are no reason for it to go.
+    func testAnUnfinishedSecondStepIsGone() async throws {
+        let server = FakeServer(), a = phone(server); try await a.join(name: "Ana", handle: "ana")
+        let s = try await a.beginSecond(); server.clearAway(afterADay: false); XCTAssertEqual(server.factors.count, 1, "gone while they were in their other app")
+        do { try await a.finishSecond(s, code: "111111"); XCTFail("a wrong code turned it on") } catch let e as SocialError { XCTAssertEqual(e.words, "That code is wrong or too old.") }
+        var lost = await a.api.lost; XCTAssertFalse(lost, "a wrong code is no reason for a new key")
+        server.clearAway(afterADay: true)
+        do { try await a.finishSecond(s, code: "654321"); XCTFail("on, and the server has none") } catch let e as SocialError { XCTAssertEqual(e, .server) }
+        lost = await a.api.lost; XCTAssertTrue(lost, "the page would go on asking for a code of a key that opens nothing")
+        let user = await a.api.user, off = await a.second(); XCTAssertNotNil(user); XCTAssertEqual(off, false)
+        try await a.finishSecond(try await a.beginSecond(), code: "654321")
+        lost = await a.api.lost; let on = await a.second(); XCTAssertFalse(lost); XCTAssertEqual(on, true)
     }
 
     /// Someone starts over: what the first step gave is forgotten, and a second code alone opens nothing.
@@ -646,7 +702,7 @@ private extension Social {
 
     /// A list asked for before the plan was cancelled, and answered after: it does not bring the plan back.
     func testALateListDoesNotBringItBack() async throws {
-        let server = FakeServer(), gate = Gate(), a = phone(server, gate: gate); try await a.join(name: "Ana", handle: "ana")
+        let server = FakeServer(), gate = Gate("GET", "/plans"), a = phone(server, gate: gate); try await a.join(name: "Ana", handle: "ana")
         let plan = PlanStore.fixture()[0]; PlanStore.save(plan); try await a.share(plan)
         await gate.arm()
         let late = Task { await a.refresh() }
@@ -886,6 +942,22 @@ private extension Social {
         let cy = phone(server, vault: shared); do { _ = try await cy.enter(email: email, code: "123456"); XCTFail("in with one step") } catch let e as SocialError { XCTAssertEqual(e, .second) }
         let who = await cy.api.user; XCTAssertNil(who, "half way in, and in the other one's account")
     }
+    /// The app was still opening the account from before when somebody else asked for a code here. The old account's new key
+    /// comes after that: it is nobody's, is not kept for the next start, and no name comes with it.
+    func testALateKeyIsNobodys() async throws {
+        let server = FakeServer(), gate = Gate("POST", "grant_type=refresh_token"), vault = UUID().uuidString; server.lasts = 30
+        try await phone(server, vault: vault).join(name: "Ana", handle: "ana")
+        let here = phone(server, vault: vault, gate: gate), ana = await here.api.user; XCTAssertNotNil(ana); XCTAssertNotNil(Vault.read(vault))
+        await gate.arm()
+        let late = Task { try? await here.known() }
+        await gate.holds(); try await here.sendCode(to: "ben@example.com")
+        await gate.letGo(); let known = await late.value
+        XCTAssertNil(known, "an answer about the one before")
+        let user = await here.api.user; XCTAssertNil(user, "signed in as the one before"); XCTAssertNil(Vault.read(vault), "signed in as the one before at the next start"); XCTAssertNil(here.me)
+        // Whoever asked for the code goes in, as themselves.
+        let friend = try await here.enter(email: "ben@example.com", code: "123456"), ben = await here.api.user
+        XCTAssertFalse(friend); XCTAssertNotNil(ben); XCTAssertNotEqual(ben, ana); XCTAssertNil(here.me)
+    }
     /// Photos that a lost connection left behind go before a new one is sent: the server takes ten. The one in use stays until then.
     func testLeftoversGoBeforeANewPhoto() async throws {
         let server = FakeServer(), a = phone(server); try await a.join(name: "Ana", handle: "ana")
@@ -919,10 +991,10 @@ private extension Social {
 
     /// The app is closed while the first part of a long message is on its way: the rest is there at the next start.
     func testALongMessageIsKeptWhole() async throws {
-        let server = FakeServer(), gate = Gate(), vault = UUID().uuidString, suite = "test " + UUID().uuidString
+        let server = FakeServer(), gate = Gate("POST", "/messages"), vault = UUID().uuidString, suite = "test " + UUID().uuidString
         try await phone(server, vault: vault, suite: suite).join(name: "Ana", handle: "ana")
         let a = Social(api: SocialAPI(vault: vault) { r in
-            if r.httpMethod == "POST", r.url?.path().hasSuffix("/messages") == true { await gate.pass() }
+            await gate.pass(r)
             return try server.answer(r)
         }, defaults: UserDefaults(suiteName: suite)!, hush: { _ in })
         let plan = try await a.share(PlanStore.fixture()[0]), long = String(repeating: "abcdefghi ", count: 450) + "end"

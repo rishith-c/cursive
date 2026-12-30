@@ -50,7 +50,7 @@ struct SkySwitch: View {
             }
         }
         // Paying there turns on what was tapped.
-        .kitSheet(isPresented: $paywall, onDismiss: { if store.pro { set(true) } }) { Paywall(shot: gem.shot) }
+        .wall($paywall) { if store.pro { set(true) } }
         // Back from Settings with notifications on: the switch does what it was tapped for.
         .onChange(of: phase) { _, now in if now == .active, refused { Task { if await alerts.isAllowed() { set(true) } } } }
     }
@@ -140,7 +140,7 @@ private struct WeekendPage: View {
             .foregroundStyle(Kit.ink).buttonStyle(Pressed()).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
         }
         .navigationDestination(item: $opened) { SkyPlan(plan: PlanStore.kept(for: $0) ?? $0, finder: finder) }
-        .kitSheet(isPresented: $paywall) { Paywall(shot: picks.first?.plan.shot) }
+        .wall($paywall)
     }
 
     private func lead(_ p: SkyPick) -> some View {

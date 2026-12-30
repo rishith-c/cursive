@@ -42,7 +42,7 @@ struct MembershipPage: View {
         // Whatever was done on Apple's page is read again, never assumed.
         .onChange(of: managing) { if !managing { Task { await store.refresh() } } }
         .refundRequestSheet(for: membership?.transaction ?? 0, isPresented: $refunding) { _ in Task { await store.refresh() } }
-        .kitSheet(isPresented: $prices) { Paywall() }
+        .wall($prices)
         .kitSheet(isPresented: $privacy) { WordsPage(page: .privacy) }
         .kitSheet(isPresented: $terms) { WordsPage(page: .terms) }
         #if DEBUG
@@ -115,7 +115,7 @@ struct MembershipPage: View {
         case "bought": m.transaction = 1
         case "ending": m.renews = false
         case "failing": m.failing = true
-        case "changing": m.changesTo = .monthly; m.price = store.offers[.monthly]?.shown ?? "$9"
+        case "changing": m.changesTo = .monthly; m.price = store.offers[.monthly]?.shown ?? "$9.99"
         case "lifetime": m.plan = .lifetime; m.renews = false
         case "both": m.plan = .lifetime
         default: return nil
@@ -142,11 +142,7 @@ private struct ChangePlan: View {
     private var chosen: Offer.Plan? { choice ?? store.membership?.changesTo ?? store.plan }
     var body: some View {
         PaperPage(title: tr("Change plan")) {
-            VStack(spacing: Spacing.x4) {
-                ForEach(OfferRow.order.filter { store.offers[$0] != nil }, id: \.self) { p in
-                    OfferRow(plan: p, on: chosen == p) { if chosen != p { choice = p; Haptics.play(.tick) } }
-                }
-            }
+            Offers(plans: OfferRow.order.filter { store.offers[$0] != nil }, chosen: chosen, paper: true) { choice = $0 }
             if let words { Text(words).kitType(.text).lineHeight(.text).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x24).accessibilityIdentifier("changeLine") }
             if let problem = store.problem { Text(problem).kitType(.secondary, 550).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x16) }
         }

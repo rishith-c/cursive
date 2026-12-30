@@ -41,7 +41,7 @@ struct PlansHome: View {
                     .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
             }
             .floatingBar(fade: Spacing.x32) { if guest { free } else { TabBar(tab: $tab) } }
-            .kitSheet(isPresented: $prices, onDismiss: { if store.pro { paid() } }) { Paywall(leave: tr("Back to Plans")) }
+            .wall($prices, leave: tr("Back to Plans")) { if store.pro { paid() } }
             .onChange(of: social.plans, initial: true) { listed() }
             // A friend's plan that is off goes from the list, with what waited for it, and its chat closes.
             .onChange(of: social.calledOff, initial: true) { _, off in
@@ -191,9 +191,13 @@ struct PlansHome: View {
     /// A guest's foot in place of the tabs: what is free, what is not, and the way to the prices (Astra, 2026-12-28).
     private var free: some View {
         VStack(spacing: 0) {
-            Text(tr("Plans you’re invited to are free.")).kitType(.text, 550).foregroundStyle(Kit.ink)
-            Text(tr("The rest of Cursive is for paid members.")).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x4)
-            KitButton(text: tr("See membership prices"), style: .quiet) { prices = true }.padding(.top, Spacing.x8)
+            // Paid for elsewhere, or a parent said yes, while they stand here: the way on, and no page taken away.
+            if store.pro { KitButton(text: tr("Open Cursive"), action: paid) }
+            else {
+                Text(tr("Plans you’re invited to are free.")).kitType(.text, 550).foregroundStyle(Kit.ink)
+                Text(tr("The rest of Cursive is for paid members.")).kitType(.secondary).foregroundStyle(Kit.muted).padding(.top, Spacing.x4)
+                KitButton(text: tr("See membership prices"), style: .quiet) { prices = true }.padding(.top, Spacing.x8)
+            }
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)
         .padding(.horizontal, Spacing.margin).padding(.top, Spacing.x16).padding(.bottom, Spacing.x12)

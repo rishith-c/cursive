@@ -45,11 +45,9 @@ struct LocationWayBack: View {
         var gem: Gem
         var aim: Aim?
         var sky: SkyCall?
-        /// Someone has just paid for it.
-        var welcome = false
     }
-    /// What Discover opens on next.
-    var opening: Opening?
+    /// Where places are looked for, as soon as that is known.
+    private(set) var near: CLLocation?
     /// The best places near you that have no photograph of their own.
     var more: [Gem] = []
     var answer: Answer?
@@ -166,7 +164,7 @@ struct LocationWayBack: View {
 
     /// Somewhere else is asked for on the way in: the places of the town before go, and a load still under way for it says
     /// nothing any more.
-    func forget() { load += 1; loading = false; fresh = false; feed = []; more = [] }
+    func forget() { load += 1; loading = false; fresh = false; near = nil; feed = []; more = [] }
 
     /// `place`: the town just chosen; else where the phone is.
     func loadFeed(at place: CLLocation? = nil) async {
@@ -181,7 +179,7 @@ struct LocationWayBack: View {
         if at == nil { at = await Here.now() }
         guard mine == load else { return }
         guard let here = at else { needTown = true; status = Finder.townLine; trouble = .town; return }
-        needTown = false
+        needTown = false; near = here
         // Asked for before the places: a first morning is judged by it, and on a new phone it comes over the network.
         measured = false
         Task {

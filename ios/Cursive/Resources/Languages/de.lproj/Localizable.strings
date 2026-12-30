@@ -19,7 +19,7 @@
 "%@ could not be opened just now." = "%@ konnte gerade nicht geöffnet werden.";
 "%@ elapsed" = "%@ insgesamt";
 "%@ evening" = "%@abend";
-"%@ from %@" = "Ab %2$@: %1$@";
+"%@ from %@" = "ab %2$@: %1$@";
 "%@ gained" = "%@ gewonnen";
 "%@ h" = "%@ h";
 "%@ has the better chance of clouds below: %@." = "%1$@ hat die bessere Chance auf Wolken unter dir: %2$@.";
@@ -489,7 +489,7 @@
 "In %@" = "Noch %@";
 "In Passwords, tap + and name it Cursive." = "Tippe in „Passwörter“ auf + und gib Cursive als Namen ein.";
 "In or out?" = "Bist du dabei?";
-"Install on your watch" = "Auf der Uhr installieren";
+"Install" = "Installieren";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter und Manrope, unter der SIL Open Font License 1.1.";
 "Invite friends" = "Freunde einladen";
 "Island" = "Insel";

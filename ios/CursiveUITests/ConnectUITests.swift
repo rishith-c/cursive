@@ -72,7 +72,7 @@ import XCTest
     }
     func testWatchWithoutCursive() {
         let app = open(health: ["connected"], watch: "missing"); stands(app, "Apple Watch", "Not installed"); picture("watch missing")
-        XCTAssertEqual(plug(app).label, "Install on your watch"); XCTAssertFalse(app.switches["watchAlong"].exists, "a watch without Cursive cannot start along")
+        XCTAssertEqual(plug(app).label, "Install"); XCTAssertFalse(app.switches["watchAlong"].exists, "a watch without Cursive cannot start along")
     }
     func testWatchReady() {
         let app = open(health: ["connected"], watch: "ready"); stands(app, "Apple Watch", "Connected"); picture("watch ready")

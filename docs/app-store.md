@@ -21,8 +21,7 @@ run or ride, all on your phone.
 ## Description
 Know which morning the view is worth waking up for.
 
-Cursive is a paid app: yearly, monthly, or lifetime, paid once. A short demo and your own next sunrise come before you
-choose.
+Cursive is a paid app: yearly, monthly, or lifetime, paid once. A short demo shows how it works before you choose.
 
 Cursive finds places near you with a view: peaks, lookouts, beaches and quiet spots most people drive past. Each one
 comes with a real photo, or its land drawn from real heights, and the hour it looks best.
@@ -95,7 +94,14 @@ sunrise,sunset,viewpoint,hike,trail,peak,scenic,fog,above clouds,outdoors,walk,r
 Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), and words already in the name or subtitle.
 
 ## Review notes (for App Review)
-- The way in: a language (once), the first screens, the prices; after paying one page leads to iOS's question about Apple Health, where any answer goes on.
+- The way in: a language, once. Then three short screens: what Cursive is, with the demo and "Enter invite code"; what you would wake
+  up for, in one tap; where you start, by "Use my location" or a typed town. Then the prices. No place is shown or opened before them.
+  After paying, one page connects Apple Health and Apple Watch, if something is to connect; its "Continue" leads to iOS's own question
+  about Health, where any answer goes on. Then the sign-in page, then Home. Whoever has not paid starts on the prices the next time.
+- The prices: a page of their own, over the whole screen, titled "Join Cursive". Monthly and Yearly stand side by side, Lifetime under
+  them across the page, chosen from the start and right over the button. Under the button stands what is charged and when, then Demo,
+  Restore, Terms and Privacy, and Delete account for whoever is signed in. On the way in it has no cross and no Back, because nothing
+  opens without a membership. Opened from inside the app, the same page has a round cross.
 - The whole app needs an account, asked for after paying (Rishith's decision, 2026-12-24): Apple, Google, or a code sent to an email address; no
   passwords. Risk: 5.1.1(v) lets Apple reject a required sign-in when the main features do not need one, and it costs
   downloads. `Gate.needed` in `ios/Cursive/Screens/Door.swift` is the one switch to loosen it. App Review signs in with the account below.
@@ -134,7 +140,7 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
   which is chosen from the start. "See how it works" on the first screen, and "Demo" on the prices, play one made-up morning in 20 seconds and open nothing else. What is charged and when, and how to cancel, are on
   the purchase screen, with Restore and links to the Terms (Apple's standard licence) and Privacy. A member sees their plan
   and the next payment under You > Settings > Membership, and cancels from there on Apple's own page. Only Lifetime has
-  a launch price: $79 until it becomes $119 on April 1, 2027, as planned in App Store Connect.
+  a launch price: $80 until it becomes $120 on April 1, 2027, as planned in App Store Connect.
 - Weather data: Apple Weather (WeatherKit). Its attribution is on You > Settings > About.
 - Place data: OpenStreetMap, Apple Maps and Wikipedia; photos: Wikimedia Commons, each with its author and licence one tap away (the small "i" on it) and in the list under About. The land the
   app draws itself: elevation from AWS Terrain Tiles (open data), and in the United States aerial photos by the US Geological Survey

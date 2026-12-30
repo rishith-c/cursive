@@ -119,7 +119,7 @@ struct PlanView: SamePage {
         .task { await trail.load(place.coordinate) }
         // Judged again for each hour the plan is at, and again once a membership is bought.
         .task(id: "\(plan.moment) \(store.pro)") { let found = await alerts.news(plan, pro: store.pro); newest = found.hour; news = found.change }
-        .kitSheet(isPresented: $paywall) { Paywall(shot: place.shot) }
+        .wall($paywall)
         .navigationDestination(isPresented: $invite) { WhosIn(plan: plan) }
         .navigationDestination(isPresented: $go) { TrackingView(plan: plan) }
         .navigationDestination(item: $page) { p in

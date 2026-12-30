@@ -16,7 +16,6 @@ struct HomePage: View {
     @State private var filtering = false
     @State private var choosing = false
     @State private var paywall = false
-    @State private var paywallShot: Shot?
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
@@ -49,14 +48,12 @@ struct HomePage: View {
             .navigationDestination(isPresented: $mapping) { GemMap(finder: finder) }
             .navigationDestination(item: $mornings) { BestMorningsPage(finder: finder, range: $0) }
             .navigationDestination(item: $open) { it in
-                PlaceView(gem: it.gem, sky: it.sky, aim: it.aim, welcome: it.welcome, finder: finder)
+                PlaceView(gem: it.gem, sky: it.sky, aim: it.aim, finder: finder)
                     .navigationTransition(.zoom(sourceID: it.gem.id, in: zoom))
             }
-            .kitSheet(isPresented: $paywall) { Paywall(shot: paywallShot) }
+            .wall($paywall)
             .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
             .kitSheet(isPresented: $choosing) { TownSheet(finder: finder) }
-            // Just paid for: their own morning, opened.
-            .onAppear { if let it = finder.opening { finder.opening = nil; open = it } }
             // A place is known now: the town typed, or the phone's.
             .onChange(of: finder.needTown) { was, need in if was, !need { Task { await finder.mornings.load() } } }
             .onChange(of: phase) { if phase == .active { Task { await finder.mornings.refresh() }; Task { await finder.loadFeed(); await finder.back() } } }
@@ -71,7 +68,7 @@ struct HomePage: View {
                 }
                 // The paywall's picture opens at once, without waiting for the places.
                 switch Dump.jumped ? nil : Dump.screen {
-                case "pro": paywallShot = finder.feed.first?.shot; paywall = true
+                case "pro": paywall = true
                 case "map": mapping = true
                 case "mornings": mornings = .all
                 case "weekend": mornings = .weekend

@@ -37,6 +37,9 @@ reports what happened.
 | `attack_5_social.sql` | What the app does for friends and chat, as accounts without an email, and the word filter |
 | `attack_6_profile_security.sql` | Photos in another person's folder, ending another person's session, being found while hidden, the copy of one's own data, the list of blocked people |
 
+`not-applied/` holds the changes that are written but **not on the server**: what the security check of 29 December 2026 found,
+and the server's part of two-step sign-in. Start with its `READ-ME.md`. A file moves to `migrations/` when it has been applied.
+
 `functions/join/` is the web address in an invitation message. It opens the app with the code and reads no data. It is
 public, so it is deployed with `verify_jwt` off.
 

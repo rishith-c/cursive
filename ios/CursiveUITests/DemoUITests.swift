@@ -3,7 +3,7 @@ import XCTest
 /// The demo, for whoever wants to know what they would pay for, opened from the prices: it plays by itself in twenty
 /// seconds, goes on and back with a tap, stops when it is told to, lets a finger take the walk, and leaves the prices as they
 /// were. "Demo" is on the screen all the time, nothing else opens, and iOS asks for nothing. The way there from the first
-/// screen and from their own morning is in `FirstRunTests`. Pictures go to TEST_RUNNER_SHOTS.
+/// screen and from the prices of the way in is in `FirstRunTests`. Pictures go to TEST_RUNNER_SHOTS.
 @MainActor final class DemoUITests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
@@ -18,6 +18,8 @@ import XCTest
     static func said(_ app: XCUIApplication) -> String { words(app).label.replacingOccurrences(of: "\u{202f}", with: " ") }
     static func on(_ app: XCUIApplication) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.4)).tap() }
     static func back(_ app: XCUIApplication) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)).tap() }
+    /// Its own title: the link in the prices under it is called the same.
+    private func named(_ app: XCUIApplication) -> Bool { app.descendants(matching: .any)["demo"].staticTexts["Demo"].firstMatch.exists }
 
     private func open(_ args: [String] = []) -> XCUIApplication {
         let app = XCUIApplication(); app.launchArguments = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-screen", "pro", "-notpro"] + args; app.launch()
@@ -26,8 +28,8 @@ import XCTest
         let month = app.buttons["plan.monthly"].firstMatch
         for _ in 0..<8 where !month.isHittable { app.swipeUp(velocity: .slow) }
         month.tap()
-        let see = app.buttons["seeDemo"].firstMatch
-        for _ in 0..<8 where !see.isHittable { app.swipeDown(velocity: .slow) }
+        let see = app.buttons["seeDemo"].firstMatch   // under the plans, at the foot of the page
+        for _ in 0..<8 where !see.isHittable { app.swipeUp(velocity: .slow) }
         see.tap()
         XCTAssertTrue(Self.words(app).waitForExistence(timeout: 10), "no demo")
         return app
@@ -46,13 +48,13 @@ import XCTest
             // Every question to the page holds it up for a moment, and the demo's clock with it: few of them, and no limit
             // of time here. That it takes twenty seconds is in DemoTests.
             for _ in 0..<30 where Self.said(app) != line { moment(0.4) }
-            XCTAssertEqual(Self.said(app), line); XCTAssertTrue(app.staticTexts["Demo"].exists, "it does not say that it is a demo")
+            XCTAssertEqual(Self.said(app), line); XCTAssertTrue(named(app), "it does not say that it is a demo")
             shot("demo-\(i + 1)")
         }
         let end = app.descendants(matching: .any)["demo"].buttons["See prices"].firstMatch
         for _ in 0..<20 where !end.exists { moment(1) }
         XCTAssertTrue(end.exists, "no way on at its end")
-        XCTAssertTrue(app.buttons["Replay"].exists); XCTAssertTrue(app.staticTexts["Demo"].exists); shot("demo-6-end")
+        XCTAssertTrue(app.buttons["Replay"].exists); XCTAssertTrue(named(app)); shot("demo-6-end")
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "iOS asks something")
         // Pressed where a finger would: while the cloud drifts, iOS's own look at what stands there is sometimes an old one.
         end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); atThePrices(app); shot("demo-7-prices")

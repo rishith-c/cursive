@@ -12,15 +12,15 @@ final class MembershipTests: XCTestCase {
         let lines = m.lines(calendar: calendar ?? utc, locale: Locale(identifier: "en_US"))
         return [lines.title, lines.detail]
     }
-    private var yearly: Membership { Membership(plan: .yearly, until: day(2027, 12, 28), renews: true, price: "$49", failing: false, since: day(2026, 12, 28)) }
+    private var yearly: Membership { Membership(plan: .yearly, until: day(2027, 12, 28), renews: true, price: "$49.99", failing: false, since: day(2026, 12, 28)) }
 
     // MARK: The words
 
     func testOneThatRenews() {
         var m = yearly
-        XCTAssertEqual(said(m), ["Yearly", "Renews December 28, 2027 for $49."])
-        m.plan = .monthly; m.until = day(2027, 1, 28); m.price = "$9"
-        XCTAssertEqual(said(m), ["Monthly", "Renews January 28, 2027 for $9."])
+        XCTAssertEqual(said(m), ["Yearly", "Renews December 28, 2027 for $49.99."])
+        m.plan = .monthly; m.until = day(2027, 1, 28); m.price = "$9.99"
+        XCTAssertEqual(said(m), ["Monthly", "Renews January 28, 2027 for $9.99."])
         m.price = nil
         XCTAssertEqual(said(m), ["Monthly", "Renews January 28, 2027."], "a price that is not known is not named")
         m.until = nil
@@ -43,8 +43,8 @@ final class MembershipTests: XCTestCase {
     }
 
     func testOneThatChangesToAnotherPlan() {
-        var m = yearly; m.changesTo = .monthly; m.price = "$9"
-        XCTAssertEqual(said(m), ["Yearly", "Changes to Monthly on December 28, 2027 for $9."])
+        var m = yearly; m.changesTo = .monthly; m.price = "$9.99"
+        XCTAssertEqual(said(m), ["Yearly", "Changes to Monthly on December 28, 2027 for $9.99."])
         m.price = nil
         XCTAssertEqual(said(m), ["Yearly", "Changes to Monthly on December 28, 2027."])
     }
@@ -68,7 +68,7 @@ final class MembershipTests: XCTestCase {
     /// The day is the one where the person is, not in Greenwich.
     func testTheDayIsTheirOwn() {
         var m = yearly, there = utc; m.until = day(2027, 12, 29, hour: 3); there.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        XCTAssertEqual(said(m)[1], "Renews December 29, 2027 for $49."); XCTAssertEqual(said(m, there)[1], "Renews December 28, 2027 for $49.")
+        XCTAssertEqual(said(m)[1], "Renews December 29, 2027 for $49.99."); XCTAssertEqual(said(m, there)[1], "Renews December 28, 2027 for $49.99.")
     }
 
     /// The next payment looks like the prices the App Store gives; in other money, or before those are read, it still says
@@ -90,8 +90,8 @@ final class MembershipTests: XCTestCase {
         let bought = day(2027, 1, 31)
         func made(_ plan: Offer.Plan, now: Date, ends: Date? = nil) -> Membership? { .pretended(plan, since: bought, ends: ends, now: now, calendar: utc) }
         let year = try XCTUnwrap(made(.yearly, now: bought)), month = try XCTUnwrap(made(.monthly, now: bought)), once = try XCTUnwrap(made(.lifetime, now: bought))
-        XCTAssertEqual(said(year), ["Yearly", "Renews January 31, 2028 for $49."])
-        XCTAssertEqual(said(month), ["Monthly", "Renews February 28, 2027 for $9."])
+        XCTAssertEqual(said(year), ["Yearly", "Renews January 31, 2028 for $49.99."])
+        XCTAssertEqual(said(month), ["Monthly", "Renews February 28, 2027 for $9.99."])
         XCTAssertEqual(said(once), ["Lifetime", "Yours for good. Nothing renews."])
         // Nothing here is the App Store's, so there is nothing for Apple's own pages to cancel or pay back.
         for m in [year, month, once] { XCTAssertEqual(m.since, bought); XCTAssertNil(m.transaction); XCTAssertNil(m.group); XCTAssertFalse(m.failing) }
@@ -120,7 +120,7 @@ final class MembershipTests: XCTestCase {
         let bought = try XCTUnwrap(store.membership), until = try XCTUnwrap(bought.until)
         XCTAssertEqual(bought.plan, .yearly); XCTAssertTrue(bought.renews); XCTAssertFalse(bought.failing); XCTAssertNil(bought.changesTo)
         XCTAssertEqual(until.timeIntervalSinceNow / 86_400, 365, accuracy: 2); XCTAssertNotNil(bought.group); XCTAssertNotNil(bought.transaction)
-        if let price = bought.price { XCTAssertEqual(price, "$49") }
+        if let price = bought.price { XCTAssertEqual(price, "$49.99") }
         let number = try XCTUnwrap(session.allTransactions().first).identifier
         try session.disableAutoRenewForTransaction(identifier: number)
         try await read(store) { $0?.renews == false }
@@ -192,6 +192,57 @@ final class MembershipTests: XCTestCase {
             for look in older { await look.value }
             XCTAssertEqual(store.plan, .lifetime, "round \(round): paid for, and before the prices again"); XCTAssertTrue(store.pro); XCTAssertNotNil(store.membership)
         }
+    }
+
+    /// A page that is left, or work in the background whose time is up, cuts its reading off. The App Store's list ends early
+    /// then, as if nothing had ever been bought, and nobody who has paid may be put out for that.
+    @MainActor func testAReadingThatIsCutOffTakesNothingAway() async throws {
+        let session = try await EngineTests.shop(); defer { session.resetToDefaultState(); session.clearTransactions(); PayGate.paid = false }
+        let store = Store(); await store.load()
+        await store.buy(try XCTUnwrap(store.offers[.lifetime])); XCTAssertEqual(store.plan, .lifetime)
+        // Before it has begun, and a little later each time.
+        for turns in 0..<4 {
+            let left = Task { await store.refresh() }
+            for _ in 0..<turns { await Task.yield() }
+            left.cancel(); await left.value
+            XCTAssertTrue(store.pro, "cut off after \(turns) turns: paid for, and out"); XCTAssertEqual(store.plan, .lifetime); XCTAssertTrue(PayGate.paid, "the next start would wait at the gate")
+        }
+    }
+
+    /// Cancelled on the day it was bought, a month is paid for all the same: in until its last day, however often it is read
+    /// and at the next start too.
+    @MainActor func testACancelledMonthIsKeptWhenReadAgain() async throws {
+        let session = try await EngineTests.shop(); defer { session.resetToDefaultState(); session.clearTransactions(); PayGate.paid = false }
+        let store = Store(); await store.load()
+        await store.buy(try XCTUnwrap(store.offers[.monthly]))
+        try session.disableAutoRenewForTransaction(identifier: XCTUnwrap(session.allTransactions().first).identifier)
+        try await read(store) { $0?.renews == false }
+        for reading in 1...2 {
+            await store.refresh()
+            let left = try XCTUnwrap(store.membership)
+            XCTAssertFalse(left.renews, "nothing says that it was cancelled"); XCTAssertGreaterThan(try XCTUnwrap(left.until), .now)
+            XCTAssertTrue(store.pro, "reading \(reading): out with paid days left"); XCTAssertEqual(store.plan, .monthly); XCTAssertTrue(PayGate.paid)
+        }
+        let next = Store(); XCTAssertTrue(next.pro)
+        await next.refresh()
+        XCTAssertTrue(next.pro, "out at the next start with paid days left"); XCTAssertEqual(next.plan, .monthly); XCTAssertTrue(PayGate.paid)
+    }
+
+    /// The app opens with what was known last time, so that nobody who has paid is shown a price while the purchases are
+    /// read. The first reading that answers puts it right, whichever way it was wrong.
+    @MainActor func testAStartBeginsWithWhatWasKnown() async throws {
+        let session = try await EngineTests.shop(); defer { session.resetToDefaultState(); session.clearTransactions(); PayGate.paid = false }
+        PayGate.paid = true
+        let store = Store()
+        XCTAssertTrue(store.pro, "somebody who has paid is shown a price"); XCTAssertFalse(store.checked); XCTAssertNil(store.plan)
+        // Given back meanwhile, or another Apple Account: nothing is on the list.
+        await store.refresh()
+        XCTAssertTrue(store.checked); XCTAssertFalse(store.pro, "in with nothing paid for"); XCTAssertNil(store.plan); XCTAssertFalse(PayGate.paid)
+        // Bought on another iPhone: this one has not heard of it.
+        await store.load(); await store.buy(try XCTUnwrap(store.offers[.lifetime])); PayGate.paid = false
+        let other = Store(); XCTAssertFalse(other.pro, "in before anything was read")
+        await other.refresh()
+        XCTAssertTrue(other.pro, "paid for, and still before the prices"); XCTAssertEqual(other.plan, .lifetime); XCTAssertTrue(PayGate.paid)
     }
 
     /// The App Store does not say how it goes on, for one that was cancelled: not "Renews", and still a way to cancel it.

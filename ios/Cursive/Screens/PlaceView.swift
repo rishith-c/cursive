@@ -8,8 +8,6 @@ struct PlaceView: SamePage {
     var sky: SkyCall?
     /// The morning it was opened for: the page speaks of the same one.
     var aim: Aim?
-    /// Just paid for: the evening message comes first.
-    var welcome = false
     var wish = Wish()
     var finder: Finder
     /// The place with a photo that was looked up here, when it came without one.
@@ -48,7 +46,7 @@ struct PlaceView: SamePage {
     /// Read for the bookmark, so it fills when the evening switch saves the place.
     @Query(filter: #Predicate<Place> { $0.saved }) private var saved: [Place]
 
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.gem == b.gem && a.sky == b.sky && a.aim == b.aim && a.welcome == b.welcome && a.wish == b.wish && a.finder === b.finder }
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.gem == b.gem && a.sky == b.sky && a.aim == b.aim && a.wish == b.wish && a.finder === b.finder }
 
     private enum Page: Hashable { case weather, walk, drive }
 
@@ -118,11 +116,10 @@ struct PlaceView: SamePage {
                 }
                 when.padding(.top, Spacing.x16)
                 if let local = whole.localTime { Text(local).kitType(.fine).foregroundStyle(Kit.muted).accessibilityIdentifier("localTime") }
-                if welcome { SkySwitch(gem: whole).padding(.top, Spacing.x16) }
                 if !warnings.isEmpty { WarningLines(all: warnings).padding(.top, Spacing.x16) }
                 facts.padding(.top, Spacing.x24)
                 Hairline().padding(.vertical, Spacing.x12)
-                if !welcome { SkySwitch(gem: whole) }
+                SkySwitch(gem: whole)
                 if let place = context.existing(gem), let last = place.lastVisit {
                     SignRow(icon: "flag", text: place.visits.count == 1 ? tr("Been here once") : tr("Been here \(place.visits.count) times"), under: tr("Last on \(last.formatted(date: .abbreviated, time: .omitted))"), leads: false)
                 }
@@ -146,7 +143,7 @@ struct PlaceView: SamePage {
             PlanBuilder(gem: whole, sky: sky, wish: wish, finder: finder, moment: at, chance: SkyMoment.at(at, lat: lat, lon: lon, hours: hours, relief: sky.map { $0.relief ?? gem.candidate.ele ?? 0 }).verdict,
                         chose: own != nil, legs: legs, hours: hours)
         }
-        .kitSheet(isPresented: $paywall) { Paywall(shot: photo) }
+        .wall($paywall)
         .fullScreenCover(isPresented: $large) { if let photo { LargePhoto(gem: whole, shot: photo) } }
         // The photo on the way in may be a row's: this page asks for one as wide as the screen.
         .task {

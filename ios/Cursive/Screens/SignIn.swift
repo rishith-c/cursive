@@ -34,7 +34,7 @@ struct Introduction: View {
 
     var body: some View {
         Group {
-            if social.signedIn || step == .name { NamePage { step = .door; email = ""; code = "" } }
+            if social.signedIn || step == .name { NamePage { step = .door; email = ""; code = ""; had = 0 } }
             else { door }
         }
         .onDisappear { done(social.signedIn) }
@@ -42,9 +42,11 @@ struct Introduction: View {
             // Signed in before, and closed at the name: that is where it goes on.
             guard !social.signedIn, await social.api.user != nil else { return }
             // No answer is not "new here": the name page would write over an old friend's name.
-            do { finish(try await social.known()) } catch { problem = (error as? SocialError ?? .server).words }
+            do { let known = try await social.known(); if untouched { finish(known) } } catch { if untouched { problem = (error as? SocialError ?? .server).words } }
         }
     }
+    /// Nobody has begun to sign in here since the page opened: what is found out late is still about whoever was here.
+    private var untouched: Bool { step == .door && busy == nil && email.isEmpty }
 
     private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     private var looksRight: Bool { address.wholeMatch(of: /[^@\s]+@[^@\s]+\.[^@\s.]{2,}/) != nil }
@@ -139,7 +141,7 @@ struct Introduction: View {
             do { try await work() }
             catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {}
             // The first step was right, whichever it was.
-            catch let e as SocialError where e == .second { code = ""; step = .second; typing = true }
+            catch let e as SocialError where e == .second { code = ""; step = .second; try? await Task.sleep(for: .milliseconds(100)); typing = true }
             catch { problem = (error as? SocialError ?? .server).words }
             busy = nil
         }
@@ -161,7 +163,7 @@ struct Introduction: View {
                 catch {
                     if await social.api.user != nil { return finish(try await social.known()) }
                     // It stood here for too long: from the start again.
-                    code = ""; if await !social.api.isHalfway { step = .door }; throw error
+                    code = ""; if await !social.isHalfway() { step = .door }; throw error
                 }
             }
         }

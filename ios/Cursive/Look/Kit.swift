@@ -14,6 +14,8 @@ enum Kit {
     /// marks on paper (6.7:1). At most once or twice on a page.
     static let sea = Color(hex: "#86E4D5")
     static let deep = Color(hex: "#006858")
+    /// Quiet words on sea glass.
+    static let pine = Color(hex: "#173D37")
     /// Secondary text on paper. On a photo's glass (cards, the Sky screen) secondary text is ink, lighter in weight.
     static let muted = Color(hex: "#686e65")
     static let line = Color(hex: "#0B0C0E").opacity(0.12)

@@ -129,8 +129,12 @@ actor SocialAPI {
     private var renewing: Task<Session, any Error>?
     /// The server refused the renewal itself (not a failure of its own).
     private var gone = false
-    /// A sign-in that stood half done for more than ten minutes: our server ended it.
-    private var ended = false
+    /// A sign-in that stood half done for more than ten minutes, or was ended from another phone: our server knows it no more.
+    private(set) var ended = false
+    /// The second step the code was for is not there any more: taken off elsewhere, or begun long ago and thrown away.
+    private(set) var lost = false
+    /// When this phone was asked for second codes since the last right one. After ten in a day our server ends the sign-in.
+    private var asked: [Date] = []
 
     /// Nothing the server says is kept in a file, as the app's common connection would: chats, the email address and the key
     /// were still there after signing out.
@@ -222,7 +226,7 @@ actor SocialAPI {
     }
     func enter(second code: String) async throws {
         guard let s = halfway, let f = s.user.second else { throw SocialError.server }
-        do { keep(try await prove(f.id, code, key: s.access_token)); halfway = nil } catch { if ended { halfway = nil }; throw error }
+        do { keep(try await prove(f.id, code, key: s.access_token)); halfway = nil } catch { if ended || lost { halfway = nil }; throw error }
     }
     var isHalfway: Bool { halfway != nil }
     /// Back to the start of signing in.
@@ -230,11 +234,15 @@ actor SocialAPI {
     /// A question from the server, and the code as its answer: a key that went through both steps.
     private func prove(_ factor: UUID, _ code: String, key: String) async throws -> Session {
         struct Question: Decodable { var id: UUID }
-        let path = "auth/v1/factors/" + factor.uuidString.lowercased(); ended = false
+        let path = "auth/v1/factors/" + factor.uuidString.lowercased(); ended = false; lost = false
         do {
             let q = try Self.decode(Question.self, try await raw(path + "/challenge", body: Data("{}".utf8), token: key, again: false))
-            return try Self.decode(Session.self, try await raw(path + "/verify", body: try JSONEncoder().encode(["challenge_id": q.id.uuidString.lowercased(), "code": code]), token: key, again: false))
-        } catch let e as SocialError where e == .server && ended { throw SocialError(words: tr("That took too long. Sign in again.")) }
+            asked = asked.filter { $0 > .now - 86_400 } + [.now]
+            let new = try Self.decode(Session.self, try await raw(path + "/verify", body: try JSONEncoder().encode(["challenge_id": q.id.uuidString.lowercased(), "code": code]), token: key, again: false))
+            asked = []; return new
+        } catch let e as SocialError where e == .server && ended {
+            throw SocialError(words: asked.count < 10 ? tr("That took too long. Sign in again.") : tr("That did not work. After too many wrong codes, wait a day."))
+        }
     }
     /// Whether our server keeps everyone with a second step to it. Until it does, the app does not offer one: a question that
     /// only the app asks would stop nobody.
@@ -254,6 +262,8 @@ actor SocialAPI {
         struct New: Decodable { struct Codes: Decodable { var secret: String, uri: String }; var id: UUID, totp: Codes }
         // The server wants each of them to have a name of its own.
         let new = try Self.decode(New.self, try await raw("auth/v1/factors", body: try JSONEncoder().encode(["factor_type": "totp", "friendly_name": "Cursive " + UUID().uuidString.prefix(8), "issuer": "Cursive"]), token: try await token()))
+        // One that nothing was asked about for five minutes may be thrown away, while they are still in their other app.
+        _ = try? await raw("auth/v1/factors/" + new.id.uuidString.lowercased() + "/challenge", body: Data("{}".utf8), token: try await token())
         return Second(id: new.id, link: Self.passwords(new.totp.uri), key: new.totp.secret)
     }
     /// The link in Apple's own form, which opens the Passwords app whatever app they chose for codes. Its page finds an
@@ -309,7 +319,9 @@ actor SocialAPI {
         let new: Session
         do { new = try await task.value }
         // The account is gone from the server: start again rather than ask for ever.
-        catch let e as SocialError where e == .server { if gone { forget() }; throw e }
+        catch let e as SocialError where e == .server { if gone, session?.refresh_token == s.refresh_token { forget() }; throw e }
+        // Signed out while it was on its way, or somebody else has signed in: it comes too late for anybody.
+        guard session?.refresh_token == s.refresh_token else { throw SocialError.server }
         // The second step was turned on somewhere else, and this phone never took it: it signs in again, with both.
         if new.user.second != nil, Self.level(new.access_token) != "aal2" { halfway = new; forget(); throw SocialError.second }
         keep(new)
@@ -347,6 +359,7 @@ actor SocialAPI {
         if path.hasPrefix("auth/v1/factors/") {
             let said = String(decoding: data, as: UTF8.self)
             ended = [401, 403].contains(status) && ["session_not_found", "session_expired", "bad_jwt"].contains { said.contains($0) }
+            lost = status == 404 && said.contains("mfa_factor_not_found") || status == 403 && said.contains("user_not_found")
         }
         // The key has run out though the phone's clock, set back, says it has not, or it is from before a second step: once
         // more with a new one.
@@ -532,7 +545,7 @@ enum Sent {
         #if DEBUG
         if demo {
             if code == "000000" { throw SocialError(words: tr("That code is wrong or too old.")) }
-            if Dump.args.contains("-second") { throw SocialError.second }
+            if Dump.args.contains("-second") { demoHalfway = true; throw SocialError.second }
             return false
         }
         #endif
@@ -544,12 +557,24 @@ enum Sent {
     /// The second code, for whoever has that step.
     func enter(second code: String) async throws -> Bool {
         #if DEBUG
-        if demo { if code == "000000" { throw SocialError(words: tr("That code is wrong or too old.")) }; return false }
+        if demo {
+            if code == "000000" { throw SocialError(words: tr("That code is wrong or too old.")) }
+            if code == "111111" { demoHalfway = false; throw SocialError(words: tr("That took too long. Sign in again.")) }
+            return false
+        }
         #endif
         try await api.enter(second: code); return try await known()
     }
+    /// Whether the first step still counts, so that another second code can be typed.
+    func isHalfway() async -> Bool {
+        #if DEBUG
+        if demo { return demoHalfway }
+        #endif
+        return await api.isHalfway
+    }
     #if DEBUG
     @ObservationIgnored private var demoSecond = Dump.args.contains("-second")
+    @ObservationIgnored private var demoHalfway = false
     #endif
     /// Whether they have a second step; nil where it is not offered.
     func second() async -> Bool? {
@@ -570,7 +595,9 @@ enum Sent {
         #if DEBUG
         if demo { if code == "000000" { throw SocialError(words: tr("That code is wrong or too old.")) }; demoSecond = true; return }
         #endif
-        try await api.finishSecond(s, code: code)
+        do { try await api.finishSecond(s, code: code) }
+        // Signed out from another phone meanwhile: a look at the account finds it, and the door comes.
+        catch { if await api.ended { Task { await refresh() } }; throw error }
     }
     func endSecond() async throws {
         #if DEBUG
@@ -583,7 +610,8 @@ enum Sent {
         guard me == nil, let id = await api.user else { return signedIn }
         defaults.set(true, forKey: Vault.mark)
         let mine: [Profile] = try await api.get("profiles?select=\(Profile.own)&id=eq.\(id)")
-        if let p = mine.first { remember(p); await refresh() }
+        // Meanwhile somebody else can have begun to sign in here.
+        if let p = mine.first, await api.user == id { remember(p); await refresh() }
         return signedIn
     }
     /// This phone forgets the account; the account and its plans stay on the server.
@@ -621,7 +649,7 @@ enum Sent {
     }
     /// After the app was deleted and installed again, the Keychain still has the account: its profile comes back.
     private func comeBack() async {
-        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=\(Profile.own)&id=eq.\(id)"), let p = mine.first else { return }
+        guard me == nil, let id = await api.user, let mine: [Profile] = try? await api.get("profiles?select=\(Profile.own)&id=eq.\(id)"), let p = mine.first, await api.user == id else { return }
         remember(p)
     }
     private func remember(_ p: Profile?) {

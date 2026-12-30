@@ -63,14 +63,15 @@ import XCTest
         XCTAssertTrue(free(app).waitForExistence(timeout: 10)); XCTAssertTrue(Trip.until(see, "isHittable == true"))
     }
 
-    /// On later starts a guest is on their plans at once. Paid for, the whole app opens: here location is known already, so
-    /// nothing more is asked (the way in's own questions are `FirstRunTests/testAGuestPays`).
+    /// On later starts a guest is on their plans at once. Paid for, the whole app opens on Home, with no place open: here
+    /// location is known already, so nothing more is asked (the way in's own questions are `FirstRunTests/testAGuestPays`).
     func testAGuestPays() {
         let app = start(["-tripguest"], new: false)
         XCTAssertTrue(free(app).waitForExistence(timeout: 30), "a guest is asked to pay on the next start")
         XCTAssertFalse(app.descendants(matching: .any)["firstRun.promise"].exists)
         Self.pay(app)
         XCTAssertTrue(app.descendants(matching: .any)["tabBar"].firstMatch.waitForExistence(timeout: 20), "the app is not open for someone who has paid")
+        XCTAssertTrue(app.buttons["Home"].firstMatch.isSelected, "it does not open on Home"); XCTAssertFalse(app.buttons["Plan it"].firstMatch.exists, "a place is open")
         XCTAssertFalse(free(app).exists); shoot("guest-7-paid")
     }
     /// From a guest's plans to a membership: Lifetime, which is chosen already.

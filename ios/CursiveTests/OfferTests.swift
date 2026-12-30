@@ -11,8 +11,8 @@ final class OfferTests: XCTestCase {
             price.map { Offer(plan: plan, price: Decimal(string: $0)!, format: format ?? dollars) }
         }
     }
-    private var launch: [Offer] { plans("9", "49", "79") }
-    private var regular: [Offer] { plans("9", "49", "119") }
+    private var launch: [Offer] { plans("9.99", "49.99", "80") }
+    private var regular: [Offer] { plans("9.99", "49.99", "120") }
     private let sale = LaunchSale.live
     private var utc: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
     private func day(_ y: Int, _ m: Int, _ d: Int, hour: Int = 12) -> Date { utc.date(from: DateComponents(year: y, month: m, day: d, hour: hour))! }
@@ -22,7 +22,7 @@ final class OfferTests: XCTestCase {
     /// Only Lifetime has a launch price.
     func testTheSavingIsTheRealOne() throws {
         let once = try XCTUnwrap(sale.saving(launch[.lifetime]!))
-        XCTAssertEqual(once.percent, 33); XCTAssertEqual(once.regular, "$119")
+        XCTAssertEqual(once.percent, 33); XCTAssertEqual(once.regular, "$120")
         XCTAssertEqual(Array(sale.regular.keys), [.lifetime])
         XCTAssertNil(sale.saving(launch[.monthly]!), "the month is not on sale"); XCTAssertNil(sale.saving(launch[.yearly]!), "the year is not on sale")
         // Rounded down, never up: 33.9 % is not called 34.
@@ -51,28 +51,28 @@ final class OfferTests: XCTestCase {
     func testNoSaleThatIsNotThere() {
         let now = day(2027, 1, 1)
         XCTAssertFalse(sale.on(regular, now: now, calendar: utc)); XCTAssertNil(sale.saving(regular[.lifetime]!))
-        XCTAssertFalse(sale.on(plans("9", "49", nil), now: now, calendar: utc))
+        XCTAssertFalse(sale.on(plans("9.99", "49.99", nil), now: now, calendar: utc))
         XCTAssertFalse(sale.on([], now: now, calendar: utc))
-        XCTAssertFalse(sale.on(plans("9", "49", "79", euros), now: now, calendar: utc), "the later price in euros is not known")
+        XCTAssertFalse(sale.on(plans("9.99", "49.99", "80", euros), now: now, calendar: utc), "the later price in euros is not known")
         // The other two are not part of it, whatever they cost.
-        XCTAssertTrue(sale.on(plans("12", "59", "79"), now: now, calendar: utc))
+        XCTAssertTrue(sale.on(plans("12", "59", "80"), now: now, calendar: utc))
     }
 
     /// A day of it, rounded up: that many days of it never come to less than the price.
     func testADaysShareNeverSoundsCheaper() {
         XCTAssertNil(launch[.monthly]!.day)
-        XCTAssertEqual(launch[.yearly]!.day, "14¢"); XCTAssertGreaterThanOrEqual(14 * 365, 4_900)
-        XCTAssertEqual(launch[.lifetime]!.day, "5¢"); XCTAssertGreaterThanOrEqual(5 * 1_826, 7_900)
+        XCTAssertEqual(launch[.yearly]!.day, "14¢"); XCTAssertGreaterThanOrEqual(14 * 365, 4_999)
+        XCTAssertEqual(launch[.lifetime]!.day, "5¢"); XCTAssertGreaterThanOrEqual(5 * 1_826, 8_000)
         XCTAssertEqual(regular[.lifetime]!.day, "7¢")
-        XCTAssertEqual(plans("9", "49", "2000")[.lifetime]!.day, "$1.10")
+        XCTAssertEqual(plans("9.99", "49.99", "2000")[.lifetime]!.day, "$1.10")
         let there = plans("9.99", "49.99", "79.99", euros)
         XCTAssertEqual(plain(there[.yearly]!.day), "0,14 €"); XCTAssertEqual(plain(there[.lifetime]!.day), "0,05 €")
     }
 
     /// A whole amount has no cents behind it, any other has them; each as its own currency is written.
     func testPricesAreShownAsTheAppStoreWritesThem() {
-        XCTAssertEqual(launch.map(\.shown), ["$9", "$49", "$79"])
-        XCTAssertEqual(plans("9.99", "49.50", "79.00").map(\.shown), ["$9.99", "$49.50", "$79"])
+        XCTAssertEqual(launch.map(\.shown), ["$9.99", "$49.99", "$80"])
+        XCTAssertEqual(plans("9.00", "49.50", "80.00").map(\.shown), ["$9", "$49.50", "$80"])
         XCTAssertEqual(plans("9.99", "49", "79.99", euros).map { plain($0.shown) }, ["9,99 €", "49 €", "79,99 €"])
         let yen = Decimal.FormatStyle.Currency(code: "JPY", locale: Locale(identifier: "en_US"))
         XCTAssertEqual(plans("1500", "8000", "12800", yen).map(\.shown), ["¥1,500", "¥8,000", "¥12,800"])
@@ -83,10 +83,10 @@ final class OfferTests: XCTestCase {
 
     func testWhatIsChargedIsSaid() throws {
         let year = try XCTUnwrap(launch[.yearly]), month = try XCTUnwrap(launch[.monthly]), once = try XCTUnwrap(launch[.lifetime])
-        XCTAssertEqual(year.terms.first, "$49 today, then every year until you cancel."); XCTAssertEqual(year.action, "Get Cursive yearly")
-        XCTAssertEqual(month.terms.first, "$9 today, then every month until you cancel."); XCTAssertEqual(month.action, "Get Cursive monthly")
+        XCTAssertEqual(year.terms.first, "$49.99 today, then every year until you cancel."); XCTAssertEqual(year.action, "Get Cursive yearly")
+        XCTAssertEqual(month.terms.first, "$9.99 today, then every month until you cancel."); XCTAssertEqual(month.action, "Get Cursive monthly")
         for renews in [year, month] { XCTAssertEqual(renews.terms.second, "Cancel at least a day before it renews.") }
-        XCTAssertEqual(once.terms.first, "$79 today. No renewals."); XCTAssertNil(once.terms.second); XCTAssertEqual(once.action, "Get Cursive for life")
+        XCTAssertEqual(once.terms.first, "$80 today. No renewals."); XCTAssertNil(once.terms.second); XCTAssertEqual(once.action, "Get Cursive for life")
     }
 
     /// The test App Store's products, written as they are to be entered in App Store Connect.
@@ -103,10 +103,10 @@ final class OfferTests: XCTestCase {
 
     /// The test build's prices, the test App Store's and the ones to enter in App Store Connect are the same.
     @MainActor func testTheTestPricesAreThePlannedOnes() throws {
-        // As numbers: the file writes "79.00".
+        // As numbers: the file writes "80.00".
         let sold = Dictionary(uniqueKeysWithValues: try File.read().sold.map { ($0.productID, Decimal(string: $0.displayPrice)) })
         XCTAssertEqual(sold, Dictionary(uniqueKeysWithValues: Store.planned.map { ($0.id, $0.price) }))
-        XCTAssertEqual(Store.planned.map(\.price), [9, 49, 79])
+        XCTAssertEqual(Store.planned.map(\.price), ["9.99", "49.99", "80"].compactMap { Decimal(string: $0) })
         XCTAssertEqual(OfferRow.order, [.monthly, .yearly, .lifetime]); XCTAssertEqual(Store.planned.map(\.plan), OfferRow.order, "not in the order of the page")
     }
 

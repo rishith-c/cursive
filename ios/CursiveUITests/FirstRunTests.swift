@@ -2,10 +2,11 @@ import CoreLocation
 import StoreKitTest
 import XCTest
 
-/// The way in (2026-12-28) on a fresh start: no question from iOS before "Use my location"; location allowed, refused, or
-/// allowed but silent each end on a real place near (fixture places, made-up sky) with its next sunrise, then the prices.
-/// "Not now" goes back to that morning and opens nothing; paying opens the app there, and the way in never comes back.
-/// Whoever has already paid can skip it. TEST_RUNNER_PERMISSIONS=1 runs them (the steps that need no answer from iOS are in
+/// The way in (2026-12-29) on a fresh start: no question from iOS before "Use my location"; location allowed, refused, or
+/// allowed but silent each go on to the prices as soon as it is known where they start. Those are the whole screen: nothing
+/// of the app stands on it, and nothing leads round it, then or on any later start. Paid for, Home comes with no place open,
+/// and neither the questions nor the prices come back. Whoever has already paid is on Home at once, and can skip the
+/// questions. TEST_RUNNER_PERMISSIONS=1 runs them (the steps that need no answer from iOS are in
 /// `FirstRunStepsTests`, always run); TEST_RUNNER_BIG=1 at the
 /// largest text. Afterwards location is left undecided: `xcrun simctl privacy <id> grant location <bundle>` before tests
 /// that expect it allowed. Pictures go to
@@ -73,20 +74,21 @@ import XCTest
     }
 
     /// The first three steps, with no question from iOS on any; returns when "Use my location" has been tapped.
-    private func toLocation(_ app: XCUIApplication, _ name: String) {
-        toTown(app, name)
+    private func toLocation(_ app: XCUIApplication, _ name: String, paid: Bool = false) {
+        toTown(app, name, paid: paid)
         noQuestion("the town step", for: 1)
         shoot("\(name)-3-town")
         app.buttons["Use my location"].tap()
     }
 
     /// What Cursive is for, with nothing promised for free, and what they would wake up for: two taps.
-    private func toTown(_ app: XCUIApplication, _ name: String) {
+    private func toTown(_ app: XCUIApplication, _ name: String, paid: Bool = false) {
         XCTAssertTrue(any("firstRun.promise", app).waitForExistence(timeout: 20), "no first screen")
         noQuestion("the first screen")
         XCTAssertTrue(app.buttons["seeDemo"].firstMatch.exists, "no demo"); XCTAssertTrue(app.buttons["Enter invite code"].exists, "no way in for a guest")
         for word in ["free", "trial"] { XCTAssertFalse(says(word, app).exists, "the first screen says \(word)") }
-        XCTAssertFalse(app.buttons["Skip"].exists, "a way past the prices for someone who has not paid")
+        if paid { XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10), "no way past the questions for someone who has paid") }
+        else { XCTAssertFalse(app.buttons["Skip"].exists, "a way past the prices for someone who has not paid") }
         shoot("\(name)-1-promise")
         app.buttons["Find my morning"].tap()
         // XCTest sees the row and the button in it, both by this name; VoiceOver reads it once.
@@ -99,69 +101,69 @@ import XCTest
         moment(0.5)
     }
 
-    /// Their place and its morning, the prices under it, and back: nothing else opens unpaid.
-    private func place(_ app: XCUIApplication, _ name: String, started: Date, taps: Int) {
-        XCTAssertTrue(any("firstRun.placeName", app).waitForExistence(timeout: 30), "no place")
-        let took = Date.now.timeIntervalSince(started)
-        print("FIRSTRUN \(name): first place after \(String(format: "%.1f", took)) s and \(taps) taps: \(any("firstRun.placeName", app).label)")
-        let hour = any("firstRun.hour", app)
-        XCTAssertTrue(hour.waitForExistence(timeout: 15), "no sunrise")
-        XCTAssertTrue(hour.label.hasPrefix("Sunrise ") || hour.label == "No clear sunrise in this forecast.", hour.label)
-        // Why that morning, or what happens when there is none, stands right under the hour.
-        let why = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'fog below' OR label CONTAINS 'at sunrise' OR label CONTAINS 'Cursive tells you'")).firstMatch
-        XCTAssertTrue(why.waitForExistence(timeout: 5), "no reason for the morning"); XCTAssertGreaterThanOrEqual(why.frame.minY, hour.frame.maxY - 1)
-        moment(2); shoot("\(name)-4-place")   // the cloud opens
-        noQuestion("the place", for: 1)
-        prices(app, name)
-        app.buttons["notNow"].tap()
-        XCTAssertTrue(app.buttons["See prices"].waitForExistence(timeout: 5), "Not now does not lead back to the place")
-        moment(0.5); shoot("\(name)-6-not-now")
-        XCTAssertFalse(any("tabBar", app).exists, "the app is open unpaid")
-        XCTAssertFalse(app.buttons["Back"].exists); XCTAssertFalse(app.buttons["Skip"].exists)
-        noQuestion("the place after Not now", for: 1)
-    }
-    private func prices(_ app: XCUIApplication, _ name: String) {
-        if app.buttons["See prices"].firstMatch.exists { app.buttons["See prices"].firstMatch.tap() }
-        XCTAssertTrue(app.staticTexts["prices"].waitForExistence(timeout: 10), "no prices")
-        XCTAssertTrue(app.buttons["notNow"].exists, "no way out of the prices")
-        ProPriceTests.waitForPrices(app); shoot("\(name)-5-prices")
-        for plan in ["lifetime", "yearly", "monthly"] { XCTAssertTrue(app.buttons["plan.\(plan)"].exists, "no \(plan)") }
+    /// It is known where they start, and that is all it takes: the prices, with no way round them.
+    private func wall(_ app: XCUIApplication, _ name: String, started: Date, taps: Int) {
+        XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 30), "no prices")
+        print("FIRSTRUN \(name): the prices after \(String(format: "%.1f", Date.now.timeIntervalSince(started))) s and \(taps) taps")
+        ProPriceTests.waitForPrices(app); shoot("\(name)-4-prices")
+        XCTAssertTrue(app.buttons["plan.lifetime"].firstMatch.isSelected, "Lifetime is not chosen from the start")
+        for link in ["seeDemo", "Restore", "Terms", "Privacy"] { XCTAssertTrue(any(link, app).exists, "no \(link) at the foot of the prices") }
+        alone(app); noQuestion("the prices", for: 1)
     }
 
-    /// The whole way, with the test App Store: paid for, what can be connected is offered once, then the app opens on the
-    /// morning they saw, and never asks again.
+    /// The whole way, with the test App Store: where they start, the prices, and once those are paid what can be connected,
+    /// offered once. Then Home, with no place open on it, and neither the questions nor the prices come back.
     func testAllowedThenPaid() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
         let app = start(Self.fresh + ["-paywall", "-health", "notasked"]), started = Date.now
         toLocation(app, "allowed")
         answer("Allow While")
-        place(app, "allowed", started: started, taps: 3)
-        let there = any("firstRun.placeName", app).label, morning = any("firstRun.hour", app).label
-        prices(app, "again")
-        app.buttons["plan.yearly"].firstMatch.tap()
-        let main = app.buttons["Get Cursive yearly"].firstMatch
+        wall(app, "allowed", started: started, taps: 3)
+        XCTAssertTrue(app.staticTexts["$80 today. No renewals."].firstMatch.exists, "not said what Lifetime costs")
+        let yearly = app.buttons["plan.yearly"].firstMatch, main = app.buttons["Get Cursive yearly"].firstMatch
+        for _ in 0..<8 where !yearly.isHittable { app.swipeUp(velocity: .slow) }
+        yearly.tap()
         XCTAssertTrue(main.waitForExistence(timeout: 5), "the button does not follow the plan")
+        XCTAssertTrue(app.staticTexts["$49.99 today, then every year until you cancel."].firstMatch.exists, "not said what Yearly costs")
         for _ in 0..<8 where !main.isHittable { app.swipeUp(velocity: .slow) }
         main.tap()
         let connect = any("firstRun.connect", app)
-        XCTAssertTrue(connect.waitForExistence(timeout: 20), "paid for, and nothing goes on"); shoot("allowed-7-connect")
+        XCTAssertTrue(connect.waitForExistence(timeout: 20), "paid for, and nothing goes on"); shoot("allowed-5-connect")
         noQuestion("the step that connects", for: 1)
         connect.buttons["Continue"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Plan it"].firstMatch.waitForExistence(timeout: 20), "the app did not open on their place")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", there)).firstMatch.exists, "not on \(there)")
-        // The same day and hour as they saw, and the alerts right under it.
-        let when = app.buttons["daylight"].firstMatch
-        XCTAssertTrue(when.waitForExistence(timeout: 10), "no morning on the place"); shoot("allowed-8-paid")
-        XCTAssertNotNil(Trip.minutes(morning), "no hour to compare: \(morning)"); XCTAssertEqual(Trip.minutes(when.label), Trip.minutes(morning), "not the morning they saw: \(when.label), \(morning)")
-        let day = morning.replacing("Sunrise ", with: "").components(separatedBy: " at ")[0]
-        XCTAssertTrue(when.label.localizedCaseInsensitiveContains(day), "another day: \(when.label), \(morning)")
-        let alerts = app.switches["skySwitch"].firstMatch
-        XCTAssertTrue(alerts.exists, "no alerts"); XCTAssertLessThan(alerts.frame.minY - when.frame.maxY, 100, "the alerts are not right under the morning")
+        atHome(app); shoot("allowed-6-home")
         noQuestion("the app after paying", for: 1)
         app.terminate()
         let again = start(["-firstrun", "-paywall", "-fresh", "-osmfixture"], reset: false)
         XCTAssertTrue(any("tabBar", again).waitForExistence(timeout: 20), "the app does not open for someone who has paid")
-        XCTAssertFalse(any("firstRun.promise", again).exists, "the way in came back")
+        moment(3)   // the purchases are read again meanwhile
+        for id in ["firstRun.promise", "prices"] { XCTAssertFalse(any(id, again).exists, "\(id) came back") }
+    }
+
+    /// The places near may take their time (-slowfeed holds them up for eight seconds): the prices do not wait for them.
+    func testThePricesDoNotWait() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
+        let app = start(Self.fresh + ["-paywall", "-slowfeed"])
+        toLocation(app, "slow"); answer("Allow While")
+        let answered = Date.now
+        XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 30), "no prices")
+        XCTAssertLessThan(Date.now.timeIntervalSince(answered), 7.5, "the prices waited for the places near")
+        moment(0.5); shoot("slow-4-prices"); alone(app)
+    }
+
+    /// Paid already, on a new phone, and every question answered: Home at once, with no price, nothing to connect and no
+    /// place open, whether the places near have come or not.
+    func testPaidAlready() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
+        let app = start(Self.fresh + ["-paywall", "-pro", "-health", "notasked", "-slowfeed"])
+        toLocation(app, "paid", paid: true); answer("Allow While")
+        let answered = Date.now, bar = any("tabBar", app)
+        while !bar.exists, Date.now.timeIntervalSince(answered) < 20 {
+            for id in ["prices", "firstRun.connect"] { XCTAssertFalse(any(id, app).exists, "\(id) for someone who has paid already") }
+        }
+        XCTAssertLessThan(Date.now.timeIntervalSince(answered), 7.5, "Home waited for the places near")
+        atHome(app); shoot("paid-4-home")
+        noQuestion("Home", for: 1)
     }
 
     /// What is paid for, a tap from the first screen: the demo on the same mountain, then the first question.
@@ -182,22 +184,24 @@ import XCTest
         XCTAssertTrue(app.buttons["Find my morning"].waitForExistence(timeout: 5)); XCTAssertTrue(any("firstRun.promise", app).exists)
     }
 
-    /// From the prices the demo ends on their own morning, and that leads back to the prices.
-    func testTheDemoEndsOnTheirMorning() {
+    /// From the prices the demo leads back to them, and to nothing else.
+    func testTheDemoLeadsBackToThePrices() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
         let app = start(Self.fresh + ["-paywall"])
-        toLocation(app, "demo-own"); answer("Allow While")
-        XCTAssertTrue(any("firstRun.placeName", app).waitForExistence(timeout: 30), "no place")
-        let there = any("firstRun.placeName", app).label
-        XCTAssertTrue(app.buttons["See prices"].waitForExistence(timeout: 10)); app.buttons["See prices"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["prices"].waitForExistence(timeout: 10)); app.buttons["seeDemo"].firstMatch.tap()
-        XCTAssertTrue(DemoUITests.words(app).waitForExistence(timeout: 10), "no demo"); shoot("demo-own-6-demo")
-        for _ in 0..<4 { DemoUITests.on(app); moment(0.4) }
-        // Nobody taps any more: the cloud closes, and opens on their own place.
-        let name = any("firstRun.placeName", app)
-        XCTAssertTrue(name.waitForExistence(timeout: 12), "it does not end on their own morning"); moment(); shoot("demo-own-7-morning")
-        XCTAssertEqual(name.label, there); XCTAssertFalse(DemoUITests.words(app).exists)
-        app.buttons["See prices"].firstMatch.tap(); XCTAssertTrue(app.staticTexts["prices"].waitForExistence(timeout: 5))
+        toLocation(app, "demo-prices"); answer("Allow While")
+        XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 30), "no prices")
+        let see = app.buttons["seeDemo"].firstMatch   // at the foot of the page
+        for _ in 0..<8 where !see.isHittable { app.swipeUp(velocity: .slow) }
+        see.tap()
+        XCTAssertTrue(DemoUITests.words(app).waitForExistence(timeout: 10), "no demo"); shoot("demo-prices-5-demo")
+        for _ in 0..<5 { DemoUITests.on(app); moment(0.4) }
+        let on = app.descendants(matching: .any)["demo"].buttons["See prices"].firstMatch
+        XCTAssertTrue(on.waitForExistence(timeout: 5), "no way back to the prices"); shoot("demo-prices-6-end")
+        // Pressed where a finger would, as in `DemoUITests`.
+        for _ in 0..<4 where !on.isHittable { app.swipeUp(velocity: .slow) }
+        on.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(DemoUITests.words(app).waitForNonExistence(timeout: 5), "the demo is still there"); moment(); shoot("demo-prices-7-back")
+        alone(app); noQuestion("the demo", for: 1)
     }
 
     /// Asked along by a friend on a new phone, and paying from there: the way in goes on with its questions, and
@@ -213,7 +217,7 @@ import XCTest
         XCTAssertTrue(any("tabBar", app).waitForExistence(timeout: 20), "the app is not open for someone who has paid")
     }
 
-    /// Not paid for: the next start is their own place, then the prices by themselves; "Not now" opens nothing.
+    /// Not paid for: every later start is the prices at once, none of the first screens, and nothing leads round them.
     func testBackUnpaid() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
         // Location allowed and a feed kept, as after a first visit.
@@ -222,14 +226,11 @@ import XCTest
         XCTAssertTrue(before.buttons["morning"].firstMatch.waitForExistence(timeout: 30), "nothing on Home"); XCTAssertTrue(before.staticTexts["Nearby"].firstMatch.waitForExistence(timeout: 10), "no places on Home"); before.terminate()
         for visit in 1...2 {
             let app = start(["-paywall"] + sky + (Self.big ? LayoutTests.largest : []), reset: false)
-            XCTAssertTrue(any("firstRun.placeName", app).waitForExistence(timeout: 30), "not their own place")
-            XCTAssertFalse(any("firstRun.promise", app).exists, "the first screens again")
-            XCTAssertTrue(app.staticTexts["prices"].waitForExistence(timeout: 20), "the prices did not come")
-            shoot("back-\(visit)-prices")
-            app.buttons["notNow"].tap()
-            XCTAssertTrue(app.buttons["See prices"].waitForExistence(timeout: 5)); moment(3); shoot("back-\(visit)-place")
-            XCTAssertFalse(app.staticTexts["prices"].exists, "the prices came back by themselves after Not now")
-            XCTAssertFalse(any("tabBar", app).exists, "the app is open unpaid")
+            XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 20), "the prices did not come")
+            for id in ["firstRun.promise", "firstRun.taste", "firstRun.town"] { XCTAssertFalse(any(id, app).exists, "the first screens again: \(id)") }
+            ProPriceTests.waitForPrices(app); shoot("back-\(visit)-prices"); alone(app)
+            // Left alone they stay.
+            moment(3); alone(app)
             app.terminate()
         }
     }
@@ -239,7 +240,7 @@ import XCTest
         toLocation(app, "refused")
         answer("Don")
         typeTown(app, "refused")
-        place(app, "refused", started: started, taps: 4)
+        wall(app, "refused", started: started, taps: 4)
     }
 
     /// The town field, ready above the keyboard, with a line that says why.
@@ -255,38 +256,38 @@ import XCTest
     }
 
     /// Allowed, but no new fix comes: the phone's last place known if it has one (the simulator keeps one), else
-    /// the town field, ready. Either way a place, never a wait without end.
+    /// the town field, ready. Either way the prices, never a wait without end.
     func testSilent() {
         let app = start(), started = Date.now
         toLocation(app, "silent")
         answer("Allow While")
-        let line = any("firstRun.line", app), name = any("firstRun.placeName", app)
+        let line = any("firstRun.line", app), prices = app.staticTexts["prices"].firstMatch
         let deadline = Date.now + 20
-        while !(line.exists && app.keyboards.firstMatch.exists), !name.exists, Date.now < deadline { moment(0.2) }
-        XCTAssertTrue(line.exists || name.exists, "nothing 20 s after allowing")
-        print("FIRSTRUN silent: \(name.exists ? "the last place known was used" : "no place known, asked for a town")")
-        if !name.exists { typeTown(app, "silent") }
-        place(app, "silent", started: started, taps: name.exists ? 3 : 4)
+        while !(line.exists && app.keyboards.firstMatch.exists), !prices.exists, Date.now < deadline { moment(0.2) }
+        XCTAssertTrue(line.exists || prices.exists, "nothing 20 s after allowing")
+        let asked = !prices.exists
+        print("FIRSTRUN silent: \(asked ? "no place known, asked for a town" : "the last place known was used")")
+        if asked { typeTown(app, "silent") }
+        wall(app, "silent", started: started, taps: asked ? 4 : 3)
     }
 
-    /// No places to be had (a build without Backend.xcconfig; offline takes the same path but is not run here): one
-    /// sentence and Try again, and the prices can be seen all the same. Skipped where the build has a backend.
+    /// No places to be had (a build without Backend.xcconfig; offline takes the same path but is not run here): whoever has
+    /// paid is on Home all the same, with one sentence and Try again. Skipped where the build has a backend.
     func testNoBackend() throws {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 37.7749, longitude: -122.4194))
-        let app = start(FirstRunTests.fresh.filter { $0 != "-osmfixture" })
-        toLocation(app, "noplaces")
+        let app = start(FirstRunTests.fresh.filter { $0 != "-osmfixture" } + ["-pro"])
+        toLocation(app, "noplaces", paid: true)
         answer("Allow While")
-        let line = any("firstRun.line", app), name = any("firstRun.placeName", app)
+        XCTAssertTrue(any("tabBar", app).waitForExistence(timeout: 20), "Home does not come without places")
+        let line = any("morningsStopped", app), morning = app.buttons["morning"].firstMatch
         let deadline = Date.now + 30
-        while !(line.exists && app.buttons["Try again"].exists), !name.exists, Date.now < deadline { moment(0.2) }
-        if name.exists { throw XCTSkip("this build has a backend: real places came") }
+        while !line.exists, !morning.exists, Date.now < deadline { moment(0.2) }
+        if morning.exists { throw XCTSkip("this build has a backend: real places came") }
         XCTAssertTrue(line.exists, "no word when no places came")
         print("FIRSTRUN noplaces: \(line.label)")
-        shoot("noplaces-4-place")
-        app.buttons["Try again"].tap()
+        shoot("noplaces-4-home")
+        app.buttons["Try again"].firstMatch.tap()
         XCTAssertTrue(line.waitForExistence(timeout: 30))
-        app.buttons["See prices"].tap()
-        XCTAssertTrue(app.staticTexts["prices"].waitForExistence(timeout: 5))
     }
 
     /// Paid already, on a new phone: past the way in at once, to a Home that knows no place yet.
@@ -361,8 +362,27 @@ import XCTest
     }
 }
 
+/// What the way in leaves behind, before it is paid for and after.
+private extension XCTestCase {
+    /// The prices are the whole screen: all three plans, nothing of the app, and no button that leads round them.
+    @MainActor func alone(_ app: XCUIApplication) {
+        XCTAssertEqual(app.staticTexts["prices"].firstMatch.label, "Join Cursive")
+        for plan in ["monthly", "yearly", "lifetime"] { XCTAssertTrue(app.buttons["plan.\(plan)"].firstMatch.exists, "no \(plan)") }
+        for id in ["tabBar", "startWorkout", "search", "morning", "nearby", "daylight", "Plan it"] { XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, "\(id) is there unpaid") }
+        for way in ["notNow", "Back", "Skip", "Close"] { XCTAssertFalse(app.buttons[way].firstMatch.exists, "\(way) leads round the prices") }
+    }
+    /// Home as it opens by itself: its best morning, and no place open on it.
+    @MainActor func atHome(_ app: XCUIApplication) {
+        XCTAssertTrue(app.descendants(matching: .any)["tabBar"].firstMatch.waitForExistence(timeout: 20), "the app is not open")
+        XCTAssertTrue(app.buttons["Home"].firstMatch.isSelected, "it does not open on Home")
+        XCTAssertTrue(app.buttons["morning"].firstMatch.waitForExistence(timeout: 30), "no morning on Home"); moment()
+        for id in ["Plan it", "daylight", "skySwitch", "Back", "prices"] { XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, "\(id) is there, and only Home should be") }
+    }
+}
+
 /// The steps of the way in that need no answer from iOS, each opened by itself: nothing is cut or covered at the largest
-/// text, the last one says how Apple Health and the watch stand, and the language is chosen before everything else.
+/// text, the prices lead to Home once they are paid, the last one says how Apple Health and the watch stand, and the
+/// language is chosen before everything else.
 @MainActor final class FirstRunStepsTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
@@ -378,7 +398,7 @@ import XCTest
     func testPromiseLargest() { largest(0, "firstRun.promise") }
     func testTasteLargest() { largest(1, "firstRun.taste") }
     func testTownLargest() { largest(2, "firstRun.town") }
-    func testConnectLargest() { largest(5, "firstRun.connect", ["-health", "notasked", "-watch", "missing"]) }
+    func testConnectLargest() { largest(4, "firstRun.connect", ["-health", "notasked", "-watch", "missing"]) }
     private func largest(_ step: Int, _ id: String, _ args: [String] = []) {
         continueAfterFailure = true
         let app = open(step, args + LargestTextTests.largest)
@@ -391,18 +411,31 @@ import XCTest
         XCTAssertEqual(Set(problems), [])
     }
 
+    /// The prices as the way in has them, a page of their own with no way round. Paid for, and with nothing to connect, they
+    /// lead straight to Home, with no place open on it.
+    func testThePricesThenHome() throws {
+        let shop = try ProPriceTests.shop(); defer { shop.clearTransactions() }
+        // The made-up mornings need no place of the phone's, so iOS need not be asked for one.
+        let app = open(3, ["-health", "connected", "-watch", "none", "-mornings", "near"])
+        XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 20), "no prices")
+        ProPriceTests.waitForPrices(app); picture("prices"); alone(app)
+        let main = app.buttons["Get Cursive for life"].firstMatch
+        for _ in 0..<8 where !main.isHittable { app.swipeUp(velocity: .slow) }
+        main.tap(); atHome(app); picture("home")
+    }
+
     /// What is there to connect, each with its state, and one button that leads to iOS's own question and then into the app.
     func testConnect() {
-        let app = open(5, ["-health", "notasked", "-watch", "missing"])
+        let app = open(4, ["-health", "notasked", "-watch", "missing"])
         XCTAssertTrue(stands("Apple Health", "Not connected", app).waitForExistence(timeout: 20), "Apple Health does not say how it stands")
         XCTAssertTrue(stands("Apple Watch", "Not installed", app).exists, "the watch does not say how it stands")
-        XCTAssertEqual(app.buttons["plug"].firstMatch.label, "Install on your watch"); XCTAssertFalse(app.buttons["Not now"].exists, "a way round the question"); picture("connect")
+        XCTAssertEqual(app.buttons["plug"].firstMatch.label, "Install"); XCTAssertFalse(app.buttons["Not now"].exists, "a way round the question"); picture("connect")
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "iOS asks before the tap")
         app.buttons["Continue"].firstMatch.tap(); XCTAssertTrue(any("tabBar", app).waitForExistence(timeout: 10), "Continue does not open the app")
     }
     /// Without a watch nobody is told about one, and once Health is connected there is only the way on.
     func testConnectedNoWatch() {
-        let app = open(5, ["-health", "connected", "-watch", "none"])
+        let app = open(4, ["-health", "connected", "-watch", "none"])
         XCTAssertTrue(stands("Apple Health", "Connected", app).waitForExistence(timeout: 20)); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Apple Watch'")).firstMatch.exists, "a watch nobody has")
         XCTAssertFalse(app.buttons["Not now"].exists); app.buttons["Open Cursive"].firstMatch.tap()
         XCTAssertTrue(any("tabBar", app).waitForExistence(timeout: 10), "it does not open the app")

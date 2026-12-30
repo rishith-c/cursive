@@ -1,4 +1,4 @@
-# Business plan (2026-12-28)
+# Business plan (2026-12-29)
 
 For Mario and Rishith. The prices and the sums behind them are in [pricing.md](pricing.md). **Rishith has not agreed yet.**
 
@@ -21,24 +21,24 @@ Plans we looked at and left:
 - **Only a one-time price.** No monthly income.
 - **A free trial.** Mario's decision: a demo instead. Fitness apps often earn more with a trial, so it is the first thing to
   test if few people take Yearly ([pricing.md](pricing.md)).
-- **$200 for lifetime.** More than any rival we found. Try it only when people already pay $119.
+- **$200 for lifetime.** More than any rival we found. Try it only when people already pay $120.
 
 ## What one member brings us in the first year
 
 After Apple's 15%:
 
-| Monthly, $9 | Yearly, $49 | Lifetime, $79 once |
+| Monthly, $9.99 | Yearly, $49.99 | Lifetime, $80 once |
 |---|---|---|
-| about $28 (they stay 3 to 4 months on average) | $42 | $67 |
+| about $31 (they stay 3 to 4 months on average) | $42 | $68 |
 
-Monthly is $9 for each month: $108 for whoever stays all twelve, against $49 for Yearly.
+Monthly is $9.99 for each month: $119.88 for whoever stays all twelve, against $49.99 for Yearly.
 
 ## Fair to customers
 
 Every line is true in the app today, or it is on the list before launch.
 
 1. The store page says that Cursive is paid, and the prices come after the language and three taps. No surprise after a long setup.
-2. They see their own next sunrise before any price.
+2. Nobody is asked for a name, an email or an account before they pay.
 3. A 20-second demo shows what they would pay for, and what they pay today stands under the button.
 4. The launch price of Lifetime is real and ends on the day it says.
 5. Their price never goes up while they stay. No rise of Yearly or Monthly is planned; if one comes, we choose "keep the
@@ -50,15 +50,15 @@ Every line is true in the app today, or it is on the list before launch.
 
 | Members paying at once | A month, after Apple's part | What we do then |
 |---|---|---|
-| 10 | $40 | the bills are paid (about $34 a month) |
-| 100 | $395 | ask them why they paid; put their words in the store |
-| 250 | $990 | if 5 of 100 downloads pay, try $10 a day of ads |
-| 1,010 | $4,000 | |
-| 1,265 | $5,000 | |
+| 10 | $41 | the bills are paid (about $34 a month) |
+| 100 | $411 | ask them why they paid; put their words in the store |
+| 250 | $1,028 | if 5 of 100 downloads pay, try $10 a day of ads |
+| 972 | $4,000 | |
+| 1,215 | $5,000 | |
 
-16.7 million Americans hiked 13 times or more in a year. 1,265 members is one in 13,200 of them. Lifetime is not in this table: it is paid once.
+16.7 million Americans hiked 13 times or more in a year. 1,215 members is one in 13,700 of them. Lifetime is not in this table: it is paid once.
 
-**What it takes:** about 66 downloads a day for a year if 7 of 100 pay, 160 if only 3 do. For comparison, our closest rival,
+**What it takes:** about 63 downloads a day for a year if 7 of 100 pay, 153 if only 3 do. For comparison, our closest rival,
 Alpenglow, gets about 55 to 60 a day on Google Play.
 
 ## Where the downloads come from, free ones first
@@ -103,7 +103,7 @@ not get there. The plan costs almost nothing to try, and the first 100 members w
 
 ## To agree on
 
-1. The prices, and Lifetime going up to $119 on April 1 (March 31 is the last day at $79).
+1. The prices, and Lifetime going up to $120 on April 1 (March 31 is the last day at $80).
 2. Friends come in free, for the plan they were asked to. It is built (`Social.asked`); taking it out is one line in `Root`.
 3. No free trial, a demo instead.
 4. Later: Family Sharing on Yearly and Lifetime. It is generous and sells well to couples, but **it can never be turned off**.
