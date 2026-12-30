@@ -429,6 +429,7 @@
 				Activity/OutingActivity.swift,
 				Core/Tongue.swift,
 				Glance/GlanceBlank.swift,
+				Glance/GlanceBody.swift,
 				Glance/GlanceBox.swift,
 				Glance/GlanceLinks.swift,
 				Glance/GlanceLog.swift,

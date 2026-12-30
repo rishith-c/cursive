@@ -1,3 +1,4 @@
+import CoreText
 import XCTest
 @testable import Cursive
 
@@ -222,6 +223,33 @@ final class GlanceTests: XCTestCase {
         // Languages that put one and two into the word itself.
         XCTAssertEqual(Glances.beside(1, "يوم واحد"), "يوم"); XCTAssertEqual(Glances.beside(2, "يومان على التوالي"), "على التوالي"); XCTAssertEqual(Glances.beside(2, "يومان"), "يومان")
     }
+    /// Days in columns are named one way, as long as the columns allow.
+    @MainActor func testTheNamesOfDaysInColumns() {
+        let was = Tongue.code; defer { Tongue.use(was) }
+        let days = (3...9).map { Glances.Day(at($0), pacific) }
+        Tongue.use("en")
+        XCTAssertEqual(Glances.names(days, .narrow), ["S", "M", "T", "W", "T", "F", "S"]); XCTAssertEqual(Glances.names(days, .short), ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]); XCTAssertEqual(Glances.names(days, .abbreviated), ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+        // Two signs are too wide for ten columns, and no name ends with a dot.
+        Tongue.use("zh-Hans"); XCTAssertEqual(Glances.names(days, .short), ["日", "一", "二", "三", "四", "五", "六"]); XCTAssertEqual(Glances.names(days, .abbreviated).first, "周日")
+        for code in Tongue.all { Tongue.use(code); for symbol in [Date.FormatStyle.Symbol.Weekday.narrow, .short, .abbreviated] { XCTAssertFalse(Glances.names(days, symbol).contains { $0.isEmpty || $0.hasSuffix(".") }, code) } }
+    }
+    /// Words in letters that Manrope and Inter do not have are set in the system's face, and only these: `Glances.ours` names the
+    /// languages, the two files and the words of the app decide.
+    @MainActor func testTheFacesHaveTheLetters() throws {
+        let was = Tongue.code; defer { Tongue.use(was) }
+        let resources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Cursive/Resources")
+        guard FileManager.default.fileExists(atPath: resources.path) else { throw XCTSkip("The project is not on this machine.") }
+        let faces = try ["Manrope", "Inter"].map { name in
+            let all = CTFontManagerCreateFontDescriptorsFromURL(resources.appending(path: "Fonts/\(name).ttf") as CFURL) as? [CTFontDescriptor]
+            return CTFontCopyCharacterSet(CTFontCreateWithFontDescriptor(try XCTUnwrap(all?.first), 12, nil)) as CharacterSet
+        }
+        XCTAssertGreaterThan(Tongue.all.count, 50)
+        for code in Tongue.all {
+            let words = try XCTUnwrap(NSDictionary(contentsOf: resources.appending(path: "Languages/\(code).lproj/Localizable.strings")) as? [String: String], code)
+            let letters = Set(words.values.joined().unicodeScalars.filter(CharacterSet.letters.contains))
+            Tongue.use(code); XCTAssertEqual(Glances.ours, letters.allSatisfy { l in faces.allSatisfy { $0.contains(l) } }, code)
+        }
+    }
     func testADayIsSaidByItsNameWithinAWeek() {
         XCTAssertEqual([at(5, 8), at(5, 23), at(6, 1), at(11, 7), at(12, 7), at(4, 7)].map { Glances.distance($0, from: at(5, 7), pacific) }, [.today, .today, .week, .week, .far, .today])
     }
@@ -244,6 +272,15 @@ final class GlanceTests: XCTestCase {
         // An invitation is not ours, and what makes no sense opens nothing.
         for other in ["cursive://join/ABCDEF123456", "https://cursive.run/week", "cursive://plan", "cursive://plan?id=1", "cursive://"] { XCTAssertNil(Glances.Link(try XCTUnwrap(URL(string: other))), other) }
         XCTAssertEqual(Glances.Link(try XCTUnwrap(URL(string: "cursive://morning?place=x&at=nan"))), .mornings)
+    }
+    /// A tap goes to what the face shows at that moment, and where it shows nothing to what it asks for.
+    func testWhereATapLeads() {
+        let next = plan(7, leave: at(7, 6)), n = note([morning(7)], plans: [next]), empty = note()
+        XCTAssertEqual(Glances.Kind.allCases.map { Glances.link($0, n, at: at(5)) }, [.morning("osm:node/7", at(7, 7, 20)), .week, .plan(next.id), .log, .start("run")])
+        XCTAssertEqual(Glances.Kind.allCases.map { Glances.link($0, empty, at: at(5)) }, [.mornings, .week, .places, .log, .start("run")])
+        // Nobody has paid yet: whatever is tapped, the app opens where that is offered.
+        XCTAssertEqual(Glances.Kind.allCases.map { Glances.link($0, note([morning(7)], plans: [next], member: false), at: at(5)) }, Array(repeating: .home, count: 5))
+        XCTAssertEqual(Glances.link(.start, n, at: at(5), sport: "ride"), .start("ride")); XCTAssertEqual(Glances.link(.morning, nil, at: at(5)), .home)
     }
     /// A tap opens once, and a workout goes the way it goes from Siri.
     @MainActor func testATapOpensOnce() {

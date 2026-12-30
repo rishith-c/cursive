@@ -58,7 +58,7 @@ struct GlanceMorning: View {
         return GlanceSpots {
             GlanceTimeRow(time: time(m), size: 36, half: 14) { Image(systemName: m.sky.sign).glanceSign(18).foregroundStyle(ink.blue).widgetAccentable() }
                 .put(16, s.height - 62, room: s.width - 32)
-            GlanceFit(names: m.names.map { "\(day) · \($0)" } + [day]) { Text(verbatim: $0).glanceText(14, 610).foregroundStyle(ink.ink) }
+            GlanceFit(names: m.names.map { $0.map { "\(day) · \($0)" } } + [[day]]) { Text(verbatim: $0).glanceText(14, 610).foregroundStyle(ink.ink) }
                 .put(16, s.height - 27, room: s.width - 32)
         }
     }
@@ -105,7 +105,7 @@ struct GlanceMorning: View {
             ZStack(alignment: .bottom) {
                 Group {
                     if let photo { GlancePhoto(picture: photo, about: .morning, size: size) }
-                    if big { GlanceBigPlace(word: day(m, on, .wide), time: time(m), names: m.names, line: m.sky.words, of: s) } else { largeWords(m, on, s) }
+                    if big { GlanceBigPlace(word: day(m, on, .wide), time: time(m), name: m.place, line: m.sky.words, of: s) } else { largeWords(m, on, s) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(said(m, on))
                 if !big { Link(destination: Glances.Link.mornings.url) { days(ahead, Glances.Day(m.light, Glances.zone(m.zone)), s.width).frame(height: 82).contentShape(.rect) } }
@@ -115,19 +115,19 @@ struct GlanceMorning: View {
     private func largeWords(_ m: Glances.Morning, _ on: Bool, _ s: CGSize) -> some View {
         GlanceSpots {
             GlanceClock(time: time(m), size: 52, half: 14).put(16, s.height - 175)
-            GlanceFit(names: [day(m, on, .wide), day(m, on, .short)]) { Text(verbatim: $0).glanceNumber(19, 750).foregroundStyle(ink.ink) }
+            GlanceFit(names: [[day(m, on, .wide), day(m, on, .short)]]) { Text(verbatim: $0).glanceNumber(19, 750).foregroundStyle(ink.ink) }
                 .put(s.width - 16, s.height - 164, .trailing, room: s.width / 2 - 12)
             GlanceFit(names: m.names) { Text(verbatim: $0).glanceNumber(19, 750).foregroundStyle(ink.ink) }.put(16, s.height - 128, room: s.width - 32)
             Text(verbatim: m.sky.words).glanceText(14, 520).foregroundStyle(ink.soft).lineLimit(1).put(16, s.height - 103, room: s.width - 32)
         }
     }
     private func days(_ ahead: [Glances.Look], _ chosen: Glances.Day, _ width: CGFloat) -> some View {
-        let step = (width - 32) / CGFloat(max(1, ahead.count))
+        let step = (width - 32) / CGFloat(max(1, ahead.count)), names = Glances.names(ahead.map(\.day), .short)
         // Measured from the foot of the widget; this part of it is 82 high.
         return GlanceSpots {
-            ForEach(ahead, id: \.day.number) { one in
-                let x = 16 + (CGFloat(ahead.firstIndex(of: one) ?? 0) + 0.5) * step, is_ = one.day == chosen
-                Text(verbatim: Glances.name(one.day, .short)).glanceText(14, is_ ? 740 : 540).foregroundStyle(is_ ? ink.blue : ink.soft).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable(is_).put(x, 17, .center, room: step - 2)
+            ForEach(Array(ahead.enumerated()), id: \.element.day.number) { j, one in
+                let x = 16 + (CGFloat(j) + 0.5) * step, is_ = one.day == chosen
+                Text(verbatim: names[j]).glanceText(14, is_ ? 740 : 540).foregroundStyle(is_ ? ink.blue : ink.soft).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable(is_).put(x, 17, .center, room: step - 2)
                 if let sky = one.sky { Image(systemName: sky.sign).glanceSign(19).foregroundStyle(is_ ? ink.blue : ink.ink).widgetAccentable(is_).put(x, 44, .center) }
                 else { Capsule().fill(ink.idle).frame(width: 10, height: 2).put(x, 44, .center) }
                 if is_ { Capsule().fill(ink.blue).frame(width: 15, height: 3).widgetAccentable().put(x, 64, .center) }
@@ -151,7 +151,7 @@ struct GlanceTimeRow<Sign: View>: View {
     }
 }
 
-/// For the largest letters: one word and the time.
+/// For the largest letters: one word and the time. A long word is set smaller rather than cut off.
 struct GlanceBigTime: View {
     var word: String, time: Glances.Time, wide = false, of: CGSize
     @Environment(\.glanceWay) private var way
@@ -159,7 +159,7 @@ struct GlanceBigTime: View {
     var body: some View {
         let ink = GlanceInk(look, way)
         GlanceSpots {
-            Text(verbatim: word).glanceText(40, 600).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.5).put(16, wide ? 44 : 42, room: of.width - 32)
+            Text(verbatim: word).glanceText(40, 600).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(wide ? 0.5 : 0.38).put(16, wide ? 44 : 42, room: of.width - 32)
             if wide { ViewThatFits(in: .horizontal) { GlanceClock(time: time, size: 60, half: 24); GlanceClock(time: .init(digits: time.digits, half: nil), size: 60, half: 24) }.put(16, of.height - 53, room: of.width - 32) }
             else { Text(verbatim: time.digits).glanceNumber(54).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable().put(16, of.height - 50, room: of.width - 32) }
         }
@@ -167,7 +167,7 @@ struct GlanceBigTime: View {
 }
 /// The same on the large one, with the place on two lines and one line more.
 struct GlanceBigPlace: View {
-    var word: String, time: Glances.Time, names: [String], line: String, of: CGSize
+    var word: String, time: Glances.Time, name: String, line: String, of: CGSize
     @Environment(\.glanceWay) private var way
     @Environment(\.glanceLook) private var look
     var body: some View {
@@ -175,7 +175,7 @@ struct GlanceBigPlace: View {
         GlanceSpots {
             Text(verbatim: word).glanceText(40, 600).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.5).put(16, 49, room: of.width - 32)
             GlanceClock(time: time, size: 60, half: 24).put(16, 121)
-            Text(verbatim: names.first ?? "").glanceNumber(40, 750).foregroundStyle(ink.ink).lineLimit(2).minimumScaleFactor(0.6).frame(height: 104, alignment: .leading).put(16, of.height - 137, room: of.width - 32)
+            Text(verbatim: name).glanceNumber(40, 750).foregroundStyle(ink.ink).lineLimit(2).minimumScaleFactor(0.6).frame(height: 104, alignment: .leading).put(16, of.height - 137, room: of.width - 32)
             Text(verbatim: line).glanceText(40, 500).foregroundStyle(ink.soft).lineLimit(1).minimumScaleFactor(0.45).put(16, of.height - 48, room: of.width - 32)
         }
     }

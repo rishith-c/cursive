@@ -16,7 +16,8 @@ struct GlancePlan: View {
         case .blank(let why): GlanceBlank(kind: .plan, why: why, size: size)
         case .one(let p, let phase):
             switch size {
-            case .line: Label { Text(verbatim: line(p, phase)) } icon: { Image(systemName: "location.fill") }.accessibilityLabel(said(p, phase))
+            // One line, and iOS cuts off what is too long: then only the day and the time, whose end must not be missing.
+            case .line: ViewThatFits(in: .horizontal) { inline(line(p, phase)); inline(line(p, phase, brief: true)) }.accessibilityLabel(said(p, phase))
             case .large: large(p, phase)
             default: one(p, phase).accessibilityElement(children: .ignore).accessibilityLabel(said(p, phase))
             }
@@ -29,14 +30,16 @@ struct GlancePlan: View {
     private var big: Bool { type.isAccessibilitySize }
     private var secret: Bool { hides.contains(.privacy) }
     private var photo: GlancePicture? { !big && !secret && size.home && way != .stand ? picture : nil }
-    private func names(_ p: Glances.Plan) -> [String] { secret ? [tr("Your plan##an outing")] : p.names }
+    private func name(_ p: Glances.Plan) -> String { secret ? tr("Your plan##an outing") : p.place }
+    private func names(_ p: Glances.Plan) -> [[String]] { secret ? [[name(p)]] : p.names }
     /// "Leave now" from the departure on, "Light now" when it is there: they stand where the time stood.
     private func call(_ p: Glances.Plan, _ phase: Glances.PlanFace.Phase) -> String? {
         switch phase { case .ahead: nil; case .leave: tr("Leave now"); case .light: p.lit ? tr("Light now") : tr("Now") }
     }
-    private func line(_ p: Glances.Plan, _ phase: Glances.PlanFace.Phase) -> String { call(p, phase) ?? p.heading(at: now, .short) + " " + p.time.said }
+    private func line(_ p: Glances.Plan, _ phase: Glances.PlanFace.Phase, brief: Bool = false) -> String { call(p, phase) ?? (brief ? p.day(at: now, .short) : p.heading(at: now, .short)).map { $0 + " " + p.time.said } ?? p.time.said }
+    private func inline(_ words: String) -> some View { Label { Text(verbatim: words) } icon: { Image(systemName: "location.fill") } }
     private func said(_ p: Glances.Plan, _ phase: Glances.PlanFace.Phase) -> String {
-        Glances.said([names(p).first, call(p, phase) ?? p.heading(at: now, .wide) + " " + p.time.said, phase == .light || p.leave == nil ? nil : p.lightLine, secret ? nil : p.company])
+        Glances.said([name(p), call(p, phase) ?? p.heading(at: now, .wide) + " " + p.time.said, phase == .light || p.leave == nil ? nil : p.lightLine, secret ? nil : p.company])
     }
 
     // MARK: Faces
@@ -109,7 +112,7 @@ struct GlancePlan: View {
             ZStack(alignment: .bottom) {
                 Group {
                     if let photo { GlancePhoto(picture: photo, about: .plan, size: size) }
-                    if big { GlanceBigPlace(word: call(p, phase) ?? p.heading(at: now, .short), time: p.time, names: names(p), line: p.leave == nil ? "" : p.lightLine, of: s) } else { largeWords(p, phase, s) }
+                    if big { GlanceBigPlace(word: call(p, phase) ?? p.heading(at: now, .short), time: p.time, name: name(p), line: p.leave == nil ? "" : p.lightLine, of: s) } else { largeWords(p, phase, s) }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(said(p, phase))
                 if !big, !secret, let company = p.company {

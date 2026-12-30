@@ -19,6 +19,8 @@ extension EnvironmentValues {
     @Entry var glanceWay = GlanceWay.colour
     /// The ground that is worn, by its name.
     @Entry var glanceLook = "sky"
+    /// Letters a little smaller than the design has them, where a long name would not fit (`GlanceFit`).
+    @Entry var glanceScale: CGFloat = 1
 }
 
 extension Color {
@@ -139,23 +141,24 @@ struct GlanceGround: View {
 
 // MARK: Letters
 
-/// Manrope for numbers and headings, Inter for words, each at the size the design gives it. Scripts that neither has are set
-/// in the system's own. Between the usual size and the largest ones, small words grow a little where they stand; for the
+/// Manrope for numbers and headings, Inter for words, each at the size the design gives it. Languages with letters that
+/// neither has are set in the system's own (`Glances.ours`). Between the usual size and the largest ones, small words grow a little where they stand; for the
 /// largest a face has another layout.
 struct GlanceType: ViewModifier {
     var family: String, size: CGFloat, weight: CGFloat
     @Environment(\.legibilityWeight) private var legible
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.glanceScale) private var scale
 
     private var grown: CGFloat {
-        guard size < 20 else { return size }
-        return size * (type.isAccessibilitySize || type == .xxxLarge ? 1.15 : type == .xxLarge ? 1.1 : type == .xLarge ? 1.05 : 1)
+        guard size < 20 else { return size * scale }
+        return size * scale * (type.isAccessibilitySize || type == .xxxLarge ? 1.15 : type == .xxLarge ? 1.1 : type == .xLarge ? 1.05 : 1)
     }
     func body(content: Content) -> some View {
-        content.font(Self.font(family, grown, weight + (legible == .bold ? 150 : 0))).tracking(Tongue.latin ? grown * (family == "Manrope" ? -0.045 : -0.02) : 0)
+        content.font(Self.font(family, grown, weight + (legible == .bold ? 150 : 0))).tracking(Glances.ours ? grown * (family == "Manrope" ? -0.045 : -0.02) : 0)
     }
     static func font(_ family: String, _ size: CGFloat, _ weight: CGFloat) -> Font {
-        guard Tongue.latin else { return .system(size: size, weight: weight >= 780 ? .heavy : weight >= 680 ? .bold : weight >= 580 ? .semibold : weight >= 480 ? .medium : .regular) }
+        guard Glances.ours else { return .system(size: size, weight: weight >= 780 ? .heavy : weight >= 680 ? .bold : weight >= 580 ? .semibold : weight >= 480 ? .medium : .regular) }
         let made = UIFontDescriptor(fontAttributes: [.family: family]).addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [NSNumber(value: 0x77676874): NSNumber(value: Double(min(weight, 900)))]])
         return Font(UIFont(descriptor: made, size: size))
     }

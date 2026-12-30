@@ -3,8 +3,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-@main struct CursiveWidgets: WidgetBundle { var body: some Widget { OutingCard() } }
-
 /// The outing on the Lock Screen and in the Dynamic Island (A20, option 1).
 struct OutingCard: Widget {
     /// iOS keeps a black border around the open Island: the land fades out before it.
@@ -206,8 +204,8 @@ private struct Mark: Shape {
 
 extension Color {
     static let paper = Color(red: 1, green: 0.996, blue: 0.980), ink = Color(red: 0.043, green: 0.047, blue: 0.055)
-    /// The app's one accent: in words and signs on paper, and on black and on the land.
-    static let deep = Color(red: 0, green: 0.408, blue: 0.345), sea = Color(red: 0.525, green: 0.894, blue: 0.835)
+    /// The app's one accent, its blue: #0063D9 in words and signs on paper, and a light one on black and on the land.
+    static let deep = Color(red: 0, green: 0.388, blue: 0.851), sea = Color(red: 0.486, green: 0.761, blue: 1)
 }
 
 /// The app's two fonts. The card has one height, so they grow with the text size only as far as they fit.

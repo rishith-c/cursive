@@ -26,7 +26,8 @@ struct GlanceLog: View {
         }
     }
     private func said(_ w: Glances.Week) -> String { Glances.said([size == .disc ? nil : tr("Training log"), Glances.inARow(w.row), Glances.status(w)]) }
-    private func units(_ w: Glances.Week) -> [String] { [Glances.beside(w.row, Glances.inARow(w.row)), Glances.beside(w.row, Glances.days(w.row))] }
+    private func days(_ w: Glances.Week) -> String { Glances.beside(w.row, Glances.days(w.row)) }
+    private func units(_ w: Glances.Week) -> [[String]] { [[Glances.beside(w.row, Glances.inARow(w.row))], [days(w)]] }
     private func count(_ w: Glances.Week, _ size: CGFloat) -> some View {
         Text(verbatim: w.row.formatted()).glanceNumber(size).foregroundStyle(way == .stand ? ink.blue : ink.ink).lineLimit(1).fixedSize().widgetAccentable()
     }
@@ -36,10 +37,10 @@ struct GlanceLog: View {
         let side = (s.width - 32 - 9 * 3) / 10, high = side * 7 + 18
         return GlanceSpots {
             HStack(alignment: .center, spacing: 6) {
-                count(w, big ? 46 : 34)
-                GlanceFit(names: units(w)) { Text(verbatim: $0).glanceNumber(big ? 26 : 14, 750).foregroundStyle(ink.ink) }.offset(y: big ? 6 : 6.5)
+                count(w, big ? 42 : 34)
+                GlanceFit(names: units(w)) { Text(verbatim: $0).glanceNumber(big ? 24 : 14, 750).foregroundStyle(ink.ink) }.offset(y: big ? 5.5 : 6.5)
             }
-            .put(16, (s.height - 16 - high) / 2 + 5, room: s.width - 32)
+            .put(16, (s.height - 16 - high) / 2 + (big ? 3 : 5), room: s.width - 32)
             GlanceSquares(weeks: Array(w.log.suffix(10)), side: side, gap: 3).put(16, s.height - 16 - high / 2)
         }
     }
@@ -71,7 +72,7 @@ struct GlanceLog: View {
             }
             VStack(spacing: -3) {
                 Text(verbatim: w.row.formatted()).glanceNumber(w.row > 99 ? 22 : big ? 32 : 27).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
-                if !big { Text(verbatim: units(w)[1]).glanceText(10, 600).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.7) }
+                if !big { Text(verbatim: days(w)).glanceText(10, 600).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.7) }
             }
             .frame(width: whole - 16)
         }
@@ -80,7 +81,6 @@ struct GlanceLog: View {
     /// A piece of a ring, its middle so much of the way round from the top.
     private struct Arc: Shape {
         var at: Double, part: Double
-        @Environment(\.layoutDirection) private var direction
         func path(in r: CGRect) -> Path {
             Path { $0.addArc(center: CGPoint(x: r.midX, y: r.midY), radius: min(r.width, r.height) / 2 - 2, startAngle: .degrees((at - part / 2) * 360 - 90), endAngle: .degrees((at + part / 2) * 360 - 90), clockwise: false) }
         }

@@ -18,17 +18,20 @@ struct GlanceBlank: View {
         else { GeometryReader { g in face(g.size) }.accessibilityElement(children: .ignore).accessibilityLabel(whole) }
     }
 
+    /// The largest letters have room for one word where there is one: "Open".
+    private var short: String { why == .closed || why == .first ? tr("Open##an invitation") : words.title }
+
     @ViewBuilder private func face(_ s: CGSize) -> some View {
         let ink = GlanceInk(look, way), big = type.isAccessibilitySize
         switch size {
         case .disc: disc(ink, s)
         case .bar:
             GlanceSpots {
-                Text(verbatim: words.title).glanceNumber(big ? 24 : 19, 750).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.6).put(1, big ? s.height / 2 : 24, room: s.width - 2)
+                Text(verbatim: big ? short : words.title).glanceNumber(big ? 24 : 19, 750).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.6).put(1, big ? s.height / 2 : 24, room: s.width - 2)
                 if !big { Text(verbatim: words.line).glanceText(14, 550).foregroundStyle(ink.soft).lineLimit(1).minimumScaleFactor(0.7).put(1, 49, room: s.width - 2) }
             }
         default:
-            if big { Text(verbatim: words.title).glanceNumber(size == .small ? 32 : 40, 750).foregroundStyle(ink.ink).lineLimit(3).minimumScaleFactor(0.5).multilineTextAlignment(.center).padding(16).frame(width: s.width, height: s.height) }
+            if big { Text(verbatim: short).glanceNumber(size == .small && short == words.title ? 32 : 40, 750).foregroundStyle(ink.ink).lineLimit(3).minimumScaleFactor(0.5).multilineTextAlignment(.center).padding(16).frame(width: s.width, height: s.height) }
             else { home(ink, s) }
         }
     }

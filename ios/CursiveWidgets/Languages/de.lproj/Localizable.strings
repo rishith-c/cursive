@@ -1,0 +1,7 @@
+/* "Edit Widget", the words of the app (Cursive/Resources/Languages). Everything else is read there. */
+"Workout" = "Training";
+"Run" = "Lauf";
+"Walk" = "Spaziergang";
+"Hike" = "Wanderung";
+"Ride" = "Radtour";
+"Open Cursive" = "Cursive öffnen";

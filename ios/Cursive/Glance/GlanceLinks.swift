@@ -49,6 +49,21 @@ extension Glances {
     static func sport(_ sport: String) -> String { switch sport { case "walk": tr("Walk"); case "hike": tr("Hike"); case "ride": tr("Ride"); default: tr("Run") } }
 }
 
+extension Glances {
+    /// Where a tap on it leads. The buttons and the second places to tap have links of their own.
+    static func link(_ kind: Kind, _ note: Snapshot?, at now: Date, sport: String = "run") -> Link {
+        switch kind {
+        case .morning:
+            switch morning(note, at: now) { case .one(let m, _, _): m.id.isEmpty ? .mornings : .morning(m.id, m.light); case .blank(.again): .mornings; case .blank: .home }
+        case .plan:
+            switch plan(note, at: now) { case .one(let p, _): .plan(p.id); case .blank(.none): .places; case .blank: .home }
+        case .week: note?.member == true ? .week : .home
+        case .log: note?.member == true ? .log : .home
+        case .start: note?.member ?? true ? .start(sport) : .home
+        }
+    }
+}
+
 /// Buttons on a widget and in Control Center. iOS opens the app for them and runs them there, where the app says what they do;
 /// in the widgets' own program they do nothing.
 @MainActor enum GlanceControl {

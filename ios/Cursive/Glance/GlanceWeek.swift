@@ -31,7 +31,8 @@ struct GlanceWeek: View {
 
     private func unit(_ w: Glances.Week) -> String { Glances.beside(w.row, Glances.inARow(w.row)) }
     /// "days in a row", or "days" where that has no room.
-    private func units(_ w: Glances.Week) -> [String] { [unit(w), Glances.beside(w.row, Glances.days(w.row))] }
+    private func units(_ w: Glances.Week) -> [[String]] { [[unit(w)], [days(w)]] }
+    private func days(_ w: Glances.Week) -> String { Glances.beside(w.row, Glances.days(w.row)) }
     private func said(_ w: Glances.Week) -> String {
         Glances.said([Glances.inARow(w.row), Glances.status(w), tr("This week") + (Glances.goal(w).map { Tongue.comma + $0 } ?? ""), w.week.filter(\.out).map { Glances.name($0.day, .wide) }.joined(separator: Tongue.comma)])
     }
@@ -49,7 +50,7 @@ struct GlanceWeek: View {
     private func smallBig(_ w: Glances.Week, _ s: CGSize) -> some View {
         GlanceSpots {
             count(w, 60).put(16, 44)
-            Text(verbatim: units(w)[1]).glanceNumber(40, 750).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.5).put(16, s.height - 61, room: s.width - 32)
+            Text(verbatim: days(w)).glanceNumber(40, 750).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.5).put(16, s.height - 61, room: s.width - 32)
             GlanceMarks(week: w.week, letters: nil, size: 12).frame(width: s.width - 32, height: 34).put(16, s.height - 29)
         }
     }
@@ -58,7 +59,7 @@ struct GlanceWeek: View {
         return GlanceSpots {
             if big {
                 count(w, 46).put(0, s.height / 2)
-                Text(verbatim: units(w)[1]).glanceText(w.row < 100 ? 34 : 29, 650).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.5).put(w.row < 10 ? 34 : w.row < 100 ? 56 : 84, s.height / 2, room: s.width - (w.row < 100 ? 56 : 84))
+                Text(verbatim: days(w)).glanceText(w.row < 100 ? 34 : 29, 650).foregroundStyle(ink.ink).lineLimit(1).minimumScaleFactor(0.5).put(w.row < 10 ? 34 : w.row < 100 ? 56 : 84, s.height / 2, room: s.width - (w.row < 100 ? 56 : 84))
             } else {
                 count(w, 34).put(0, 20)
                 GlanceFit(names: units(w)) { Text(verbatim: $0).glanceNumber(14, 750).foregroundStyle(ink.ink) }.put(x, 12, room: s.width - x)
@@ -134,7 +135,7 @@ struct GlanceMarks: View {
     @Environment(\.glanceLook) private var look
 
     var body: some View {
-        let ink = GlanceInk(look, way)
+        let ink = GlanceInk(look, way), names = letters.map { Glances.names(week.map(\.day), $0) }
         GeometryReader { g in
             let step = g.size.width / 7, wide = (step * 0.7).rounded(), dot = low == nil ? dot : 9
             // The marks stand 21 over the foot of the widget; this row ends 12 over it, or at the foot on the Lock Screen.
@@ -142,8 +143,8 @@ struct GlanceMarks: View {
             GlanceSpots {
                 ForEach(Array(week.enumerated()), id: \.element.day.number) { j, day in
                     let x = (CGFloat(j) + 0.5) * step
-                    if let letters {
-                        Text(verbatim: Glances.name(day.day, letters)).glanceText(size, day.today ? 750 : day.out ? 610 : 500).foregroundStyle(day.today ? ink.blue : day.out ? ink.ink : ink.soft)
+                    if let names {
+                        Text(verbatim: names[j]).glanceText(size, day.today ? 750 : day.out ? 610 : 500).foregroundStyle(day.today ? ink.blue : day.out ? ink.ink : ink.soft)
                             .lineLimit(1).minimumScaleFactor(0.7).widgetAccentable(day.today).put(x, up, .center, room: step - 2)
                     }
                     if day.today { today(day.out, wide, dot, ink).put(x, y, .center) }
