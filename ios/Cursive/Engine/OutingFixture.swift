@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Workouts with no place: `free`, `freepaused`, `loop` and `steps` under way, `freedone` finished, and `week`, a week of both kinds.
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
+/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`, `medal`, `medalshare`, `stamp` (with a photo, and the book after it), `stampland` (without one), `stampgone` (its photo is no longer on the phone), `book` (with `-places N` and `-look Colour`). The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
@@ -86,7 +86,11 @@ import SwiftUI
         // Open sea: no land there to draw.
         var sea = beach; sea.placeID = "fixture-sea"; sea.placeName = "Far Bank"; sea.lat = 36.2; sea.lon = -125.4
         switch name {
-        case "finished", "patch", "story": keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "stampgone": var p = plan(); p.shot = Shot(file: "gone.jpg", source: .commons, credit: "Photo: gone", colours: [], quality: 1); keep(p, .hike, ago: 0, seconds: 1711)
+        case "stamp", "story":
+            // `-stampphotos` gives East Peak its own photo.
+            var p = plan(); p.shot = Dump.stampPhotos.first { $0.name == "East Peak" }?.shot ?? SkyPhotos.aboveCloud; keep(p, .hike, ago: 0, seconds: 1711)
+        case "finished", "patch", "stampland", "medal", "medalshare": keep(plan(), .hike, ago: 0, seconds: 1711)
         case "dawn": keep(plan(), .hike, ago: 0, seconds: 9000, size: 1.6)
         case "day": keep(plan(), .hike, ago: 0, seconds: 43_200, size: 3)
         case "rode": keep(plan(), .ride, ago: 0, seconds: 1980, size: 3.4)
@@ -150,25 +154,47 @@ import SwiftUI
             case "finished", "dawn", "day", "rode", "nogps", "noland", "freedone": Finished()
             case "compare", "different": Finished(page: .compare)
             case "splits": Finished(page: .splits)
-            case "patch": Finished(page: .patch)
+            case "medal": Finished(page: .medal)
+            case "medalshare": Finished(page: .medalshare)
+            case "patch", "stampland", "stampgone": Finished(page: .patch)
+            case "stamp": StampThenBook()
             case "story": Finished(page: .story)
+            // With `-places N`.
+            case "book": BookPage(finder: Finder(), look: Dump.args.firstIndex(of: "-look").flatMap { BookPage.Look(rawValue: Dump.args[$0 + 1]) } ?? .grid)
             case "history", "empty": HistoryView()
             default: TrackingView(plan: plan())
             }
         }
     }
+    /// The picture that is shared, as it is made, not the view it is made from.
+    private struct StoryPicture: View {
+        var plan: Plan, run: Run
+        @State private var made: UIImage?
+        var body: some View {
+            ZStack { Kit.paper; if let made { Image(uiImage: made).resizable().scaledToFit().accessibilityIdentifier("story") } }.task {
+                let land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640)
+                made = await StoryCard(plan: plan, run: run, units: Tracker.units, name: plan.placeName, land: land).image()
+                try? made?.pngData()?.write(to: URL.documentsDirectory.appending(path: "story.png"))
+            }
+        }
+    }
+    private struct StampThenBook: View {
+        @State private var book = false
+        var body: some View { Group { if book { BookPage(finder: Finder()) } else { Finished(page: .patch) } }.environment(\.goHome) { _ in book = true } }
+    }
     private struct Finished: View {
         @Query(Outings.newestFirst) private var all: [Outing]
-        enum Page { case summary, compare, splits, patch, story }
+        enum Page { case summary, compare, splits, patch, story, medal, medalshare }
         var page = Page.summary
-        @State private var land: UIImage?
         var body: some View {
             if let o = all.first, let run = o.run, page == .summary { SummaryView(run: run, plan: o.plan) }
             else if let o = all.first, let run = o.run, let plan = o.plan {
                 switch page {
                 case .summary: EmptyView()
+                case .medal: MedalPage(run: run, plan: plan, why: MedalReason(record: "Your longest hike"))
+                case .medalshare: MedalShare(run: run, plan: plan, why: MedalReason(record: "Your longest hike"))
                 case .patch: PatchView(plan: plan, run: run, units: Tracker.units)
-                case .story: StoryCard(plan: plan, run: run, units: Tracker.units, name: plan.placeName, land: land).task { land = await LandStill.image(of: Point(lat: plan.lat, lon: plan.lon), on: run.start, side: 640) }
+                case .story: StoryPicture(plan: plan, run: run)
                 case .compare: CompareView(place: o)
                 case .splits: SplitsView(run: run, place: Point(lat: plan.lat, lon: plan.lon), name: plan.placeName)
                 }

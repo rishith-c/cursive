@@ -7,6 +7,7 @@ struct YouHome: View {
     var finder: Finder
     @Binding var tab: Tab
     @AppStorage(Goal.key) private var stored: Data?
+    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
     @Environment(Social.self) private var social
     @Environment(\.dynamicTypeSize) private var type
     @State private var page: Page?
@@ -15,7 +16,7 @@ struct YouHome: View {
     @State private var debug: String?
     #endif
 
-    private enum Page: String { case saved, been, friends, settings, goal, streak, badges, history }
+    private enum Page: String { case saved, been, friends, settings, goal, streak, badges, history, book }
 
     var body: some View {
         NavigationStack {
@@ -24,6 +25,7 @@ struct YouHome: View {
                     VStack(alignment: .leading, spacing: 0) {
                         week(t).padding(.top, Spacing.x4)
                         badges(t.awards).padding(.top, Spacing.x24)
+                        if !visited.isEmpty { stamps.padding(.top, Spacing.x24) }
                         if !t.all.isEmpty { latest(t.outing(t.all.first { $0.metres > 0 }?.id)).padding(.top, Spacing.x24) }
                     }
                 }
@@ -31,6 +33,8 @@ struct YouHome: View {
             }
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .navigationDestination(item: $page) { open($0) }
+            // A stamp just earned is laid in the book.
+            .onAppear { if BookDoor.arriving != nil { page = .book } }
             #if DEBUG
             // "historyfoot" is the end of "history".
             .navigationDestination(item: $debug) { name in debugged(name.replacing("foot", with: "")).defaultScrollAnchor(name.hasSuffix("foot") ? .bottom : nil) }
@@ -55,6 +59,7 @@ struct YouHome: View {
         case .goal, .streak: WeekPage()
         case .badges: BadgesPage()
         case .history: HistoryView()
+        case .book: BookPage(finder: finder)
         }
     }
     #if DEBUG
@@ -133,6 +138,19 @@ struct YouHome: View {
             .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    // MARK: The stamps
+
+    private var stamps: some View {
+        VStack(alignment: .leading, spacing: Spacing.x12) {
+            PartHead(tr("Your book"), more: visited.count == 1 ? tr("1 stamp") : tr("\(visited.count) stamps")) { page = .book }.accessibilityIdentifier("yourBook")
+            Button { page = .book } label: {
+                HStack(spacing: Spacing.x12) { ForEach(visited.prefix(4)) { p in SmallStamp(place: p).frame(width: 74).rotationEffect(.degrees(BookLayout.tilt(p.id) * 2.2)) } }
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }
+            .accessibilityHidden(true)
+        }
     }
 
     // MARK: The latest route

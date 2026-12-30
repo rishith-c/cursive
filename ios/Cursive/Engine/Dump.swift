@@ -40,16 +40,31 @@ import SwiftData
         PlacesAPI.fixture = Data(("[" + rows.joined(separator: ",") + "]").utf8)
     }
 
+    /// -stampphotos FOLDER: real photos from a folder of the Mac, "01 East Peak.jpg", for the pictures of the book. The
+    /// tests do without them.
+    static let stampPhotos: [(name: String, shot: Shot)] = {
+        guard let i = args.firstIndex(of: "-stampphotos"), i + 1 < args.count, let files = try? FileManager.default.contentsOfDirectory(atPath: args[i + 1]) else { return [] }
+        try? FileManager.default.createDirectory(at: Photos.folder, withIntermediateDirectories: true)
+        return files.filter { $0.hasSuffix(".jpg") }.sorted().map { f in
+            let name = String(f.dropLast(4).drop { $0.isNumber || $0 == " " }), kept = "stamp " + f
+            try? FileManager.default.copyItem(at: URL(fileURLWithPath: args[i + 1]).appending(path: f), to: Photos.folder.appending(path: kept))
+            return (name, Shot(file: kept, source: .commons, credit: "Photo: test, Wikimedia Commons", colours: [], quality: 1))
+        }
+    }()
+
     /// -places N: N places saved and visited, in memory only, for the You pages.
     static var places: Int? { args.firstIndex(of: "-places").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } }
     static func seed(_ made: Result<ModelContainer, any Error>) {
         guard let n = places, let context = try? made.get().mainContext else { return }
         let names: [(String, Kind)] = [("East Peak", .peak), ("Mount Davidson", .peak), ("Lands End Lookout", .view), ("Rodeo Beach", .beach), ("Corona Heights Summit", .peak), ("Immigrant Point Overlook", .view)]
+        let own = stampPhotos
         for i in 0..<n {
-            let (name, kind) = names[i % names.count]
-            let p = Place(Gem(candidate: Candidate(id: "seed\(i)", name: name, kind: kind, metres: 0, latitude: 37.8, longitude: -122.5), shot: i % 3 == 2 ? nil : SkyPhotos.all[i % 4]))
+            let (name, kind) = own.isEmpty ? names[i % names.count] : (own[i % own.count].name, .view)
+            let shot = own.isEmpty ? (i % 3 == 2 ? nil : SkyPhotos.all[i % 4]) : own[i % own.count].shot
+            let p = Place(Gem(candidate: Candidate(id: "seed\(i)", name: name, kind: kind, metres: 0, latitude: 37.8, longitude: -122.5), shot: shot))
             p.saved = true; p.savedAt = Clock.now - Double(i) * 86_400
-            p.visit(Clock.now - Double(i) * 86_400 * 3); if i % 2 == 1 { p.visit(Clock.now - Double(i) * 86_400 * 9) }
+            // A stamp every 24 days: 15 are of two years, 60 of five.
+            p.visit(Clock.now - Double(i) * 86_400 * 24); if i % 4 == 1 { p.visit(Clock.now - Double(i) * 86_400 * 30) }
             context.insert(p)
         }
     }

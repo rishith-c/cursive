@@ -1,7 +1,8 @@
 import CoreLocation
+import SwiftData
 import SwiftUI
 
-/// The first page: the best morning near you as one large picture under the clock, the next days as small skies to touch,
+/// The first page: each day's best morning near you as a case to swipe through and open, the days as small skies to touch,
 /// the weekend, then places nearby. Search and the map float at the top; the bar starts a workout.
 struct HomePage: View {
     var finder: Finder
@@ -24,6 +25,14 @@ struct HomePage: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.layoutDirection) private var direction
     @Namespace private var zoom
+    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }) private var visited: [Place]
+    /// The case whose lid is moving, how far it is open, and the push that waits for it.
+    @State private var opening: String?
+    @State private var lid = 0.0
+    @State private var push: Task<Void, Never>?
+    /// The case the open place came out of.
+    @State private var source: String?
+    @State private var screen = CGSize(width: 402, height: 874)
 
     private var large: Bool { type.isAccessibilitySize }
     private var found: (ranked: BestMornings.Ranked, centre: Mornings.Centre, now: Date)? {
@@ -31,13 +40,22 @@ struct HomePage: View {
     }
     /// The best of all, or the one of the day that was touched.
     private var shown: BestMornings.Morning? { found.flatMap { f in f.ranked.each.first { $0.id == day } ?? f.ranked.list.first } }
+    /// One morning for each day. On its day the best of all stands, also where the days name another.
+    private func cases(_ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> [BestMornings.Morning] {
+        guard let best = ranked.list.first else { return ranked.each }
+        let calendar = Zones.calendar(centre.zone), all = ranked.each.map { calendar.isDate($0.date, inSameDayAs: best.date) ? best : $0 }
+        return all.contains { $0.id == best.id } ? all : [best] + all
+    }
 
     var body: some View {
         NavigationStack {
-            ScenePage(tall: 560, words: 348) { picture } signs: { signs } content: {
-                if let found, let m = shown { words(m, found.ranked, found.centre); days(found.ranked, found.centre) } else { waiting }
+            ScenePage(tall: 560) { SkyGround(look: shown?.look ?? .fog).animation(still ? nil : .easeInOut(duration: 0.35), value: shown?.id) } signs: { signs } content: {
+                if let found, let m = shown { row(m, found.ranked, found.centre); words(m, found.ranked, found.centre); days(found.ranked, found.centre) } else { waiting }
                 below
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
+            // Back from the place, the lid comes down.
+            .onChange(of: open == nil) { if $1 { shut(after: 0.25) } }
             .floatingBar(fade: Spacing.x32) { TabBar(tab: $tab) }
             .accessibilityHidden(searching)
             .overlay {
@@ -50,7 +68,7 @@ struct HomePage: View {
             .navigationDestination(item: $mornings) { BestMorningsPage(finder: finder, range: $0) }
             .navigationDestination(item: $open) { it in
                 PlaceView(gem: it.gem, sky: it.sky, aim: it.aim, welcome: it.welcome, finder: finder)
-                    .navigationTransition(.zoom(sourceID: it.gem.id, in: zoom))
+                    .navigationTransition(.zoom(sourceID: source ?? it.gem.id, in: zoom))
             }
             .kitSheet(isPresented: $paywall) { Paywall(shot: paywallShot) }
             .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
@@ -86,29 +104,8 @@ struct HomePage: View {
         }
     }
 
-    // MARK: The picture and what floats on it
+    // MARK: What floats at the top
 
-    @ViewBuilder private var picture: some View {
-        ZStack {
-            SkyGround()
-            if let m = shown { Melt { Scenery(gem: m.gem, at: m.date) }.id(m.id).transition(.opacity) }
-        }
-        .animation(still ? nil : .easeInOut(duration: 0.35), value: shown?.id)
-        .contentShape(.rect).simultaneousGesture(swipe)
-    }
-    /// A swipe across the picture brings the next of the days, or the one before. The page itself still scrolls.
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 24).onEnded { d in
-            guard abs(d.translation.width) > 1.5 * abs(d.translation.height), abs(d.predictedEndTranslation.width) > 60 else { return }
-            turn(by: (d.translation.width < 0) == (direction == .leftToRight) ? 1 : -1)
-        }
-    }
-    private func turn(by step: Int) {
-        guard let found, let now = shown else { return }
-        let each = found.ranked.each, calendar = Zones.calendar(found.centre.zone)
-        guard let i = each.firstIndex(where: { $0.id == now.id }) ?? each.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: now.date) }), each.indices.contains(i + step) else { return }
-        day = each[i + step].id; Haptics.play(.tick)
-    }
     private var fade: Animation { still ? .linear(duration: 0.08) : .easeOut(duration: 0.15) }
     @ViewBuilder private var signs: some View {
         Button { withAnimation(fade) { searching = true } } label: {
@@ -124,12 +121,46 @@ struct HomePage: View {
 
     // MARK: The morning
 
-    private func words(_ m: BestMornings.Morning, _ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        Button { go(m, centre) } label: {
-            SceneWords(name: m.gem.name, when: BestMornings.brief(m.date, now: Clock.now, zone: centre.zone), icon: m.look.icon, line: ranked.poor && m.sight == .none ? tr("Least cloudy") : m.short)
-                .matchedTransitionSource(id: m.gem.id, in: zoom)
+    /// The days as cases: the photo through the lid, the place's stamp and medal inside.
+    private func row(_ m: BestMornings.Morning, _ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
+        let all = cases(ranked, centre)
+        // The name, the days and the bar stay in sight under it on every phone.
+        let size = CaseMath.size(width: large ? screen.width * 0.8 : screen.width, room: max(200, screen.height - 392))
+        let items = all.map { n in CaseRow.Item(id: n.id, gem: n.gem, line: n.gem.area ?? BestMornings.weekday(n.date, now: Clock.now, zone: centre.zone), said: "\(n.gem.name), \(BestMornings.brief(n.date, now: Clock.now, zone: centre.zone)), \(n.short)") }
+        return CaseRow(items: items, been: { g in visited.first { $0.id == g.id }?.lastVisit }, size: size, width: screen.width,
+                       middle: Binding { shown?.id } set: { if let id = $0, id != shown?.id { day = id } }, opening: opening, open: lid, zoom: zoom,
+                       tap: { item in if let n = all.first(where: { $0.id == item.id }) { swing(n, centre) } }, held: { if lid > 0 { shut() } })
+            .padding(.top, Spacing.x16)
+    }
+    /// The lid swings open and the place comes out of the case; a second tap, or a finger on the row, shuts it again.
+    private func swing(_ m: BestMornings.Morning, _ centre: Mornings.Centre) {
+        guard push == nil else { shut(); return }
+        opening = m.id; Haptics.play(.click)
+        withAnimation(still ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.14)) { lid = 1 }
+        push = Task {
+            try? await Task.sleep(for: .seconds(still ? 0.2 : Self.swinging))
+            guard !Task.isCancelled else { return }
+            source = "case-" + m.id; go(m, centre)
         }
-        .buttonStyle(Pressed()).padding(.horizontal, Kit.margin)
+    }
+    /// How long the stamp and the medal are seen before the place comes. Debug: `-slowcase` leaves time for a picture.
+    private static var swinging: Double {
+        #if DEBUG
+        if Dump.args.contains("-slowcase") { return 6 }
+        #endif
+        return 0.6
+    }
+    private func shut(after wait: Double = 0) {
+        push?.cancel(); push = nil; source = nil
+        guard lid > 0 else { return }
+        withAnimation((still ? Animation.easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0)).delay(wait)) { lid = 0 } completion: { if lid == 0 { opening = nil } }
+    }
+
+    private func words(_ m: BestMornings.Morning, _ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
+        Button { swing(m, centre) } label: {
+            SceneWords(name: m.gem.name, when: BestMornings.brief(m.date, now: Clock.now, zone: centre.zone), icon: m.look.icon, line: ranked.poor && m.sight == .none ? tr("Least cloudy") : m.short)
+        }
+        .buttonStyle(Pressed()).padding(.horizontal, Kit.margin).padding(.top, Spacing.x24)
         .contentTransition(.opacity).animation(still ? nil : .easeInOut(duration: 0.25), value: m.id)
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("morning")
     }
@@ -143,9 +174,9 @@ struct HomePage: View {
         .padding(.top, Spacing.x16)
     }
     private func discs(_ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        // The best morning opens the page, and it need not be the one its day has in the row.
-        let on = { (m: BestMornings.Morning) in m.id == shown?.id || (day == nil && shown.map { Zones.calendar(centre.zone).isDate($0.date, inSameDayAs: m.date) } == true) }
-        return DayStrip(each: ranked.each, seen: day ?? ranked.each.first(where: on)?.id, on: on) { BestMornings.weekday($0.date, now: Clock.now, zone: centre.zone) } said: { "\(BestMornings.brief($0.date, now: Clock.now, zone: centre.zone)), \($0.gem.name), \($0.short)" } choose: { if !on($0) { day = $0.id } }
+        let on = { (m: BestMornings.Morning) in shown.map { Zones.calendar(centre.zone).isDate($0.date, inSameDayAs: m.date) } == true }
+        let all = cases(ranked, centre)
+        return DayStrip(each: all, seen: all.first(where: on)?.id, on: on) { BestMornings.weekday($0.date, now: Clock.now, zone: centre.zone) } said: { "\(BestMornings.brief($0.date, now: Clock.now, zone: centre.zone)), \($0.gem.name), \($0.short)" } choose: { if !on($0) { day = $0.id } }
     }
     private func go(_ m: BestMornings.Morning, _ centre: Mornings.Centre) { open = .init(gem: centre.placed(m.gem), aim: centre.aim(m), sky: centre.call(m)) }
 

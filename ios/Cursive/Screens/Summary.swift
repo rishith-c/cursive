@@ -25,6 +25,8 @@ struct SummaryView: View {
     /// This visit, once there is another one to set beside it.
     @State private var visit: Outing?
     @State private var patch = false
+    @State private var medal: UIImage?
+    @State private var medalOpen = false
     @State private var parts = false
     @State private var deleting = false
     @State private var failed = false
@@ -63,6 +65,11 @@ struct SummaryView: View {
             let all = Outings(context)
             if plan != nil, let mine = all.one(run.id), all.at(place: mine.placeID).count(where: { $0.metres > 0 }) > 1 { visit = mine }
         }
+        .task {
+            guard let plan, Medal.earned(run), let made = await Medal.make(run, plan, why) else { return }
+            medal = await Medal.image(made, side: 104, pose: MedalPose(spin: -0.28, tip: 0.08))
+        }
+        .navigationDestination(isPresented: $medalOpen) { if let plan { MedalPage(run: run, plan: plan, why: why, struck: !after) } }
         .navigationDestination(isPresented: $patch) { if let plan { PatchView(plan: plan, run: run, units: Say.units) } }
         .navigationDestination(isPresented: $parts) { SplitsView(run: run, place: plan == nil ? nil : place, name: name) }
         .alert(tr("Delete this outing?"), isPresented: $deleting) {
@@ -131,6 +138,7 @@ struct SummaryView: View {
         heading
         measured
         if !reached, plan != nil { notReached }
+        earned
         if after { NewBadges(outing: run.id).padding(.top, Spacing.x24) }
         if !splits.isEmpty {
             PartHead(tr("Splits")) { parts = true }.padding(.top, Spacing.x24).padding(.bottom, Spacing.x4)
@@ -157,11 +165,6 @@ struct SummaryView: View {
                 // A workout from anywhere is called by its hour: right after Finish that says it all.
                 if !after || plan != nil { Text(plan == nil ? Say.day(run.start, zone: run.local) : "\(Say.day(run.start, zone: run.local)) · \(kind.name)").kitType(.secondary).foregroundStyle(Kit.muted).accessibilityIdentifier("dayAndKind") }
             }
-            if !large { Spacer(minLength: 0) }
-            if reached {
-                Button { patch = true } label: { Patch(shot: plan?.shot, land: land).framed().frame(width: 76, height: 76) }
-                    .buttonStyle(Pressed()).accessibilityLabel(tr("Collect your patch"))
-            }
         }
     }
     /// Heard as one sentence that begins with how far it was.
@@ -170,6 +173,23 @@ struct SummaryView: View {
         return Measures(all: [far] + rest, tall: true).padding(.top, Spacing.x24)
             .accessibilityElement(children: .ignore).accessibilityLabel((["\(far.value) \(far.unit ?? "")"] + rest.map(\.said)).joined(separator: ", ")).accessibilityAddTraits(.isStaticText).accessibilityIdentifier("summary")
     }
+    /// What the outing earned, as things: its medal, and the stamp of a place that was reached.
+    @ViewBuilder private var earned: some View {
+        if medal != nil || reached {
+            HStack(spacing: Spacing.x32) {
+                if let medal {
+                    Button { medalOpen = true } label: { Image(uiImage: medal).shadow(color: Kit.ink.opacity(0.22), radius: 8, y: 6) }
+                        .buttonStyle(Pressed()).accessibilityLabel(after ? tr("Collect your medal") : tr("Your medal"))
+                }
+                if reached {
+                    Button { patch = true } label: { Stamp(shot: plan?.shot, land: land, date: run.start).frame(width: 96) }
+                        .buttonStyle(Pressed()).accessibilityLabel(tr("Collect your stamp"))
+                }
+            }
+            .frame(maxWidth: .infinity).padding(.top, Spacing.x24)
+        }
+    }
+    private var why: MedalReason { .of(run, in: Outings(context)) }
     private var reached: Bool { plan != nil && run.reached(place) }
     private var notReached: some View {
         Text(way.isEmpty ? tr("Without GPS it cannot count as a visit to \(name).") : tr("You did not reach \(name), so this outing does not count as a visit.")).kitType(.text).lineHeight(.text).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x24).accessibilityIdentifier("notReached")
