@@ -98,7 +98,8 @@ import XCTest
         let note = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'East Peak, Saturday'")).firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 40), "no weekend message"); shot("weekend message"); note.tap()
         XCTAssertTrue(app.staticTexts["This weekend"].firstMatch.waitForExistence(timeout: 60)); shot("weekend")
-        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'East Peak'")).count, 1, "one place more than once")
+        sleep(1)   // the page has risen: only what is seen counts, not Home or Plans under it
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'East Peak'")).allElementsBoundByIndex.filter(\.isHittable).count, 1, "one place more than once")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'One more this weekend'")).firstMatch.exists, "the nearby pick is not offered")
         Trip.line(app, "East Peak").tap()
         XCTAssertTrue(app.staticTexts["ticketName"].firstMatch.waitForExistence(timeout: 20), "the pick has no plan")

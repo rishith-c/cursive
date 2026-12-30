@@ -120,7 +120,9 @@ struct SceneWords: View {
         let large = type.isAccessibilitySize
         VStack(alignment: .leading, spacing: large ? Spacing.x4 : 0) {
             HStack(alignment: .center, spacing: Spacing.x12) {
-                Group {
+                ZStack(alignment: .leading) {
+                // A longer name is smaller, and what stands below stays where it is.
+                if !large { Text(verbatim: " ").kitType(.hero).lineHeight(.hero).accessibilityHidden(true) }
                 if large { Whole(name).kitType(.title).lineHeight(.title).lineLimit(4).fixedSize(horizontal: false, vertical: true) } else {
                     // As large as can be on one line. A longer name is a size smaller: two such lines would be all of the page.
                     ViewThatFits(in: .horizontal) {

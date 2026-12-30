@@ -403,6 +403,11 @@ struct CaseRow: View {
     /// A finger has taken hold of the row.
     var held: () -> Void
     @State private var x: CGFloat = 0
+    @State private var place = ScrollPosition(idType: String.self)
+    /// The row stands on the case asked for: one that has just come starts at its first, which nobody chose.
+    @State private var placed = false
+    /// It moves under a finger, or still from it.
+    @State private var moved = false
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -412,7 +417,7 @@ struct CaseRow: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                     let gem = item.gem, land = lands[gem.id]
                     let d = max(-1.5, min(1.5, Double(i) - Double(x / step))), mine = opening == item.id
-                    Button { if middle == item.id || abs(d) < 0.5 { tap(item) } else { withAnimation(still ? nil : .snappy) { middle = item.id } } } label: {
+                    Button { if middle == item.id || abs(d) < 0.5 { tap(item) } else { middle = item.id } } label: {
                         PlaceCase(shot: gem.shot, land: land, of: gem.id, name: item.top, line: item.line, focus: CaseMath.focus(d), open: mine ? open : 0) {
                             CaseCard(gem: gem, land: land, been: been(gem))
                         } disc: { CaseDisc(gem: gem, been: been(gem)) }
@@ -450,14 +455,37 @@ struct CaseRow: View {
         }
         .contentMargins(.horizontal, (width - size.width) / 2, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $middle)
+        .scrollPosition($place, anchor: .center)
+        .onChange(of: middle) { if placed, !moved { stand(moving: !still) } }
+        .onChange(of: near) { if moved { tell() } }
+        .task(id: items.map(\.id)) {
+            // Once the cases are laid out: before that there is nothing to go to.
+            placed = false
+            for _ in 0..<20 where !Task.isCancelled && middle != nil && near != middle { stand(moving: false); try? await Task.sleep(for: .milliseconds(50)) }
+            if !Task.isCancelled { placed = true }
+        }
         .scrollClipDisabled()
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x + $0.contentInsets.leading } action: { self.x = $1 }
-        .onScrollPhaseChange { _, new in if new == .interacting { held() } }
+        .onScrollPhaseChange { _, new in
+            if new == .interacting { held(); moved = true; placed = true }
+            // Also where VoiceOver moved it.
+            if new == .idle, placed { tell(); moved = false }
+        }
         .sensoryFeedback(.selection, trigger: middle)
         .frame(height: size.height)
         .accessibilityIdentifier("row")
     }
+
+    /// The case nearest the middle now.
+    private var near: String? {
+        guard !items.isEmpty else { return nil }
+        return items[max(0, min(items.count - 1, Int((x / (size.width + CaseMath.gap)).rounded())))].id
+    }
+    private func stand(moving: Bool) {
+        guard let middle, items.contains(where: { $0.id == middle }) else { return }
+        withAnimation(moving ? .snappy : nil) { place.scrollTo(id: middle, anchor: .center) }
+    }
+    private func tell() { if let near, near != middle { middle = near } }
 
     /// Debug: `-caseat 0.5` stands the row half way to the second case, for pictures.
     static var pin: Double? {

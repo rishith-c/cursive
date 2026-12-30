@@ -40,13 +40,7 @@ struct HomePage: View {
         if case .found(let r, let c, let now) = finder.mornings.state { (r, c, now) } else { nil }
     }
     /// The best of all, or the one of the day that was touched.
-    private var shown: BestMornings.Morning? { found.flatMap { f in f.ranked.each.first { $0.id == day } ?? f.ranked.list.first } }
-    /// One morning for each day. On its day the best of all stands, also where the days name another.
-    private func cases(_ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> [BestMornings.Morning] {
-        guard let best = ranked.list.first else { return ranked.each }
-        let calendar = Zones.calendar(centre.zone), all = ranked.each.map { calendar.isDate($0.date, inSameDayAs: best.date) ? best : $0 }
-        return all.contains { $0.id == best.id } ? all : [best] + all
-    }
+    private var shown: BestMornings.Morning? { found.flatMap { f in let all = f.ranked.cases(f.centre.zone); return all.first { $0.id == day } ?? f.ranked.list.first ?? all.first } }
 
     var body: some View {
         NavigationStack {
@@ -124,7 +118,7 @@ struct HomePage: View {
 
     /// The days as cases: the photo through the lid, the place's stamp and medal inside.
     private func row(_ m: BestMornings.Morning, _ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        let all = cases(ranked, centre)
+        let all = ranked.cases(centre.zone)
         // The name, the days and the bar stay in sight under it on every phone.
         let size = CaseMath.size(width: large ? screen.width * 0.8 : screen.width, room: max(200, screen.height - 392))
         let items = all.map { n in CaseRow.Item(id: n.id, gem: n.gem, top: BestMornings.weekday(n.date, now: Clock.now, zone: centre.zone), line: n.gem.reach, said: "\(n.gem.name), \(BestMornings.brief(n.date, now: Clock.now, zone: centre.zone)), \(n.short)") }
@@ -176,7 +170,7 @@ struct HomePage: View {
     }
     private func discs(_ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
         let on = { (m: BestMornings.Morning) in shown.map { Zones.calendar(centre.zone).isDate($0.date, inSameDayAs: m.date) } == true }
-        let all = cases(ranked, centre)
+        let all = ranked.cases(centre.zone)
         return DayStrip(each: all, seen: all.first(where: on)?.id, on: on) { BestMornings.weekday($0.date, now: Clock.now, zone: centre.zone) } said: { "\(BestMornings.brief($0.date, now: Clock.now, zone: centre.zone)), \($0.gem.name), \($0.short)" } choose: { if !on($0) { day = $0.id } }
     }
     private func go(_ m: BestMornings.Morning, _ centre: Mornings.Centre) { open = .init(gem: centre.placed(m.gem), aim: centre.aim(m), sky: centre.call(m)) }

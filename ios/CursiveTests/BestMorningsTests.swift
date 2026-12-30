@@ -209,6 +209,17 @@ final class BestMorningsTests: XCTestCase {
         XCTAssertNil(ranked.standing(since: t + 40 * 3_600, now: t + 41 * 3_600), "nothing is left, and something is shown")
     }
 
+    /// The cases on Home: one for each day, the best of all on its own, and no peak again while a day has another good one.
+    func testCasesAreDifferentPlaces() {
+        func morning(_ id: String, _ day: Int) -> BestMornings.Morning { BestMornings.Morning(gem: gem(id), date: now(la) + Double(day) * 86_400, event: .sunrise, sight: .clear, score: 1, reason: "Clear sky") }
+        let a = (1...4).map { morning("a", $0) }, b = morning("b", 2), c = morning("c", 3)
+        let r = BestMornings.Ranked(list: [a[0]], all: a + [b, c], each: a, poor: false, days: 5)
+        XCTAssertEqual(r.cases(la).map(\.gem.id), ["a", "b", "c", "a"], "the last day has nothing else")
+        // The best of all is not the one its day has in the row.
+        XCTAssertEqual(BestMornings.Ranked(list: [b], all: a + [b], each: a, poor: false, days: 5).cases(la).map(\.id), [a[0].id, b.id, a[2].id, a[3].id])
+        XCTAssertEqual(BestMornings.Ranked(list: [], poor: true, days: 5).cases(la), [])
+    }
+
     /// Home opens on the answer of the last time: what was written reads back the same, with its photo.
     func testAnAnswerComesBackFromTheFile() throws {
         var place = gem("Kept", ele: 784, kind: .peak)

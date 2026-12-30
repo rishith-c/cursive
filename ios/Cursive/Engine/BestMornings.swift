@@ -38,6 +38,20 @@ enum BestMornings {
         /// Nothing good in the forecast: `list` is then the one least cloudy time.
         var poor: Bool
         var days: Int
+
+        /// The cases on Home, one for each day: the best of all on its own day, and on the others a place not shown yet where
+        /// that day has another good one, so the row is no line of the same peak.
+        func cases(_ zone: TimeZone) -> [Morning] {
+            guard let best = list.first else { return each }
+            let calendar = Zones.calendar(zone)
+            var used: Set<String> = [best.gem.id]
+            let out = each.map { m -> Morning in
+                if calendar.isDate(m.date, inSameDayAs: best.date) { return best }
+                let pick = used.contains(m.gem.id) ? all.first { !used.contains($0.gem.id) && calendar.isDate($0.date, inSameDayAs: m.date) } ?? m : m
+                used.insert(pick.gem.id); return pick
+            }
+            return out.contains { $0.id == best.id } ? out : [best] + out
+        }
     }
 
     /// The clock to show a place by when its town's time zone is not known: the phone's nearby, else by the longitude.

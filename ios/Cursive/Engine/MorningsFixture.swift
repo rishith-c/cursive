@@ -2,7 +2,7 @@
 import CoreLocation
 import Foundation
 
-/// Debug only: `-mornings near|cloudy|nosky` gives Best mornings made-up places and skies with no network: seven around
+/// Debug only: `-mornings near|later|cloudy|nosky` (`later`: the best is not the first day) gives Best mornings made-up places and skies with no network: seven around
 /// San Francisco, and for any typed town seven around Denver, on Denver's clock.
 @MainActor enum MorningsFixture {
     enum Weather { case fog, colour, clear }
@@ -58,7 +58,7 @@ private struct MorningsSky: SkySource {
         return (0..<days * 24).map { n in
             let date = cal.date(byAdding: .hour, value: n, to: today)!
             var sky = (low: 0.5, mid: 0.95, high: 0.9)
-            if mode != "cloudy", let spot, spot.day == n / 24 {
+            if mode != "cloudy", let spot, spot.day == n / 24, mode != "later" || spot.name != "East Peak" {
                 switch spot.weather {
                 case .fog: if (4...10).contains(n % 24) { sky = (0.9, 0.05, 0.1) }
                 case .colour: sky = (0.05, 0.6, 0.3)
