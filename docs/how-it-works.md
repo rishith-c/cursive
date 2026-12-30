@@ -348,7 +348,7 @@ copy goes to the server, without the drive, the time you leave, your contacts an
 | Lock Screen, Dynamic Island, Siri | Pause, resume and finish without opening the app; "Start a workout" by Siri, Shortcuts or the Action button; a shortcut can also hold a distance or a time | built |
 | Apple Watch, Apple Health | The watch records alone or along with the phone. Finished outings go to Health as workouts, past ones can be brought in | built, not tried on a real watch yet |
 | After it | The way in 3D with the photos you took, splits, climb, visits side by side, the route as GPX. All of it stays on the phone: the `trips` table is unused | built |
-| Goal, streak, badges | Worked out from your own outings on the phone (`Core/Progress.swift`). 14 badges | built |
+| Goal, streak, badges | Worked out from your own outings on the phone (`Core/Progress.swift`). 15 badges | built |
 | Patch | One per place, for a planned place you reached, with a picture for Stories | built, on the phone |
 | Film | Upright 9:16, about 12 seconds, no sound, drawn from our own land. Only for an outing to a planned place. The first and last 200 m are left out unless you switch them on | built |
 | Calendar | Apple's event page, filled in | built |

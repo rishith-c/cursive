@@ -248,9 +248,11 @@ extension Bests {
         put(way?.seconds ?? 0); put(way?.metres ?? 0)
         return out
     }
+    /// Whether an outing has its bests, by today's rules.
+    static func kept(_ data: Data?) -> Bool { data?.first == version }
     /// Nil when it was made by other rules than today's, or is not whole.
     init?(data: Data) {
-        guard data.first == Self.version, data.count == 1 + 8 * (Stretch.allCases.count + 1) else { return nil }
+        guard Self.kept(data), data.count == 1 + 8 * (Stretch.allCases.count + 1) else { return nil }
         let bytes = [UInt8](data)
         func get(_ i: Int) -> Double {
             let at = 1 + 4 * i, v = Float(bitPattern: UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24)

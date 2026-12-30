@@ -79,7 +79,7 @@ only Plans.
 |---|---|---|---|
 | 41 | You | The week's ring, the streak, badges, the latest route; Saved, Friends, Settings | (each part) |
 | 42 | Week | The goal in days a week, the streak, the month | Set a goal |
-| 43 | Badges, one badge | All 14, earned and to come; when, and how far it is | Share |
+| 43 | Badges, one badge | All 15, earned and to come; when, and how far it is | Share |
 | 44 | History | Week, month, year; the longest and fastest; all outings; one day | Open an outing |
 | 45 | Saved | Saved places and places you have been to | Open a place |
 | 46 | Friends, a friend | Requests, friends, add by exact username; the plans you share; remove, block, report | Add |

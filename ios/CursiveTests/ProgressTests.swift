@@ -129,7 +129,7 @@ final class BadgeTests: XCTestCase {
 
     func testNothingYet() {
         let all = awards([])
-        XCTAssertEqual(all.map(\.badge), Badge.allCases); XCTAssertEqual(all.count, 14)
+        XCTAssertEqual(all.map(\.badge), Badge.allCases); XCTAssertEqual(all.count, 15)
         XCTAssertTrue(all.allSatisfy { $0.earned == nil && $0.amount == 0 && $0.progress == nil }); XCTAssertEqual(all.latest, [])
     }
     func testFirstTracksNeedARoute() {
@@ -151,6 +151,18 @@ final class BadgeTests: XCTestCase {
         XCTAssertNotNil(earned(.fiveK, [out(at(1), metres: 4996)])); XCTAssertNil(earned(.fiveK, [out(at(1), metres: 4994)]))
         XCTAssertNotNil(earned(.highGround, [out(at(1), climb: 304.7)])); XCTAssertNil(earned(.highGround, [out(at(1), climb: 304.6)]))
         XCTAssertNotNil(earned(.hourOut, [out(at(1), minutes: 59.995)])); XCTAssertNil(earned(.hourOut, [out(at(1), minutes: 59.98)]))
+    }
+    /// Five kilometres in under 25 minutes, wherever in a run they are, and only in a run.
+    func testOnFire() throws {
+        func run(_ d: Int, _ seconds: Double, _ kind: OutingKind = .run) -> Effort { var e = out(at(d), kind, metres: 8000, minutes: 45); e.bests = Bests(); e.bests?[.km5] = .init(seconds: seconds, end: 1900); return e }
+        let slow = run(1, 1600), nearly = run(2, 1499.6), ride = run(3, 700, .ride), fast = run(4, 1499.4), faster = run(5, 1300)
+        XCTAssertNil(earned(.onFire, [slow, nearly, ride]), "25:00 is not under 25 minutes, and a ride is no run")
+        let e = try XCTUnwrap(award(.onFire, [slow, nearly, fast, faster]).earned)
+        XCTAssertEqual(e.outing, fast.id); XCTAssertEqual(e.moment, .moving(1900), "when it was done, not when the run ended")
+        XCTAssertEqual(award(.onFire, [slow, ride]).progress, "Fastest so far: 26:40"); XCTAssertEqual(award(.onFire, [slow, nearly]).progress, "Fastest so far: 25:00")
+        XCTAssertLessThan(award(.onFire, [nearly]).amount, Badge.onFire.target, "its line is not full")
+        // A run nobody has looked through yet, and a short one.
+        XCTAssertNil(award(.onFire, [out(at(1), metres: 6000), run(2, 0.4, .walk)]).progress); XCTAssertNil(award(.onFire, []).progress)
     }
     func testHighGroundAndAnHour() {
         let hill = out(at(1), .hike, climb: 210), high = out(at(2), .ride, climb: 320), long = out(at(3), .walk, metres: 0, minutes: 61, somewhere: false)
@@ -225,7 +237,7 @@ final class BadgeTests: XCTestCase {
     func testAHundredOutingsOnOneDay() {
         let all = (0..<100).map { out(at(6, 5, $0 * 8), OutingKind.allCases[$0 % 4], metres: 2000, minutes: 7, place: "p\($0 % 6)") }
         let got = awards(all, now: at(6, 23))
-        XCTAssertEqual(got.count, 14)
+        XCTAssertEqual(got.count, 15)
         XCTAssertEqual(got.first { $0.badge == .sevenDays }?.amount, 1); XCTAssertNil(got.first { $0.badge == .backAgain }?.earned)
         XCTAssertEqual(got.first { $0.badge == .firstTracks }?.earned?.outing, all[0].id); XCTAssertEqual(got.first { $0.badge == .allFour }?.earned?.outing, all[3].id)
         XCTAssertEqual(got.first { $0.badge == .fivePlaces }?.earned?.outing, all[4].id); XCTAssertEqual(got.first { $0.badge == .hundredMiles }?.earned?.outing, all[80].id)
@@ -267,6 +279,6 @@ final class BadgeTests: XCTestCase {
     }
     func testWords() {
         for b in Badge.allCases { XCTAssertFalse(b.name.isEmpty); XCTAssertTrue(b.rule.todo.hasSuffix(".") && b.rule.done.hasPrefix("You ")); XCTAssertGreaterThan(b.target, 0) }
-        XCTAssertEqual(Set(Badge.allCases.map(\.name)).count, 14)
+        XCTAssertEqual(Set(Badge.allCases.map(\.name)).count, 15)
     }
 }

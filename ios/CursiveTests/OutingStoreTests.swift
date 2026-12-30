@@ -65,8 +65,9 @@ enum Fake {
         let tracks = try s.context.fetchIdentifiers(FetchDescriptor<OutingTrack>())
         XCTAssertEqual(tracks.count, 3)
         for t in tracks { XCTAssertNil(s.context.registeredModel(for: t) as OutingTrack?, "listing read a recording") }
-        // The series is not a column of the outing.
-        XCTAssertFalse(Schema([Outing.self]).entitiesByName["Outing"]!.attributes.contains { $0.valueType == Data.self && $0.name != "shotData" })
+        // The series is not a column of the outing. Its bests are: a hundred bytes.
+        XCTAssertFalse(Schema([Outing.self]).entitiesByName["Outing"]!.attributes.contains { $0.valueType == Data.self && !["shotData", "bestsData"].contains($0.name) })
+        XCTAssertTrue(s.all().allSatisfy { ($0.bestsData?.count ?? 0) < 200 && $0.effort.bests != nil }); for t in tracks { XCTAssertNil(s.context.registeredModel(for: t) as OutingTrack?) }
     }
 
     func testNewestFirstAndByPlace() throws {

@@ -37,6 +37,8 @@ import SwiftData
     /// The app or the device it was brought in from. Empty: recorded with Cursive.
     var source = ""
     var shotData: Data?
+    /// Its best stretches (`Bests`), found once in its recording and kept with the facts. Nil: nobody has looked yet.
+    var bestsData: Data?
     @Relationship(deleteRule: .cascade) var track: OutingTrack?
 
     init(_ run: Run, plan: Plan?, workout: Workout? = nil, reached: Bool) throws {
@@ -48,6 +50,7 @@ import SwiftData
         moving = run.seconds; metres = run.metres; climb = run.climb; heart = run.heart
         self.reached = reached
         shotData = plan.flatMap { try? JSONEncoder().encode($0.shot) }
+        bestsData = Bests(run, to: plan.map { Point(lat: $0.lat, lon: $0.lon) }).data
         track = OutingTrack(run: try Packed.encode(run), plan: try plan.map { try Packed.encode($0) } ?? Packed.encode(workout))
     }
 

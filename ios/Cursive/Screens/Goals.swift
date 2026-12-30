@@ -5,7 +5,8 @@ extension Outing {
     /// Its plain facts, for the goal, the streak and the badges. Never the recording: that is read from disk.
     var effort: Effort {
         Effort(id: id, start: start, end: end, kind: kind, moving: moving, metres: metres, climb: climb ?? 0, placeID: placeID, placeKind: placeKind, reached: reached,
-               at: latitude == 0 && longitude == 0 ? nil : Point(lat: latitude, lon: longitude), zone: zone.flatMap(TimeZone.init(identifier:)))
+               at: latitude == 0 && longitude == 0 ? nil : Point(lat: latitude, lon: longitude), zone: zone.flatMap(TimeZone.init(identifier:)),
+               bests: bestsData.flatMap(Bests.init(data:)))
     }
 }
 
@@ -32,13 +33,14 @@ struct Tallied<Content: View>: View {
     @State private var kept = Kept()
     @ViewBuilder var content: (Tally) -> Content
 
-    @MainActor private final class Kept { var of: (ids: [UUID], times: Int)?, tally: Tally? }
-    /// Never one that still holds an outing just deleted: SwiftData stops the app when that is read.
+    @MainActor private final class Kept { var of: (ids: [UUID], looked: Int, times: Int)?, tally: Tally? }
+    /// Never one that still holds an outing just deleted: SwiftData stops the app when that is read. The bests of older outings
+    /// are found later, and count then.
     private var tally: Tally {
-        let ids = outings.map(\.id)
-        if let t = kept.tally, let of = kept.of, of.ids == ids, of.times == times { return t }
+        let ids = outings.map(\.id), looked = outings.count { Bests.kept($0.bestsData) }
+        if let t = kept.tally, let of = kept.of, of.ids == ids, of.looked == looked, of.times == times { return t }
         let t = Tally(outings)
-        kept.of = (ids, times); kept.tally = t
+        kept.of = (ids, looked, times); kept.tally = t
         return t
     }
     var body: some View {
