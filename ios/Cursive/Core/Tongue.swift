@@ -39,6 +39,11 @@ enum Tongue {
     }
     /// Only here and now: a card on the Lock Screen is drawn by another program, which is told the language.
     static func use(_ code: String) { if code != self.code { let new = made(code); now.withLock { $0 = new } } }
+    /// The units of a length: this phone's, until the app says what was chosen (`Measuring`). A card on the Lock Screen keeps
+    /// the phone's: its lengths are written in the app.
+    nonisolated(unsafe) static var system: @Sendable () -> Locale.MeasurementSystem = { Locale.current.measurementSystem }
+    /// Made again after they changed.
+    static func refresh() { let new = made(now.withLock { $0.code }); now.withLock { $0 = new } }
 
     /// Its name in its own language: "Deutsch", "Español (Latinoamérica)".
     static func name(_ code: String) -> String {
@@ -62,12 +67,13 @@ enum Tongue {
 
     private static func made(_ code: String) -> Now {
         let bundle = home.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? home
+        let own = code == Bundle.main.preferredLocalizations.first && Locale.current.numberingSystem.identifier == "latn", system = system()
         // The phone's own language: everything as iOS has it.
-        if code == Bundle.main.preferredLocalizations.first, Locale.current.numberingSystem.identifier == "latn" { return Now(code: code, bundle: bundle, locale: .current) }
-        var c = Locale.Components(identifier: code)
+        if own, system == Locale.current.measurementSystem { return Now(code: code, bundle: bundle, locale: .current) }
+        var c = own ? Locale.Components(locale: .current) : Locale.Components(identifier: code)
         c.region = Locale.current.region
         c.hourCycle = Locale.current.hourCycle
-        c.measurementSystem = Locale.current.measurementSystem
+        c.measurementSystem = system
         c.firstDayOfWeek = Locale.current.firstDayOfWeek
         // One kind of digits everywhere: big numbers on a run are drawn without a language.
         c.numberingSystem = Locale.NumberingSystem("latn")

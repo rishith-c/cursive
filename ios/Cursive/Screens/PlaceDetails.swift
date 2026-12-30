@@ -238,7 +238,7 @@ struct WalkPage: View {
     private var ground: Trail.Ground? { weather.flatMap { verdict.map { Trail.soon($0.window.start, now: Clock.now) } == false ? nil : Trail.ground($0.past, ahead: mid) } }
 
     private var facts: [(icon: String, name: String, value: String)] {
-        let us = Locale.current.measurementSystem == .us
+        let us = Measuring.system == .us
         var f = [("arrow.up.right", tr("Steepest"), tr("\(Int((hike.steepest * 100).rounded()))%")), ("mountain.2", tr("Highest point"), Say.height(hike.top)), ("arrow.up.to.line", tr("Total climb"), Say.height(hike.climb)),
                  ("drop", tr("Water to bring"), us ? tr("\(Int((hike.water(feels: mid?.feels) * 33.814 / 4).rounded()) * 4) oz") : tr("\(hike.water(feels: mid?.feels).formatted()) L")),
                  // The phone does not know anyone's weight, so the row says whose energy it is.

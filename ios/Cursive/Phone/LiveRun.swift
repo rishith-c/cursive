@@ -5,7 +5,8 @@ import UserNotifications
 
 /// A run in progress: the real one from the phone's sensors, or the Demo replayed from run.json.
 @MainActor @Observable final class LiveRun: NSObject, CLLocationManagerDelegate, Identifiable {
-    let id: UUID, plan: Plan?, kind: OutingKind, name: String, target: Double, units: Units, start: Date
+    let id: UUID, plan: Plan?, kind: OutingKind, name: String, target: Double, start: Date
+    private(set) var units: Units
     /// What someone set out to do with no place chosen. Nil on the way to a planned place.
     let workout: Workout?
     /// Follows the workout: which step it is in, what is left of it, and what has just happened.
@@ -79,7 +80,14 @@ import UserNotifications
         trip = u.trip; recorder = u.recorder
         super.init()
         if reopen { recorder.reopen(at: Clock.now, stopped: u.saved) } else { recorder.pause(at: u.saved); now = u.saved }
+        recount()
     }
+    /// Miles or kilometres were chosen on the way: the numbers change at once, and what is said next is the next whole one.
+    func measure(in new: Units) {
+        guard new != units else { return }
+        units = new; recount(); changed()
+    }
+    private func recount() { let run = run; coach?.count(in: units) { run.time(at: $0) } }
     /// What goes on disk while recording. A Demo is nobody's outing.
     var unfinished: Unfinished? { demo == nil ? Unfinished(id: id, plan: plan, kind: kind, recorder: recorder, trip: trip, saved: now, workout: workout, coach: coach) : nil }
 
@@ -331,7 +339,7 @@ import UserNotifications
             return (h.map { String(Int($0.rounded())) }, h == nil ? tr("No heart rate yet") : tr("Heart rate") + " · " + tr("bpm"))
         case .climb:
             let c = demo == nil ? recorder.climb : current.climb
-            return (c.map { String(u.height($0)) }, c == nil ? tr("No climb yet") : tr("Climb") + " · " + u.climb)
+            return (c.map { String(Measuring.heights.height($0)) }, c == nil ? tr("No climb yet") : tr("Climb") + " · " + Measuring.heights.climb)
         case .remaining: return (left.map { u.distance($0) }, left == nil ? tr("No route") : tr("Remaining") + " · " + u.short)
         case .cadence:
             let c = demo == nil ? recorder.cadence : current.cadence

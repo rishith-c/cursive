@@ -89,7 +89,7 @@ struct Unfinished: Codable, Sendable {
     /// early: whatever opens at the same moment, by Siri, a link or a tapped message, waits for it.
     var offers = false
     @ObservationIgnored private let file: URL
-    static var units: Units { Locale.current.measurementSystem == .metric ? .kilometres : .miles }
+    static var units: Units { Measuring.units }
     static var file: URL { URL.applicationSupportDirectory.appending(path: "outing-in-progress") }
 
     init(_ context: ModelContext, file: URL = Tracker.file, asking: any Asking = PhonePermissions(), health: any HealthLog = Health(), lockScreen: LockScreen? = nil) {
@@ -116,6 +116,8 @@ struct Unfinished: Codable, Sendable {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { if self?.resumeWhenOpen == true { self?.pauseFromLockScreen(false) } }
         }
+        // Other units were chosen: the outing under way goes on in them, and so does its card.
+        NotificationCenter.default.addObserver(forName: Measuring.changed, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.measure() } }
         // Swiped away while recording: from now on nothing records, so the card stands paused with Resume and Finish.
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { if let u = self?.live?.unfinished { self?.lockScreen?.stopped(u, wait: true) } }
@@ -171,6 +173,7 @@ struct Unfinished: Codable, Sendable {
             self?.go(workout)
         }
     }
+    private func measure() { if let live { live.measure(in: Self.units) } else if let u = unfinished { lockScreen?.stopped(u) } }
     /// The countdown is over, or was tapped away: the recording begins.
     func go(_ workout: Workout) {
         let gps = live == nil ? early : nil

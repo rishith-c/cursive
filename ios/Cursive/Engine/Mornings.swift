@@ -117,6 +117,13 @@ import UIKit
         if mine == asked, typed == nil { Kept(ranked, centre, at: now).write() }
     }
 
+    /// The best morning this phone knows of already, for Siri: nothing is asked for. Nil when none is kept, or what is kept is too old.
+    struct Best { var morning: BestMornings.Morning, zone: TimeZone, poor: Bool }
+    static func best(at now: Date) -> Best? {
+        guard let kept = Kept.read(), let r = kept.ranked(at: now), let first = r.list.first else { return nil }
+        return Best(morning: first, zone: kept.centre.zone, poor: r.poor)
+    }
+
     /// The last answer near the person, on the phone only.
     private struct Kept: Codable {
         var ranked: BestMornings.Ranked, lat: Double, lon: Double, zone: String, at: Date, tongue: String?

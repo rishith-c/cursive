@@ -16,7 +16,7 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
     var distance: String { candidate.metres > 0 ? Gem.distance(candidate.metres) : "" }
     /// A distance in miles or kilometres, never feet or metres: beside a height, "1,450 ft" read as one.
     static func distance(_ metres: Double) -> String {
-        let miles = Locale.current.measurementSystem != .metric, far = metres / (miles ? 1_609.344 : 1_000)
+        let miles = Measuring.units == .miles, far = metres / (miles ? 1_609.344 : 1_000)
         return Measurement(value: max(0.1, far), unit: miles ? UnitLength.miles : UnitLength.kilometers)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(far < 9.95 ? 0...1 : 0...0))))
     }
@@ -26,7 +26,7 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
         // A height under 30 m says nothing about the view ("Mesquite Knoll · 0 ft high", Houston, 2026-12-21).
         guard [.peak, .volcano, .view].contains(kind), let ele = candidate.ele, ele >= 30 else { return nil }
         return Optional(ele).map { m in
-            let feet = Locale.current.measurementSystem == .us
+            let feet = Measuring.heights == .miles
             return Measurement(value: feet ? m / 0.3048 : m, unit: feet ? UnitLength.feet : UnitLength.meters)
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
         }

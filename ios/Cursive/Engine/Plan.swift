@@ -288,7 +288,7 @@ enum PlanMath {
     }
 
     static func weather(_ hour: SkyHour) -> String {
-        let rain = Int((hour.rain * 100).rounded()), wind = Measurement(value: hour.wind, unit: UnitSpeed.metersPerSecond).converted(to: Locale.current.measurementSystem == .metric ? .kilometersPerHour : .milesPerHour).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+        let rain = Int((hour.rain * 100).rounded()), wind = Measurement(value: hour.wind, unit: UnitSpeed.metersPerSecond).converted(to: Measuring.units == .kilometres ? .kilometersPerHour : .milesPerHour).formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
         return hour.low > 0.6 ? tr("Rain \(rain)%, wind \(wind), low cloud") : tr("Rain \(rain)%, wind \(wind)")
     }
 
