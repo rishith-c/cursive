@@ -107,8 +107,8 @@ enum BookLayout {
 /// `navigationDestination(isPresented:)`, which makes it anew on every pass, and a page with a query in it then never
 /// compares equal and is drawn for ever.
 struct BookPage: View {
-    enum Look: String, CaseIterable { case grid = "Grid", colour = "Colour", year = "Year"
-        var name: String { switch self { case .grid: tr("Grid"); case .colour: tr("Colour"); case .year: tr("Year") } }
+    enum Look: String, CaseIterable { case grid = "Grid", colour = "Color", year = "Year"
+        var name: String { switch self { case .grid: tr("Grid"); case .colour: tr("Color"); case .year: tr("Year") } }
     }
     var finder: Finder
     var look = Look.grid
@@ -117,7 +117,8 @@ struct BookPage: View {
 
 /// The same stamps move between the grid, the colour ring and the years.
 private struct BookStamps: View {
-    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
+    @Query(sort: \Place.lastVisit, order: .reverse) private var places: [Place]
+    private var visited: [Place] { places.filter { $0.lastVisit != nil } }
     var finder: Finder
     @State var look: BookPage.Look
     @State private var width: CGFloat = 0
@@ -160,7 +161,7 @@ private struct BookStamps: View {
 
     private var count: String {
         let n = visited.count, all = visited.reduce(0) { $0 + $1.visits.count }
-        return (n == 1 ? tr("1 stamp") : tr("\(n) stamps")) + (all > n ? " · " + tr("\(all) visits") : "")
+        return tr("\(n) stamps") + (all > n ? " · " + tr("\(all) visits") : "")
     }
 
     private var page: some View {
@@ -169,7 +170,7 @@ private struct BookStamps: View {
             ForEach(page.heads, id: \.year) { h in
                 VStack(alignment: .leading, spacing: 0) {
                     Text(String(h.year)).kitType(.text, 650).foregroundStyle(Kit.ink)
-                    Text(h.count == 1 ? tr("1 stamp") : tr("\(h.count) stamps")).kitType(.secondary).foregroundStyle(Kit.muted)
+                    Text(tr("\(h.count) stamps")).kitType(.secondary).foregroundStyle(Kit.muted)
                 }
                 .lineLimit(1).minimumScaleFactor(0.5).frame(width: h.width, alignment: .leading).offset(x: h.x, y: h.y)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).transition(.opacity)
@@ -177,7 +178,6 @@ private struct BookStamps: View {
             if look == .colour {
                 VStack(spacing: 0) {
                     Text("\(visited.count)").font(Kit.display).tracking(-2.2).foregroundStyle(Kit.ink)
-                    Text(visited.count == 1 ? tr("stamp") : tr("stamps")).kitType(.secondary).foregroundStyle(Kit.muted)
                 }
                 .lineLimit(1).minimumScaleFactor(0.3).frame(width: page.clear * 1.5, height: page.clear * 1.7)
                 .position(page.middle).accessibilityHidden(true).transition(.opacity.combined(with: .scale(scale: 0.8)))

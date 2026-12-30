@@ -101,11 +101,11 @@ final class CreditTests: XCTestCase {
     private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Cursive")
 
     /// Reads the source of the screens: no page prints a photographer, a licence or a source. They are behind the mark
-    /// (Credit.swift, which also has the one small line that names OpenStreetMap at a page's foot) and in About. A film and a
-    /// Story card leave the app, so they keep theirs in the picture; the app's own sky photos keep theirs with the file.
+    /// (Credit.swift, which also has the one small line that names OpenStreetMap at a page's foot) and in About. A film, a medal's
+    /// card and a Story card leave the app, so they keep theirs in the picture; the app's own sky photos keep theirs with the file.
     func testNoPagePrintsACredit() throws {
         let words = try NSRegularExpression(pattern: #"\.credit\b|shortCredit|"Photo: |CC BY|© OpenStreetMap|Wikimedia|Unsplash"#)
-        let files = ["Credit.swift", "About.swift", "ReplayFilm.swift"], types = ["struct StoryCard", "enum SkyPhotos"]
+        let files = ["Credit.swift", "About.swift", "ReplayFilm.swift"], types = ["struct StoryCard", "struct MedalCard", "enum SkyPhotos"]
         var bad: [String] = [], read = 0
         for folder in ["Screens", "Look"].map({ root.appending(path: $0) }) {
             for name in try FileManager.default.contentsOfDirectory(atPath: folder.path()) where name.hasSuffix(".swift") && !files.contains(name) {

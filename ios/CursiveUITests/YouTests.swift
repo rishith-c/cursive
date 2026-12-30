@@ -58,6 +58,15 @@ import XCTest
         XCTAssertTrue(app.buttons["Saved"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// The stamps stand on the page once there are some, and lead to the book.
+    func testStampsLeadToTheBook() {
+        XCTAssertFalse(open(0).buttons["yourBook"].exists, "an empty book")
+        let app = open(8), book = app.buttons["yourBook"].firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 10)); OutingTests.tap(book, in: app)
+        let stamps = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stamp '"))
+        XCTAssertTrue(stamps.firstMatch.waitForExistence(timeout: 10)); sleep(2); XCTAssertEqual(stamps.count, 8); shot("book")
+    }
+
     /// Without a place each half says how it fills.
     func testNoPlacesYet() {
         let app = open(0)

@@ -179,11 +179,11 @@ struct SummaryView: View {
             HStack(spacing: Spacing.x32) {
                 if let medal {
                     Button { medalOpen = true } label: { Image(uiImage: medal).shadow(color: Kit.ink.opacity(0.22), radius: 8, y: 6) }
-                        .buttonStyle(Pressed()).accessibilityLabel(after ? tr("Collect your medal") : tr("Your medal"))
+                        .buttonStyle(Pressed()).accessibilityLabel(tr("Your medal"))
                 }
                 if reached {
                     Button { patch = true } label: { Stamp(shot: plan?.shot, land: land, date: run.start).frame(width: 96) }
-                        .buttonStyle(Pressed()).accessibilityLabel(tr("Collect your stamp"))
+                        .buttonStyle(Pressed()).accessibilityLabel(tr("Your stamp"))
                 }
             }
             .frame(maxWidth: .infinity).padding(.top, Spacing.x24)

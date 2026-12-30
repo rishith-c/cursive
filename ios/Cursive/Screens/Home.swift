@@ -25,7 +25,8 @@ struct HomePage: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.layoutDirection) private var direction
     @Namespace private var zoom
-    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }) private var visited: [Place]
+    @Query(sort: \Place.lastVisit, order: .reverse) private var known: [Place]
+    private var visited: [Place] { known.filter { $0.lastVisit != nil } }
     /// The case whose lid is moving, how far it is open, and the push that waits for it.
     @State private var opening: String?
     @State private var lid = 0.0

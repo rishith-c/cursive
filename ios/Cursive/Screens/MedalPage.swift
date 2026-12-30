@@ -34,7 +34,7 @@ struct MedalPage: View {
         .actionBar {} main: {
             HStack(spacing: Spacing.x12) {
                 KitButton(text: tr("Done")) { dismiss() }
-                if made != nil { Button { finish(); shares = true } label: { RoundFace(icon: "square.and.arrow.up") }.buttonStyle(Pressed()).accessibilityLabel(tr("Share medal")) }
+                if made != nil { Button { finish(); shares = true } label: { RoundFace(icon: "square.and.arrow.up") }.buttonStyle(Pressed()).accessibilityLabel(tr("Share")) }
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
@@ -135,7 +135,6 @@ struct MedalPage: View {
                 Text(why.record ?? plan.placeName).kitType(.title).multilineTextAlignment(.center).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader).accessibilityIdentifier("medalTitle")
                 Text([why.record == nil ? Say.day(run.start) : plan.placeName, Say.distance(run.metres), Cursive.clock(run.seconds)].joined(separator: " · ")).kitType(.text).foregroundStyle(Kit.muted).multilineTextAlignment(.center)
                 if failed { Text(tr("The medal could not be drawn on this iPhone.")).kitType(.text) }
-                if made?.land == true { Text(Relief.credit).kitType(.fine).foregroundStyle(Kit.muted).multilineTextAlignment(.center).padding(.top, Spacing.x8) }
             }
             .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
             .opacity(moment(clock.date).words)
@@ -163,12 +162,12 @@ struct MedalShare: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Text(tr("Share medal")).kitType(.heading).accessibilityAddTraits(.isHeader); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(Circled()).accessibilityLabel(tr("Close")) }
-            ZStack { if let card { Image(uiImage: card).resizable().scaledToFit().clipShape(.rect(cornerRadius: Spacing.x16)).shadow(color: Kit.ink.opacity(0.12), radius: 16, y: 6).accessibilityLabel(tr("The picture to share")) } }
+            HStack { Text(tr("Share your medal")).kitType(.heading).accessibilityAddTraits(.isHeader); Spacer(); Button { dismiss() } label: { Image(systemName: "xmark") }.buttonStyle(Circled()).accessibilityLabel(tr("Close")) }
+            ZStack { if let card { Image(uiImage: card).resizable().scaledToFit().clipShape(.rect(cornerRadius: Spacing.x16)).shadow(color: Kit.ink.opacity(0.12), radius: 16, y: 6).accessibilityHidden(true) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, Spacing.x16)
             SwitchLine(icon: "point.topleft.down.to.point.bottomright.curvepath", text: tr("Show the first and last \(hidden)"), on: $ends).accessibilityIdentifier("ends")
             SwitchLine(icon: "eye.slash", text: tr("Hide place name"), on: $hides)
-            KitButton(text: tr("Share picture"), enabled: card != nil) { shares = true }.padding(.top, Spacing.x8)
+            KitButton(text: tr("Share"), enabled: card != nil) { shares = true }.padding(.top, Spacing.x8)
         }
         .foregroundStyle(Kit.ink).padding(Kit.margin).background(Kit.paper)
         .task(id: "\(ends) \(hides)") {

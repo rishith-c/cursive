@@ -16,7 +16,7 @@ struct MedalReason: Equatable, Sendable {
         func most(_ key: (Past) -> Double?) -> Bool { guard let mine = key(run), mine > 0 else { return false }; return before.allSatisfy { (key($0) ?? 0) < mine } }
         record = before.isEmpty ? (run.kind == .run ? tr("Your first run") : run.kind == .ride ? tr("Your first ride") : run.kind == .walk ? tr("Your first walk") : tr("Your first hike"))
             : most(\.metres) ? (run.kind == .run ? tr("Your longest run") : run.kind == .ride ? tr("Your longest ride") : run.kind == .walk ? tr("Your longest walk") : tr("Your longest hike"))
-            : most(\.climb) ? (run.kind == .run ? tr("Your highest run") : run.kind == .ride ? tr("Your highest ride") : run.kind == .walk ? tr("Your highest walk") : tr("Your highest hike"))
+            : most(\.climb) ? tr("Your biggest climb")
             : most { $0.moving > 0 ? $0.metres / $0.moving : nil } ? (run.kind == .run ? tr("Your fastest run") : run.kind == .ride ? tr("Your fastest ride") : run.kind == .walk ? tr("Your fastest walk") : tr("Your fastest hike")) : nil
     }
     init(record: String?) { self.record = record }

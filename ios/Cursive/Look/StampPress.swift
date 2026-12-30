@@ -91,7 +91,7 @@ struct StampBack: View {
             }
         }
         .aspectRatio(StampMath.ratio, contentMode: .fit)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Back of the stamp")
+        .accessibilityElement(children: .ignore).accessibilityLabel(tr("Back of the stamp"))
         .accessibilityValue(facts.map { "\($0.name), \($0.value)" }.joined(separator: ". "))
     }
 }
@@ -117,7 +117,7 @@ struct PostmarkButton: View {
             }
             .frame(width: 76, height: 76).scaleEffect(pressing ? 0.94 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.75), value: pressing)
-            Text(hint ? "Keep holding" : "Hold to postmark").kitType(.text, 550).foregroundStyle(Kit.ink)
+            Text(hint ? tr("Keep holding") : tr("Hold to postmark")).kitType(.text, 550).foregroundStyle(Kit.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
         .onLongPressGesture(minimumDuration: Self.seconds) {
@@ -131,7 +131,7 @@ struct PostmarkButton: View {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { held = 0 }
             }
         }
-        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel("Postmark the stamp").accessibilityHint("Press and hold")
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel(tr("Hold to postmark"))
         .accessibilityAction { action() }.accessibilityIdentifier("postmark")
     }
 }

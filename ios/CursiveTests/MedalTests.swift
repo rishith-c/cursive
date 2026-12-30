@@ -9,7 +9,7 @@ final class MedalTests: XCTestCase {
     func testWhatIsGold() {
         let a = past(1, 2000), b = past(2, 3000), c = past(3, 2500, climb: 300), d = past(4, 2500, moving: 700), e = past(5, 1500), ride = past(6, 900 * 10, kind: .ride)
         let all = [a, b, c, d, e, ride]
-        XCTAssertEqual(all.map { MedalReason($0, among: all).record }, ["Your first hike", "Your longest hike", "Your highest hike", "Your fastest hike", nil, "Your first ride"])
+        XCTAssertEqual(all.map { MedalReason($0, among: all).record }, ["Your first hike", "Your longest hike", "Your biggest climb", "Your fastest hike", nil, "Your first ride"])
         // The same distance again is no record, and a test too short for a medal is not somebody's first hike.
         XCTAssertNil(MedalReason(past(7, 3000), among: all).record)
         XCTAssertEqual(MedalReason(past(2, 2000), among: [past(1, 300)]).record, "Your first hike")

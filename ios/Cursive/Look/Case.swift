@@ -430,6 +430,12 @@ struct CaseRow: View {
                         if gem.candidate.photoFile != nil { try? await Task.sleep(for: .seconds(6)); if Task.isCancelled { return } }
                         lands[gem.id] = await LandStill.image(of: gem.spot, on: Clock.now, side: 440)
                     }
+                    // The stamp of the case in the middle is printed before anyone lifts the lid.
+                    .task(id: "\(middle == item.id) \(gem.shot?.file ?? "") \(land == nil)") {
+                        guard middle == item.id, let source = StampPrint.Source(shot: gem.shot, land: land) else { return }
+                        try? await Task.sleep(for: .seconds(0.25)); if Task.isCancelled { return }
+                        _ = await StampPrint.make(source, large: true)
+                    }
                     .rotation3DEffect(.degrees(still ? 0 : -16 * d), axis: (0, 1, 0), anchor: d > 0 ? .leading : .trailing, perspective: 0.5)
                     .scaleEffect(still ? 1 : 1 - 0.07 * min(1, abs(d)))
                     .opacity(opening == nil || mine ? 1 : 1 - open)

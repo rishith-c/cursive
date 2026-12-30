@@ -7,7 +7,8 @@ struct YouHome: View {
     var finder: Finder
     @Binding var tab: Tab
     @AppStorage(Goal.key) private var stored: Data?
-    @Query(filter: #Predicate<Place> { $0.lastVisit != nil }, sort: \Place.lastVisit, order: .reverse) private var visited: [Place]
+    @Query(sort: \Place.lastVisit, order: .reverse) private var places: [Place]
+    private var visited: [Place] { places.filter { $0.lastVisit != nil } }
     @Environment(Social.self) private var social
     @Environment(\.dynamicTypeSize) private var type
     @State private var page: Page?
@@ -144,7 +145,7 @@ struct YouHome: View {
 
     private var stamps: some View {
         VStack(alignment: .leading, spacing: Spacing.x12) {
-            PartHead(tr("Your book"), more: visited.count == 1 ? tr("1 stamp") : tr("\(visited.count) stamps")) { page = .book }.accessibilityIdentifier("yourBook")
+            PartHead(tr("Your book"), more: tr("\(visited.count) stamps")) { page = .book }.accessibilityIdentifier("yourBook")
             Button { page = .book } label: {
                 HStack(spacing: Spacing.x12) { ForEach(visited.prefix(4)) { p in SmallStamp(place: p).frame(width: 74).rotationEffect(.degrees(BookLayout.tilt(p.id) * 2.2)) } }
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)

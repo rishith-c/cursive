@@ -60,7 +60,7 @@ struct StampPage: View {
         .actionBar {} main: {
             HStack(spacing: Spacing.x12) {
                 KitButton(text: tr("Put it in my book"), action: keep)
-                if let story { ShareLink(item: story, preview: SharePreview(tr("My stamp"), image: story)) { RoundFace(icon: "square.and.arrow.up") }.buttonStyle(Pressed()).accessibilityLabel(tr("Share")) }
+                if let story { ShareLink(item: story, preview: SharePreview(plan.placeName, image: story)) { RoundFace(icon: "square.and.arrow.up") }.buttonStyle(Pressed()).accessibilityLabel(tr("Share")) }
             }
             .modifier(Ready(marked))
         }

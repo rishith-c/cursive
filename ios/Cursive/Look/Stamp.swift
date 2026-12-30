@@ -216,7 +216,7 @@ struct Stamp: View {
         }
         .aspectRatio(StampMath.ratio, contentMode: .fit)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name.map { "Stamp of \($0), \(date.formatted(date: .long, time: .omitted))" } ?? "Stamp, \(date.formatted(date: .long, time: .omitted))")
+        .accessibilityLabel([tr("Stamp"), name, date.formatted(date: .long, time: .omitted)].compactMap { $0 }.joined(separator: ", "))
     }
 
     /// Finished: one picture. While it is printed: its four plates, each sliding in from its own side.

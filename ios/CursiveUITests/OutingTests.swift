@@ -254,9 +254,20 @@ import XCTest
         for k in 0...23 { at(-212 + Double(k) * 9); Thread.sleep(until: from + Double(k + 1)) }
         shot("at the place")
         Self.finish(app)
-        XCTAssertTrue(app.buttons["Collect your patch"].firstMatch.waitForExistence(timeout: 10), "reached the place, and no patch"); shot("walked")
+        XCTAssertTrue(app.buttons["Your stamp"].firstMatch.waitForExistence(timeout: 10), "reached the place, and no stamp"); shot("walked")
         let line = app.staticTexts["summary"].firstMatch.label
         XCTAssertTrue(["0.12 mi", "0.13 mi", "0.14 mi"].contains { line.hasPrefix($0) }, "207 m is 0.13 mi, not: \(line)")
+        XCTAssertFalse(app.buttons["Your medal"].exists, "a medal for less than a kilometre")
+        // Its stamp, all the way into the book on the You tab.
+        let stamp = app.buttons["Your stamp"].firstMatch; Self.tap(stamp, in: app)
+        let mark = app.buttons["postmark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 25), "no stamp was printed"); mark.press(forDuration: 1.2)
+        app.buttons["Put it in my book"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Your book"].firstMatch.waitForExistence(timeout: 10), "the book did not open")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stamp '")).firstMatch.waitForExistence(timeout: 5), "the stamp is not in the book")
+        sleep(2); shot("in the book")
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 5), "Back from the book is not the You tab")
     }
 
     /// You opens History; History opens an outing; its height line and its route show the same place; deleting it is asked
@@ -337,20 +348,36 @@ import XCTest
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Save to Files'")).firstMatch.waitForExistence(timeout: 10), "it holds no file")
     }
 
-    /// What a finished outing offers: its patch and Done, and no way back into the recording. Without GPS it says so and
+    /// What a finished outing offers: its medal, its stamp and Done, and no way back into the recording. Without GPS it says so and
     /// shows no number it does not have. With nothing recorded History says how it fills.
     func testFinishedPages() {
         var app = fixture("finished")
-        let patch = app.buttons["Collect your patch"].firstMatch
-        XCTAssertTrue(patch.waitForExistence(timeout: 20))
+        let stamp = app.buttons["Your stamp"].firstMatch
+        XCTAssertTrue(stamp.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Back"].exists, "Back after Finish reopens the recording"); XCTAssertTrue(app.buttons["Done"].firstMatch.isHittable)
-        patch.tap()
-        XCTAssertTrue(app.switches["Hide place name"].firstMatch.waitForExistence(timeout: 10), "the patch does not open"); shot("patch")
+        Self.tap(stamp, in: app)
+        XCTAssertTrue(app.buttons["postmark"].firstMatch.waitForExistence(timeout: 25), "the stamp does not open"); shot("stamp")
         app = fixture("nogps")
         XCTAssertTrue(app.staticTexts["noGPS"].firstMatch.waitForExistence(timeout: 20)); XCTAssertTrue(app.staticTexts["notReached"].firstMatch.exists)
         for name in ["summary", "spot"] { XCTAssertFalse(app.staticTexts[name].exists, "\(name) without a track") }
         app = fixture("empty")
         XCTAssertTrue(app.staticTexts["Finish an outing to see it here."].firstMatch.waitForExistence(timeout: 20))
+    }
+
+    /// The medal is struck, says what it is for, turns under a finger, and its picture leaves out both ends unless asked.
+    func testMedal() {
+        let app = fixture("finished"), open = app.buttons["Your medal"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 30)); sleep(1); shot("summary with its medal")
+        Self.tap(open, in: app)
+        let medal = app.descendants(matching: .any)["medal"].firstMatch
+        XCTAssertTrue(medal.waitForExistence(timeout: 10)); XCTAssertTrue(medal.label.hasPrefix("Gold medal"), medal.label)
+        // The words come when it has been struck.
+        XCTAssertTrue(app.staticTexts["medalTitle"].waitForExistence(timeout: 15)); XCTAssertTrue(app.staticTexts["medalTitle"].label.hasPrefix("Your "))
+        sleep(3); shot("struck"); medal.swipeLeft(); sleep(3); shot("turned")
+        app.buttons["Share"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["ends"].firstMatch.waitForExistence(timeout: 10)); sleep(3); shot("share medal")
+        app.buttons["Close"].firstMatch.tap(); app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["summary"].waitForExistence(timeout: 5))
     }
 
     /// Photos are asked for only by the person's own tap, and a refusal is taken without another word. It changes the

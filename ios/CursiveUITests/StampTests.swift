@@ -18,7 +18,7 @@ import XCTest
         XCTAssertTrue(mark.exists, "a tap postmarked it"); keep("tapped")
         mark.press(forDuration: 1.2)
         XCTAssertTrue(put.waitForExistence(timeout: 5)); XCTAssertTrue(app.switches["Hide place name"].firstMatch.exists); sleep(1); keep("postmarked")
-        XCTAssertTrue(app.buttons["Share to Stories"].firstMatch.waitForExistence(timeout: 10), "no card to share")
+        XCTAssertTrue(app.buttons["Share"].firstMatch.waitForExistence(timeout: 10), "no card to share")
         let at = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.35))
         at.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.35)), withVelocity: 500, thenHoldForDuration: 0.05)
         let back = app.descendants(matching: .any)["Back of the stamp"].firstMatch
@@ -33,13 +33,13 @@ import XCTest
         let stamps = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'stamp '"))
         XCTAssertTrue(stamps.firstMatch.waitForExistence(timeout: 20)); sleep(3)
         let screen = app.windows.firstMatch.frame
-        for look in ["Grid", "Colour", "Year"] {
+        for look in ["Grid", "Color", "Year"] {
             app.buttons[look].firstMatch.tap(); sleep(2); keep(look)
             XCTAssertEqual(stamps.count, 15, look)
             for s in stamps.allElementsBoundByIndex { XCTAssertGreaterThanOrEqual(s.frame.minX, 0, look); XCTAssertLessThanOrEqual(s.frame.maxX, screen.width, look) }
         }
         // Another look asked for in the middle of the flight.
-        app.buttons["Colour"].firstMatch.tap(); app.buttons["Grid"].firstMatch.tap(); app.buttons["Year"].firstMatch.tap(); app.buttons["Grid"].firstMatch.tap(); sleep(2)
+        app.buttons["Color"].firstMatch.tap(); app.buttons["Grid"].firstMatch.tap(); app.buttons["Year"].firstMatch.tap(); app.buttons["Grid"].firstMatch.tap(); sleep(2)
         XCTAssertEqual(stamps.count, 15); keep("after switching")
         stamps.element(boundBy: 0).tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Been here'")).firstMatch.waitForExistence(timeout: 10), "a stamp does not open its place"); keep("place")
@@ -52,8 +52,8 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Your book"].firstMatch.waitForExistence(timeout: 10), "the book did not open")
         XCTAssertTrue(app.buttons["Grid"].firstMatch.waitForExistence(timeout: 5)); sleep(3); keep("arrived")
         app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Your book"].firstMatch.waitForExistence(timeout: 5), "Back is not the You tab"); sleep(1); keep("you")
-        app.buttons["Your book"].firstMatch.tap(); XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["yourBook"].firstMatch.waitForExistence(timeout: 5), "Back is not the You tab"); sleep(1); keep("you")
+        app.buttons["yourBook"].firstMatch.tap(); XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 5))
     }
 
     func testEmptyBook() {
@@ -72,7 +72,7 @@ import XCTest
                 mark.press(forDuration: 1.2); sleep(2); keep("largest after"); XCTAssertTrue(app.buttons["Put it in my book"].firstMatch.isHittable)
             } else {
                 XCTAssertTrue(app.buttons["Grid"].firstMatch.waitForExistence(timeout: 20)); sleep(3); keep("largest grid")
-                app.buttons["Colour"].firstMatch.tap(); sleep(2); keep("largest colour"); app.buttons["Year"].firstMatch.tap(); sleep(2); keep("largest year")
+                app.buttons["Color"].firstMatch.tap(); sleep(2); keep("largest colour"); app.buttons["Year"].firstMatch.tap(); sleep(2); keep("largest year")
             }
         }
     }
