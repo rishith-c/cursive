@@ -24,6 +24,7 @@ How to apply them:
 | 6 | `20261229120400_second_step.sql` | Whoever turned on two-step sign-in is let in only with both codes. After ten wrong ones it stays shut for a day. A phone that was signed out is out at once. The server keeps when both steps were last used, so that support can look | The app hides the switch; a phone signed out from another one stays in for up to an hour |
 | 7 | `20261229120500_close_what_is_unused.sql` | Closes eleven tables, the trip photos and the live changes, which the app does not use yet | One account could fill the database through them |
 | 8 | `20261229120600_old_plans_go.sql` | Shared plans, with their chat, are deleted 30 days after their start. **It deletes for good** | Whoever was in a plan with you can years later still get your new name, photo and the chat |
+| 9 | `20261229130000_friends_feed.sql` | Friends' achievements: what somebody chose to show, hearts, comments and what is new. Nothing of a position, a way or a heart rate has a place in it. It also sets the time of an answer to a plan, and takes reports of posts and comments | The app says that nothing is there yet, and hides "Share with friends" |
 
 **Number 4, the most important first:**
 1. Someone who was reported can delete their account. Today that fails, and Apple requires that it works.
@@ -67,12 +68,23 @@ Before number 5 this has to give 0, because its rule looks only at new rows:
 
 If it does not, look at those accounts first. Number 5 leaves a sign-in that is there already as it is.
 
+Before number 9 this has to give one row, `true`, and the second has to give 0:
+
+    select exists (select 1 from pg_proc f join pg_namespace n on n.oid = f.pronamespace where n.nspname = 'private' and f.proname = 'through')
+       and to_regclass('private.ask_ledger') is not null and to_regclass('private.find_attempts') is not null;
+    select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname in ('public', 'private') and c.relname in ('posts', 'post_reactions', 'post_comments', 'feed_ledger', 'notices_seen');
+
+The first says that numbers 3, 4 and 6 are in: number 9 replaces three functions of number 4 (reports, the copy of one's data, deleting
+an account) with the same ones and a little more. If one of those three is changed on the server in the meantime, change it here too.
+
 ## Tests
 
 From number 4 on the four tests in `changed-tests` take the place of the older ones with the same names. Until number 7 is in,
 their lines with "closed until the app does" still say ALLOWED, and three lines of attack_2 differ for the same reason: 03 says 1,
 22c says 11, 33 says 2. `attack_7_safety.sql` goes to `backend/supabase/tests` with numbers 4 and 5 (its lines 24, 31 and 34 need
-number 5), `attack_8_second_step.sql` with number 6.
+number 5), `attack_8_second_step.sql` with number 6. `attack_9_friends_feed.sql` goes there with number 9. After number 9 run
+attack_8 once more: its line 21 counts the tables without the rule of the second step, and there are three new ones.
 
 **Look once by hand:**
 - After number 4 report a test account. Then delete that account in the app. That has to work.
@@ -82,10 +94,16 @@ number 5), `attack_8_second_step.sql` with number 6.
   right one. With a key from the emailed code alone, `POST rest/v1/rpc/my_data` has to answer 403 "second step needed". Then turn
   the switch off.
 - After number 6 the places search has to work without an account.
+- After number 9 two test accounts that are friends: one shows an outing (Summary, "Share with friends"), the other gives a heart and
+  a comment. The first one's bell has a blue dot. Look at the row in `public.posts`: no position, no way, no time of day in it.
+  Then the first takes it back, and the other's page is empty after it is pulled down.
 
 **With number 8** the privacy text needs one more sentence: "Shared plans and their messages are deleted 30 days after the plan."
 Put it into `ios/Cursive/Resources/Words/privacy.txt`, under "How long we keep it". Then run `python3 scripts/web.py` in the
 folder `ios`.
+
+**With number 9** the privacy text and Apple's privacy answers have to say it. Both are written already (`privacy.txt`, "What you
+show your friends", and `docs/app-store.md`, "Privacy answers"): the answers have to be typed in at Apple before that version is sent.
 
 ## The way back
 
@@ -102,6 +120,10 @@ folder `ios`.
 If nobody can sign in, or gets past the second code:
 
     drop function private.not_today() cascade; drop function private.not_by_luck() cascade; select cron.unschedule('cursive-half-done');
+
+**Number 9**, if something is wrong with it. This shuts it, deletes nothing, and the app says again that nothing is there yet:
+
+    drop function public.friends_feed(text, int), public.my_notices(), public.share_post(jsonb);
 
 ## Settings in the Supabase dashboard
 
