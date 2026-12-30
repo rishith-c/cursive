@@ -39,6 +39,8 @@ struct ProfilePage: View {
                 if let story { Text(story).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.top, Spacing.x4) }
                 SignGroup {
                     Button { editing = true } label: { SignLine("pencil", tr("Edit"), tall: 56) }.accessibilityLabel(tr("Edit profile"))
+                    NavigationLink { AvatarPage() } label: { SignLine("person.crop.circle", tr("Your avatar"), tall: 56) }
+                    NavigationLink { CodePage() } label: { SignLine("qrcode", tr("Your QR code"), tall: 56) }
                     NavigationLink { MembershipPage() } label: { SignLine("ticket", tr("Membership"), tall: 56) }
                     NavigationLink { FriendsPage() } label: { SignLine("person.2", tr("Friends"), tall: 56) }
                     NavigationLink { SecurityPage() } label: { SignLine("lock", tr("Account and security"), tall: 56) }
