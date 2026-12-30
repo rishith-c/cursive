@@ -3,6 +3,7 @@ import SwiftUI
 import UserNotifications
 
 @main struct CursiveApp: App {
+    @UIApplicationDelegateAdaptor private var held: IconHeld
     @State private var store = Store()
     private let container: ModelContainer
     @State private var tracker: Tracker

@@ -14,7 +14,7 @@ struct YouHome: View {
     @State private var debug: String?
     #endif
 
-    private enum Page: String { case saved, been, friends, settings, goal, streak, badges, history }
+    private enum Page: String { case saved, been, friends, settings, goal, streak, badges, history, themes }
 
     var body: some View {
         NavigationStack {
@@ -54,6 +54,7 @@ struct YouHome: View {
         case .goal, .streak: WeekPage()
         case .badges: BadgesPage()
         case .history: HistoryView()
+        case .themes: ThemesPage()
         }
     }
     #if DEBUG
@@ -65,6 +66,7 @@ struct YouHome: View {
         case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage(); case "faceid": FaceIDPage(closes: false)
         case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
         case _ where TrainingPage.names.contains(name): TrainingPage(name: name)
+        case _ where ThemesDebug.names.contains(name): ThemesDebug(name: name)
         default: if let page = Page(rawValue: name) { open(page) } else { SettingsPage() }
         }
     }

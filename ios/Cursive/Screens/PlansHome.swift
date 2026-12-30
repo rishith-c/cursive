@@ -71,6 +71,8 @@ struct PlansHome: View {
             .navigationDestination(item: $place) { it in PlaceView(gem: it.gem, sky: it.sky, aim: it.aim, finder: finder).navigationTransition(.zoom(sourceID: it.gem.id, in: zoom)) }
             .navigationDestination(item: $inviting) { WhosIn(plan: $0) }
             .wall($prices, leave: tr("Back to Plans")) { if store.pro { paid() } }
+            // A guest held the app's icon and wants more than plans.
+            .onChange(of: QuickAction.asked, initial: true) { if guest, QuickAction.asked != nil { QuickAction.asked = nil; prices = true } }
             .onChange(of: social.plans, initial: true) { listed() }
             // A friend's plan that is off goes from the list, with what waited for it, and its chat closes.
             .onChange(of: social.calledOff, initial: true) { _, off in

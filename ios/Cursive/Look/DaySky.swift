@@ -90,14 +90,15 @@ struct DayStrip: View {
     }
 }
 
-/// The sky over the top of a page, running into paper: the app's own, or that of the weather and the hour the page speaks of.
-/// Light enough for ink all the way down.
+/// The sky over the top of a page, running into paper: the look somebody wears, or that of the weather and the hour the page
+/// speaks of. Light enough for ink all the way down, also where the look itself is a dark one: a page that gives its first
+/// words and signs the ink of the look takes `Wardrobe.shared.ground` in its place.
 struct SkyGround: View {
     var look: SkyLook?
     var body: some View {
         if let look {
             LinearGradient(stops: zip(look.page, [0, 0.25, 0.54, 0.74]).map { .init(color: $0, location: $1) } + [.init(color: Kit.paper, location: 1)], startPoint: .top, endPoint: .bottom).accessibilityHidden(true)
-        } else { Ground() }
+        } else { ThemeGround(theme: Wardrobe.shared.background, pale: true) }
     }
 }
 

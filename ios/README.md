@@ -48,6 +48,12 @@ A free Apple ID signs for 7 days; then connect the iPhone and press Run again. D
 | The land in films and stills | our own, from the AWS Terrain Tiles and USGS aerial photos (`Engine/Terrain.swift`, `Engine/Aerial.swift`, `Look/LandRenderer.swift`), only ever around the place of a plan |
 | Words | 57 languages, in `Resources/Languages`, chosen in the app (`Core/Tongue.swift`) |
 
+## Looks and app icons
+
+A look is an app icon and the light behind the top of the pages: `Theme` in `Engine/Wardrobe.swift`, with how it is unlocked. Its icon is `Cursive/Icons/Icon-ID.icon`, made for Icon Composer; the build takes in every one of them (`ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS`), about 2 MB each. Its two pictures for the page are in `Assets.xcassets/Looks`, its background is a table of colours in `Look/Grounds.swift`. The ID stands in people’s settings and in the icon they wear: never change one.
+
+To see them in a debug build: `-tab You -screen themes|backgrounds|lockedlook|newlook|newlooks`, with `-allthemes` (all of them open), `-wear fire` and `-icon fire` (that background, that icon) or `-themesample` (as far as a modest person has come). `-held search|workout|mornings|icon` does what choosing it with the app’s icon held does, one second after the launch.
+
 ## Checks
 
 | From `ios/` | What it does |

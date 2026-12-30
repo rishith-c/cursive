@@ -40,8 +40,8 @@ struct KeepsRecording: ViewModifier {
     private func after<T>(_ b: Binding<T?>) -> Binding<T?> { Binding { tracker.offers ? nil : b.wrappedValue } set: { if $0 != nil || !tracker.offers { b.wrappedValue = $0 } } }
     private enum Opened: Identifiable {
         /// Each start is one of its own: under the same id the page of the last one would stay, and nothing would begin.
-        case live(LiveRun), workout(Workout, UUID), setUp
-        var id: String { switch self { case .live(let run): run.id.uuidString; case .workout(_, let id): id.uuidString; case .setUp: "setUp" } }
+        case live(LiveRun), workout(Workout, UUID), setUp, looks
+        var id: String { switch self { case .live(let run): run.id.uuidString; case .workout(_, let id): id.uuidString; case .setUp: "setUp"; case .looks: "looks" } }
     }
     /// A place by its own name, a workout by its name in the language of now.
     private static func name(_ name: String, _ plan: Plan?) -> String { plan == nil ? Tongue.known(name) : name }
@@ -72,6 +72,28 @@ struct KeepsRecording: ViewModifier {
         if covered { clear() }
         begin(w)
     }
+    private func setUp() { if let run = tracker.live { show(run) } else { open = .setUp } }
+    /// Asked for by holding the app's icon. What is open closes for it, except an outing on its own page and one that is
+    /// counted down. Searching and the mornings are pages of Home, which opens them once it is there.
+    private func held() {
+        guard let what = QuickAction.pressed else { return }
+        QuickAction.pressed = nil
+        // In for a friend's plan and not paid: Plans shows the prices.
+        guard !PayGate.needed || PayGate.paid else { QuickAction.asked = what; return }
+        guard tracker.live == nil || !tracker.watched, tracker.counting == nil else { return }
+        if covered { clear() }
+        switch what {
+        case .workout: setUp()
+        case .icon: open = .looks
+        case .search, .mornings:
+            goHome(.home)
+            Task {
+                // A page pushed while another closes, or as the app starts, never comes.
+                for _ in 0..<40 { try? await Task.sleep(for: .seconds(0.1)); if !Self.presents { break } }
+                try? await Task.sleep(for: .seconds(0.4)); QuickAction.asked = what
+            }
+        }
+    }
     /// A tapped sky message.
     @State private var message: SkyAlert?
 
@@ -90,7 +112,7 @@ struct KeepsRecording: ViewModifier {
                 }
                 .buttonStyle(.plain).background(Kit.paper, ignoresSafeAreaEdges: .top).accessibilityIdentifier("recording")
             }
-            content.environment(\.begin, begin).environment(\.setUp) { if let run = tracker.live { show(run) } else { open = .setUp } }
+            content.environment(\.begin, begin).environment(\.setUp, setUp)
         }
             .fullScreenCover(item: after($open)) { what in
                 Group {
@@ -98,6 +120,7 @@ struct KeepsRecording: ViewModifier {
                     case .live(let run): NavigationStack { if let plan = run.plan { TrackingView(plan: plan) } else { WorkoutView() } }
                     case .workout(let w, _): NavigationStack { WorkoutView(workout: w) }
                     case .setUp: WorkoutFlow()
+                    case .looks: NavigationStack { ThemesPage(closes: true) }.environment(\.setUp, setUp)
                     }
                 }
                 .environment(\.goHome) { open = nil; goHome($0) }
@@ -122,6 +145,7 @@ struct KeepsRecording: ViewModifier {
             .onChange(of: social.tapped, initial: true) { if social.tapped != nil, tracker.live == nil, tracker.counting == nil, covered { clear() } }
             .onChange(of: Asked.shared.workout, initial: true) { asked() }
             .onChange(of: tracker.watched) { asked() }
+            .onChange(of: QuickAction.pressed, initial: true) { held() }
             // A tap on the Lock Screen card.
             .onOpenURL { url in if url.host() != "join", let live = tracker.live, !tracker.watched { show(live) } }
             .onChange(of: tracker.resumed?.id, initial: true) { if let run = tracker.resumed { tracker.resumed = nil; if !tracker.watched { show(run) } } }
