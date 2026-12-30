@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The outing card on the Lock Screen and in the Dynamic Island draws what the app sends it. It uses no required-reason
-     API, connects to nothing, collects nothing and does not track (2026-12-21). -->
+<!-- The outing card and the widgets draw what the app tells them. The only thing they fetch is the photo of a place, from
+     Wikimedia Commons, as the app does. They use no required-reason API, collect nothing and do not track (2026-12-29). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>

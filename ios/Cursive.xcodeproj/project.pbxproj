@@ -33,6 +33,7 @@
 				C50000000000000000000020 /* Info.plist */,
 				C5000000000000000000005F /* Widgets-Info.plist */,
 				C50000000000000000000021 /* Cursive.entitlements */,
+				C50000000000000000000057 /* CursiveWidgets.entitlements */,
 				C500000000000000000000A1 /* App.xcconfig */,
 				C50000000000000000000003 /* Products */,
 			);
@@ -415,11 +416,31 @@
 			path = "Widgets-Info.plist";
 			sourceTree = "<group>";
 		};
+		C50000000000000000000057 /* CursiveWidgets.entitlements */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.entitlements;
+			path = CursiveWidgets.entitlements;
+			sourceTree = "<group>";
+		};
 		C5000000000000000000005E /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Activity/OutingActivity.swift,
 				Core/Tongue.swift,
+				Glance/GlanceBlank.swift,
+				Glance/GlanceBody.swift,
+				Glance/GlanceBox.swift,
+				Glance/GlanceLinks.swift,
+				Glance/GlanceLog.swift,
+				Glance/GlanceLook.swift,
+				Glance/GlanceMorning.swift,
+				Glance/GlanceParts.swift,
+				Glance/GlancePlan.swift,
+				Glance/GlanceSnapshot.swift,
+				Glance/GlanceStart.swift,
+				Glance/GlanceTimes.swift,
+				Glance/GlanceWeek.swift,
+				Glance/GlanceWords.swift,
 				Resources/Fonts/Inter.ttf,
 				Resources/Fonts/Manrope.ttf,
 			);
@@ -502,6 +523,7 @@
 		C5000000000000000000005A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CursiveWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -519,6 +541,7 @@
 		C5000000000000000000005B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = CursiveWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;

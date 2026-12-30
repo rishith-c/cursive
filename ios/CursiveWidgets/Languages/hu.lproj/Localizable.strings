@@ -1,0 +1,7 @@
+/* "Edit Widget", the words of the app (Cursive/Resources/Languages). Everything else is read there. */
+"Workout" = "Edzés";
+"Run" = "Futás";
+"Walk" = "Séta";
+"Hike" = "Túra";
+"Ride" = "Bringázás";
+"Open Cursive" = "Cursive megnyitása";

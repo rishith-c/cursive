@@ -40,8 +40,13 @@ struct KeepsRecording: ViewModifier {
     private func after<T>(_ b: Binding<T?>) -> Binding<T?> { Binding { tracker.offers ? nil : b.wrappedValue } set: { if $0 != nil || !tracker.offers { b.wrappedValue = $0 } } }
     private enum Opened: Identifiable {
         /// Each start is one of its own: under the same id the page of the last one would stay, and nothing would begin.
-        case live(LiveRun), workout(Workout, UUID), setUp, looks
-        var id: String { switch self { case .live(let run): run.id.uuidString; case .workout(_, let id): id.uuidString; case .setUp: "setUp"; case .looks: "looks" } }
+        case live(LiveRun), workout(Workout, UUID), setUp, looks, page(Glances.Link)
+        var id: String {
+            switch self {
+            case .live(let run): run.id.uuidString; case .workout(_, let id): id.uuidString
+            case .setUp: "setUp"; case .looks: "looks"; case .page(let link): link.url.absoluteString
+            }
+        }
     }
     /// A place by its own name, a workout by its name in the language of now.
     private static func name(_ name: String, _ plan: Plan?) -> String { plan == nil ? Tongue.known(name) : name }
@@ -94,6 +99,12 @@ struct KeepsRecording: ViewModifier {
             }
         }
     }
+    /// Tapped on a widget. What is being recorded or counted down comes first; anything else that is open closes for it.
+    private func linked() {
+        guard Links.shared.asked != nil, let link = Links.shared.take(), !PayGate.needed || PayGate.paid, tracker.live == nil, tracker.counting == nil else { return }
+        if covered { clear() }
+        switch link { case .home, .places: goHome(.home); case .start: open = .setUp; default: open = .page(link) }
+    }
     /// A tapped sky message.
     @State private var message: SkyAlert?
 
@@ -121,6 +132,7 @@ struct KeepsRecording: ViewModifier {
                     case .workout(let w, _): NavigationStack { WorkoutView(workout: w) }
                     case .setUp: WorkoutFlow()
                     case .looks: NavigationStack { ThemesPage(closes: true) }.environment(\.setUp, setUp)
+                    case .page(let link): LinkedPage(link: link)
                     }
                 }
                 .environment(\.goHome) { open = nil; goHome($0) }
@@ -146,6 +158,7 @@ struct KeepsRecording: ViewModifier {
             .onChange(of: Asked.shared.workout, initial: true) { asked() }
             .onChange(of: tracker.watched) { asked() }
             .onChange(of: QuickAction.pressed, initial: true) { held() }
+            .onChange(of: Links.shared.asked, initial: true) { linked() }
             // A tap on the Lock Screen card.
             .onOpenURL { url in if url.host() != "join", FriendLink.handle(in: url) == nil, let live = tracker.live, !tracker.watched { show(live) } }
             .onChange(of: tracker.resumed?.id, initial: true) { if let run = tracker.resumed { tracker.resumed = nil; if !tracker.watched { show(run) } } }

@@ -1,0 +1,7 @@
+/* "Edit Widget", the words of the app (Cursive/Resources/Languages). Everything else is read there. */
+"Workout" = "Treniruotė";
+"Run" = "Bėgimas";
+"Walk" = "Ėjimas";
+"Hike" = "Žygis";
+"Ride" = "Dviratis";
+"Open Cursive" = "Atidaryti Cursive";
