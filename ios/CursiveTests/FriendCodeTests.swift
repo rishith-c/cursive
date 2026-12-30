@@ -115,4 +115,15 @@ final class FriendCodeTests: XCTestCase {
         let never = WalletPass(can: false) { _ in count.n += 1; return Data() }
         await never.look(for: me, api); XCTAssertEqual(count.n, 2)
     }
+    /// What the app remembers of a card that was added is a mark, never whose it is.
+    @MainActor func testAnAddedCardIsRememberedWithoutTheName() async {
+        let name = "wallet " + UUID().uuidString, kept = UserDefaults(suiteName: name)!; defer { kept.removePersistentDomain(forName: name) }
+        let api = SocialAPI(vault: UUID().uuidString) { _ in throw URLError(.notConnectedToInternet) }, me = Profile(id: UUID(), handle: "sam", name: "Sam Ortiz")
+        let wallet = WalletPass(can: true, kept: kept) { _ in throw SocialError.server }
+        await wallet.look(for: me, api)
+        wallet.done(false); XCTAssertNil(kept.string(forKey: "walletCard"), "put away, not added")
+        wallet.done(true); let mark = kept.string(forKey: "walletCard") ?? ""
+        XCTAssertFalse(mark.isEmpty)
+        for word in ["sam", "ortiz", me.id.uuidString.lowercased()] { XCTAssertFalse(mark.lowercased().contains(word)) }
+    }
 }
