@@ -24,6 +24,11 @@ extension Glances {
         // Pictures and tests start from made-up days: those do not go on the Home Screen, where the real ones stand.
         if ProcessInfo.processInfo.arguments.count > 1, !Dump.args.contains("-glances") { app = nil }
         #endif
+        // A new look, goal, language or unit is on the Home Screen before the app is left.
+        told = chosen
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { _ in
+            Task { @MainActor in if told != chosen { told = chosen; soon() } }
+        }
     }
 
     /// Tells the widgets what is known now: when the app goes to the background, and when one of these things changes. When
@@ -40,11 +45,23 @@ extension Glances {
         if Box.one.write(note) { WidgetCenter.shared.reloadAllTimelines(); ControlCenter.shared.reloadAllControls() }
     }
 
+    /// The same for a change from any thread, a moment later: several at once are written once.
+    nonisolated static func soon() {
+        Task { @MainActor in
+            later?.cancel()
+            later = Task { try? await Task.sleep(for: .seconds(0.3)); if !Task.isCancelled { write() } }
+        }
+    }
+    @MainActor private static var later: Task<Void, Never>?
+
     /// A new answer near the person, best first (`Mornings.load`).
     @MainActor static func saw(_ ranked: BestMornings.Ranked, at: Date) { seen = mornings(ranked, at: at); write() }
 
     // MARK: What is worn, and the units
 
+    /// What is chosen in the app and counts on the widgets, and what of it they were told.
+    @MainActor private static var chosen: [String] { [look, "\(units)", Tongue.code, UserDefaults.standard.data(forKey: Cursive.Goal.key)?.base64EncodedString() ?? ""] }
+    @MainActor private static var told: [String] = []
     /// The ground somebody chose for the app.
     private static var look: String { UserDefaults.standard.string(forKey: "themeBackground") ?? "sky" }
     /// As chosen in Settings, else as the phone's region has it.
