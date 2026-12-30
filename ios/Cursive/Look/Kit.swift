@@ -409,14 +409,25 @@ extension View {
     }
 }
 
-/// The round glass button over a page or a photo, with a dark line icon.
+extension EnvironmentValues {
+    /// What floats here floats over a dark ground: a white sign in dark glass.
+    @Entry var overDark = false
+}
+
+/// The round glass button over a page or a photo, with a dark line icon; a white one over a dark ground (`overDark`).
 struct Circled: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 17, weight: .medium)).foregroundStyle(Kit.ink)
-            .frame(width: 44, height: 44)
-            // The finger has the whole square, the eye the circle.
-            .contentShape(.interaction, .rect).contentShape(.accessibility, .circle)
-            .glassEffect(.regular.interactive(), in: .circle)
+    func makeBody(configuration: Configuration) -> some View { Round(label: configuration.label) }
+    private struct Round<Label: View>: View {
+        var label: Label
+        @Environment(\.overDark) private var dark
+        @Environment(\.colorScheme) private var scheme
+        var body: some View {
+            label.font(.system(size: 17, weight: .medium)).foregroundStyle(dark ? .white : Kit.ink)
+                .frame(width: 44, height: 44)
+                // The finger has the whole square, the eye the circle.
+                .contentShape(.interaction, .rect).contentShape(.accessibility, .circle)
+                .glassEffect(.regular.interactive(), in: .circle).environment(\.colorScheme, dark ? .dark : scheme)
+        }
     }
 }
 
