@@ -17,8 +17,6 @@ struct Unfinished: Codable, Sendable {
     var workout: Workout? = nil
     /// Where the workout stands, so a step or a mile is not said twice.
     var coach: Coach? = nil
-    /// A watch records along.
-    var onWatch: Bool? = nil
 
     var name: String { plan?.placeName ?? workout?.name ?? Workout.name(kind, at: recorder.start, calendar: .current) }
     var target: Double? { plan == nil ? workout?.metres : plan?.walkMetres.map { $0 * 2 } }
@@ -67,20 +65,6 @@ struct Unfinished: Codable, Sendable {
     private(set) var failure: String?
     /// The tracking screen is open, so nothing else has to say that an outing is being recorded.
     var watched = false
-    /// What the watch has to hear of. `more`: the watch may have more of it, and is to hand that over.
-    enum Moment { case began(LiveRun), on(LiveRun), over(LiveRun, at: Date), kept(UUID, more: Bool) }
-    @ObservationIgnored var follow: (Moment) -> Void = { _ in }
-    /// Outings the watch says are in Health before the phone has kept them.
-    private static let known = "watchInHealth"
-    /// An outing of which the watch may have more. `cut`: kept as it stood when the app was closed, while the watch went on;
-    /// otherwise the person finished it, and what the watch has after that is the way home.
-    private struct More: Codable { var id: UUID, at: Date, cut: Bool }
-    private var more: [More] {
-        get { UserDefaults.standard.data(forKey: "watchHasMore").flatMap { try? JSONDecoder().decode([More].self, from: $0) } ?? [] }
-        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue.suffix(20)), forKey: "watchHasMore") }
-    }
-    func mayGrow(_ id: UUID) -> Bool { more.contains { $0.id == id } }
-    @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored let outings: Outings
     @ObservationIgnored let health: any HealthLog
     @ObservationIgnored private let asking: any Asking
@@ -211,13 +195,11 @@ struct Unfinished: Codable, Sendable {
             guard let self, let run, live === run else { return }
             if let until = armed, Clock.now > until { armed = nil }
             lockScreen?.show(run, sure: armed != nil)
-            follow(.on(run))
         }
         armed = nil
         lockScreen?.begin(run)
         checkpoint()
         run.begin(health: health)
-        follow(.began(run))
     }
 
     private func checkpoint() {
@@ -227,16 +209,13 @@ struct Unfinished: Codable, Sendable {
     private func forget() { unfinished = nil; Unfinished.disk.sync { try? FileManager.default.removeItem(at: file) } }
 
     /// Stops and keeps the outing on the phone, before any screen shows it.
-    /// `pressed`: on the watch, and heard of only now. What was recorded since then is no part of it.
-    @discardableResult func finish(at time: Date = Clock.now, pressed: Date? = nil) -> Run? {
+    @discardableResult func finish(at time: Date = Clock.now) -> Run? {
         guard let live else { return nil }
-        var run = live.finish(at: time)
-        if let pressed { run = run.until(pressed.timeIntervalSince(run.start)) }
+        let run = live.finish(at: time)
         checkpoint()
         self.live = nil
         lockScreen?.end()
-        follow(.over(live, at: time))
-        if live.demo == nil, !keep(run, live.plan, live.workout, onWatch: live.onWatch, apart: live.apart) { unsaved = live.unfinished }
+        if live.demo == nil, !keep(run, live.plan, live.workout) { unsaved = live.unfinished }
         return run
     }
 
@@ -245,65 +224,6 @@ struct Unfinished: Codable, Sendable {
     func finished(_ plan: Plan) -> Bool {
         let id: UUID? = plan.id, from = plan.moment - 12 * 3600
         return ((try? outings.context.fetch(FetchDescriptor<Outing>(predicate: #Predicate { $0.planID == id && $0.start > from }))) ?? []).contains { $0.elapsed >= 60 }
-    }
-
-    // MARK: From the watch
-
-    /// Pause, or go on, was pressed there.
-    func pauseFromWatch(_ on: Bool, at time: Date) {
-        guard let live, live.demo == nil, live.held != on || live.paused != on else { return }
-        armed = nil
-        live.hold(on, at: live.heard(time))
-    }
-    func finishFromWatch(at time: Date) {
-        guard let live, live.demo == nil else { return }
-        let run = finish(at: live.heard(time), pressed: time)
-        if watched, let run { elsewhere = (live, run) }
-    }
-    /// The watch has put this outing in Health: the phone does not write it again.
-    func isInHealth(_ id: UUID) {
-        guard let o = outings.one(id) else {
-            let known = UserDefaults.standard.stringArray(forKey: Self.known) ?? []
-            return UserDefaults.standard.set(Array(known.suffix(9)) + [id.uuidString], forKey: Self.known)
-        }
-        o.inHealth = true; try? outings.context.save()
-    }
-    /// Takes an outing that the watch recorded, alone or on after the phone had stopped. False when it cannot be kept yet.
-    func take(_ f: FromWrist) -> Bool {
-        let run = f.run, span = Span(id: run.id, start: run.start, end: run.start + run.elapsed)
-        // A watch that joined in and never heard which outing it was gave it an id of its own: then the time tells.
-        func same(_ s: Span) -> Bool { s.id == run.id || s.same(as: span) }
-        if Outings.deleted(outings.context.container).contains(where: same) { return true }
-        // The phone still records it. Which of the two has more is known when it is over here too.
-        if let live, live.demo == nil, same(Span(id: live.id, start: live.start, end: Clock.now)) { return false }
-        let from = span.start, to = span.end
-        let near = (try? outings.context.fetch(FetchDescriptor<Outing>(predicate: #Predicate { $0.source == "" && $0.start < to && $0.end > from }))) ?? []
-        // The phone's app was closed on the way, or the phone stayed behind: the one with more of it stays.
-        if let short = near.first(where: { $0.id == run.id && $0.onWatch }) {
-            let theirs = more.contains { $0.id == run.id && $0.cut } ? run : run.until(short.elapsed)
-            more.removeAll { $0.id == run.id }
-            if theirs.elapsed > short.elapsed + 60 || theirs.metres > short.metres * 1.1 + 100 {
-                let plan = short.plan, workout = short.workout
-                outings.context.delete(short); try? outings.context.save()
-                if f.inHealth { isInHealth(run.id) }
-                return keep(theirs, plan, workout)
-            }
-        }
-        if let mine = near.map(\.past.span).first(where: same) {
-            if f.inHealth { isInHealth(mine.id) }
-            return true
-        }
-        if let u = unfinished, same(Span(id: u.id, start: u.recorder.start, end: u.saved)) {
-            // The phone's app was closed on the way. Whoever recorded longer has it.
-            guard run.elapsed >= u.run.elapsed else {
-                if f.inHealth { isInHealth(u.id) }
-                return true
-            }
-            forget(); resumeWhenOpen = false; lockScreen?.end()
-        }
-        if f.inHealth { isInHealth(run.id) }
-        let plan = f.plan.flatMap { id in PlanStore.all().first { $0.id == id } }
-        return keep(run, plan, f.workout)
     }
 
     // MARK: From the Lock Screen
@@ -363,7 +283,7 @@ struct Unfinished: Codable, Sendable {
         guard let u = unfinished else { return }
         // A Resume that never came to it was for this one: the next must not go on by itself.
         resumeWhenOpen = false
-        keep(u.run, u.plan, u.workout, onWatch: u.onWatch == true, cut: true)
+        keep(u.run, u.plan, u.workout)
         if unfinished == nil { lockScreen?.end() }
     }
 
@@ -372,42 +292,25 @@ struct Unfinished: Codable, Sendable {
     func writeToHealth() async {
         guard !writing else { return }
         writing = true; defer { writing = false }
-        // The watch that went on with one cut short writes all of it, once it has heard that it is over.
-        let cut = more.filter { $0.cut && $0.at > Clock.now - Outings.patience }
-        while let o = outings.dueInHealth.first(where: { o in !tried.contains(o.id) && !cut.contains { $0.id == o.id } }) {
+        while let o = outings.dueInHealth.first(where: { !tried.contains($0.id) }) {
             tried.insert(o.id)
-            guard let run = o.run, (try? await health.write(run, energy: o.energy)) != nil else { continue }
+            guard let run = o.run, (try? await health.write(run)) != nil else { continue }
             // It may have been deleted meanwhile.
             if let o = outings.one(run.id) { o.inHealth = true; try? outings.context.save() }
         }
         tried = []
-        // A watch has its ten minutes to say that it did it.
-        waiting?.cancel()
-        waiting = ([outings.nextInHealth].compactMap(\.self) + cut.map { $0.at + Outings.patience }).min().map { due in
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(max(1, due.timeIntervalSince(Clock.now) + 1)))
-                if !Task.isCancelled { await self?.writeToHealth() }
-            }
-        }
     }
 
     /// The copy on disk goes only once the outing is safely in the store.
-    @discardableResult private func keep(_ run: Run, _ plan: Plan?, _ workout: Workout?, onWatch: Bool = false, cut: Bool = false, apart: Bool = false) -> Bool {
+    @discardableResult private func keep(_ run: Run, _ plan: Plan?, _ workout: Workout?) -> Bool {
         do {
             let outing = try outings.save(run, plan: plan, workout: workout)
             failure = nil
-            // The file may be that of another one, under way or waiting: an outing from the watch comes at any time.
+            // The file may be that of another one, under way or waiting.
             if live == nil, (unfinished ?? unsaved).map({ $0.id == run.id }) ?? true { unsaved = nil; forget() }
-            let known = UserDefaults.standard.stringArray(forKey: Self.known) ?? []
-            if known.contains(run.id.uuidString) { outing.inHealth = true; UserDefaults.standard.set(known.filter { $0 != run.id.uuidString }, forKey: Self.known) }
-            outing.onWatch = onWatch
-            outing.energy = run.energy
             // Under a minute is a slip of the finger: kept here, but not put among the person's workouts.
             outing.wantsHealth = health.writing == .allowed && run.elapsed >= 60
             try? outings.context.save()
-            let grows = onWatch && (cut || apart)
-            if grows { more = more.filter { $0.id != run.id } + [More(id: run.id, at: Clock.now, cut: cut)] }
-            follow(.kept(run.id, more: grows))
             if outing.wantsHealth, !outing.inHealth { Task { await writeToHealth() } }
             return true
         } catch {

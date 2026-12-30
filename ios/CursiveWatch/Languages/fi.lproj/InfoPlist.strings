@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "Cursive näyttää sykkeesi treenin aikana ja tallentaa sen lenkin yhteyteen. Me emme koskaan näe sitä.";
-"NSHealthUpdateUsageDescription" = "Cursive lisää jokaisen lopettamasi treenin reitteineen Terveyteen, joten se lasketaan mukaan muuhun aktiivisuuteesi.";
-"NSLocationWhenInUseUsageDescription" = "Cursive käyttää sijaintiasi mitatakseen kulkemasi matkan ja piirtääkseen reittisi, myös ranne alhaalla.";
-"NSMotionUsageDescription" = "Liiketietojen avulla lasketaan askeleesi ja mitataan, kuinka paljon nouset.";
-"Outing" = "Tarkkaa sijaintiasi tarvitaan kulkemasi matkan mittaamiseen ja reitin piirtämiseen.";

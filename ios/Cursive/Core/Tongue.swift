@@ -48,7 +48,7 @@ enum Tongue {
 
     /// Words made to be spoken. Where the phone has no voice for the language they are made in English.
     static func aloud(_ words: () -> String) -> String { speaks(code) ? words() : $other.withValue(made("en"), operation: words) }
-    /// Asked once per language; the app sets it (`Voice`), a watch and a card never speak.
+    /// Asked once per language; the app sets it (`Voice`), a card never speaks.
     nonisolated(unsafe) static var speaks: @Sendable (String) -> Bool = { _ in true }
 
     /// A text made before the choice, or kept with a plan: its words in the language of now, if it is one of ours.

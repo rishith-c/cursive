@@ -36,9 +36,6 @@ import XCTest
         XCTAssertEqual(Plug.health(.asked(saves: false)).next, .health); XCTAssertFalse(Plug.health(.asked(saves: false)).on)
         XCTAssertTrue(Plug.health(.asked(saves: true)).on); XCTAssertNil(Plug.health(.asked(saves: true)).next)
         XCTAssertNil(Plug.health(.unavailable).next)
-        XCTAssertEqual(Plug.watch(.missing).next, .watch)
-        for s in [WatchLink.State.ready, .joined] { XCTAssertTrue(Plug.watch(s).on); XCTAssertNil(Plug.watch(s).next) }
-        for s in [WatchLink.State.none, .lost] { XCTAssertFalse(Plug.watch(s).on); XCTAssertNil(Plug.watch(s).next) }
     }
 
     /// Connecting comes after everything else, the prices included.

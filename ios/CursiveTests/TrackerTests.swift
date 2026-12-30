@@ -33,6 +33,16 @@ extension CLLocation {
     func heartRate(from start: Date) -> AsyncStream<(Double, Date)> { AsyncStream { $0.finish() } }
 }
 
+/// Tells the heart rate it is given.
+@MainActor private final class BeatingHealth: HealthLog {
+    let writing = Permission.denied
+    private let (told, out) = AsyncStream<(Double, Date)>.makeStream()
+    var beats: AsyncStream<(Double, Date)>.Continuation { out }
+    func ask() async {}
+    func write(_ run: Run) async throws {}
+    func heartRate(from start: Date) -> AsyncStream<(Double, Date)> { told }
+}
+
 /// The recording belongs to the app, not to a screen.
 @MainActor final class TrackerTests: XCTestCase {
     private func tracker() throws -> Tracker {
@@ -50,6 +60,39 @@ extension CLLocation {
         let o = try XCTUnwrap(t.outings.one(run.id), "Finish forgot the outing")
         XCTAssertEqual(o.metres, 190, accuracy: 1); XCTAssertEqual(o.kind, .ride); XCTAssertEqual(o.placeID, "fake-hill")
         XCTAssertEqual(o.run?.route.count, 20)
+    }
+
+    /// The GPS can tell a reading late, or twice: the way, the clock and "GPS lost" are as if it had not.
+    func testALateReadingChangesNothing() async throws {
+        let t = try tracker()
+        await t.start(Fake.plan())
+        let live = try XCTUnwrap(t.live), begin = live.start
+        func at(_ k: Int) -> CLLocation { CLLocation(Fake.top.moved(east: 0, north: Double(k) * 3 - 1000), at: begin + Double(k)) }
+        for k in 1...30 { live.take([at(k)]) }
+        let way = live.distance, count = live.recorder.samples.count, heard = live.lastHeard
+        live.take([at(30), at(12), at(5)])
+        XCTAssertEqual(live.distance, way); XCTAssertEqual(live.recorder.samples.count, count); XCTAssertEqual(live.lastHeard, heard)
+        live.tick(at: begin + 55); XCTAssertTrue(live.lost)
+        live.take([at(20)]); XCTAssertTrue(live.lost, "an old reading brought the GPS back")
+        live.take([at(56)]); XCTAssertFalse(live.lost)
+        for k in 57...60 { live.take([at(k)]) }
+        XCTAssertEqual(live.distance, 177, accuracy: 4)
+        t.finish()
+    }
+
+    /// The heart rate comes from Health, which can tell a beat late, or twice: the newest stays on the screen.
+    func testAnOlderBeatDoesNotTakeThePlaceOfANewerOne() async throws {
+        let health = BeatingHealth(), folder = Fake.folder()
+        let t = Tracker(ModelContext(try .cursive(at: folder.appending(path: "cursive.store"))), file: folder.appending(path: "outing"), asking: FakeAsking(), health: health)
+        await t.start(Fake.plan())
+        let live = try XCTUnwrap(t.live)
+        func beat(_ rate: Double, _ at: Date) async throws { health.beats.yield((rate, at)); try await Task.sleep(for: .milliseconds(100)) }
+        try await beat(142, live.start + 2); XCTAssertEqual(live.recorder.heart, 142)
+        try await beat(90, live.start + 1); XCTAssertEqual(live.recorder.heart, 142, "an older beat took the place of a newer one")
+        try await beat(150, live.start + 3); XCTAssertEqual(live.recorder.heart, 150)
+        // An old one is not your heart rate now.
+        live.tick(at: live.start + 64); XCTAssertNil(live.recorder.heart)
+        t.finish()
     }
 
     /// Making the tracking screen used to make a recording and a location manager, on every redraw, and start its clock.

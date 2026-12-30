@@ -30,7 +30,7 @@ struct MadeUp: PastSource {
 
     func found(since anchor: Data?) async throws -> (all: [Past], next: Data) {
         guard anchor == nil else { return ([], Data()) }
-        let kinds: [OutingKind] = [.run, .hike, .run, .ride, .walk], from = ["Apple Watch", "Garmin", "Apple Watch"]
+        let kinds: [OutingKind] = [.run, .hike, .run, .ride, .walk], from = ["Apple Health", "Garmin", "Apple Health"]
         let all = (0..<count).map { i in
             let kind = kinds[i % kinds.count], start = Clock.now - Double(i * 3 + 2) * 86_400, moving = Double(1_500 + i % 7 * 420)
             var p = Past(id: UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", i)) ?? UUID(), kind: kind, start: start, end: start + moving + 90, moving: moving)

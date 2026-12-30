@@ -146,7 +146,7 @@ import SwiftData
 
     /// -open "sentence": ask it on launch and open the top pick, to look at a place page.
     /// -screen NAME: walk on to one screen of the money path (results, place, builder, ticket, invite, pro) for repeatable screenshots.
-    /// With -tab You, a page from there; connect is Apple Health and Apple Watch, as -health and -watch say they stand.
+    /// With -tab You, a page from there; connect is Apple Health, as -health says it stands.
     /// The jump is made once: after a way home the pages are as they are.
     @MainActor static var jumped = false
     static var screen: String? { args.firstIndex(of: "-screen").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }

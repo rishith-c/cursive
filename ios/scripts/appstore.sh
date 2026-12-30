@@ -31,13 +31,12 @@ info() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist" 2>/dev/null }
 [[ $(info $app CFBundleIdentifier) == app.cursive ]] || stop "the app is not app.cursive"
 [[ $(info $app/PlugIns/*.appex(N[1]) CFBundleIdentifier) == app.cursive.widgets ]] || stop "the widgets are missing"
 [[ $(info $app/PlugIns/*.appex(N[1]) CFBundleVersion) == $n ]] || stop "the app and its widgets have different build numbers"
-watch=$app/Watch/CursiveWatch.app
-[[ $(info $watch CFBundleIdentifier) == app.cursive.watchkitapp && $(info $watch WKCompanionAppBundleIdentifier) == app.cursive ]] || stop "the Apple Watch app is missing"
-[[ $(info $watch CFBundleVersion) == $n && $(info $watch CFBundleShortVersionString) == $(info $app CFBundleShortVersionString) ]] || stop "the app and its watch app have different version numbers"
-# Every language the first page offers has to be in the app and in the watch app.
+# Cursive is for the iPhone alone. A watch app would be a leftover, and App Store Connect would ask for its pictures.
+[[ ! -e $app/Watch ]] || stop "there is still an Apple Watch app inside: take its target out of the project"
+# Every language the first page offers has to be in the app.
 for code in $(sed -nE '/static let all/,/split/p' Cursive/Core/Tongue.swift | tr -c 'A-Za-z0-9-' '\n' | grep -xE '[a-z]{2}(-[A-Za-z0-9]{2,4})?' | sort -u); do
   [[ -d Cursive/Resources/Languages/$code.lproj ]] || continue
-  [[ -s $app/$code.lproj/Localizable.strings && -s $watch/$code.lproj/Localizable.strings ]] || stop "the language $code did not get into the app"
+  [[ -s $app/$code.lproj/Localizable.strings ]] || stop "the language $code did not get into the app"
 done
 [[ $(ls -d $app/*.lproj | wc -l) -ge 57 ]] || stop "languages are missing: the first page offers more than the app holds"
 [[ $(info $app CursivePlacesURL) == https://* && -n $(info $app CursivePlacesKey) ]] || stop "the server address did not get into the app: check ios/Config/Backend.xcconfig"
@@ -45,7 +44,6 @@ scripts/release-check.sh $app > $out/check.log 2>&1 || { grep FAIL $out/check.lo
 if [[ $team == check ]]; then print "\nAll good. Nothing was signed or sent."; exit 0; fi
 rights=$(codesign -d --entitlements - --xml $app 2>/dev/null)
 for r in healthkit weatherkit applesignin; do [[ $rights == *com.apple.developer.$r* ]] || stop "$r is not in the signed app: turn it on for app.cursive (APPSTORE.md, step 2)"; done
-[[ $(codesign -d --entitlements - --xml $watch 2>/dev/null) == *com.apple.developer.healthkit* ]] || stop "healthkit is not in the signed watch app: turn it on for app.cursive.watchkitapp (APPSTORE.md, step 2)"
 
 print "3 of 3  Uploading to App Store Connect"
 cat > $out/options.plist <<P

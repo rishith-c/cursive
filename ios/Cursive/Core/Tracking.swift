@@ -75,8 +75,6 @@ struct Run: Codable, Identifiable, Sendable {
     var samples: [Sample]
     /// The heights are metres above the sea. False: only their shape is known.
     var aboveSea = false
-    /// Kilocalories burnt by moving, as a watch measured them. Nil when nothing did.
-    var energy: Double?
     /// The name of the time zone it was made in, from `Outing.zone`.
     var zone: String?
     /// Its day and hour are said by the clock of where it was made, also after the way home.
@@ -113,17 +111,6 @@ struct Run: Codable, Identifiable, Sendable {
 
     /// Distance covered by this many seconds after Start.
     func metres(at elapsed: Double) -> Double { samples.last { ($0.at ?? $0.t) <= elapsed + 0.01 }?.d ?? 0 }
-
-    /// As if Finish had been pressed so many seconds after Start: what was recorded later is left out.
-    func until(_ end: Double) -> Run {
-        guard end > 0, let i = samples.firstIndex(where: { ($0.at ?? $0.t) > end }), i > 0 else { return self }
-        var run = self, last = samples[i - 1]
-        // A pause comes before the moving seconds of the next sample.
-        last.t = max(last.t, samples[i].t - ((samples[i].at ?? samples[i].t) - end))
-        last.at = end; last.point = nil
-        run.samples = samples[..<i] + [last]
-        return run
-    }
 
     /// The recording came to this place. Someone who pressed Start beside it also has to have gone somewhere: starting
     /// and stopping at the pin is not an outing. Measured from the start, not walked, because a GPS standing still wanders.
@@ -271,8 +258,6 @@ struct Recorder: Codable, Sendable {
     private(set) var samples: [Sample]
     private(set) var climb: Double?
     var heart: Double?, cadence: Double?
-    /// Kilocalories from Start until now, from a watch.
-    var energy: Double?
 
     private var before = 0.0              // moving seconds before this stretch
     private var since: Date?              // nil while paused
@@ -507,7 +492,7 @@ extension Run {
     /// What a recorder has, with its heights made into one series.
     init(id: UUID, start: Date, mode: String, name: String, target: Double?, _ r: Recorder) {
         let (samples, aboveSea) = r.levelled
-        self.init(id: id, start: start, mode: mode, name: name, target: target, samples: samples, aboveSea: aboveSea, energy: r.energy)
+        self.init(id: id, start: start, mode: mode, name: name, target: target, samples: samples, aboveSea: aboveSea)
     }
 }
 
@@ -624,7 +609,7 @@ func suggest(easy: Double, for purpose: Purpose?, today: Today) -> Double {
     return today.tired ? grown * 0.7 : grown
 }
 
-/// Total length of sleep when a watch and a phone both recorded the same night.
+/// Total length of sleep when two devices recorded the same night.
 func union(_ spans: [(Date, Date)]) -> TimeInterval {
     var total = 0.0, end = Date.distantPast
     for (a, b) in spans.sorted(by: { $0.0 < $1.0 }) where b > end {

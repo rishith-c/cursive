@@ -9,6 +9,7 @@
 #     and the test build's pretend purchase
 #   - a key other than the publishable one (secret, service-role, private or live payment keys). Keys are never printed.
 #   - an empty support or privacy address in Cursive/Screens/About.swift
+#   - an Apple Watch app inside: Cursive is for the iPhone alone
 # Swift keeps strings under 16 bytes inside the code, not as text, so short switches are checked through their types.
 set -u
 cd "${0:A:h}/.."
@@ -77,6 +78,9 @@ codes=(${(f)"$(sed -n '/static let all = \[/,/\]/p' Cursive/Core/Tongue.swift | 
 gone=(); for c in $codes; do [[ -s $APP/$c.lproj/Localizable.strings ]] || gone+=$c; done
 (( $#codes )) || bad "no languages found in Cursive/Core/Tongue.swift"
 if (( $#gone )); then bad "languages that are offered but have no texts: $gone"; else print "  all $#codes are there"; fi
+
+print "\nParts:"
+if [[ -e $APP/Watch ]]; then bad "an Apple Watch app is inside: take its target out of the project"; else print "  no watch app"; fi
 
 print "\nAddresses:"
 for name in support privacy; do
