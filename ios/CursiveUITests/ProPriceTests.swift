@@ -64,6 +64,18 @@ import XCTest
         XCTAssertTrue(app.buttons["cancelMembership"].firstMatch.exists, "no way to stop the subscription")
     }
 
+    /// A membership that ran out while the app was away: its page says so as the app comes back, not at the next start.
+    func testRunOutWhileAway() async throws {
+        let session = try Self.shop(); defer { session.clearTransactions() }
+        try await session.buyProduct(identifier: "app.cursive.yearly", options: [])
+        let app = XCUIApplication(); app.launchArguments = ["-doorless", "-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-tab", "You"]; app.launch()
+        for name in ["Settings", "membershipRow"] { let b = app.buttons[name].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 20), "no \(name)"); b.tap() }
+        XCTAssertTrue(app.buttons["changePlan"].firstMatch.waitForExistence(timeout: 20), "not a member")
+        XCUIDevice.shared.press(.home); XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+        try session.expireSubscription(productIdentifier: "app.cursive.yearly"); app.activate()
+        XCTAssertTrue(app.buttons["See prices"].firstMatch.waitForExistence(timeout: 20), "the page still speaks of a membership that is over"); shot("run out")
+    }
+
     private func check(_ size: String, _ args: [String]) throws {
         let session = try Self.shop(); defer { session.clearTransactions() }
         let app = XCUIApplication(); app.launchArguments = Self.page + ["-slowstore"] + args; app.launch()
