@@ -97,7 +97,8 @@ only Plans.
 | 54 | Require Face ID | The way to the iPhone's own lock in three steps: hold the icon, tap it, confirm. Cursive has no lock of its own | Close |
 
 ## Outside the app
-Live Activity on the Lock Screen and in the Dynamic Island while something is recorded · Siri, Shortcuts and the Action button ("Start a
+Live Activity on the Lock Screen and in the Dynamic Island while something is recorded · Siri and Shortcuts (start, pause, resume, finish,
+the week, the streak, the best morning) and the Action button ("Start a
 workout") · notifications made on the phone (a place looks good tomorrow, the weekend, a plan's sky has changed, a new message or
 invitation, a new time, a plan called off).
 There are no Home or Lock Screen widgets.
