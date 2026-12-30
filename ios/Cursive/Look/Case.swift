@@ -117,7 +117,7 @@ enum CaseMath {
     /// The disc's width, and how far the lid swings.
     static let disc: CGFloat = 0.86, swing = 141.0, depth: CGFloat = 0.26
     /// Open, the case with its lid and disc takes the screen's width.
-    static let openScale = 0.59
+    static let openScale = 0.68
     static let gap: CGFloat = 36
     /// The least empty space over and under the row, together.
     static let air: CGFloat = 40
@@ -192,8 +192,8 @@ private struct CaseTray: View {
         ZStack {
             LidShape(u: u, notched: false).fill(tone.rim)
             LidShape(u: u, inset: 0.5, notched: false).stroke(edge, lineWidth: 1)
-            LidShape(u: u, inset: 9 * u, notched: false).fill(LinearGradient(colors: [tone.shade, tone.deep], startPoint: .topLeading, endPoint: .bottomTrailing))
-            LidShape(u: u, inset: 9 * u, notched: false).stroke(LinearGradient(colors: [tone.shade.opacity(0.8), .white.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5 * u)
+            LidShape(u: u, inset: 9 * u, notched: false).fill(LinearGradient(colors: [tone.deep, tone.rim], startPoint: .topLeading, endPoint: .bottomTrailing))
+            LidShape(u: u, inset: 9 * u, notched: false).stroke(LinearGradient(colors: [tone.shade.opacity(0.55), .white.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5 * u)
             // The seat the disc sits in.
             Circle().stroke(.white.opacity(0.22), lineWidth: 1.5 * u).padding(.horizontal, Spacing.x16)
         }

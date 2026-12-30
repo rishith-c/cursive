@@ -26,7 +26,7 @@ struct StampPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var type
-    private static let rest = (yaw: -13.0, pitch: 7.0, roll: -2.5)
+    private static let rest = (yaw: -8.0, pitch: 5.0, roll: -2.5)
 
     private var name: String { hideName ? tr("A hidden gem") : plan.placeName }
 

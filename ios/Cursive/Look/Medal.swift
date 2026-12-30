@@ -88,15 +88,23 @@ struct MedalReason: Equatable, Sendable {
         d.landSide = n
         // Ridges and gullies a little stronger than they are, as on any relief this shallow.
         let part = z.map { max(0, ($0 - low) / tall) }, soft = Land.soft(part, width: n, by: 9)
-        d.land = zip(part, soft).map { min(1.15, max(-0.1, $0 + 1.3 * ($0 - $1))) }
+        d.land = zip(part, soft).map { min(1.15, max(-0.1, $0 + 0.7 * ($0 - $1))) }
         return d
     }
 
     /// Without the shaking of a GPS, which a groove this wide would show as a blot.
     nonisolated static func tidy(_ p: [SIMD2<Float>]) -> [SIMD2<Float>] {
         guard p.count > 4 else { return p }
-        var out = p
-        for _ in 0..<3 { let q = out; for i in 1..<(q.count - 1) { out[i] = q[i - 1] * 0.25 + q[i] * 0.5 + q[i + 1] * 0.25 } }
+        // Even small steps first: a way of few points would keep a corner at each.
+        var along: [Float] = [0]; for i in 1..<p.count { along.append(along[i - 1] + simd_distance(p[i - 1], p[i])) }
+        guard let all = along.last, all > 1e-6 else { return p }
+        let n = max(160, p.count); var i = 0
+        var out = (0..<n).map { k -> SIMD2<Float> in
+            let s = all * Float(k) / Float(n - 1)
+            while i < p.count - 2, along[i + 1] < s { i += 1 }
+            return mix(p[i], p[i + 1], t: min(1, max(0, (s - along[i]) / max(1e-9, along[i + 1] - along[i]))))
+        }
+        for _ in 0..<12 { let q = out; for i in 1..<(q.count - 1) { out[i] = q[i - 1] * 0.25 + q[i] * 0.5 + q[i + 1] * 0.25 } }
         return out
     }
     /// The height line at even steps of distance.

@@ -86,7 +86,7 @@ struct MedalPose: Equatable, Sendable {
             e.endEncoding()
         }
         await withCheckedContinuation { done in buffer.addCompletedHandler { _ in done.resume() }; buffer.commit() }
-        return MedalStamp(front: f, back: k, land: land, way: way, gold: die.gold ? 1 : 0, relief: 0.088)
+        return MedalStamp(front: f, back: k, land: land, way: way, gold: die.gold ? 1 : 0, relief: 0.060)
     }
 
     private func texture<T>(_ format: MTLPixelFormat, _ side: Int, _ bytes: [T], row: Int) -> MTLTexture? {

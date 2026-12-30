@@ -103,6 +103,7 @@ struct StampSelvage: View {
 @MainActor enum StampPaper {
     nonisolated static let white = SIMD3<Double>(254, 253, 250) / 255
     static let colour = Color(red: white.x, green: white.y, blue: white.z)
+    private static let warm = Color(hex: "#F5F1E8")
     private static let kept = NSCache<NSNumber, UIImage>()
     /// Room round the paper for its shadow, as a part of the width.
     static let room: CGFloat = 0.1
@@ -111,17 +112,17 @@ struct StampSelvage: View {
         let w = max(40, (width / 20).rounded(.up) * 20), key = NSNumber(value: Double(w))
         if let image = kept.object(forKey: key) { return image }
         let size = CGSize(width: w, height: w / StampMath.ratio), pad = w * room
+        // At the size of the book white paper would be lost on the page: it is a little warmer, and lies a little higher.
+        let small = w <= 130
         let f = UIGraphicsImageRendererFormat(); f.scale = 3; f.opaque = false
         let image = UIGraphicsImageRenderer(size: CGSize(width: size.width + 2 * pad, height: size.height + 2 * pad), format: f).image { r in
             let c = r.cgContext, path = StampEdge().path(in: CGRect(origin: CGPoint(x: pad, y: pad), size: size)).cgPath
-            for (blur, drop, dark) in [(w * 0.05, w * 0.026, 0.16), (w * 0.012, w * 0.006, 0.22)] {
+            for (blur, drop, dark) in (small ? [(w * 0.12, w * 0.05, 0.16), (w * 0.022, w * 0.009, 0.34)] : [(w * 0.05, w * 0.026, 0.16), (w * 0.012, w * 0.006, 0.22)]) {
                 c.saveGState()
                 c.setShadow(offset: CGSize(width: 0, height: drop), blur: blur, color: UIColor.black.withAlphaComponent(dark).cgColor)
-                c.setFillColor(UIColor(colour).cgColor); c.addPath(path); c.fillPath()
+                c.setFillColor(UIColor(small ? Self.warm : colour).cgColor); c.addPath(path); c.fillPath()
                 c.restoreGState()
             }
-            // At the size of the book the paper is nearly the page's colour: a hair of shade keeps its teeth.
-            if w <= 130 { c.setStrokeColor(UIColor.black.withAlphaComponent(0.17).cgColor); c.setLineWidth(0.7); c.addPath(path); c.strokePath() }
             c.addPath(path); c.clip()
             if w > 130, let grain = StampNoise.grain { c.setAlpha(0.45); c.setBlendMode(.multiply); c.draw(grain, in: CGRect(x: 0, y: 0, width: 256, height: 256), byTiling: true) }
         }

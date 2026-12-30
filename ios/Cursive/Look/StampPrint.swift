@@ -69,7 +69,7 @@ final class StampPrint: Sendable {
     /// Room round the picture where a plate that is off shows.
     static let bleed: CGFloat = 0.01
     /// Where each plate settles, in picture widths.
-    static let settle: [CGPoint] = [CGPoint(x: 0.0026, y: 0.0016), CGPoint(x: -0.0022, y: 0.0010), CGPoint(x: 0.0008, y: -0.0024), .zero]
+    static let settle: [CGPoint] = [CGPoint(x: 0.0009, y: 0.0006), CGPoint(x: -0.0008, y: 0.0004), CGPoint(x: 0.0003, y: -0.0008), .zero]
     /// The side each plate comes from.
     static let sides: [CGPoint] = [CGPoint(x: -1.25, y: 0), CGPoint(x: 1.25, y: 0), CGPoint(x: 0, y: -1.4), CGPoint(x: -1.25, y: 0)]
     /// How far a plate still is, 1 to 0, going a hair past its place; it lies still for the last third.

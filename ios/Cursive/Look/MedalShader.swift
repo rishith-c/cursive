@@ -46,10 +46,12 @@ enum MedalShader {
             h += 0.016 * w; shine = max(shine, w);
             float2 t = f.way.sample(smooth, uv, metal::level(max(0.0, lod - 1))).xy;
             float there = 1 - smoothstep(m.carved - 0.004, m.carved + 0.001, t.y);
-            cut = (1 - smoothstep(wide * 0.62, wide, t.x)) * there;
+            // Cut with a pointed graver: two sloping walls, one in the light and one in the shade.
+            float v = saturate(1 - t.x / wide) * there;
+            cut = smoothstep(0.0, 0.22, v);
             // What the graver pushes up beside its cut.
             float lip = smoothstep(wide, wide * 1.15, t.x) * (1 - smoothstep(wide * 1.15, wide * 1.7, t.x)) * there;
-            h += 0.0028 * lip - deep * cut;
+            h += 0.0022 * lip - deep * min(1.0, v * 1.15) * 0.62;
             shine = max(shine, lip * 0.8);
         } else {
             float w = f.back.sample(smooth, uv, metal::level(lod)).x;
@@ -147,7 +149,7 @@ enum MedalShader {
             }
         }
         float3 N = turn * n, V = -ray;
-        float rough = mix(0.40, 0.10, shine); rough = mix(rough, 0.75, cut);
+        float rough = mix(0.40, 0.10, shine); rough = mix(rough, 0.42, cut);
         float3 R = reflect(ray, N);
         float3 tone = mix(float3(0.93, 0.925, 0.915), float3(1.0, 0.71, 0.29), m.gold);
         float facing = saturate(dot(N, V)), rim = pow(1 - facing, 5.0);
@@ -166,8 +168,8 @@ enum MedalShader {
         float3 L = normalize(float3(-0.55, 0.62, 0.56)), H = normalize(L + V);
         float al = max(0.03, rough * rough), nh = saturate(dot(N, H)), den = nh * nh * (al * al - 1) + 1;
         colour += tone * lit * open * saturate(dot(N, L)) * min(3.0, al * al / (den * den) * 0.10 / max(0.12, al));
-        // The way is blackened, as an engraver fills a cut.
-        colour = mix(colour, float3(0.010, 0.011, 0.013) + 0.05 * studio(R, 0.5) * open, cut * 0.96);
+        // The cut has darkened with age, and its walls still take the light.
+        colour = mix(colour, colour * float3(0.30, 0.25, 0.20) + tone * float3(0.012, 0.010, 0.008), cut);
         // Old metal is darker where a cloth does not reach.
         if (!edge) colour *= mix(0.40, 1.08, max(shine, p.z > 0 && m.land > 0 ? (1 - smoothstep(0.66, 0.70, length(p.xy))) * 0.72 : 0.12 * (1 - smoothstep(0.66, 0.70, length(p.xy))))) * mix(mix(float3(0.62, 0.60, 0.57), float3(0.60, 0.48, 0.36), m.gold), float3(1), smoothstep(0.35, 0.95, open));
         return float4(colour, 1);
