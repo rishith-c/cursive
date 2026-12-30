@@ -29,6 +29,7 @@ import XCTest
     func testSettings() { check("settings", args: Self.you + ["-screen", "settings"], ready: "connectRow") }
     func testMembership() { check("membership", args: Self.you + ["-screen", "membership"], ready: "membership") }
     func testSecurity() { check("security", args: Self.account + ["-screen", "security"], ready: "Two-step sign-in") }
+    func testFaceID() { check("faceid", args: Self.account + ["-asksby", "face", "-screen", "faceid"], ready: "Tap it once more to confirm") }
     func testFriends() { check("friends", args: Self.account + ["-screen", "friends"], ready: "Accept Noor Haddad") }
     /// Both pages on which the second step is turned on.
     func testSecondStep() {

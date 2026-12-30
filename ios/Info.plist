@@ -28,7 +28,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Cursive asks for Face ID to open the app when its lock is on, before two-step sign-in is changed, and before your account is deleted.</string>
+	<string>Cursive asks for Face ID before two-step sign-in is changed, and before your account is deleted.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Cursive shows your heart rate during an outing, judges it by your age and resting heart rate, and brings in past workouts if you ask it to. We never see any of it.</string>
 	<key>NSHealthUpdateUsageDescription</key>

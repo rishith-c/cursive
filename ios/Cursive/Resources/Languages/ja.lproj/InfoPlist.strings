@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursiveは、ロックがオンの状態でアプリを開くとき、2段階認証の設定を変更する前、アカウントを削除する前に、Face IDで確認します。";
+"NSFaceIDUsageDescription" = "Cursiveは、2段階認証の設定を変更する前と、アカウントを削除する前に、Face IDで確認します。";
 "NSHealthShareUsageDescription" = "Cursiveは、おでかけ中に心拍数を表示し、年齢と安静時心拍数をもとに評価します。ご希望に応じて、過去のワークアウトも取り込みます。私たちがこれらのデータを見ることは一切ありません。";
 "NSHealthUpdateUsageDescription" = "Cursiveは、終えたおでかけをルート付きのワークアウトとして「ヘルスケア」に追加します。ほかのアクティビティと一緒に集計されます。";
 "NSLocationWhenInUseUsageDescription" = "Cursiveは、近くの場所を探すためと、おでかけを記録するために位置情報を使います。画面がオフのときも記録します。";

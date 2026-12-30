@@ -21,8 +21,9 @@ private struct WorkoutFlow: View {
     }
 }
 
-/// Around the whole app: where a workout opens, the way back to an outing being recorded after its screen was left, and
-/// the offer to resume or save one the app was closed in the middle of.
+/// Around the whole app: where a workout opens, the way back to an outing being recorded after its screen was left, the
+/// offer to resume or save one the app was closed in the middle of, and once the way to the iPhone's lock for whoever had
+/// Cursive's own.
 struct KeepsRecording: ViewModifier {
     @Environment(Tracker.self) private var tracker
     @Environment(\.goHome) private var goHome
@@ -31,6 +32,9 @@ struct KeepsRecording: ViewModifier {
     @State private var open: Opened?
     /// The offer to resume or save, and whether it may be made: not while anything else is open or wants to.
     @State private var asks = false
+    /// The way to the iPhone's lock, and whether it may be shown: never over anything, nor in the way of an outing.
+    @State private var locks = false
+    private var free: Bool { tracker.live == nil && tracker.counting == nil && tracker.unfinished == nil && alerts.tapped == nil && Asked.shared.workout == nil && !tracker.offers && !covered }
     private var may: Bool { tracker.unfinished != nil && !tracker.resumeWhenOpen && open == nil && message == nil && social.code == nil }
     /// Held back while the offer has its turn. What closes meanwhile says so when it is gone: that is not about what opens next.
     private func after<T>(_ b: Binding<T?>) -> Binding<T?> { Binding { tracker.offers ? nil : b.wrappedValue } set: { if $0 != nil || !tracker.offers { b.wrappedValue = $0 } } }
@@ -49,8 +53,8 @@ struct KeepsRecording: ViewModifier {
     /// Closes it. What opens next waits until it is gone: iOS shows one thing at a time and drops what comes too early.
     private func clear() {
         // A sheet of a page goes with its page.
-        if open == nil, message == nil, social.code == nil, !asks { goHome(.home) }
-        tracker.offers = true; open = nil; message = nil; social.code = nil
+        if open == nil, message == nil, social.code == nil, !asks, !locks { goHome(.home) }
+        tracker.offers = true; open = nil; message = nil; social.code = nil; locks = false
         Task {
             // As long as it takes, on a slow phone too.
             for _ in 0..<40 { try? await Task.sleep(for: .seconds(0.1)); if !Self.presents { break } }
@@ -133,6 +137,16 @@ struct KeepsRecording: ViewModifier {
             }
             // The app gave way to the door: nobody else would end the turn.
             .onDisappear { tracker.offers = false }
+            // After whatever a start opens by itself. With no quiet moment now, the next start tries again.
+            .task {
+                guard FormerLock.wasOn() else { return }
+                for _ in 0..<30 {
+                    try? await Task.sleep(for: .seconds(1))
+                    if Task.isCancelled { return }
+                    if free { locks = true; return }
+                }
+            }
+            .kitSheet(isPresented: $locks) { FaceIDPage(had: true).onAppear { FormerLock.told() } }
             .alert(tr("Unfinished outing"), isPresented: $asks, presenting: tracker.unfinished) { _ in
                 // Its own page may open at once: the offer goes by being answered.
                 Button(tr("Resume")) { tracker.resumeUnfinished(); tracker.offers = false; show(tracker.live) }

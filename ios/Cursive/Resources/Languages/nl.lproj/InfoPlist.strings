@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive vraagt om Face ID om de app te openen als de vergrendeling aanstaat, voordat tweestapsverificatie wordt gewijzigd, en voordat je account wordt verwijderd.";
+"NSFaceIDUsageDescription" = "Cursive vraagt om Face ID voordat tweestapsverificatie wordt gewijzigd, en voordat je account wordt verwijderd.";
 "NSHealthShareUsageDescription" = "Cursive toont je hartslag tijdens een tocht, beoordeelt die op basis van je leeftijd en hartslag in rust, en importeert eerdere work-outs als je daarom vraagt. Wij zien hier nooit iets van.";
 "NSHealthUpdateUsageDescription" = "Cursive zet elke tocht die je afrondt als work-out met route in Gezondheid, zodat die meetelt met je andere activiteit.";
 "NSLocationWhenInUseUsageDescription" = "Cursive gebruikt je locatie om plekken bij jou in de buurt te vinden en je tocht vast te leggen, ook als het scherm uit is.";

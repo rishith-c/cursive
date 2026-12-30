@@ -82,13 +82,20 @@ import XCTest
 
     // MARK: The lock
 
-    /// Closed, and Face ID says no: nothing behind the cover can be read out, and Siri starting a workout opens nothing.
-    func testTheLock() {
-        let app = start(["-social", "-faceLock", "YES", "-noface", "-health", "none", "-asks", "4"]), open = app.buttons["Unlock"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 60), "it is not closed"); keep("locked")
-        func behind() -> [String] { app.buttons.allElementsBoundByIndex.map(\.label).filter { $0 != "Unlock" } + app.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0 != "Cursive" } }
-        XCTAssertEqual(behind(), [], "VoiceOver reads what is behind the cover"); open.tap()
-        XCTAssertFalse(open.waitForNonExistence(timeout: 12), "open without a face"); XCTAssertEqual(behind(), []); keep("still locked")
+    /// The iPhone's lock is the only one: its line is no switch, and opens the way to it.
+    func testTheIPhonesLock() {
+        let app = start(["-social", "-asksby", "face", "-tab", "You", "-screen", "security"]), line = app.buttons["Require Face ID"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 60), "no way to the lock"); keep("security")
+        XCTAssertEqual(app.switches.allElementsBoundByIndex.map(\.label).filter { $0.contains("Face ID") }, [], "a second lock"); line.tap()
+        for s in ["Hold the Cursive icon on the Home Screen", "Tap “Require Face ID”", "Tap it once more to confirm"] { XCTAssertTrue(app.staticTexts[s].firstMatch.waitForExistence(timeout: 5), s) }
+        keep("the way to the lock"); app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(Trip.until(line, "isHittable == true"), "it does not close")
+    }
+    /// Whoever had Cursive's own lock on: the app is open, and says once where the lock went.
+    func testTheFormerLock() {
+        let app = start(["-social", "-faceLock", "YES", "-asksby", "finger"]), gone = app.staticTexts["The lock inside Cursive is gone. Use your iPhone’s instead."].firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 60), "nothing says that the lock is gone"); XCTAssertTrue(app.staticTexts["Require Touch ID"].firstMatch.exists); keep("the lock is gone")
+        app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(gone.waitForNonExistence(timeout: 5)); XCTAssertFalse(gone.waitForExistence(timeout: 5), "said twice")
+        XCTAssertTrue(app.otherElements["tabBar"].firstMatch.exists, "the app is not open")
     }
 
     // MARK: Friends and the profile

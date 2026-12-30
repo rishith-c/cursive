@@ -62,7 +62,7 @@ struct YouHome: View {
         switch name {
         case "badge": BadgePage(badge: .oneMile); case "tobadge": BadgePage(badge: .hundredMiles); case "outings": AllOutings(); case "day": DayPage(date: Clock.now)
         case "historyweek": HistoryView(period: .week); case "historyyear": HistoryView(period: .year)
-        case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage()
+        case "membership": MembershipPage(); case "profile": ProfilePage(); case "security": SecurityPage(); case "faceid": FaceIDPage(closes: false)
         case "alerts": AlertsPage(); case "health", "connect": ConnectPage(); case "about": AboutPage()
         default: if let page = Page(rawValue: name) { open(page) } else { SettingsPage() }
         }

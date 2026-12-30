@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive demande Face ID pour ouvrir l’app quand le verrouillage est activé, avant toute modification de la double authentification, et avant la suppression de ton compte.";
+"NSFaceIDUsageDescription" = "Cursive demande Face ID avant toute modification de la double authentification, et avant la suppression de ton compte.";
 "NSHealthShareUsageDescription" = "Cursive affiche ta fréquence cardiaque pendant une sortie, l’évalue selon ton âge et ta fréquence cardiaque au repos, et importe tes entraînements passés si tu le demandes. Nous ne voyons jamais ces données.";
 "NSHealthUpdateUsageDescription" = "Cursive ajoute chaque sortie terminée à Santé comme entraînement avec son parcours, pour qu’elle compte avec tes autres activités.";
 "NSLocationWhenInUseUsageDescription" = "Cursive utilise ta position pour trouver des lieux près de toi et pour enregistrer ta sortie, même écran éteint.";

@@ -11,7 +11,6 @@ import UserNotifications
     @State private var social: Social
     /// Workouts from before, out of Health.
     @State private var past: HealthImport
-    @State private var lock = Lock()
     @Environment(\.scenePhase) private var phase
 
     init() {
@@ -68,9 +67,9 @@ import UserNotifications
     }
     var body: some SwiftUI.Scene {
         WindowGroup {
-            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).environment(past).tint(Kit.ink) } else {
+            if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).environment(social).environment(past).tint(Kit.ink) } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
-                InTongue { Root() }.environment(store).environment(tracker).environment(alerts).environment(social).environment(lock).environment(past).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
+                InTongue { Root() }.environment(store).environment(tracker).environment(alerts).environment(social).environment(past).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif
@@ -81,7 +80,6 @@ import UserNotifications
                     await past.refresh()
                     await alerts.refreshIfOld(pro: store.pro)
                 }
-                .onChange(of: phase, initial: true) { _, now in lock.phase(now, recording: tracker.live?.id) }
                 .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
                     if now == .active, store.checked { Task { await tracker.writeToHealth() }; Task { await past.refresh() } }
                     if now == .active { Task { await social.refresh() } } else if now == .background, social.signedIn { SkyAlerts.askForRefresh() }

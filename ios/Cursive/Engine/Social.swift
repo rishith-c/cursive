@@ -1221,13 +1221,12 @@ enum Sent {
     }
 
     /// What a notice says of a message, and of an invitation. Somebody who is no friend stands there by the username too, as
-    /// inside the app; behind the Face ID lock nobody's name or words are said outside.
+    /// inside the app. Where the iPhone locks Cursive, iOS itself shows none of it.
     func outside(_ last: ChatMessage, in plan: SharedPlan) -> String {
-        if defaults.bool(forKey: Lock.key) { return tr("Chat, \(unread(plan.id)) new") }
-        return "\(plan.plan_members.first { $0.user_id == last.sender }?.called(friends) ?? tr("Someone")): \(Kindness.mild(last.body))"
+        "\(plan.plan_members.first { $0.user_id == last.sender }?.called(friends) ?? tr("Someone")): \(Kindness.mild(last.body))"
     }
     func outside(_ plan: SharedPlan) -> String {
-        guard let host = plan.host, !defaults.bool(forKey: Lock.key) else { return tr("A friend asked you along.") }
+        guard let host = plan.host else { return tr("A friend asked you along.") }
         return tr("\(host.called(friends)) asked you along.")
     }
 

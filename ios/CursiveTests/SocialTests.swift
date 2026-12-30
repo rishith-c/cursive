@@ -928,9 +928,9 @@ private extension Social {
         XCTAssertTrue(woken.plans.isEmpty); await woken.refresh(); XCTAssertNil(woken.me)
         for id in ["chat \(chat)", "invite \(asked)", "invite \(off)"] { XCTAssertTrue(hushed.contains(id), id) }
     }
-    /// What a notice says: a stranger with a friend's name stands there by the username too, and behind the lock nobody is named.
+    /// What a notice says: a stranger with a friend's name stands there by the username too.
     func testWhatANoticeSays() async throws {
-        let server = FakeServer(), suite = "test " + UUID().uuidString, a = phone(server), b = phone(server, suite: suite), d = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let server = FakeServer(), a = phone(server), b = phone(server)
         try await a.join(name: "Maya Lin", handle: "mayalin"); try await b.join(name: "Ben", handle: "ben")
         let shared = try await a.share(PlanStore.fixture()[0]); _ = try await b.open(shared.invite_code)
         await a.say("New meeting point", in: shared.id); await b.refresh()
@@ -939,8 +939,6 @@ private extension Social {
         XCTAssertTrue(b.messages(shared.id).isEmpty); try await b.answer(.yes, to: try XCTUnwrap(b.invitations.first)); await b.refresh()
         let plan = try XCTUnwrap(b.plans.first { $0.id == shared.id }), last = try XCTUnwrap(b.messages(shared.id).last)
         XCTAssertEqual(b.outside(last, in: plan), "Maya Lin (@mayalin): New meeting point")
-        d.set(true, forKey: Lock.key)
-        XCTAssertFalse(b.outside(last, in: plan).contains("Maya")); XCTAssertFalse(b.outside(last, in: plan).contains("meeting")); XCTAssertEqual(b.outside(plan), "A friend asked you along.")
     }
     /// Somebody closed the app at the page that asks for the name. Whoever types their own address there next, and then a
     /// wrong code, is not in the first one's account; nor is somebody whose account wants a second code.

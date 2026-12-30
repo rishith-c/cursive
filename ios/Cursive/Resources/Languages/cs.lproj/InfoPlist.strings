@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive žádá o Face ID při otevření aplikace, když je zapnutý její zámek, před změnou dvoufázového ověření a také předtím, než smažeš svůj účet.";
+"NSFaceIDUsageDescription" = "Cursive žádá o Face ID před změnou dvoufázového ověření a také předtím, než smažeš svůj účet.";
 "NSHealthShareUsageDescription" = "Cursive ukazuje tvůj tep během aktivity, hodnotí ho podle tvého věku a klidového tepu, a když o to požádáš, importuje i dřívější cvičení. Nic z toho nikdy nevidíme.";
 "NSHealthUpdateUsageDescription" = "Cursive přidá každou dokončenou aktivitu do Zdraví jako cvičení s trasou, takže se počítá spolu s tvým ostatním pohybem.";
 "NSLocationWhenInUseUsageDescription" = "Cursive používá tvoji polohu k hledání míst v okolí a k záznamu aktivity, i když je obrazovka zhasnutá.";
