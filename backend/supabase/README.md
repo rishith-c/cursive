@@ -47,6 +47,10 @@ public, so it is deployed with `verify_jwt` off.
 our own server who is calling, so it too is deployed with `verify_jwt` off. Its secrets, `APPLE_TEAM_ID`, `APPLE_KEY_ID` and
 `APPLE_KEY`, are set in the dashboard and never stand in this folder.
 
+`functions/wallet-pass/` makes a person's QR code into a card for Apple Wallet. **It is not deployed yet**: it needs a
+certificate from Apple, and its own `README.md` has the steps. It asks our own server who is calling, so it is deployed with
+`verify_jwt` off. Its secrets are `PASS_CERT`, `PASS_KEY` and `PASS_WWDR`.
+
 ## Running the attack tests
 
 Run every attack test after every migration, before anything else is built on the change. Paste the whole
