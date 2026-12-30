@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ u %3$@";
 "%@ %@ to the lookout." = "Još %1$@ %2$@ do vidikovca.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ dnevno";
 "%@ a day over five years" = "%@ dnevno tijekom pet godina";
 "%@ a day over five years." = "%@ dnevno tijekom pet godina.";
 "%@ a day." = "%@ dnevno.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@: %2$@, %3$@. Ideš i ti?\nOvaj je plan za tebe besplatan u aplikaciji Cursive.\n%4$@\nIli ondje dodirni „Unesi pozivni kod” i zalijepi %5$@";
 "%@ at %@, %@." = "%1$@: %2$@, %3$@.";
 "%@ away" = "%@ odavde";
-"%@ back" = "%@ do povratka";
 "%@ climbed" = "%@ uspona";
 "%@ compared with %@" = "%1$@ u usporedbi s %2$@";
 "%@ could not be opened just now." = "Trenutačno nije moguće otvoriti: %@.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "Otkazano: %1$@, %2$@.";
 "%@ requested" = "Traženo: %@";
 "%@ ride" = "Bicikliranje, %@";
-"%@ route" = "Ruta: %@";
 "%@ run" = "Trčanje, %@";
 "%@ slower" = "%@ sporije";
 "%@ there and back" = "%@ tamo i natrag";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ danas.";
 "%@ today. No renewals." = "%@ danas. Bez obnavljanja.";
 "%@ tomorrow at %@" = "%1$@ sutra u %2$@";
-"%@ vs. kilometre %lld" = "%1$@ prema %2$lld. kilometru";
-"%@ vs. mile %lld" = "%1$@ prema %2$lld. milji";
 "%@ walk" = "Hodanje, %@";
 "%@ was not found, so this is near you." = "Nije pronađeno: %@. Zato je ovo u tvojoj blizini.";
 "%@ was not found. Try another town." = "Nije pronađeno: %@. Pokušaj s drugim gradom.";
@@ -155,11 +150,9 @@
 "All outings" = "Sve aktivnosti";
 "Also ask for a code from your Passwords app" = "Traži i kod iz aplikacije Lozinke";
 "An hour out" = "Sat vani";
-"Another app started a workout." = "Druga je aplikacija pokrenula trening.";
 "Anyone you asked will hear it only from you." = "Svi koji su pozvani doznat će to samo od tebe.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Zdravlje";
-"Apple Health and Watch" = "Apple Zdravlje i Watch";
 "Apple Maps" = "Apple Karte";
 "Apple Maps did not answer" = "Apple Karte nisu odgovorile";
 "Apple Weather, weather data sources" = "Apple Weather, izvori podataka o vremenu";
@@ -168,7 +161,6 @@
 "Arrive" = "Dolazak";
 "Ask for a refund" = "Zatraži povrat novca";
 "Asked" = "Bez odgovora";
-"Asked after a minute away, never while you record" = "Traži se nakon minute izvan aplikacije, nikad tijekom snimanja";
 "Asked. They see it under Plans." = "Pozivi su poslani. Vide ih pod Planovi.";
 "Asking the App Store" = "Provjera u trgovini App Store";
 "Asking your friends" = "Pozivanje prijatelja";
@@ -267,7 +259,6 @@
 "Choose your language" = "Odaberi jezik";
 "Clear" = "Obriši";
 "Clear above, fog below" = "Gore vedro, dolje magla";
-"Clear above, fog below." = "Gore vedro, dolje magla.";
 "Clear at sunrise" = "Vedro pri izlasku sunca";
 "Clear at sunset" = "Vedro pri zalasku sunca";
 "Clear recent places" = "Obriši nedavna mjesta";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Vedro nebo pri zalasku sunca";
 "Clear sky" = "Vedro nebo";
 "Clear sky at sunrise" = "Vedro pri izlasku sunca";
-"Clear sky expected at sunrise" = "Pri izlasku sunca očekuje se vedro nebo";
 "Clear, with no fog below the peak" = "Vedro, bez magle ispod vrha";
 "Climb" = "Uspon";
 "Climb 1,000 feet in one outing." = "Svladaj 1000 stopa uspona u jednoj aktivnosti.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Prijeđi 100 milja u svim aktivnostima zajedno.";
 "Current pace" = "Trenutačni tempo";
 "Current speed" = "Trenutačna brzina";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive treba Zdravlje za snimanje na satu. Na iPhoneu otvori Zdravlje, dodirni svoju sliku pa Aplikacije.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive treba tvoju lokaciju za mjerenje puta. Na iPhoneu otvori Postavke, Aplikacije, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive ti javlja večer prije takvog jutra.";
 "Damp" = "Vlažno";
 "Danger" = "Opasno";
 "Day streak" = "Dani u nizu";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Očekuje se ekstremna hladnoća";
 "Extreme heat" = "Ekstremna vrućina";
 "Extreme heat expected" = "Očekuje se ekstremna vrućina";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Za izlazak sunca gledaj prema istoku.";
 "Face west for the sunset." = "Za zalazak sunca gledaj prema zapadu.";
 "Fair" = "Osrednje";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Traženje GPS signala";
 "Finding a loop" = "Traženje kružne rute";
 "Finding more" = "Tražimo još";
-"Finding your morning…" = "Tražimo tvoje jutro…";
 "Finish" = "Završi";
 "Finish an outing to see it here." = "Završi aktivnost i vidjet ćeš je ovdje.";
 "Finish the outing" = "Završi aktivnost";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Pet kilometara";
 "Five places" = "Pet mjesta";
 "Fog" = "Magla";
-"Fog below" = "Dolje magla";
 "Fog below, clear above" = "Dolje magla, gore vedro";
 "Fog below, clear above." = "Dolje magla, gore vedro.";
 "Fog likely below" = "Dolje vjerojatno magla";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Prijatelji još nisu dostupni. Plan i dalje možeš poslati kao poruku.";
 "Friends see this in plans and chats." = "Prijatelji to vide u planovima i razgovorima.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS i puls s tvojeg zapešća";
 "GPS lost" = "GPS signal izgubljen";
 "GPS weak" = "Slab GPS signal";
 "Garden" = "Vrt";
@@ -489,7 +472,6 @@
 "In %@" = "Za %@";
 "In Passwords, tap + and name it Cursive." = "U aplikaciji Lozinke dodirni + i upiši naziv Cursive.";
 "In or out?" = "Ideš ili ne?";
-"Install" = "Instaliraj";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter i Manrope, pod licencom SIL Open Font License 1.1.";
 "Invite friends" = "Pozovi prijatelje";
 "Island" = "Otok";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Nema GPS signala";
 "No GPS yet" = "Još nema GPS signala";
 "No cadence yet" = "Još nema kadence";
-"No clear sunrise in this forecast." = "U ovoj prognozi nema vedrog izlaska sunca.";
 "No climb yet" = "Još nema uspona";
 "No code? Use the key you kept, or write to %@." = "Nemaš kod? Upotrijebi spremljeni ključ za podešavanje ili piši na %@.";
 "No connection. Try again when you are online." = "Nema veze. Pokušaj ponovno kad se povežeš s internetom.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Za ovaj Apple račun nije pronađena nijedna kupnja.";
 "No route" = "Nema rute";
 "No split yet" = "Još nema prolaznog vremena";
-"No watch paired" = "Nema uparenog sata";
 "No workouts found" = "Nije pronađen nijedan trening";
 "Nobody has that username." = "Nitko nema to korisničko ime.";
 "None" = "Nimalo";
 "None yet. Tell a friend your username, or type theirs above." = "Još nikoga. Pošalji prijateljima svoje korisničko ime ili gore upiši njihovo.";
 "Noon" = "Podne";
 "Not connected" = "Nije povezano";
-"Not installed" = "Nije instalirano";
 "Not now" = "Ne sada";
 "Not on this device" = "Nije dostupno na ovom uređaju";
-"Not reachable" = "Nije dostupno";
 "Not recorded on both" = "Nije snimljeno u oba posjeta";
 "Not sent" = "Nije poslano";
 "Nothing could be restored." = "Ništa nije bilo moguće obnoviti.";
@@ -689,14 +667,9 @@
 "One more code" = "Još jedan kod";
 "One more this weekend" = "Još jedna prilika ovaj vikend";
 "Open Cursive" = "Otvori Cursive";
-"Open Cursive on your iPhone" = "Otvori Cursive na iPhoneu";
 "Open Cursive." = "Otvori Cursive.";
 "Open Health" = "Otvori Zdravlje";
 "Open Settings" = "Otvori Postavke";
-"Open the Watch app on this iPhone" = "Otvori aplikaciju Apple Watch na ovom iPhoneu";
-"Open with Face ID" = "Otvori uz Face ID";
-"Open with Touch ID" = "Otvori uz Touch ID";
-"Open with your passcode" = "Otvori šifrom uređaja";
 "Open your Passwords app and find the code for Cursive." = "Otvori aplikaciju Lozinke i pronađi kod za Cursive.";
 "Open##an invitation" = "Otvori";
 "Open##no goal" = "Slobodno";
@@ -821,15 +794,12 @@
 "Run for %@" = "Trčanje: %@";
 "Run ten kilometres in one outing." = "Pretrči deset kilometara u jednoj aktivnosti.";
 "Run without a route" = "Trči bez rute";
-"Same as kilometre %lld" = "Isto kao %lld. kilometar";
-"Same as mile %lld" = "Isto kao %lld. milja";
 "Save" = "Spremi";
 "Save a place to be told about its sky" = "Spremi mjesto i javit ćemo ti kakvo će ondje biti nebo";
 "Save film" = "Spremi film";
 "Save or send the file" = "Spremi ili pošalji datoteku";
 "Save your first recorded route." = "Spremi svoju prvu snimljenu rutu.";
 "Saved" = "Spremljeno";
-"Saved in Health" = "Spremljeno u Zdravlje";
 "Saving" = "Spremanje";
 "Say no to %@" = "Odbij: %@";
 "Say something about the plan. Everyone who is in can read it." = "Napiši nešto o planu. Mogu pročitati svi koji idu.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Nešto oblaka";
 "Some cloud at sunrise" = "Nešto oblaka pri izlasku sunca";
 "Some cloud at sunset" = "Nešto oblaka pri zalasku sunca";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Očekuje se nešto oblaka. Cursive ti javlja kad dođe vedro jutro.";
 "Some cloud over %@" = "Nešto oblaka: %@";
 "Some cloud to catch the light" = "Nešto oblaka da uhvati svjetlo";
 "Some cloud to catch the light, clear horizon" = "Nešto oblaka da uhvati svjetlo, vedar obzor";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Stajati iznad oblaka";
 "Start" = "Kreni";
 "Start a workout" = "Pokreni trening";
-"Start on my watch too" = "Pokreni i na mom satu";
 "Start over" = "Počni ispočetka";
 "Start##a time" = "Početak";
 "Started" = "Počelo";
@@ -986,8 +954,6 @@
 "The way to %@" = "Put do cilja: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Vrijeme nije bilo moguće provjeriti pa se ne zna kolika je šansa za pogled iznad oblaka.";
 "The weather for that hour could not be checked." = "Vrijeme za taj sat nije bilo moguće provjeriti.";
-"The workout stopped." = "Trening je zaustavljen.";
-"The workout stopped. Please start again." = "Trening je zaustavljen. Pokreni ga ponovno.";
 "Their name" = "Ime";
 "Their photo" = "Fotografija";
 "Then %@, %@ %@." = "Zatim %1$@, %2$@ u %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Prekratko za rutu";
 "Total" = "Ukupno";
 "Total climb" = "Ukupni uspon";
-"Touch ID" = "Touch ID";
 "Town" = "Grad";
 "Traction for snow" = "Dereze za snijeg";
 "Trail" = "Staza";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Pokušaj s punim nazivom ili napiši što želiš vidjeti.";
 "Turn left" = "Skreni lijevo";
 "Turn off" = "Isključi";
-"Turn off the lock." = "Isključi zaključavanje.";
 "Turn off two-step sign-in." = "Isključi prijavu u dva koraka.";
 "Turn on" = "Uključi";
 "Turn on location" = "Uključi lokaciju";
-"Turn on the lock." = "Uključi zaključavanje.";
 "Turn on two-step sign-in." = "Uključi prijavu u dva koraka.";
 "Turn right" = "Skreni desno";
 "Turn the land" = "Okreni teren";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Deblokiraj: %@";
 "Unfinished outing" = "Nedovršena aktivnost";
 "Unknown device" = "Nepoznat uređaj";
-"Unlock" = "Otključaj";
 "Update payment" = "Ažuriraj plaćanje";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Upotrijebi od 3 do 20 slova, brojeva, točaka ili podvlaka.";
 "Use another app" = "Koristi drugu aplikaciju";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Pješice";
 "Warm up" = "Zagrijavanje";
 "Warm up for %@" = "Zagrijavanje: %@";
-"Watch lost, the phone goes on" = "Sat nije u dometu, telefon nastavlja";
 "Watching %@" = "Pratimo nebo: %@";
 "Water" = "Voda";
-"Water Lock" = "Zaključavanje u vodi";
 "Water to bring" = "Koliko vode ponijeti";
 "Waterfall" = "Slap";
 "Waterfalls" = "Slapovi";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Što nije u redu?";
 "What to bring" = "Što ponijeti";
 "What would you\nwake up for?" = "Što bi te\nizvuklo iz kreveta?";
-"What you did is saved." = "Sve dosad je spremljeno.";
 "What’s your name?" = "Kako se zoveš?";
 "When off, only friends and people in your plans see you" = "Kad je isključeno, vide te samo prijatelji i ljudi iz tvojih planova";
 "Where are you?" = "Gdje si?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Godišnje";
 "Yearly. %@ a year. Renews automatically." = "Godišnje. %@ na godinu. Automatski se obnavlja.";
 "You" = "Ti";
-"You are back" = "Opet si na početku";
 "You are back where you started." = "Opet si na mjestu polaska.";
 "You are offline" = "Nema internetske veze";
 "You are offline, so places cannot be looked up." = "Nema internetske veze pa nije moguće tražiti mjesta.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "ovaj vikend";
 "thrift shop" = "second hand trgovina";
 "thunderstorms" = "grmljavinsko nevrijeme";
-"to go" = "preostalo";
 "today" = "danas";
 "today, now##typed" = "danas, sada, sad, odmah";
 "tomorrow" = "sutra";
@@ -1324,7 +1281,6 @@
 "windy" = "vjetrovito";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "s prijateljem, s prijateljicom, sa prijateljem, sa prijateljicom, s curom, s dečkom, s djevojkom, s frendom, s frendicom";
 "with friends##typed" = "s prijateljima, sa prijateljima, s prijateljicama, s ekipom, s društvom, s frendovima";
-"your passcode" = "šifra uređaja";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© suradnici projekta OpenStreetMap. Mjesta i putovi: OpenStreetMap, pod licencom Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

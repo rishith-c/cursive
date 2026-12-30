@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@, %3$@";
 "%@ %@ to the lookout." = "До оглядового майданчика %1$@ %2$@.";
 "%@ L" = "%@ л";
-"%@ a day" = "%@ на день";
 "%@ a day over five years" = "%@ на день у розрахунку на п’ять років";
 "%@ a day over five years." = "%@ на день у розрахунку на п’ять років.";
 "%@ a day." = "%@ на день.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %3$@: %2$@. Гайда разом?\nЦей план у Cursive для вас безкоштовний.\n%4$@\nАбо торкніться там «Ввести код запрошення» і вставте %5$@";
 "%@ at %@, %@." = "%1$@, %3$@: %2$@.";
 "%@ away" = "%@ звідси";
-"%@ back" = "%@ до старту";
 "%@ climbed" = "Набір висоти %@";
 "%@ compared with %@" = "%1$@ порівняно з %2$@";
 "%@ could not be opened just now." = "Зараз не вдалося відкрити: %@.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: скасовано.";
 "%@ requested" = "Запит: %@";
 "%@ ride" = "Велопоїздка, %@";
-"%@ route" = "Маршрут: %@";
 "%@ run" = "Пробіжка, %@";
 "%@ slower" = "Повільніше на %@";
 "%@ there and back" = "%@ туди й назад";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ сьогодні.";
 "%@ today. No renewals." = "%@ сьогодні. Без поновлень.";
 "%@ tomorrow at %@" = "%1$@, завтра, %2$@";
-"%@ vs. kilometre %lld" = "%1$@ проти кілометра %2$lld";
-"%@ vs. mile %lld" = "%1$@ проти милі %2$lld";
 "%@ walk" = "Прогулянка, %@";
 "%@ was not found, so this is near you." = "Не знайшли «%@», тому показуємо місця поблизу вас.";
 "%@ was not found. Try another town." = "Місто «%@» не знайдено. Спробуйте інше.";
@@ -155,11 +150,9 @@
 "All outings" = "Усі активності";
 "Also ask for a code from your Passwords app" = "Запитувати ще й код із застосунку «Паролі»";
 "An hour out" = "Година надворі";
-"Another app started a workout." = "Інший застосунок почав тренування.";
 "Anyone you asked will hear it only from you." = "Ті, кого ви запросили, дізнаються про це лише від вас.";
 "App Review" = "Перевірка App Store";
 "Apple Health" = "Apple Здоров’я";
-"Apple Health and Watch" = "Здоров’я та Apple Watch";
 "Apple Maps" = "Карти Apple";
 "Apple Maps did not answer" = "Карти Apple не відповіли";
 "Apple Weather, weather data sources" = "Apple Weather, джерела даних про погоду";
@@ -168,7 +161,6 @@
 "Arrive" = "Прибути";
 "Ask for a refund" = "Запит на повернення коштів";
 "Asked" = "Запрошено";
-"Asked after a minute away, never while you record" = "Запитується після хвилини поза застосунком і ніколи під час запису";
 "Asked. They see it under Plans." = "Запрошено. Друзі побачать це в розділі «Плани».";
 "Asking the App Store" = "Звертаємося до App Store";
 "Asking your friends" = "Запрошуємо ваших друзів";
@@ -267,7 +259,6 @@
 "Choose your language" = "Виберіть мову";
 "Clear" = "Очистити";
 "Clear above, fog below" = "Угорі ясно, внизу туман";
-"Clear above, fog below." = "Угорі ясно, внизу туман.";
 "Clear at sunrise" = "На світанку ясно";
 "Clear at sunset" = "На заході сонця ясно";
 "Clear recent places" = "Очистити недавні місця";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Ясне небо на заході сонця";
 "Clear sky" = "Ясне небо";
 "Clear sky at sunrise" = "Ясне небо на світанку";
-"Clear sky expected at sunrise" = "На світанку очікується ясне небо";
 "Clear, with no fog below the peak" = "Ясно, туману під вершиною немає";
 "Climb" = "Набір";
 "Climb 1,000 feet in one outing." = "Наберіть 1000 футів висоти за одну активність.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Подолайте 100 миль за всі активності разом.";
 "Current pace" = "Поточний темп";
 "Current speed" = "Поточна швидкість";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Для запису на годиннику Cursive потрібен доступ до Здоров’я. На iPhone відкрийте Здоров’я, торкніть своє фото, потім Програми.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive потрібна ваша геопозиція, щоб вимірювати шлях. На iPhone відкрийте Параметри, Програми, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive повідомить увечері напередодні, коли він буде.";
 "Damp" = "Волого";
 "Danger" = "Небезпечно";
 "Day streak" = "Серія днів";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Очікується екстремальний холод";
 "Extreme heat" = "Екстремальна спека";
 "Extreme heat expected" = "Очікується екстремальна спека";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "На світанку дивіться на схід.";
 "Face west for the sunset." = "На заході сонця дивіться на захід.";
 "Fair" = "Посередньо";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Шукаємо GPS";
 "Finding a loop" = "Шукаємо маршрут по колу";
 "Finding more" = "Шукаємо ще";
-"Finding your morning…" = "Шукаємо ваш ранок…";
 "Finish" = "Завершити";
 "Finish an outing to see it here." = "Завершіть активність, і вона з’явиться тут.";
 "Finish the outing" = "Завершити активність";
@@ -406,7 +391,6 @@
 "Five kilometres" = "П’ять кілометрів";
 "Five places" = "П’ять місць";
 "Fog" = "Туман";
-"Fog below" = "Внизу туман";
 "Fog below, clear above" = "Внизу туман, угорі ясно";
 "Fog below, clear above." = "Внизу туман, угорі ясно.";
 "Fog likely below" = "Внизу ймовірний туман";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Функція друзів ще недоступна. Але ви можете надіслати план повідомленням.";
 "Friends see this in plans and chats." = "Друзі бачать це в планах і чатах.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS і пульс із зап’ястка";
 "GPS lost" = "GPS втрачено";
 "GPS weak" = "GPS слабкий";
 "Garden" = "Сад";
@@ -489,7 +472,6 @@
 "In %@" = "Через %@";
 "In Passwords, tap + and name it Cursive." = "У застосунку «Паролі» торкніться + і введіть назву Cursive.";
 "In or out?" = "З нами чи ні?";
-"Install" = "Встановити";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter і Manrope за ліцензією SIL Open Font License 1.1.";
 "Invite friends" = "Запросити друзів";
 "Island" = "Острів";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Немає сигналу GPS";
 "No GPS yet" = "GPS ще немає";
 "No cadence yet" = "Каденсу ще немає";
-"No clear sunrise in this forecast." = "У цьому прогнозі ясного світанку немає.";
 "No climb yet" = "Набору висоти ще немає";
 "No code? Use the key you kept, or write to %@." = "Немає коду? Скористайтеся збереженим ключем налаштування або напишіть на %@.";
 "No connection. Try again when you are online." = "Немає з’єднання. Спробуйте ще раз, коли будете онлайн.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Для цього облікового запису Apple покупок не знайдено.";
 "No route" = "Без маршруту";
 "No split yet" = "Відрізків ще немає";
-"No watch paired" = "Немає спареного годинника";
 "No workouts found" = "Тренувань не знайдено";
 "Nobody has that username." = "Немає нікого з таким іменем користувача.";
 "None" = "Немає";
 "None yet. Tell a friend your username, or type theirs above." = "Поки що нікого. Скажіть друзям своє ім’я користувача або введіть їхнє вище.";
 "Noon" = "Полудень";
 "Not connected" = "Не підключено";
-"Not installed" = "Не встановлено";
 "Not now" = "Не зараз";
 "Not on this device" = "Недоступно на цьому пристрої";
-"Not reachable" = "Немає зв’язку";
 "Not recorded on both" = "Записано не в обох";
 "Not sent" = "Не надіслано";
 "Nothing could be restored." = "Не вдалося нічого відновити.";
@@ -689,14 +667,9 @@
 "One more code" = "Ще один код";
 "One more this weekend" = "Ще одне місце цими вихідними";
 "Open Cursive" = "Відкрити Cursive";
-"Open Cursive on your iPhone" = "Відкрийте Cursive на iPhone";
 "Open Cursive." = "Щоб відкрити Cursive.";
 "Open Health" = "Відкрити Здоров’я";
 "Open Settings" = "Відкрити Параметри";
-"Open the Watch app on this iPhone" = "Відкрийте застосунок Watch на цьому iPhone";
-"Open with Face ID" = "Відкривати з Face ID";
-"Open with Touch ID" = "Відкривати з Touch ID";
-"Open with your passcode" = "Відкривати кодом допуску";
 "Open your Passwords app and find the code for Cursive." = "Відкрийте застосунок «Паролі» і знайдіть код для Cursive.";
 "Open##an invitation" = "Відкрити";
 "Open##no goal" = "Без цілі";
@@ -821,15 +794,12 @@
 "Run for %@" = "Біг: %@";
 "Run ten kilometres in one outing." = "Пробіжіть десять кілометрів за одну активність.";
 "Run without a route" = "Пробіжка без маршруту";
-"Same as kilometre %lld" = "Так само, як кілометр %lld";
-"Same as mile %lld" = "Так само, як миля %lld";
 "Save" = "Зберегти";
 "Save a place to be told about its sky" = "Збережіть місце, щоб дізнаватися про небо над ним";
 "Save film" = "Зберегти фільм";
 "Save or send the file" = "Зберегти або надіслати файл";
 "Save your first recorded route." = "Збережіть свій перший записаний маршрут.";
 "Saved" = "Збережені";
-"Saved in Health" = "Збережено в Здоров’ї";
 "Saving" = "Зберігаємо";
 "Say no to %@" = "Відхилити запит: %@";
 "Say something about the plan. Everyone who is in can read it." = "Напишіть щось про план. Це зможуть прочитати всі, хто буде.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Трохи хмар";
 "Some cloud at sunrise" = "На світанку трохи хмар";
 "Some cloud at sunset" = "На заході сонця трохи хмар";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Очікується трохи хмар. Cursive повідомить, коли буде ясний світанок.";
 "Some cloud over %@" = "%@: трохи хмар";
 "Some cloud to catch the light" = "Трохи хмар, що впіймають світло";
 "Some cloud to catch the light, clear horizon" = "Трохи хмар, що впіймають світло, чистий обрій";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Стояти над хмарами";
 "Start" = "Почати";
 "Start a workout" = "Почати тренування";
-"Start on my watch too" = "Починати й на годиннику";
 "Start over" = "Почати спочатку";
 "Start##a time" = "Початок";
 "Started" = "Розпочато";
@@ -986,8 +954,6 @@
 "The way to %@" = "Шлях до місця: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Не вдалося перевірити погоду, тому шанс опинитися над хмарами невідомий.";
 "The weather for that hour could not be checked." = "Не вдалося перевірити погоду на цю годину.";
-"The workout stopped." = "Тренування зупинено.";
-"The workout stopped. Please start again." = "Тренування зупинено. Почніть знову.";
 "Their name" = "Ім’я";
 "Their photo" = "Фото";
 "Then %@, %@ %@." = "Далі: %1$@, %2$@, %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Закоротко для маршруту";
 "Total" = "Разом";
 "Total climb" = "Загальний набір";
-"Touch ID" = "Touch ID";
 "Town" = "Місто";
 "Traction for snow" = "Льодоступи для снігу";
 "Trail" = "Стежка";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Спробуйте повну назву або напишіть, що хочете побачити.";
 "Turn left" = "Повернути ліворуч";
 "Turn off" = "Вимкнути";
-"Turn off the lock." = "Щоб вимкнути блокування.";
 "Turn off two-step sign-in." = "Щоб вимкнути двоетапну перевірку.";
 "Turn on" = "Увімкнути";
 "Turn on location" = "Увімкнути геопозицію";
-"Turn on the lock." = "Щоб увімкнути блокування.";
 "Turn on two-step sign-in." = "Щоб увімкнути двоетапну перевірку.";
 "Turn right" = "Повернути праворуч";
 "Turn the land" = "Повернути рельєф";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Розблокувати: %@";
 "Unfinished outing" = "Незавершена активність";
 "Unknown device" = "Невідомий пристрій";
-"Unlock" = "Розблокувати";
 "Update payment" = "Оновити спосіб оплати";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Від 3 до 20 символів: літери, цифри, крапки або підкреслення.";
 "Use another app" = "Інший застосунок";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Пішки";
 "Warm up" = "Розминка";
 "Warm up for %@" = "Розминка: %@";
-"Watch lost, the phone goes on" = "Годинник не на зв’язку, телефон записує далі";
 "Watching %@" = "Стежимо за небом: %@";
 "Water" = "Вода";
-"Water Lock" = "Гідрозамок";
 "Water to bring" = "Скільки взяти води";
 "Waterfall" = "Водоспад";
 "Waterfalls" = "Водоспади";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Що не так?";
 "What to bring" = "Що взяти з собою";
 "What would you\nwake up for?" = "Заради чого\nварто прокинутися?";
-"What you did is saved." = "Усе, що ви встигли, збережено.";
 "What’s your name?" = "Як вас звати?";
 "When off, only friends and people in your plans see you" = "Якщо вимкнено, вас бачать лише друзі та учасники ваших планів";
 "Where are you?" = "Де ви?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Річний";
 "Yearly. %@ a year. Renews automatically." = "Річний. %@ на рік. Поновлюється автоматично.";
 "You" = "Ви";
-"You are back" = "Ви повернулися";
 "You are back where you started." = "Ви повернулися туди, звідки почали.";
 "You are offline" = "Ви офлайн";
 "You are offline, so places cannot be looked up." = "Ви офлайн, тому шукати місця не вдасться.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "цими вихідними";
 "thrift shop" = "секонд-хенд";
 "thunderstorms" = "гроза";
-"to go" = "залишилося";
 "today" = "сьогодні";
 "today, now##typed" = "сьогодні, сьогоднішн*, зараз, просто зараз, тепер";
 "tomorrow" = "завтра";
@@ -1324,7 +1281,6 @@
 "windy" = "вітряно";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "з другом, із другом, з подругою, із подругою, з дівчиною, із дівчиною, з хлопцем, із хлопцем, з коханою, з коханим, з дружиною, з чоловіком, з товаришем, з приятелем, з приятелькою, вдвох, удвох, із дружиною, із чоловіком, з подружкою, з партнером, з партнеркою";
 "with friends##typed" = "з друзями, із друзями, зі друзями, друзями, з подругами, із подругами, з компанією, компанією, гуртом, з подружками";
-"your passcode" = "код допуску";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Учасники OpenStreetMap. Місця й стежки взято з OpenStreetMap за ліцензією Open Database License.";
 "¼ mi" = "¼ милі";
 "½ mi" = "½ милі";

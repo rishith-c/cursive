@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive cere Face ID la deschiderea aplicației, când blocarea e activată, înainte să modifici verificarea în doi pași, precum și înainte să îți ștergi contul.";
+"NSFaceIDUsageDescription" = "Cursive cere Face ID înainte să modifici verificarea în doi pași, precum și înainte să îți ștergi contul.";
 "NSHealthShareUsageDescription" = "Cursive îți arată pulsul în timpul unei ieșiri, îl evaluează în funcție de vârsta ta și de pulsul în repaus și importă antrenamente din trecut, dacă îi ceri. Noi nu vedem niciodată aceste date.";
 "NSHealthUpdateUsageDescription" = "Cursive adaugă în Sănătate fiecare ieșire pe care o închei, ca antrenament cu traseu, ca să conteze alături de restul activității tale.";
 "NSLocationWhenInUseUsageDescription" = "Cursive îți folosește localizarea ca să găsească locuri lângă tine și ca să îți înregistreze ieșirea, inclusiv cu ecranul stins.";

@@ -3,12 +3,12 @@
 Rishith, 2026-12-20: "Build out every single app screen, carefully plan out every screen to be perfect."
 This is the app as it stands in the code on 2026-12-29. Look: `Look/Kit.swift` and `Look/Scene.swift`;
 `docs/look-standard.png` shows where it began. Font: Manrope (titles) + Inter (text).
-Tabs (one frosted pill): **Home · Plans · You**, and beside them the round **Start** button. While something is recorded, a
+Tabs (one pill of Liquid Glass): **Home · Plans · You**, and beside them the blue **Start** button. While something is recorded, a
 line at the top of every page leads back to it instead.
 
 Every screen passes these before it counts as done:
-1. It matches the standard: a real photo or sky that melts into paper, calm type, few words, one dark main action. Sea glass
-   (#86E4D5) is the only accent: Start, Go, Resume and Done on the live pages. No orange.
+1. It matches the standard ([feel.md](feel.md), the look since 29 December): white paper that a real photo or a blue sky melts into,
+   calm type, few words, and one blue (#0063D9) for what can be touched. One blue-filled button. What floats is Liquid Glass.
 2. One main action. A stranger knows what to tap in 2 seconds.
 3. No stock control (no grey grouped list, default picker, blue tick, system segmented control).
 4. Every state is drawn: loading (a morning's sky, never a grey box), empty, offline, error.
@@ -25,7 +25,7 @@ Every screen passes these before it counts as done:
 | 5 | Your sunrise | A real place near them, its next good sunrise and the time to leave | See prices |
 | 6 | Demo | One made-up morning in twenty seconds, five moments, marked "Demo" the whole time | See prices |
 | 7 | Prices | "Join Cursive": Monthly, Yearly, Lifetime ([pricing.md](pricing.md)), the demo, what is charged, Restore, Terms, Privacy | Buy the chosen one |
-| 8 | Connect | Once, after paying: Apple Health, and the Apple Watch if there is one | Connect |
+| 8 | Connect | Once, after paying: Apple Health | Continue |
 | 9 | Sign in | Apple, Google, or an email address and a six-digit code | Email me a code |
 | 10 | Your profile | Name, username (checked live), photo | Continue |
 
@@ -35,7 +35,7 @@ only Plans.
 ## Home
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 11 | Home | The search field and the map at the top, the best morning as one large picture, the next days as small skies, This weekend, Nearby with photos | Open the morning |
+| 11 | Home | The lettering, always there, with Search and the map beside it; the best mornings side by side; Nearby: near places first, within 30 minutes, 1 hour or 2 hours by car, each with its real way by road | Open a morning |
 | 12 | Search | Names, wishes and amounts while you type, the last five places, a few ideas for this land | Open a place |
 | 13 | Ask results | The best place as the page, with the sky over it, the others under it; "none fit" offers to look farther | Open a place |
 | 14 | Best mornings | The next ten mornings here or in any town, those of the coming week before the rest, best first; a day past a week says its date; This weekend is the same page | Open a morning |
@@ -77,7 +77,7 @@ only Plans.
 ## You
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
-| 41 | You | The week's ring, the streak, badges, the latest route; Saved, Friends, Settings | (each part) |
+| 41 | You | The days in a row, always shown, without a flame; the week, badges, the latest route; Saved, Friends, Settings | (each part) |
 | 42 | Week | The goal in days a week, the streak, the month | Set a goal |
 | 43 | Badges, one badge | All 14, earned and to come; when, and how far it is | Share |
 | 44 | History | Week, month, year; the longest and fastest; all outings; one day | Open an outing |
@@ -89,16 +89,17 @@ only Plans.
 | # | Screen | What it holds | Main action |
 |---|---|---|---|
 | 48 | Membership | The member's pass, the plan and the next payment, or its last day once it is cancelled. Another plan; cancelling is on Apple's own page; Restore | (each row) |
-| 49 | Settings | Profile, Membership, Account and security; Spoken cues, Auto-pause, Apple Health and Watch; Sky alerts, Language; Privacy, Terms, About | (each row) |
-| 50 | Account and security | Signed-in phones, Face ID, found by username, blocked people, a copy of your data, sign out, delete account | (each row) |
-| 51 | Apple Health and Watch | What is connected, bringing in past workouts, start on my watch too | Connect |
+| 49 | Settings | Profile, Membership, Account and security; Spoken cues, Auto-pause, Apple Health; Sky alerts, Language; Privacy, Terms, About | (each row) |
+| 50 | Account and security | Signed-in phones, Require Face ID, found by username, blocked people, a copy of your data, sign out, delete account | (each row) |
+| 51 | Apple Health | What is connected, bringing in past workouts | Connect |
 | 52 | Sky alerts | Which saved places are watched | (each switch) |
 | 53 | Language, Privacy, Terms, About | One page each | Back |
+| 54 | Require Face ID | The way to the iPhone's own lock in three steps: hold the icon, tap it, confirm. Cursive has no lock of its own | Close |
 
 ## Outside the app
 Live Activity on the Lock Screen and in the Dynamic Island while something is recorded · Siri, Shortcuts and the Action button ("Start a
 workout") · notifications made on the phone (a place looks good tomorrow, the weekend, a plan's sky has changed, a new message or
-invitation, a new time, a plan called off) · Apple Watch app (built, not tried on a real watch yet).
+invitation, a new time, a plan called off).
 There are no Home or Lock Screen widgets.
 
 ## States drawn for every list and page

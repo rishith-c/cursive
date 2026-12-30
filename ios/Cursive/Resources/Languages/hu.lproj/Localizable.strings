@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ a kilátóig.";
 "%@ L" = "%@ l";
-"%@ a day" = "napi %@";
 "%@ a day over five years" = "öt évre elosztva napi %@";
 "%@ a day over five years." = "Öt évre elosztva napi %@.";
 "%@ a day." = "Napi %@.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "Van kedved jönni? %1$@: %2$@, %3$@\nEz a terv neked ingyenes a Cursive appban.\n%4$@\nVagy koppints ott a „Meghívókód megadása” gombra, és illeszd be ezt: %5$@";
 "%@ at %@, %@." = "%1$@: %2$@, %3$@.";
 "%@ away" = "%@ távolságra";
-"%@ back" = "%@ visszafelé";
 "%@ climbed" = "%@ szintemelkedés";
 "%@ compared with %@" = "%1$@ és %2$@ összehasonlítása";
 "%@ could not be opened just now." = "Most nem sikerült megnyitni: %@.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "Elmarad: %1$@, %2$@.";
 "%@ requested" = "Ezt kérted: %@";
 "%@ ride" = "%@ bringázás";
-"%@ route" = "Útvonal: %@";
 "%@ run" = "%@ futás";
 "%@ slower" = "%@ hátrány";
 "%@ there and back" = "%@ oda-vissza";
@@ -66,8 +63,6 @@
 "%@ today." = "Ma fizetendő: %@.";
 "%@ today. No renewals." = "Ma fizetendő: %@. Nincs megújulás.";
 "%@ tomorrow at %@" = "%1$@, holnap %2$@";
-"%@ vs. kilometre %lld" = "%2$lld. kilométerhez képest %1$@";
-"%@ vs. mile %lld" = "%2$lld. mérföldhöz képest %1$@";
 "%@ walk" = "%@ séta";
 "%@ was not found, so this is near you." = "Nincs találat erre: %@, ezért a közeledben lévő helyeket mutatjuk.";
 "%@ was not found. Try another town." = "Nincs találat erre: %@. Próbálj másik települést.";
@@ -155,11 +150,9 @@
 "All outings" = "Minden kimozdulás";
 "Also ask for a code from your Passwords app" = "A Jelszavak appban lévő kódot is kéri";
 "An hour out" = "Egy óra kint";
-"Another app started a workout." = "Egy másik app edzést indított.";
 "Anyone you asked will hear it only from you." = "Akiket meghívtál, csak tőled tudhatják meg.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Egészség";
-"Apple Health and Watch" = "Apple Egészség és Watch";
 "Apple Maps" = "Apple Térképek";
 "Apple Maps did not answer" = "Az Apple Térképek nem válaszolt";
 "Apple Weather, weather data sources" = "Apple Weather, az időjárási adatok forrásai";
@@ -168,7 +161,6 @@
 "Arrive" = "Érkezés";
 "Ask for a refund" = "Visszatérítés kérése";
 "Asked" = "Meghívva";
-"Asked after a minute away, never while you record" = "Egy perc távollét után kéri, rögzítés közben soha";
 "Asked. They see it under Plans." = "Meghívva. A Tervek alatt látják.";
 "Asking the App Store" = "Lekérdezés az App Store-ból";
 "Asking your friends" = "Barátok meghívása…";
@@ -267,7 +259,6 @@
 "Choose your language" = "Válassz nyelvet";
 "Clear" = "Törlés";
 "Clear above, fog below" = "Fent tiszta ég, lent köd";
-"Clear above, fog below." = "Fent tiszta ég, lent köd.";
 "Clear at sunrise" = "Napfelkeltekor tiszta";
 "Clear at sunset" = "Naplementekor tiszta";
 "Clear recent places" = "Legutóbbi helyek törlése";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Naplementekor tiszta ég";
 "Clear sky" = "Tiszta ég";
 "Clear sky at sunrise" = "Tiszta ég napfelkeltekor";
-"Clear sky expected at sunrise" = "Napfelkeltekor tiszta ég várható";
 "Clear, with no fog below the peak" = "Tiszta idő, a csúcs alatt nincs köd";
 "Climb" = "Szint";
 "Climb 1,000 feet in one outing." = "Gyűjts 1000 láb szintemelkedést egyetlen kimozdulás alatt.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Tegyél meg összesen 100 mérföldet.";
 "Current pace" = "Jelenlegi tempó";
 "Current speed" = "Jelenlegi sebesség";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Az órádon való rögzítéshez a Cursive-nak kell az Egészség. Az iPhone-odon nyisd meg az Egészséget, koppints a profilképedre, majd az Appok elemre.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "A távolság méréséhez a Cursive-nak kell a helyzeted. Az iPhone-odon nyisd meg: Beállítások, Appok, Cursive.";
-"Cursive tells you the night before one comes." = "Ha jön egy, a Cursive előző este szól.";
 "Damp" = "Nyirkos";
 "Danger" = "Veszélyes";
 "Day streak" = "Napi sorozat";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Extrém hideg várható";
 "Extreme heat" = "Extrém hőség";
 "Extreme heat expected" = "Extrém hőség várható";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "A napfelkeltéhez fordulj keletnek.";
 "Face west for the sunset." = "A naplementéhez fordulj nyugatnak.";
 "Fair" = "Közepes";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS-jel keresése";
 "Finding a loop" = "Kör keresése…";
 "Finding more" = "További keresés";
-"Finding your morning…" = "Keressük a reggeled…";
 "Finish" = "Befejezés";
 "Finish an outing to see it here." = "Fejezz be egy kimozdulást, és itt megjelenik.";
 "Finish the outing" = "Kimozdulás befejezése";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Öt kilométer";
 "Five places" = "Öt hely";
 "Fog" = "Köd";
-"Fog below" = "Lent köd";
 "Fog below, clear above" = "Lent köd, fent tiszta ég";
 "Fog below, clear above." = "Lent köd, fent tiszta ég.";
 "Fog likely below" = "Lent valószínűleg köd";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "A barátok funkció még nem érhető el. A tervet üzenetben így is elküldheted.";
 "Friends see this in plans and chats." = "Ezt látják a barátaid a tervekben és a csevegésekben.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS és pulzus a csuklódról";
 "GPS lost" = "Nincs GPS-jel";
 "GPS weak" = "Gyenge GPS-jel";
 "Garden" = "Kert";
@@ -489,7 +472,6 @@
 "In %@" = "Még %@";
 "In Passwords, tap + and name it Cursive." = "A Jelszavak appban koppints a + jelre, és írd be névként: Cursive.";
 "In or out?" = "Jössz vagy nem?";
-"Install" = "Telepítés";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter és Manrope, a SIL Open Font License 1.1 szerint.";
 "Invite friends" = "Barátok meghívása";
 "Island" = "Sziget";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Nincs GPS-jel";
 "No GPS yet" = "Még nincs GPS-jel";
 "No cadence yet" = "Még nincs kadencia";
-"No clear sunrise in this forecast." = "Ebben az előrejelzésben nincs tiszta napfelkelte.";
 "No climb yet" = "Még nincs szintemelkedés";
 "No code? Use the key you kept, or write to %@." = "Nincs kódod? Használd a megőrzött beállítókulcsot, vagy írj ide: %@.";
 "No connection. Try again when you are online." = "Nincs kapcsolat. Próbáld újra, ha van internet.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Ehhez az Apple-fiókhoz nem tartozik vásárlás.";
 "No route" = "Nincs útvonal";
 "No split yet" = "Még nincs részidő";
-"No watch paired" = "Nincs párosított óra";
 "No workouts found" = "Nem találtunk edzést";
 "Nobody has that username." = "Nincs ilyen felhasználónév.";
 "None" = "Semennyi";
 "None yet. Tell a friend your username, or type theirs above." = "Még nincs barátod itt. Mondd el valakinek a felhasználónevedet, vagy írd be fent az övét.";
 "Noon" = "Dél";
 "Not connected" = "Nincs csatlakoztatva";
-"Not installed" = "Nincs telepítve";
 "Not now" = "Most nem";
 "Not on this device" = "Ezen az eszközön nem érhető el";
-"Not reachable" = "Nem érhető el";
 "Not recorded on both" = "Nincs mindkettőn rögzítve";
 "Not sent" = "Nincs elküldve";
 "Nothing could be restored." = "Nem volt mit visszaállítani.";
@@ -689,14 +667,9 @@
 "One more code" = "Még egy kód";
 "One more this weekend" = "Még egy ezen a hétvégén";
 "Open Cursive" = "Cursive megnyitása";
-"Open Cursive on your iPhone" = "Nyisd meg a Cursive appot az iPhone-odon";
 "Open Cursive." = "A Cursive megnyitása.";
 "Open Health" = "Egészség megnyitása";
 "Open Settings" = "Beállítások megnyitása";
-"Open the Watch app on this iPhone" = "Nyisd meg a Watch appot ezen az iPhone-on";
-"Open with Face ID" = "Megnyitás Face ID-val";
-"Open with Touch ID" = "Megnyitás Touch ID-val";
-"Open with your passcode" = "Megnyitás jelkóddal";
 "Open your Passwords app and find the code for Cursive." = "Nyisd meg a Jelszavak appot, és keresd meg a Cursive kódját.";
 "Open##an invitation" = "Megnyitás";
 "Open##no goal" = "Szabad";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@ futás";
 "Run ten kilometres in one outing." = "Fuss tíz kilométert egyetlen kimozdulás alatt.";
 "Run without a route" = "Futás útvonal nélkül";
-"Same as kilometre %lld" = "%lld. kilométerrel azonos";
-"Same as mile %lld" = "%lld. mérfölddel azonos";
 "Save" = "Mentés";
 "Save a place to be told about its sky" = "Ments el egy helyet, és szólunk, milyen lesz ott az ég";
 "Save film" = "Film mentése";
 "Save or send the file" = "Fájl mentése vagy küldése";
 "Save your first recorded route." = "Mentsd el az első rögzített útvonalad.";
 "Saved" = "Mentett helyek";
-"Saved in Health" = "Mentve az Egészségbe";
 "Saving" = "Mentés…";
 "Say no to %@" = "Elutasítás: %@";
 "Say something about the plan. Everyone who is in can read it." = "Írj valamit a tervről. Minden résztvevő elolvashatja.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Kissé felhős";
 "Some cloud at sunrise" = "Napfelkeltekor kissé felhős";
 "Some cloud at sunset" = "Naplementekor kissé felhős";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Némi felhő várható. A Cursive szól, ha tiszta napfelkelte jön.";
 "Some cloud over %@" = "Kissé felhős itt: %@";
 "Some cloud to catch the light" = "Pár felhő, amely elkapja a fényt";
 "Some cloud to catch the light, clear horizon" = "Pár felhő, amely elkapja a fényt, tiszta horizont";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "A felhők felett állni";
 "Start" = "Indítás";
 "Start a workout" = "Edzés indítása";
-"Start on my watch too" = "Indítás az órámon is";
 "Start over" = "Újrakezdés";
 "Start##a time" = "Kezdés";
 "Started" = "Elkezdődött";
@@ -986,8 +954,6 @@
 "The way to %@" = "Az út ide: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Az időjárást nem sikerült ellenőrizni, ezért nem tudni, mekkora az esély arra, hogy a felhők felett leszel.";
 "The weather for that hour could not be checked." = "Az adott óra időjárását nem sikerült ellenőrizni.";
-"The workout stopped." = "Az edzés leállt.";
-"The workout stopped. Please start again." = "Az edzés leállt. Indítsd el újra.";
 "Their name" = "A neve";
 "Their photo" = "A fotója";
 "Then %@, %@ %@." = "Aztán %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Túl rövid az útvonalhoz";
 "Total" = "Összesen";
 "Total climb" = "Összes szintemelkedés";
-"Touch ID" = "Touch ID";
 "Town" = "Település";
 "Traction for snow" = "Csúszásgátló hóra";
 "Trail" = "Ösvény";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Próbáld a teljes nevével, vagy mondd el, mit szeretnél látni.";
 "Turn left" = "Fordulj balra";
 "Turn off" = "Kikapcsolás";
-"Turn off the lock." = "A zár kikapcsolása.";
 "Turn off two-step sign-in." = "A kétlépcsős azonosítás kikapcsolása.";
 "Turn on" = "Bekapcsolás";
 "Turn on location" = "Helymeghatározás bekapcsolása";
-"Turn on the lock." = "A zár bekapcsolása.";
 "Turn on two-step sign-in." = "A kétlépcsős azonosítás bekapcsolása.";
 "Turn right" = "Fordulj jobbra";
 "Turn the land" = "Terep forgatása";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Tiltás feloldása: %@";
 "Unfinished outing" = "Befejezetlen kimozdulás";
 "Unknown device" = "Ismeretlen eszköz";
-"Unlock" = "Feloldás";
 "Update payment" = "Fizetési mód frissítése";
 "Use 3 to 20 letters, numbers, dots or underscores." = "3–20 betűt, számot, pontot vagy aláhúzásjelet használj.";
 "Use another app" = "Másik app használata";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Gyalog";
 "Warm up" = "Bemelegítés";
 "Warm up for %@" = "%@ bemelegítés";
-"Watch lost, the phone goes on" = "Nincs kapcsolat az órával, a telefon folytatja";
 "Watching %@" = "Figyelt hely: %@";
 "Water" = "Víz";
-"Water Lock" = "Vízzár";
 "Water to bring" = "Ennyi vizet vigyél";
 "Waterfall" = "Vízesés";
 "Waterfalls" = "Vízesések";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Mi a gond?";
 "What to bring" = "Mit vigyél";
 "What would you\nwake up for?" = "Miért kelnél fel\nszívesen?";
-"What you did is saved." = "Az eddigiek elmentve.";
 "What’s your name?" = "Hogy hívnak?";
 "When off, only friends and people in your plans see you" = "Ha ki van kapcsolva, csak a barátaid és a terveid résztvevői látnak";
 "Where are you?" = "Hol vagy?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Éves";
 "Yearly. %@ a year. Renews automatically." = "Éves. Évente %@. Automatikusan megújul.";
 "You" = "Te";
-"You are back" = "Visszaértél";
 "You are back where you started." = "Visszaértél oda, ahonnan indultál.";
 "You are offline" = "Nincs internetkapcsolat";
 "You are offline, so places cannot be looked up." = "Nincs internetkapcsolat, ezért nem lehet helyeket keresni.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "ezen a hétvégén";
 "thrift shop" = "turkáló";
 "thunderstorms" = "zivatar";
-"to go" = "van hátra";
 "today" = "ma";
 "today, now##typed" = "ma, mai, most, mára";
 "tomorrow" = "holnap";
@@ -1324,7 +1281,6 @@
 "windy" = "szeles idő";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "egy baráttal, baráttal, egy barátommal, barátommal, a barátommal, barátnőmmel, a barátnőmmel, egy barátnőmmel, haverommal, egy haverral, párommal, a párommal, férjemmel, a férjemmel, feleségemmel, a feleségemmel, kettesben";
 "with friends##typed" = "barátokkal, barátaimmal, a barátaimmal, haverokkal, haverjaimmal, a haverjaimmal, barátnőimmel, társasággal";
-"your passcode" = "a jelkódod";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Az OpenStreetMap közreműködői. A helyek és ösvények az OpenStreetMap adatai, az Open Database License szerint.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

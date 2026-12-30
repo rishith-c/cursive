@@ -34,7 +34,7 @@ enum FirstRunGate {
 /// the wall, then the app. What Cursive is, with a demo of what is paid for; what they would wake up for, in one tap; where
 /// they are (iOS asks for location only on "Use my location"; a typed town does the same). As soon as that is known they go
 /// on, and the places near it come meanwhile: to the prices, a page of their own with no way round, or, paid for already,
-/// straight to Home. No place is opened for them (Mario, 2026-12-29). After paying, once, Apple Health and the watch, where
+/// straight to Home. No place is opened for them (Mario, 2026-12-29). After paying, once, Apple Health, where
 /// there is something to connect; iOS asks only on "Continue". No account is asked for, and nobody is asked about messages
 /// before they have paid.
 struct FirstRun: View {

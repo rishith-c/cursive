@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive meminta Face ID untuk membuka app saat kunci aktif, sebelum verifikasi dua langkah diubah, dan sebelum kamu menghapus akunmu.";
+"NSFaceIDUsageDescription" = "Cursive meminta Face ID sebelum verifikasi dua langkah diubah, dan sebelum kamu menghapus akunmu.";
 "NSHealthShareUsageDescription" = "Cursive menampilkan detak jantungmu selama aktivitas, menilainya berdasarkan usia dan detak jantung istirahatmu, dan mengimpor latihan sebelumnya jika kamu memintanya. Kami tidak pernah melihat satu pun data ini.";
 "NSHealthUpdateUsageDescription" = "Cursive menambahkan setiap aktivitas yang kamu selesaikan ke Kesehatan sebagai latihan beserta rutenya, sehingga dihitung bersama aktivitasmu yang lain.";
 "NSLocationWhenInUseUsageDescription" = "Cursive menggunakan lokasimu untuk mencari tempat di dekatmu dan merekam aktivitasmu, juga saat layar mati.";

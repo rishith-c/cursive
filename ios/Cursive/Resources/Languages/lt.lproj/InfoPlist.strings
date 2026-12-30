@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive prašo Face ID atidarant programą, kai jos užraktas įjungtas, prieš keičiant dviejų veiksmų patvirtinimą ir prieš tau ištrinant savo paskyrą.";
+"NSFaceIDUsageDescription" = "Cursive prašo Face ID prieš keičiant dviejų veiksmų patvirtinimą ir prieš tau ištrinant savo paskyrą.";
 "NSHealthShareUsageDescription" = "Cursive per išvyką rodo tavo pulsą, vertina jį pagal tavo amžių ir ramybės pulsą, o jei paprašai, importuoja ankstesnes treniruotes. Mes niekada nieko iš to nematome.";
 "NSHealthUpdateUsageDescription" = "Cursive kiekvieną baigtą išvyką įtraukia į „Sveikatą“ kaip treniruotę su maršrutu, kad ji būtų įskaityta kartu su kita tavo veikla.";
 "NSLocationWhenInUseUsageDescription" = "Cursive naudoja tavo vietą, kad rastų vietų netoli tavęs ir įrašytų išvyką, net kai ekranas išjungtas.";

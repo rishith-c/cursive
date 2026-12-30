@@ -1,6 +1,6 @@
 import Foundation
 
-// Workouts that are in Health already, from a watch or another app: which of them become outings here, and what their
+// Workouts that are in Health already, from another app or device: which of them become outings here, and what their
 // recording looks like. No UI and no Apple sensor types, so it runs on a Mac.
 
 /// Something somebody did, and when.
@@ -41,7 +41,7 @@ struct Past: Sendable, Equatable, Identifiable {
     /// Who recorded it, by the name people know. Apple names its source after the owner's device, Garmin's app is only
     /// called "Connect".
     static func source(app: String, bundle: String, device: String?) -> String {
-        if bundle.lowercased().hasPrefix("com.apple.") { return device?.hasPrefix("Watch") == true ? "Apple Watch" : "iPhone" }
+        if bundle.lowercased().hasPrefix("com.apple.") { return device?.hasPrefix("iPhone") == true ? "iPhone" : "Apple Health" }
         return bundle.hasPrefix("com.garmin.") ? "Garmin" : app.isEmpty ? "Apple Health" : app
     }
 }
@@ -96,12 +96,12 @@ struct Dot: Sendable { var at: Date, point: Point, height: Double? }
 struct Pulse: Sendable { var at: Date, rate: Double }
 struct Halt: Sendable {
     var at: Date, stops: Bool
-    /// Made by the watch because nobody moved, not by hand.
+    /// Made by the other app because nobody moved, not by hand.
     var byItself = false
 }
 
 extension Past {
-    /// The pauses in seconds since Start. Some apps leave the stops a watch noticed by itself out of their moving time, some
+    /// The pauses in seconds since Start. Some apps leave the stops they noticed by themselves out of their moving time, some
     /// do not, and some note stops and count on: what fits the moving time the workout tells is taken.
     func pauses(_ halts: [Halt]) -> [ClosedRange<Double>] {
         let whole = end.timeIntervalSince(start)

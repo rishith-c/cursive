@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@、%2$@ %3$@";
 "%@ %@ to the lookout." = "展望台まで%1$@ %2$@。";
 "%@ L" = "%@ L";
-"%@ a day" = "1日%@";
 "%@ a day over five years" = "5年使うと1日%@";
 "%@ a day over five years." = "5年使うと1日%@。";
 "%@ a day." = "1日%@。";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%3$@、%2$@の%1$@。一緒に行かない？\nこの予定はCursiveで無料で参加できます。\n%4$@\nまたは、アプリで「招待コードを入力」をタップして%5$@をペースト";
 "%@ at %@, %@." = "%3$@、%2$@の%1$@。";
 "%@ away" = "%@先";
-"%@ back" = "%@（帰り）";
 "%@ climbed" = "獲得標高%@";
 "%@ compared with %@" = "%1$@と%2$@の比較";
 "%@ could not be opened just now." = "今は%@を開けません。";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%2$@の%1$@行きは中止になりました。";
 "%@ requested" = "希望は%@";
 "%@ ride" = "%@のサイクリング";
-"%@ route" = "%@のルート";
 "%@ run" = "%@のランニング";
 "%@ slower" = "%@遅い";
 "%@ there and back" = "往復%@";
@@ -66,8 +63,6 @@
 "%@ today." = "本日のお支払いは%@。";
 "%@ today. No renewals." = "本日のお支払いは%@。更新はありません。";
 "%@ tomorrow at %@" = "%1$@、明日%2$@";
-"%@ vs. kilometre %lld" = "%2$lldキロ目より %1$@";
-"%@ vs. mile %lld" = "%2$lldマイル目より %1$@";
 "%@ walk" = "%@のウォーキング";
 "%@ was not found, so this is near you." = "%@が見つからなかったため、現在地の近くを表示しています。";
 "%@ was not found. Try another town." = "%@は見つかりませんでした。別の街を試してください。";
@@ -155,11 +150,9 @@
 "All outings" = "すべてのおでかけ";
 "Also ask for a code from your Passwords app" = "「パスワード」アプリのコードも確認します";
 "An hour out" = "外で1時間";
-"Another app started a workout." = "別のアプリがワークアウトを開始しました。";
 "Anyone you asked will hear it only from you." = "声をかけた人には、あなたから直接伝えてください。ほかにお知らせは届きません。";
 "App Review" = "App Review";
 "Apple Health" = "Appleのヘルスケア";
-"Apple Health and Watch" = "AppleのヘルスケアとApple Watch";
 "Apple Maps" = "Appleマップ";
 "Apple Maps did not answer" = "Appleマップから応答がありません";
 "Apple Weather, weather data sources" = "Apple Weather、気象データの提供元";
@@ -168,7 +161,6 @@
 "Arrive" = "到着";
 "Ask for a refund" = "返金をリクエスト";
 "Asked" = "返事待ち";
-"Asked after a minute away, never while you record" = "アプリを1分離れると確認します。記録中は確認しません";
 "Asked. They see it under Plans." = "招待しました。相手の「予定」に表示されます。";
 "Asking the App Store" = "App Storeに問い合わせています";
 "Asking your friends" = "友達に声をかけています";
@@ -267,7 +259,6 @@
 "Choose your language" = "言語を選択";
 "Clear" = "消去";
 "Clear above, fog below" = "上空は晴れ、眼下に雲海";
-"Clear above, fog below." = "上空は晴れ、眼下に雲海。";
 "Clear at sunrise" = "日の出は晴れ";
 "Clear at sunset" = "日の入りは晴れ";
 "Clear recent places" = "最近検索した場所を消去";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "日の入りは快晴";
 "Clear sky" = "晴れ";
 "Clear sky at sunrise" = "日の出は晴れ";
-"Clear sky expected at sunrise" = "日の出は晴れの予報";
 "Clear, with no fog below the peak" = "晴れ、山頂の下に霧はなし";
 "Climb" = "獲得標高";
 "Climb 1,000 feet in one outing." = "1回のおでかけで1,000フィート登ろう。";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "すべてのおでかけの合計で100マイル進もう。";
 "Current pace" = "現在のペース";
 "Current speed" = "現在の速度";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "CursiveがApple Watchで記録するには「ヘルスケア」へのアクセスが必要です。iPhoneで「ヘルスケア」を開き、プロフィール写真、「アプリ」の順にタップしてください。";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursiveが距離を測るには位置情報が必要です。iPhoneで「設定」、「アプリ」、「Cursive」の順に開いてください。";
-"Cursive tells you the night before one comes." = "晴れる日が来たら、Cursiveが前日の夜にお知らせします。";
 "Damp" = "湿っている";
 "Danger" = "危険";
 "Day streak" = "連続記録";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "猛烈な寒さの予報";
 "Extreme heat" = "猛烈な暑さ";
 "Extreme heat expected" = "猛烈な暑さの予報";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "日の出は東を向いて。";
 "Face west for the sunset." = "日の入りは西を向いて。";
 "Fair" = "まずまず";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPSを探しています";
 "Finding a loop" = "周回ルートを探しています";
 "Finding more" = "さらに探しています";
-"Finding your morning…" = "ぴったりの朝を探しています…";
 "Finish" = "終了";
 "Finish an outing to see it here." = "おでかけを終えると、ここに表示されます。";
 "Finish the outing" = "おでかけを終了";
@@ -406,7 +391,6 @@
 "Five kilometres" = "5キロ";
 "Five places" = "5つの場所";
 "Fog" = "霧";
-"Fog below" = "眼下に雲海";
 "Fog below, clear above" = "眼下に雲海、上空は晴れ";
 "Fog below, clear above." = "眼下に雲海、上空は晴れ。";
 "Fog likely below" = "雲海が出そう";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "友達機能はまだ公開されていません。予定はメッセージで送れます。";
 "Friends see this in plans and chats." = "予定とチャットで友達に表示されます。";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPSと心拍数を手首で計測";
 "GPS lost" = "GPSが途切れました";
 "GPS weak" = "GPSの電波が弱い";
 "Garden" = "庭園";
@@ -489,7 +472,6 @@
 "In %@" = "あと%@";
 "In Passwords, tap + and name it Cursive." = "「パスワード」アプリで「+」をタップし、名前をCursiveにしてください。";
 "In or out?" = "行く？行かない？";
-"Install" = "インストール";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "InterとManrope。SIL Open Font License 1.1に基づいて使用しています。";
 "Invite friends" = "友達を招待";
 "Island" = "島";
@@ -623,7 +605,6 @@
 "No GPS signal" = "GPS信号なし";
 "No GPS yet" = "GPS未受信";
 "No cadence yet" = "ケイデンスは未計測";
-"No clear sunrise in this forecast." = "今回の予報に、晴れる日の出はありません。";
 "No climb yet" = "獲得標高は未計測";
 "No code? Use the key you kept, or write to %@." = "コードがない場合は、保管しておいたセットアップキーを使うか、%@にメールでご連絡ください。";
 "No connection. Try again when you are online." = "接続がありません。オンラインになってからもう一度お試しください。";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "このApple Accountでの購入は見つかりませんでした。";
 "No route" = "ルートなし";
 "No split yet" = "ラップは未計測";
-"No watch paired" = "ペアリング済みのApple Watchなし";
 "No workouts found" = "ワークアウトは見つかりませんでした";
 "Nobody has that username." = "このユーザ名の人はいません。";
 "None" = "なし";
 "None yet. Tell a friend your username, or type theirs above." = "まだ友達がいません。自分のユーザ名を友達に教えるか、上に友達のユーザ名を入力してください。";
 "Noon" = "正午";
 "Not connected" = "未接続";
-"Not installed" = "未インストール";
 "Not now" = "今はしない";
 "Not on this device" = "このデバイスでは使えません";
-"Not reachable" = "接続できません";
 "Not recorded on both" = "両方には記録がありません";
 "Not sent" = "未送信";
 "Nothing could be restored." = "復元できる購入はありませんでした。";
@@ -689,14 +667,9 @@
 "One more code" = "コードがもう1つ必要です";
 "One more this weekend" = "今週末にもう1件";
 "Open Cursive" = "Cursiveを開く";
-"Open Cursive on your iPhone" = "iPhoneでCursiveを開いてください";
 "Open Cursive." = "Cursiveを開きます。";
 "Open Health" = "ヘルスケアを開く";
 "Open Settings" = "設定を開く";
-"Open the Watch app on this iPhone" = "このiPhoneでWatchアプリを開いてください";
-"Open with Face ID" = "Face IDで開く";
-"Open with Touch ID" = "Touch IDで開く";
-"Open with your passcode" = "パスコードで開く";
 "Open your Passwords app and find the code for Cursive." = "「パスワード」アプリを開いて、Cursiveのコードを確認してください。";
 "Open##an invitation" = "開く";
 "Open##no goal" = "目標なし";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@、走りましょう";
 "Run ten kilometres in one outing." = "1回のおでかけで10キロ走ろう。";
 "Run without a route" = "ルートなしで走る";
-"Same as kilometre %lld" = "%lldキロ目と同じ";
-"Same as mile %lld" = "%lldマイル目と同じ";
 "Save" = "保存";
 "Save a place to be told about its sky" = "場所を保存すると、その空をお知らせします";
 "Save film" = "ムービーを保存";
 "Save or send the file" = "ファイルを保存または送信";
 "Save your first recorded route." = "最初の記録ルートを保存しよう。";
 "Saved" = "保存済み";
-"Saved in Health" = "ヘルスケアに保存済み";
 "Saving" = "保存中";
 "Say no to %@" = "%@さんの申請を断る";
 "Say something about the plan. Everyone who is in can read it." = "予定についてひとことどうぞ。参加する人全員が読めます。";
@@ -879,7 +849,6 @@
 "Some cloud" = "雲が少し";
 "Some cloud at sunrise" = "日の出は雲が少し";
 "Some cloud at sunset" = "日の入りは雲が少し";
-"Some cloud expected. Cursive tells you when a clear one comes." = "雲が少し出る予報です。晴れる日が来たら、Cursiveがお知らせします。";
 "Some cloud over %@" = "%@は雲が少し";
 "Some cloud to catch the light" = "光を受ける雲が少し";
 "Some cloud to catch the light, clear horizon" = "光を受ける雲が少し、地平線付近は晴れ";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "雲の上に立つ";
 "Start" = "スタート";
 "Start a workout" = "ワークアウトを開始";
-"Start on my watch too" = "Apple Watchでも開始";
 "Start over" = "最初からやり直す";
 "Start##a time" = "開始";
 "Started" = "開始";
@@ -986,8 +954,6 @@
 "The way to %@" = "%@への行き方";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "天気を確認できなかったため、雲の上に出られる可能性はわかりません。";
 "The weather for that hour could not be checked." = "その時間の天気を確認できませんでした。";
-"The workout stopped." = "ワークアウトが停止しました。";
-"The workout stopped. Please start again." = "ワークアウトが停止しました。もう一度開始してください。";
 "Their name" = "名前";
 "Their photo" = "写真";
 "Then %@, %@ %@." = "続いて%1$@、%2$@ %3$@。";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "ルートにするには短すぎます";
 "Total" = "合計";
 "Total climb" = "獲得標高の合計";
-"Touch ID" = "Touch ID";
 "Town" = "街";
 "Traction for snow" = "雪用の滑り止め";
 "Trail" = "トレイル";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "正式な名前か、見たいものを入力してみてください。";
 "Turn left" = "左に曲がる";
 "Turn off" = "オフにする";
-"Turn off the lock." = "ロックをオフにします。";
 "Turn off two-step sign-in." = "2段階認証をオフにします。";
 "Turn on" = "オンにする";
 "Turn on location" = "位置情報をオンにする";
-"Turn on the lock." = "ロックをオンにします。";
 "Turn on two-step sign-in." = "2段階認証をオンにします。";
 "Turn right" = "右に曲がる";
 "Turn the land" = "地形を回す";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "%@さんのブロックを解除";
 "Unfinished outing" = "終了していないおでかけ";
 "Unknown device" = "不明なデバイス";
-"Unlock" = "ロックを解除";
 "Update payment" = "支払い方法を更新";
 "Use 3 to 20 letters, numbers, dots or underscores." = "半角の英数字、ピリオド、アンダースコアを使って、3〜20文字で入力してください。";
 "Use another app" = "別のアプリを使う";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "徒歩";
 "Warm up" = "ウォームアップ";
 "Warm up for %@" = "%@、ウォームアップ";
-"Watch lost, the phone goes on" = "Apple Watchの接続切れ、iPhoneで記録を継続";
 "Watching %@" = "%@の空を見守ります";
 "Water" = "飲み水";
-"Water Lock" = "防水ロック";
 "Water to bring" = "持っていく水";
 "Waterfall" = "滝";
 "Waterfalls" = "滝";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "どのような問題ですか？";
 "What to bring" = "持ち物";
 "What would you\nwake up for?" = "早起きしてでも\n見たい景色は？";
-"What you did is saved." = "ここまでの記録は保存しました。";
 "What’s your name?" = "名前を教えてください";
 "When off, only friends and people in your plans see you" = "オフにすると、友達と同じ予定の人にだけ表示されます";
 "Where are you?" = "どこにいますか？";
@@ -1139,7 +1098,6 @@
 "Yearly" = "年額";
 "Yearly. %@ a year. Renews automatically." = "年額。1年%@。自動で更新されます。";
 "You" = "あなた";
-"You are back" = "戻ってきました";
 "You are back where you started." = "スタート地点に戻りました。";
 "You are offline" = "オフラインです";
 "You are offline, so places cannot be looked up." = "オフラインのため、場所を検索できません。";
@@ -1300,7 +1258,6 @@
 "this weekend" = "今週末";
 "thrift shop" = "リユースショップ";
 "thunderstorms" = "雷雨";
-"to go" = "残り";
 "today" = "今日";
 "today, now##typed" = "今日, 本日, 今すぐ, 今から, これから, 今朝, きょう";
 "tomorrow" = "明日";
@@ -1324,7 +1281,6 @@
 "windy" = "風が強め";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "彼女と, 彼氏と, 彼と, 恋人と, パートナーと, 親友と, ふたりで, 二人で, カップルで, デート";
 "with friends##typed" = "友達と, 友だちと, ともだちと, 友人と, 友達たちと, 友人たちと, 仲間と, みんなで, みんなと, グループで";
-"your passcode" = "パスコード";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap contributors. 場所と道のデータはOpenStreetMapのもので、Open Database Licenseに基づいて使用しています。";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

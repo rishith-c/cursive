@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "Cursive 会在训练期间显示你的心率，并与活动一起保存。我们永远看不到这些数据。";
-"NSHealthUpdateUsageDescription" = "Cursive 会将你完成的每次训练连同路线添加到“健康”，与你的其他健身记录一并计入。";
-"NSLocationWhenInUseUsageDescription" = "Cursive 使用你的位置来测量移动距离并绘制路线，手腕放下时也会使用。";
-"NSMotionUsageDescription" = "运动数据用于计算步数，并测量你的爬升高度。";
-"Outing" = "需要你的精确位置，才能测量距离并绘制路线。";

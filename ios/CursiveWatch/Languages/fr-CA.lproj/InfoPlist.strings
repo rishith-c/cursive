@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "Cursive affiche ta fréquence cardiaque pendant un entraînement et la conserve avec ta sortie. Nous ne voyons jamais ces données.";
-"NSHealthUpdateUsageDescription" = "Cursive ajoute chaque entraînement terminé à Santé avec son parcours, pour qu’il compte avec tes autres activités.";
-"NSLocationWhenInUseUsageDescription" = "Cursive utilise ta position pour mesurer ta distance et dessiner ton parcours, même poignet baissé.";
-"NSMotionUsageDescription" = "Les données de mouvement comptent tes pas et mesurent ton dénivelé.";
-"Outing" = "Ta position exacte est nécessaire pour mesurer ta distance et dessiner ton parcours.";

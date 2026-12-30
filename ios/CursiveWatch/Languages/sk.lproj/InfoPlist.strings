@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "Cursive ukazuje tvoj tep počas tréningu a ukladá ho k aktivite. My ho nikdy nevidíme.";
-"NSHealthUpdateUsageDescription" = "Cursive pridá každý dokončený tréning do apky Zdravie aj s trasou, takže sa počíta s tvojím ostatným pohybom.";
-"NSLocationWhenInUseUsageDescription" = "Cursive používa tvoju polohu na meranie vzdialenosti a kreslenie trasy, aj keď máš ruku spustenú.";
-"NSMotionUsageDescription" = "Z údajov o pohybe sa počítajú tvoje kroky a meria sa, koľko nastúpaš.";
-"Outing" = "Presná poloha je potrebná na meranie vzdialenosti a na nakreslenie tvojej trasy.";

@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@ %2$@ om %3$@";
 "%@ %@ to the lookout." = "Nog %1$@ %2$@ tot het uitzichtpunt.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ per dag";
 "%@ a day over five years" = "%@ per dag over vijf jaar";
 "%@ a day over five years." = "%@ per dag over vijf jaar.";
 "%@ a day." = "%@ per dag.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ bij %2$@ op %3$@. Ga je mee?\nDit plan is gratis voor je in Cursive.\n%4$@\nOf tik daar op ‘Uitnodigingscode invoeren’ en plak %5$@";
 "%@ at %@, %@." = "%1$@ bij %2$@, %3$@.";
 "%@ away" = "%@ hiervandaan";
-"%@ back" = "%@ terug";
 "%@ climbed" = "%@ gestegen";
 "%@ compared with %@" = "%1$@ vergeleken met %2$@";
 "%@ could not be opened just now." = "%@ kon nu niet worden geopend.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@ op %2$@ gaat niet door.";
 "%@ requested" = "%@ gevraagd";
 "%@ ride" = "Fietsrit van %@";
-"%@ route" = "Route van %@";
 "%@ run" = "Run van %@";
 "%@ slower" = "%@ langzamer";
 "%@ there and back" = "%@ heen en terug";
@@ -66,8 +63,6 @@
 "%@ today." = "Vandaag %@.";
 "%@ today. No renewals." = "Vandaag %@. Geen verlengingen.";
 "%@ tomorrow at %@" = "%1$@ morgen om %2$@";
-"%@ vs. kilometre %lld" = "%1$@ t.o.v. kilometer %2$lld";
-"%@ vs. mile %lld" = "%1$@ t.o.v. mijl %2$lld";
 "%@ walk" = "Wandeling van %@";
 "%@ was not found, so this is near you." = "%@ is niet gevonden, dus dit zijn plekken bij jou in de buurt.";
 "%@ was not found. Try another town." = "%@ is niet gevonden. Probeer een andere plaats.";
@@ -155,11 +150,9 @@
 "All outings" = "Alle tochten";
 "Also ask for a code from your Passwords app" = "Ook om een code uit je Wachtwoorden-app vragen";
 "An hour out" = "Een uur buiten";
-"Another app started a workout." = "Een andere app is een work-out gestart.";
 "Anyone you asked will hear it only from you." = "Wie je hebt gevraagd, hoort het alleen van jou.";
 "App Review" = "App-beoordeling";
 "Apple Health" = "Apple Gezondheid";
-"Apple Health and Watch" = "Apple Gezondheid en Watch";
 "Apple Maps" = "Apple Kaarten";
 "Apple Maps did not answer" = "Apple Kaarten gaf geen antwoord";
 "Apple Weather, weather data sources" = "Apple Weather, bronnen van de weergegevens";
@@ -168,7 +161,6 @@
 "Arrive" = "Aankomst";
 "Ask for a refund" = "Geld terugvragen";
 "Asked" = "Gevraagd";
-"Asked after a minute away, never while you record" = "Vraagt erom als je een minuut weg bent geweest, nooit tijdens een opname";
 "Asked. They see it under Plans." = "Gevraagd. Ze zien het bij Plannen.";
 "Asking the App Store" = "Navragen bij de App Store";
 "Asking your friends" = "Je vrienden worden gevraagd";
@@ -267,7 +259,6 @@
 "Choose your language" = "Kies je taal";
 "Clear" = "Wissen";
 "Clear above, fog below" = "Boven helder, onder je mist";
-"Clear above, fog below." = "Boven helder, onder je mist.";
 "Clear at sunrise" = "Helder bij zonsopkomst";
 "Clear at sunset" = "Helder bij zonsondergang";
 "Clear recent places" = "Recente plekken wissen";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Heldere lucht bij zonsondergang";
 "Clear sky" = "Heldere lucht";
 "Clear sky at sunrise" = "Heldere lucht bij zonsopkomst";
-"Clear sky expected at sunrise" = "Heldere lucht verwacht bij zonsopkomst";
 "Clear, with no fog below the peak" = "Helder, zonder mist onder de top";
 "Climb" = "Stijging";
 "Climb 1,000 feet in one outing." = "Stijg 1000 voet in één tocht.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Leg 100 mijl af in al je tochten samen.";
 "Current pace" = "Huidig tempo";
 "Current speed" = "Huidige snelheid";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive heeft de app Gezondheid nodig om work-outs op je horloge vast te leggen. Open Gezondheid op je iPhone, tik op je foto en dan op Apps.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive heeft je locatie nodig om de afstand te meten. Open op je iPhone Instellingen, Apps, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive laat het de avond ervoor weten als er een komt.";
 "Damp" = "Vochtig";
 "Danger" = "Gevaar";
 "Day streak" = "Dagen op rij";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Extreme kou verwacht";
 "Extreme heat" = "Extreme hitte";
 "Extreme heat expected" = "Extreme hitte verwacht";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Kijk naar het oosten voor de zonsopkomst.";
 "Face west for the sunset." = "Kijk naar het westen voor de zonsondergang.";
 "Fair" = "Redelijk";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS zoeken";
 "Finding a loop" = "Rondje wordt gezocht";
 "Finding more" = "Meer zoeken";
-"Finding your morning…" = "Je ochtend wordt gezocht…";
 "Finish" = "Afronden";
 "Finish an outing to see it here." = "Rond een tocht af om die hier te zien.";
 "Finish the outing" = "De tocht afronden";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Vijf kilometer";
 "Five places" = "Vijf plekken";
 "Fog" = "Mist";
-"Fog below" = "Mist onder je";
 "Fog below, clear above" = "Mist onder je, boven helder";
 "Fog below, clear above." = "Mist onder je, boven helder.";
 "Fog likely below" = "Waarschijnlijk mist onder je";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Vrienden is nog niet beschikbaar. Je kunt het plan wel als bericht sturen.";
 "Friends see this in plans and chats." = "Vrienden zien dit in plannen en chats.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS en hartslag vanaf je pols";
 "GPS lost" = "GPS kwijt";
 "GPS weak" = "GPS zwak";
 "Garden" = "Tuin";
@@ -489,7 +472,6 @@
 "In %@" = "Over %@";
 "In Passwords, tap + and name it Cursive." = "Tik in Wachtwoorden op + en typ Cursive als naam.";
 "In or out?" = "Ga je mee of niet?";
-"Install" = "Installeren";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter en Manrope, onder de SIL Open Font License 1.1.";
 "Invite friends" = "Vrienden uitnodigen";
 "Island" = "Eiland";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Geen GPS-signaal";
 "No GPS yet" = "Nog geen GPS";
 "No cadence yet" = "Nog geen cadans";
-"No clear sunrise in this forecast." = "Geen heldere zonsopkomst in deze verwachting.";
 "No climb yet" = "Nog geen stijging";
 "No code? Use the key you kept, or write to %@." = "Geen code? Gebruik de configuratiesleutel die je hebt bewaard of mail naar %@.";
 "No connection. Try again when you are online." = "Geen verbinding. Probeer het opnieuw als je online bent.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Er is geen aankoop gevonden voor dit Apple Account.";
 "No route" = "Geen route";
 "No split yet" = "Nog geen tussentijd";
-"No watch paired" = "Geen horloge gekoppeld";
 "No workouts found" = "Geen work-outs gevonden";
 "Nobody has that username." = "Niemand heeft die gebruikersnaam.";
 "None" = "Geen";
 "None yet. Tell a friend your username, or type theirs above." = "Nog niemand. Geef je gebruikersnaam door of typ hierboven die van iemand anders.";
 "Noon" = "12 uur";
 "Not connected" = "Niet verbonden";
-"Not installed" = "Niet geïnstalleerd";
 "Not now" = "Niet nu";
 "Not on this device" = "Niet op dit apparaat";
-"Not reachable" = "Niet bereikbaar";
 "Not recorded on both" = "Niet bij beide vastgelegd";
 "Not sent" = "Niet verstuurd";
 "Nothing could be restored." = "Er kon niets worden hersteld.";
@@ -689,14 +667,9 @@
 "One more code" = "Nog een code";
 "One more this weekend" = "Nog één dit weekend";
 "Open Cursive" = "Cursive openen";
-"Open Cursive on your iPhone" = "Open Cursive op je iPhone";
 "Open Cursive." = "Open Cursive.";
 "Open Health" = "Gezondheid openen";
 "Open Settings" = "Instellingen openen";
-"Open the Watch app on this iPhone" = "Open de Watch-app op deze iPhone";
-"Open with Face ID" = "Openen met Face ID";
-"Open with Touch ID" = "Openen met Touch ID";
-"Open with your passcode" = "Openen met je toegangscode";
 "Open your Passwords app and find the code for Cursive." = "Open je Wachtwoorden-app en zoek de code voor Cursive.";
 "Open##an invitation" = "Openen";
 "Open##no goal" = "Vrij";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@ hardlopen";
 "Run ten kilometres in one outing." = "Loop tien kilometer hard in één tocht.";
 "Run without a route" = "Hardlopen zonder route";
-"Same as kilometre %lld" = "Gelijk aan kilometer %lld";
-"Same as mile %lld" = "Gelijk aan mijl %lld";
 "Save" = "Bewaren";
 "Save a place to be told about its sky" = "Bewaar een plek om bericht te krijgen over de lucht daar";
 "Save film" = "Film bewaren";
 "Save or send the file" = "Het bestand bewaren of versturen";
 "Save your first recorded route." = "Bewaar je eerste vastgelegde route.";
 "Saved" = "Bewaard";
-"Saved in Health" = "Bewaard in Gezondheid";
 "Saving" = "Wordt bewaard";
 "Say no to %@" = "%@ afwijzen";
 "Say something about the plan. Everyone who is in can read it." = "Zeg iets over het plan. Iedereen die meegaat, kan het lezen.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Wat bewolking";
 "Some cloud at sunrise" = "Wat bewolking bij zonsopkomst";
 "Some cloud at sunset" = "Wat bewolking bij zonsondergang";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Wat bewolking verwacht. Cursive laat het weten als er een heldere zonsopkomst komt.";
 "Some cloud over %@" = "Wat bewolking boven %@";
 "Some cloud to catch the light" = "Wat wolken die het licht vangen";
 "Some cloud to catch the light, clear horizon" = "Wat wolken die het licht vangen, heldere horizon";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Boven de wolken staan";
 "Start" = "Start";
 "Start a workout" = "Start een work-out";
-"Start on my watch too" = "Ook op mijn horloge starten";
 "Start over" = "Opnieuw beginnen";
 "Start##a time" = "Begin";
 "Started" = "Begonnen";
@@ -986,8 +954,6 @@
 "The way to %@" = "De weg naar %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Het weer kon niet worden gecheckt, dus de kans om boven de wolken te staan is niet bekend.";
 "The weather for that hour could not be checked." = "Het weer voor dat uur kon niet worden gecheckt.";
-"The workout stopped." = "De work-out is gestopt.";
-"The workout stopped. Please start again." = "De work-out is gestopt. Start opnieuw.";
 "Their name" = "De naam";
 "Their photo" = "De profielfoto";
 "Then %@, %@ %@." = "Daarna %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Te kort voor een route";
 "Total" = "Totaal";
 "Total climb" = "Totale stijging";
-"Touch ID" = "Touch ID";
 "Town" = "Plaats";
 "Traction for snow" = "Spikes voor in de sneeuw";
 "Trail" = "Wandelpad";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Probeer de volledige naam of zeg wat je wilt zien.";
 "Turn left" = "Naar links draaien";
 "Turn off" = "Uitzetten";
-"Turn off the lock." = "Zet de vergrendeling uit.";
 "Turn off two-step sign-in." = "Zet tweestapsverificatie uit.";
 "Turn on" = "Aanzetten";
 "Turn on location" = "Locatie aanzetten";
-"Turn on the lock." = "Zet de vergrendeling aan.";
 "Turn on two-step sign-in." = "Zet tweestapsverificatie aan.";
 "Turn right" = "Naar rechts draaien";
 "Turn the land" = "Landschap draaien";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "%@ deblokkeren";
 "Unfinished outing" = "Niet-afgeronde tocht";
 "Unknown device" = "Onbekend apparaat";
-"Unlock" = "Ontgrendelen";
 "Update payment" = "Betaling bijwerken";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Gebruik 3 tot 20 letters, cijfers, punten of underscores.";
 "Use another app" = "Andere app gebruiken";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Te voet";
 "Warm up" = "Warming-up";
 "Warm up for %@" = "%@ warming-up";
-"Watch lost, the phone goes on" = "Geen contact met horloge, telefoon gaat door";
 "Watching %@" = "Houdt %@ in de gaten";
 "Water" = "Water";
-"Water Lock" = "Waterslot";
 "Water to bring" = "Water om mee te nemen";
 "Waterfall" = "Waterval";
 "Waterfalls" = "Watervallen";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Wat is er mis?";
 "What to bring" = "Wat neem je mee";
 "What would you\nwake up for?" = "Waar kom jij\nje bed voor uit?";
-"What you did is saved." = "Alles tot dat moment is bewaard.";
 "What’s your name?" = "Hoe heet je?";
 "When off, only friends and people in your plans see you" = "Als dit uitstaat, ben je alleen zichtbaar voor vrienden en mensen in je plannen";
 "Where are you?" = "Waar ben je?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Jaarlijks";
 "Yearly. %@ a year. Renews automatically." = "Jaarlijks. %@ per jaar. Wordt automatisch verlengd.";
 "You" = "Jij";
-"You are back" = "Je bent terug";
 "You are back where you started." = "Je bent terug bij je startpunt.";
 "You are offline" = "Je bent offline";
 "You are offline, so places cannot be looked up." = "Je bent offline, dus er kunnen geen plekken worden gezocht.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "dit weekend";
 "thrift shop" = "kringloopwinkel";
 "thunderstorms" = "onweer";
-"to go" = "te gaan";
 "today" = "vandaag";
 "today, now##typed" = "vandaag, nu, vanochtend, vanmorgen, vanmiddag";
 "tomorrow" = "morgen";
@@ -1324,7 +1281,6 @@
 "windy" = "winderig";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "met een vriend, met een vriendin, met mijn vriend, met mijn vriendin, met m’n vriend, met m’n vriendin, met mijn man, met mijn vrouw, met m'n vriend, met m'n vriendin, met z’n tweeën, met z'n tweeën, met mijn partner";
 "with friends##typed" = "met vrienden, met vriendinnen, met mijn vrienden, met mijn vriendinnen, met een paar vrienden";
-"your passcode" = "je toegangscode";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap-bijdragers. Plekken en paden uit OpenStreetMap, onder de Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

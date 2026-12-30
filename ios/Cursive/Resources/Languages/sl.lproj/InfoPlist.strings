@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive zahteva Face ID za odpiranje aplikacije, ko je zaklepanje vklopljeno, pred spremembo preverjanja v dveh korakih in preden izbrišeš svoj račun.";
+"NSFaceIDUsageDescription" = "Cursive zahteva Face ID pred spremembo preverjanja v dveh korakih in preden izbrišeš svoj račun.";
 "NSHealthShareUsageDescription" = "Cursive med aktivnostjo prikazuje tvoj srčni utrip, ga presoja glede na tvojo starost in srčni utrip v mirovanju ter na tvojo željo uvozi pretekle vadbe. Ničesar od tega nikoli ne vidimo.";
 "NSHealthUpdateUsageDescription" = "Cursive vsako končano aktivnost doda v Zdravje kot vadbo s traso, da šteje skupaj z drugimi tvojimi dejavnostmi.";
 "NSLocationWhenInUseUsageDescription" = "Cursive uporablja tvojo lokacijo za iskanje krajev v bližini in beleženje aktivnosti, tudi ko je zaslon izklopljen.";

@@ -22,15 +22,15 @@ Put `ios/Config/Backend.xcconfig` in place: Rishith has it. It holds two lines, 
 ## 3. Sign with your own account
 
 1. Xcode > Settings > Accounts: add your Apple ID.
-2. In the **Cursive** project, choose your **Team** for each of the three targets: Cursive, CursiveWidgets and CursiveWatch. A free account is shown as "Personal Team".
-3. Give the three targets bundle identifiers of your own that belong together, such as `com.yourname.cursive`, `com.yourname.cursive.widgets` and `com.yourname.cursive.watchkitapp`. In the Build Settings of CursiveWatch, set **WKCompanionAppBundleIdentifier** to the first of them. Keep them the same every time, so updates replace the app and keep its data.
+2. In the **Cursive** project, choose your **Team** for both targets: Cursive and CursiveWidgets. A free account is shown as "Personal Team".
+3. Give both targets bundle identifiers of your own that belong together, such as `com.yourname.cursive` and `com.yourname.cursive.widgets`. Keep them the same every time, so updates replace the app and keep its data.
 4. **With a free account:** remove "Sign in with Apple" under Signing & Capabilities of the Cursive target. Free accounts cannot use it. Everything else works.
 
 Do not commit these changes. Before you pull, throw them away (this undoes every local change to that file): `git restore ios/Cursive.xcodeproj/project.pbxproj ios/Cursive.entitlements`
 
 ## 4. Install
 
-1. Choose your iPhone at the top of the Xcode window and press **Run**. With an Apple Watch paired, the watch app comes along; if it does not, install it from the Watch app on the iPhone.
+1. Choose your iPhone at the top of the Xcode window and press **Run**.
 2. The first time, the iPhone may refuse to open the app: Settings > General > **VPN & Device Management**, tap your Apple ID, then **Trust**. This needs internet.
 
 A free Apple ID signs for 7 days; then connect the iPhone and press Run again. Do not delete the app first, or your outings go with it. A paid developer account signs for up to a year. A build from Xcode never charges anybody: buying there is only played.
@@ -53,7 +53,7 @@ A free Apple ID signs for 7 days; then connect the iPhone and press Run again. D
 | From `ios/` | What it does |
 |---|---|
 | `scripts/appstore.sh check` | builds what would ship, unsigned, and checks it; sends nothing |
-| `scripts/words.py` | lists every text of the app and the watch app that a language still lacks |
+| `scripts/words.py` | lists every text of the app that a language still lacks |
 | `swiftc -swift-version 6 Cursive/Core/*.swift Checks/main.swift -o /tmp/cursive-checks && /tmp/cursive-checks Cursive/Resources/run.json` | the numbers of a run, without a simulator |
 | `xcodebuild test -scheme Cursive -only-testing:CursiveTests -destination 'platform=iOS Simulator,name=iPhone 18 Pro'` | every unit test, about 4 minutes |
 | `TEST_RUNNER_MONKEY=300 xcodebuild test -scheme Cursive -only-testing:CursiveUITests/MonkeyTests -destination 'platform=iOS Simulator,name=iPhone 18 Pro'` | presses everything by chance for 300 seconds and writes down each step: finds crashes and pages with no way out. `TEST_RUNNER_SEED=2` goes another way, `TEST_RUNNER_ARGS="-language de"` adds launch arguments |

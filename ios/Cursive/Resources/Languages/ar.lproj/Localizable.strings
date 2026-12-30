@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@ %2$@ %3$@";
 "%@ %@ to the lookout." = "بقي %1$@ %2$@ إلى المطل.";
 "%@ L" = "%@ لتر";
-"%@ a day" = "%@ في اليوم";
 "%@ a day over five years" = "%@ في اليوم على مدى خمس سنوات";
 "%@ a day over five years." = "%@ في اليوم على مدى خمس سنوات.";
 "%@ a day." = "%@ في اليوم.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ في %2$@، %3$@. هل نراك هناك؟\nهذه الخطة مجانية لك في Cursive.\n%4$@\nأو يمكنك الضغط على «إدخال رمز الدعوة» هناك ولصق %5$@";
 "%@ at %@, %@." = "%1$@ في %2$@، %3$@.";
 "%@ away" = "%@ من هنا";
-"%@ back" = "%@ للعودة";
 "%@ climbed" = "صعود %@";
 "%@ compared with %@" = "%1$@ مقارنةً بـ %2$@";
 "%@ could not be opened just now." = "يتعذّر فتح %@ الآن.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "أُلغيت خطة %1$@، %2$@.";
 "%@ requested" = "المطلوب %@";
 "%@ ride" = "دراجة %@";
-"%@ route" = "مسار %@";
 "%@ run" = "جري %@";
 "%@ slower" = "أبطأ بمقدار %@";
 "%@ there and back" = "%@ ذهابًا وإيابًا";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ اليوم.";
 "%@ today. No renewals." = "%@ اليوم. دون تجديد.";
 "%@ tomorrow at %@" = "%1$@ غدًا %2$@";
-"%@ vs. kilometre %lld" = "%1$@ مقارنةً بالكيلومتر %2$lld";
-"%@ vs. mile %lld" = "%1$@ مقارنةً بالميل %2$lld";
 "%@ walk" = "مشي %@";
 "%@ was not found, so this is near you." = "لم يُعثر على %@، لذا هذا مكان بالقرب منك.";
 "%@ was not found. Try another town." = "لم يُعثر على %@. يمكنك تجربة مدينة أخرى.";
@@ -155,11 +150,9 @@
 "All outings" = "كل الجولات";
 "Also ask for a code from your Passwords app" = "طلب رمز من تطبيق كلمات السر أيضًا";
 "An hour out" = "ساعة في الخارج";
-"Another app started a workout." = "بدأ تطبيق آخر تمرينًا.";
 "Anyone you asked will hear it only from you." = "لن يعلم من دعوتهم بالأمر إلا منك.";
 "App Review" = "مراجعة التطبيق";
 "Apple Health" = "تطبيق صحتي";
-"Apple Health and Watch" = "صحتي و Apple Watch";
 "Apple Maps" = "خرائط Apple";
 "Apple Maps did not answer" = "لم تستجب خرائط Apple";
 "Apple Weather, weather data sources" = "Apple Weather، مصادر بيانات الطقس";
@@ -168,7 +161,6 @@
 "Arrive" = "الوصول";
 "Ask for a refund" = "طلب استرداد المبلغ";
 "Asked" = "بانتظار الرد";
-"Asked after a minute away, never while you record" = "يُطلب بعد دقيقة خارج التطبيق، ولا يُطلب أبدًا أثناء التسجيل";
 "Asked. They see it under Plans." = "أُرسلت الدعوات. ستظهر لهم في «الخطط».";
 "Asking the App Store" = "جارٍ الاتصال بـ App Store";
 "Asking your friends" = "جارٍ دعوة أصدقائك";
@@ -267,7 +259,6 @@
 "Choose your language" = "اختيار اللغة";
 "Clear" = "مسح";
 "Clear above, fog below" = "صفاء في الأعلى وضباب في الأسفل";
-"Clear above, fog below." = "صفاء في الأعلى وضباب في الأسفل.";
 "Clear at sunrise" = "صافٍ عند الشروق";
 "Clear at sunset" = "صافٍ عند الغروب";
 "Clear recent places" = "مسح الأماكن الأخيرة";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "سماء صافية عند الغروب";
 "Clear sky" = "سماء صافية";
 "Clear sky at sunrise" = "سماء صافية عند الشروق";
-"Clear sky expected at sunrise" = "سماء صافية متوقعة عند الشروق";
 "Clear, with no fog below the peak" = "صافٍ، دون ضباب أسفل القمة";
 "Climb" = "الصعود";
 "Climb 1,000 feet in one outing." = "صعود 1,000 قدم في جولة واحدة.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "قطع 100 ميل في مجموع الجولات.";
 "Current pace" = "الوتيرة الحالية";
 "Current speed" = "السرعة الحالية";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "يحتاج Cursive إلى تطبيق صحتي للتسجيل على ساعتك. الرجاء فتح صحتي على الـ iPhone، ثم الضغط على صورتك، ثم التطبيقات.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "يحتاج Cursive إلى موقعك لقياس الطريق. الرجاء فتح الإعدادات على الـ iPhone، ثم التطبيقات، ثم Cursive.";
-"Cursive tells you the night before one comes." = "سيخبرك Cursive في الليلة السابقة لأول شروق صافٍ.";
 "Damp" = "رطبة";
 "Danger" = "خطر";
 "Day streak" = "أيام متتالية";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "برد قارس متوقع";
 "Extreme heat" = "حر شديد";
 "Extreme heat expected" = "حر شديد متوقع";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "النظر شرقًا لمشاهدة الشروق.";
 "Face west for the sunset." = "النظر غربًا لمشاهدة الغروب.";
 "Fair" = "مقبول";
@@ -390,7 +376,6 @@
 "Finding GPS" = "جارٍ البحث عن GPS";
 "Finding a loop" = "جارٍ البحث عن مسار دائري";
 "Finding more" = "جارٍ البحث عن المزيد";
-"Finding your morning…" = "جارٍ البحث عن صباحك…";
 "Finish" = "إنهاء";
 "Finish an outing to see it here." = "ستظهر جولاتك هنا بعد إنهائها.";
 "Finish the outing" = "إنهاء الجولة";
@@ -406,7 +391,6 @@
 "Five kilometres" = "خمسة كيلومترات";
 "Five places" = "خمسة أماكن";
 "Fog" = "ضباب";
-"Fog below" = "ضباب في الأسفل";
 "Fog below, clear above" = "ضباب في الأسفل وصفاء في الأعلى";
 "Fog below, clear above." = "ضباب في الأسفل وصفاء في الأعلى.";
 "Fog likely below" = "ضباب مرجّح في الأسفل";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "ميزة الأصدقاء غير متاحة بعد. لا يزال بإمكانك إرسال الخطة كرسالة.";
 "Friends see this in plans and chats." = "يراه الأصدقاء في الخطط والدردشات.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS ونبض القلب من معصمك";
 "GPS lost" = "انقطعت إشارة GPS";
 "GPS weak" = "إشارة GPS ضعيفة";
 "Garden" = "حديقة";
@@ -489,7 +472,6 @@
 "In %@" = "بعد %@";
 "In Passwords, tap + and name it Cursive." = "الرجاء الضغط على + في تطبيق كلمات السر وكتابة الاسم Cursive.";
 "In or out?" = "معنا أم لا؟";
-"Install" = "تثبيت";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "خطّا Inter وManrope، بموجب SIL Open Font License 1.1.";
 "Invite friends" = "دعوة الأصدقاء";
 "Island" = "جزيرة";
@@ -623,7 +605,6 @@
 "No GPS signal" = "لا إشارة GPS";
 "No GPS yet" = "لا إشارة GPS بعد";
 "No cadence yet" = "لا إيقاع خطوات بعد";
-"No clear sunrise in this forecast." = "لا يظهر شروق صافٍ في هذه التوقعات.";
 "No climb yet" = "لا صعود بعد";
 "No code? Use the key you kept, or write to %@." = "ليس لديك رمز؟ يمكنك استخدام مفتاح الإعداد الذي احتفظت به، أو الكتابة إلى %@.";
 "No connection. Try again when you are online." = "لا يوجد اتصال. الرجاء إعادة المحاولة عند توفر الإنترنت.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "لم يُعثر على أي عملية شراء لحساب Apple هذا.";
 "No route" = "لا مسار";
 "No split yet" = "لا مرحلة بعد";
-"No watch paired" = "لا ساعة مقترنة";
 "No workouts found" = "لم يُعثر على تمارين";
 "Nobody has that username." = "لا أحد يحمل اسم المستخدم هذا.";
 "None" = "لا يوجد";
 "None yet. Tell a friend your username, or type theirs above." = "لا أصدقاء بعد. يمكنك إعطاء أحد أصدقائك اسم المستخدم الخاص بك، أو كتابة اسم مستخدم أحدهم أعلاه.";
 "Noon" = "الظهر";
 "Not connected" = "غير متصل";
-"Not installed" = "غير مثبّت";
 "Not now" = "ليس الآن";
 "Not on this device" = "غير متاح على هذا الجهاز";
-"Not reachable" = "يتعذّر الوصول";
 "Not recorded on both" = "غير مسجّل في الزيارتين";
 "Not sent" = "لم تُرسل";
 "Nothing could be restored." = "تعذّرت استعادة أي شيء.";
@@ -689,14 +667,9 @@
 "One more code" = "رمز إضافي";
 "One more this weekend" = "موعد آخر في نهاية هذا الأسبوع";
 "Open Cursive" = "فتح Cursive";
-"Open Cursive on your iPhone" = "الرجاء فتح Cursive على الـ iPhone";
 "Open Cursive." = "لفتح Cursive.";
 "Open Health" = "فتح صحتي";
 "Open Settings" = "فتح الإعدادات";
-"Open the Watch app on this iPhone" = "الرجاء فتح تطبيق Watch على هذا الـ iPhone";
-"Open with Face ID" = "الفتح باستخدام Face ID";
-"Open with Touch ID" = "الفتح باستخدام Touch ID";
-"Open with your passcode" = "الفتح باستخدام رمز الدخول";
 "Open your Passwords app and find the code for Cursive." = "الرجاء فتح تطبيق كلمات السر والبحث عن رمز Cursive.";
 "Open##an invitation" = "فتح";
 "Open##no goal" = "مفتوح";
@@ -821,15 +794,12 @@
 "Run for %@" = "جري: %@";
 "Run ten kilometres in one outing." = "جري عشرة كيلومترات في جولة واحدة.";
 "Run without a route" = "جري دون مسار";
-"Same as kilometre %lld" = "مثل الكيلومتر %lld";
-"Same as mile %lld" = "مثل الميل %lld";
 "Save" = "حفظ";
 "Save a place to be told about its sky" = "يمكنك حفظ مكان لتصلك أخبار سمائه";
 "Save film" = "حفظ الفيلم";
 "Save or send the file" = "حفظ الملف أو إرساله";
 "Save your first recorded route." = "حفظ أول مسار مسجّل لك.";
 "Saved" = "أماكن محفوظة";
-"Saved in Health" = "تم الحفظ في صحتي";
 "Saving" = "جارٍ الحفظ";
 "Say no to %@" = "رفض طلب %@";
 "Say something about the plan. Everyone who is in can read it." = "هنا مكان الحديث عن الخطة. يمكن لكل المشاركين قراءته.";
@@ -879,7 +849,6 @@
 "Some cloud" = "بعض الغيوم";
 "Some cloud at sunrise" = "بعض الغيوم عند الشروق";
 "Some cloud at sunset" = "بعض الغيوم عند الغروب";
-"Some cloud expected. Cursive tells you when a clear one comes." = "بعض الغيوم متوقعة. سيخبرك Cursive حين يأتي صباح صافٍ.";
 "Some cloud over %@" = "بعض الغيوم فوق %@";
 "Some cloud to catch the light" = "بعض الغيوم لتلتقط الضوء";
 "Some cloud to catch the light, clear horizon" = "بعض الغيوم لتلتقط الضوء، وأفق صافٍ";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "الوقوف فوق الغيوم";
 "Start" = "بدء";
 "Start a workout" = "بدء تمرين";
-"Start on my watch too" = "البدء على ساعتي أيضًا";
 "Start over" = "البدء من جديد";
 "Start##a time" = "البداية";
 "Started" = "بدأت";
@@ -986,8 +954,6 @@
 "The way to %@" = "الطريق إلى %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "تعذّر التحقق من الطقس، لذا فإن فرصة الوقوف فوق الغيوم غير معروفة.";
 "The weather for that hour could not be checked." = "تعذّر التحقق من طقس تلك الساعة.";
-"The workout stopped." = "توقف التمرين.";
-"The workout stopped. Please start again." = "توقف التمرين. الرجاء البدء من جديد.";
 "Their name" = "الاسم";
 "Their photo" = "الصورة الشخصية";
 "Then %@, %@ %@." = "ثم %1$@، %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "أقصر من أن ترسم مسارًا";
 "Total" = "المجموع";
 "Total climb" = "إجمالي الصعود";
-"Touch ID" = "Touch ID";
 "Town" = "المدينة";
 "Traction for snow" = "مانع انزلاق للثلج";
 "Trail" = "درب";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "يمكنك تجربة الاسم الكامل، أو كتابة ما يهمك رؤيته.";
 "Turn left" = "تدوير لليسار";
 "Turn off" = "إيقاف";
-"Turn off the lock." = "لإيقاف القفل.";
 "Turn off two-step sign-in." = "لإيقاف التحقق بخطوتين.";
 "Turn on" = "تشغيل";
 "Turn on location" = "تشغيل خدمة الموقع";
-"Turn on the lock." = "لتشغيل القفل.";
 "Turn on two-step sign-in." = "لتشغيل التحقق بخطوتين.";
 "Turn right" = "تدوير لليمين";
 "Turn the land" = "تدوير التضاريس";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "إلغاء حظر %@";
 "Unfinished outing" = "جولة غير منتهية";
 "Unknown device" = "جهاز غير معروف";
-"Unlock" = "فتح القفل";
 "Update payment" = "تحديث طريقة الدفع";
 "Use 3 to 20 letters, numbers, dots or underscores." = "يُسمح بما بين 3 و20 حرفًا أو رقمًا أو نقطة أو شرطة سفلية.";
 "Use another app" = "استخدام تطبيق آخر";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "المشي";
 "Warm up" = "إحماء";
 "Warm up for %@" = "إحماء: %@";
-"Watch lost, the phone goes on" = "انقطع الاتصال بالساعة، والهاتف مستمر";
 "Watching %@" = "متابعة سماء %@";
 "Water" = "ماء";
-"Water Lock" = "قفل الماء";
 "Water to bring" = "الماء اللازم";
 "Waterfall" = "شلال";
 "Waterfalls" = "شلالات";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "ما المشكلة؟";
 "What to bring" = "ما يلزم إحضاره";
 "What would you\nwake up for?" = "ما الذي يستحق\nالاستيقاظ لأجله؟";
-"What you did is saved." = "حُفظ ما أنجزته.";
 "What’s your name?" = "ما اسمك؟";
 "When off, only friends and people in your plans see you" = "عند الإيقاف، لا يراك إلا أصدقاؤك والمشاركون في خططك";
 "Where are you?" = "أين أنت؟";
@@ -1139,7 +1098,6 @@
 "Yearly" = "سنوي";
 "Yearly. %@ a year. Renews automatically." = "سنوي. %@ في السنة. يتجدد تلقائيًا.";
 "You" = "أنت";
-"You are back" = "عدت إلى البداية";
 "You are back where you started." = "عدت إلى نقطة البداية.";
 "You are offline" = "لا يوجد اتصال بالإنترنت";
 "You are offline, so places cannot be looked up." = "لا يوجد اتصال بالإنترنت، لذا يتعذّر البحث عن أماكن.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "في نهاية هذا الأسبوع";
 "thrift shop" = "متجر مستعمل";
 "thunderstorms" = "عواصف رعدية";
-"to go" = "متبقٍّ";
 "today" = "اليوم";
 "today, now##typed" = "اليوم, الآن, الان, الحين, هلأ, دلوقتي, النهارده, النهاردة, الأن, هسه";
 "tomorrow" = "غدًا";
@@ -1324,7 +1281,6 @@
 "windy" = "رياح نشطة";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "مع صديق, مع صديقي, مع صديقة, مع صديقه, مع صديقتي, مع صاحبي, مع صاحبتي, مع حبيبي, مع حبيبتي, مع زوجي, مع زوجتي, مع خطيبي, مع خطيبتي, مع رفيقي, مع رفيقتي";
 "with friends##typed" = "مع أصدقائي, مع اصدقائي, مع الأصدقاء, مع الاصدقاء, مع أصدقاء, مع اصدقاء, مع صديقاتي, مع أصحابي, مع اصحابي, مع الشباب, مع ربعي, مع الأصحاب, مع الاصحاب, مع رفاقي";
-"your passcode" = "رمز الدخول";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© المساهمون في OpenStreetMap. الأماكن والطرق من OpenStreetMap، بموجب Open Database License.";
 "¼ mi" = "¼ ميل";
 "½ mi" = "½ ميل";

@@ -24,14 +24,14 @@ The look in `docs/reel-to-app.md` stays: warm paper, Geist, one large STIX itali
 2. **Plan**: what a route means here: a pool set, a wall, a wave window, a ghost to beat.
 3. **Live**: the landscape above, heroes, 4 to 6 more facts, the next thing to do, a big pause.
 4. **Summary**: one picture worth sharing that only this sport could make, then the splits that matter.
-5. **Widget, Live Activity and Watch** in the same world.
+5. **Widget and Live Activity** in the same world.
 6. **Haptics and sound**: its own signature.
 
 ## Moving between modes
 Turn the orb. It melts from leaf to water to ice, the colour field sweeps the screen from the orb outwards, type changes colour exactly where the edge crosses it, and the ribbons reshape into the next landscape. Twelve modes, one orb, no grid of icons.
 
 ## Honest data
-Show only what an iPhone, Apple Watch, paired sensor or a named service can supply. Mark anything that needs extra hardware: power needs a meter, drafting cannot be measured, so it is an estimate from wind and speed, climbing holds are entered or photographed. Never invent safety information such as avalanche, tide or lit-street data; show its source and time.
+Show only what an iPhone, a paired sensor or a named service can supply. Mark anything that needs extra hardware: power needs a meter, drafting cannot be measured, so it is an estimate from wind and speed, climbing holds are entered or photographed. Never invent safety information such as avalanche, tide or lit-street data; show its source and time.
 
 ## Who makes what
 | Agent | Modes |

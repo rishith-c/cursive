@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "Cursive, antrenman sırasında nabzını gösterir ve aktivitenle birlikte saklar. Bunu asla görmeyiz.";
-"NSHealthUpdateUsageDescription" = "Cursive, bitirdiğin her antrenmanı rotasıyla birlikte Sağlık’a ekler; böylece diğer hareketlerinle birlikte sayılır.";
-"NSLocationWhenInUseUsageDescription" = "Cursive, bileğin aşağıdayken de ne kadar yol gittiğini ölçmek ve rotanı çizmek için konumunu kullanır.";
-"NSMotionUsageDescription" = "Hareket verileri adımlarını sayar ve ne kadar tırmandığını ölçer.";
-"Outing" = "Ne kadar yol gittiğini ölçmek ve rotanı çizmek için tam konumun gerekir.";

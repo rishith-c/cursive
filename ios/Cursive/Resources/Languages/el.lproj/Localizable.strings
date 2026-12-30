@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ στις %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ μέχρι το σημείο με τη θέα.";
 "%@ L" = "%@ λίτρα";
-"%@ a day" = "%@ την ημέρα";
 "%@ a day over five years" = "%@ την ημέρα σε βάθος πέντε ετών";
 "%@ a day over five years." = "%@ την ημέρα σε βάθος πέντε ετών.";
 "%@ a day." = "%@ την ημέρα.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@: %2$@, %3$@. Θα έρθεις;\nΑυτό το σχέδιο είναι δωρεάν για εσένα στο Cursive.\n%4$@\nΉ άγγιξε εκεί «Γράψε κωδικό πρόσκλησης» και επικόλλησε %5$@";
 "%@ at %@, %@." = "%1$@: %2$@, %3$@.";
 "%@ away" = "%@ μακριά";
-"%@ back" = "%@ για πίσω";
 "%@ climbed" = "%@ ανάβαση";
 "%@ compared with %@" = "%1$@ σε σύγκριση με %2$@";
 "%@ could not be opened just now." = "%@: δεν ήταν δυνατό το άνοιγμα αυτή τη στιγμή.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "Ακυρώθηκε: %1$@, %2$@.";
 "%@ requested" = "Ζήτησες %@";
 "%@ ride" = "Ποδηλασία %@";
-"%@ route" = "Διαδρομή: %@";
 "%@ run" = "Τρέξιμο %@";
 "%@ slower" = "%@ πιο αργά";
 "%@ there and back" = "%@ πήγαινε-έλα";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ σήμερα.";
 "%@ today. No renewals." = "%@ σήμερα. Χωρίς ανανεώσεις.";
 "%@ tomorrow at %@" = "%1$@ αύριο στις %2$@";
-"%@ vs. kilometre %lld" = "%1$@ από το χιλιόμετρο %2$lld";
-"%@ vs. mile %lld" = "%1$@ από το μίλι %2$lld";
 "%@ walk" = "Περπάτημα %@";
 "%@ was not found, so this is near you." = "Δεν βρέθηκε: %@. Γι’ αυτό βλέπεις μέρη κοντά σου.";
 "%@ was not found. Try another town." = "Δεν βρέθηκε: %@. Δοκίμασε άλλη πόλη.";
@@ -155,11 +150,9 @@
 "All outings" = "Όλες οι βόλτες";
 "Also ask for a code from your Passwords app" = "Να ζητείται και κωδικός από την εφαρμογή Συνθηματικά";
 "An hour out" = "Μία ώρα έξω";
-"Another app started a workout." = "Μια άλλη εφαρμογή ξεκίνησε προπόνηση.";
 "Anyone you asked will hear it only from you." = "Όσοι έχεις καλέσει θα το μάθουν μόνο από εσένα.";
 "App Review" = "Έλεγχος App Store";
 "Apple Health" = "Υγεία της Apple";
-"Apple Health and Watch" = "Υγεία και Apple Watch";
 "Apple Maps" = "Χάρτες Apple";
 "Apple Maps did not answer" = "Οι Χάρτες Apple δεν απάντησαν";
 "Apple Weather, weather data sources" = "Apple Weather, πηγές δεδομένων καιρού";
@@ -168,7 +161,6 @@
 "Arrive" = "Άφιξη";
 "Ask for a refund" = "Αίτημα επιστροφής χρημάτων";
 "Asked" = "Προσκλήθηκε";
-"Asked after a minute away, never while you record" = "Ζητείται αφού λείψεις ένα λεπτό, ποτέ κατά την καταγραφή";
 "Asked. They see it under Plans." = "Οι προσκλήσεις στάλθηκαν. Θα τις δουν στα Σχέδια.";
 "Asking the App Store" = "Επικοινωνία με το App Store";
 "Asking your friends" = "Αποστολή προσκλήσεων";
@@ -267,7 +259,6 @@
 "Choose your language" = "Διάλεξε γλώσσα";
 "Clear" = "Εκκαθάριση";
 "Clear above, fog below" = "Καθαρός ουρανός από πάνω, ομίχλη από κάτω";
-"Clear above, fog below." = "Καθαρός ουρανός από πάνω, ομίχλη από κάτω.";
 "Clear at sunrise" = "Καθαρός ουρανός κατά την ανατολή";
 "Clear at sunset" = "Καθαρός ουρανός στο ηλιοβασίλεμα";
 "Clear recent places" = "Εκκαθάριση πρόσφατων μερών";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Καθαρός ουρανός στο ηλιοβασίλεμα";
 "Clear sky" = "Καθαρός ουρανός";
 "Clear sky at sunrise" = "Καθαρός ουρανός κατά την ανατολή";
-"Clear sky expected at sunrise" = "Αναμένεται καθαρός ουρανός κατά την ανατολή";
 "Clear, with no fog below the peak" = "Καθαρός ουρανός, χωρίς ομίχλη κάτω από την κορυφή";
 "Climb" = "Ανάβαση";
 "Climb 1,000 feet in one outing." = "Ανέβα 1.000 πόδια σε μία βόλτα.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Κάνε 100 μίλια σε όλες τις βόλτες μαζί.";
 "Current pace" = "Τρέχων ρυθμός";
 "Current speed" = "Τρέχουσα ταχύτητα";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Το Cursive χρειάζεται την Υγεία για να καταγράφει στο ρολόι σου. Στο iPhone σου, άνοιξε την Υγεία, πάτα την εικόνα σου και μετά Εφαρμογές.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Το Cursive χρειάζεται την τοποθεσία σου για να μετρά την απόσταση. Στο iPhone σου, άνοιξε Ρυθμίσεις, Εφαρμογές, Cursive.";
-"Cursive tells you the night before one comes." = "Το Cursive θα σε ειδοποιήσει το βράδυ πριν από μια καθαρή ανατολή.";
 "Damp" = "Υγρό";
 "Danger" = "Κίνδυνος";
 "Day streak" = "Σερί ημερών";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Αναμένεται ακραίο κρύο";
 "Extreme heat" = "Ακραία ζέστη";
 "Extreme heat expected" = "Αναμένεται ακραία ζέστη";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Κοίτα ανατολικά για την ανατολή.";
 "Face west for the sunset." = "Κοίτα δυτικά για το ηλιοβασίλεμα.";
 "Fair" = "Μέτρια";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Αναζήτηση GPS";
 "Finding a loop" = "Αναζήτηση κυκλικής διαδρομής";
 "Finding more" = "Αναζήτηση για άλλες";
-"Finding your morning…" = "Βρίσκουμε το πρωινό σου…";
 "Finish" = "Τερματισμός";
 "Finish an outing to see it here." = "Ολοκλήρωσε μια βόλτα για να τη δεις εδώ.";
 "Finish the outing" = "Τερματισμός της βόλτας";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Πέντε χιλιόμετρα";
 "Five places" = "Πέντε μέρη";
 "Fog" = "Ομίχλη";
-"Fog below" = "Ομίχλη από κάτω";
 "Fog below, clear above" = "Ομίχλη από κάτω, καθαρός ουρανός από πάνω";
 "Fog below, clear above." = "Ομίχλη από κάτω, καθαρός ουρανός από πάνω.";
 "Fog likely below" = "Πιθανότατα ομίχλη από κάτω";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Οι φίλοι δεν είναι ακόμα διαθέσιμοι στο Cursive. Μπορείς όμως να στείλεις το σχέδιο με μήνυμα.";
 "Friends see this in plans and chats." = "Το βλέπουν οι φίλοι σου σε σχέδια και συζητήσεις.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS και καρδιακοί παλμοί από τον καρπό σου";
 "GPS lost" = "Χάθηκε το GPS";
 "GPS weak" = "Αδύναμο GPS";
 "Garden" = "Κήπος";
@@ -489,7 +472,6 @@
 "In %@" = "Σε %@";
 "In Passwords, tap + and name it Cursive." = "Στην εφαρμογή Συνθηματικά, άγγιξε το + και γράψε Cursive ως όνομα.";
 "In or out?" = "Έρχεσαι;";
-"Install" = "Εγκατάσταση";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter και Manrope, με άδεια SIL Open Font License 1.1.";
 "Invite friends" = "Κάλεσε φίλους";
 "Island" = "Νησί";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Δεν υπάρχει σήμα GPS";
 "No GPS yet" = "Χωρίς GPS ακόμα";
 "No cadence yet" = "Χωρίς βηματισμό ακόμα";
-"No clear sunrise in this forecast." = "Καμία καθαρή ανατολή σε αυτή την πρόγνωση.";
 "No climb yet" = "Χωρίς ανάβαση ακόμα";
 "No code? Use the key you kept, or write to %@." = "Δεν έχεις κωδικό; Χρησιμοποίησε το μυστικό κλειδί που φύλαξες ή γράψε στο %@.";
 "No connection. Try again when you are online." = "Δεν υπάρχει σύνδεση. Δοκίμασε ξανά όταν συνδεθείς.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Δεν βρέθηκε αγορά για αυτόν τον Λογαριασμό Apple.";
 "No route" = "Χωρίς διαδρομή";
 "No split yet" = "Κανένας ενδιάμεσος χρόνος";
-"No watch paired" = "Κανένα ζευγοποιημένο ρολόι";
 "No workouts found" = "Δεν βρέθηκαν προπονήσεις";
 "Nobody has that username." = "Δεν υπάρχει αυτό το όνομα χρήστη.";
 "None" = "Καθόλου";
 "None yet. Tell a friend your username, or type theirs above." = "Κανείς ακόμα. Πες σε φίλους το όνομα χρήστη σου ή γράψε το δικό τους παραπάνω.";
 "Noon" = "Μεσημέρι";
 "Not connected" = "Μη συνδεδεμένη";
-"Not installed" = "Δεν έχει εγκατασταθεί";
 "Not now" = "Όχι τώρα";
 "Not on this device" = "Όχι σε αυτή τη συσκευή";
-"Not reachable" = "Μη διαθέσιμο";
 "Not recorded on both" = "Λείπει από κάποια καταγραφή";
 "Not sent" = "Δεν στάλθηκε";
 "Nothing could be restored." = "Δεν επαναφέρθηκε καμία αγορά.";
@@ -689,14 +667,9 @@
 "One more code" = "Ακόμα ένας κωδικός";
 "One more this weekend" = "Ακόμα 1 αυτό το Σαββατοκύριακο";
 "Open Cursive" = "Άνοιγμα του Cursive";
-"Open Cursive on your iPhone" = "Άνοιξε το Cursive στο iPhone σου";
 "Open Cursive." = "Άνοιγμα του Cursive.";
 "Open Health" = "Άνοιγμα της Υγείας";
 "Open Settings" = "Άνοιγμα Ρυθμίσεων";
-"Open the Watch app on this iPhone" = "Άνοιξε την εφαρμογή Watch σε αυτό το iPhone";
-"Open with Face ID" = "Άνοιγμα με Face ID";
-"Open with Touch ID" = "Άνοιγμα με Touch ID";
-"Open with your passcode" = "Άνοιγμα με τον κωδικό σου";
 "Open your Passwords app and find the code for Cursive." = "Άνοιξε την εφαρμογή Συνθηματικά και βρες τον κωδικό για το Cursive.";
 "Open##an invitation" = "Άνοιγμα";
 "Open##no goal" = "Ελεύθερα";
@@ -821,15 +794,12 @@
 "Run for %@" = "Τρέξιμο για %@";
 "Run ten kilometres in one outing." = "Τρέξε δέκα χιλιόμετρα σε μία βόλτα.";
 "Run without a route" = "Τρέξιμο χωρίς διαδρομή";
-"Same as kilometre %lld" = "Ίδιο με το χιλιόμετρο %lld";
-"Same as mile %lld" = "Ίδιο με το μίλι %lld";
 "Save" = "Αποθήκευση";
 "Save a place to be told about its sky" = "Αποθήκευσε ένα μέρος για να μαθαίνεις για τον ουρανό του";
 "Save film" = "Αποθήκευση ταινίας";
 "Save or send the file" = "Αποθήκευσε ή στείλε το αρχείο";
 "Save your first recorded route." = "Αποθήκευσε την πρώτη σου καταγεγραμμένη διαδρομή.";
 "Saved" = "Αποθηκευμένα";
-"Saved in Health" = "Αποθηκεύτηκε στην Υγεία";
 "Saving" = "Αποθήκευση";
 "Say no to %@" = "Απόρριψη: %@";
 "Say something about the plan. Everyone who is in can read it." = "Πες κάτι για το σχέδιο. Το διαβάζουν όλοι όσοι έρχονται.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Λίγα σύννεφα";
 "Some cloud at sunrise" = "Λίγα σύννεφα κατά την ανατολή";
 "Some cloud at sunset" = "Λίγα σύννεφα στο ηλιοβασίλεμα";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Αναμένονται λίγα σύννεφα. Το Cursive θα σε ειδοποιήσει όταν έρθει μια καθαρή ανατολή.";
 "Some cloud over %@" = "%@: λίγα σύννεφα";
 "Some cloud to catch the light" = "Λίγα σύννεφα για να πιάσουν το φως";
 "Some cloud to catch the light, clear horizon" = "Λίγα σύννεφα για να πιάσουν το φως, καθαρός ορίζοντας";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Να στέκεσαι πάνω από τα σύννεφα";
 "Start" = "Έναρξη";
 "Start a workout" = "Έναρξη προπόνησης";
-"Start on my watch too" = "Έναρξη και στο ρολόι μου";
 "Start over" = "Από την αρχή";
 "Start##a time" = "Έναρξη";
 "Started" = "Ξεκίνησε";
@@ -986,8 +954,6 @@
 "The way to %@" = "Η διαδρομή προς: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Δεν ήταν δυνατός ο έλεγχος του καιρού, οπότε δεν ξέρουμε αν θα βρεθείς πάνω από τα σύννεφα.";
 "The weather for that hour could not be checked." = "Δεν ήταν δυνατός ο έλεγχος του καιρού για εκείνη την ώρα.";
-"The workout stopped." = "Η προπόνηση σταμάτησε.";
-"The workout stopped. Please start again." = "Η προπόνηση σταμάτησε. Ξεκίνα ξανά.";
 "Their name" = "Το όνομα του προφίλ";
 "Their photo" = "Η φωτογραφία του προφίλ";
 "Then %@, %@ %@." = "Μετά: %1$@, %2$@ %3$@";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Πολύ μικρή για διαδρομή";
 "Total" = "Σύνολο";
 "Total climb" = "Συνολική ανάβαση";
-"Touch ID" = "Touch ID";
 "Town" = "Πόλη";
 "Traction for snow" = "Αντιολισθητικά για χιόνι";
 "Trail" = "Μονοπάτι";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Δοκίμασε το πλήρες όνομα ή πες τι θέλεις να δεις.";
 "Turn left" = "Στρίψε αριστερά";
 "Turn off" = "Απενεργοποίηση";
-"Turn off the lock." = "Απενεργοποίηση του κλειδώματος.";
 "Turn off two-step sign-in." = "Απενεργοποίηση της επαλήθευσης σε δύο βήματα.";
 "Turn on" = "Ενεργοποίηση";
 "Turn on location" = "Ενεργοποίηση τοποθεσίας";
-"Turn on the lock." = "Ενεργοποίηση του κλειδώματος.";
 "Turn on two-step sign-in." = "Ενεργοποίηση της επαλήθευσης σε δύο βήματα.";
 "Turn right" = "Στρίψε δεξιά";
 "Turn the land" = "Στρέψε το ανάγλυφο";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Άρση αποκλεισμού: %@";
 "Unfinished outing" = "Βόλτα που δεν ολοκληρώθηκε";
 "Unknown device" = "Άγνωστη συσκευή";
-"Unlock" = "Ξεκλείδωμα";
 "Update payment" = "Ενημέρωση πληρωμής";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Χρησιμοποίησε 3 έως 20 γράμματα, αριθμούς, τελείες ή κάτω παύλες.";
 "Use another app" = "Χρήση άλλης εφαρμογής";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Περπάτημα";
 "Warm up" = "Ζέσταμα";
 "Warm up for %@" = "Ζέσταμα για %@";
-"Watch lost, the phone goes on" = "Το ρολόι αποσυνδέθηκε, το τηλέφωνο συνεχίζει";
 "Watching %@" = "Παρακολουθούμε: %@";
 "Water" = "Νερό";
-"Water Lock" = "Κλείδωμα στο νερό";
 "Water to bring" = "Νερό που θα χρειαστείς";
 "Waterfall" = "Καταρράκτης";
 "Waterfalls" = "Καταρράκτες";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Τι δεν πάει καλά;";
 "What to bring" = "Τι να πάρεις μαζί";
 "What would you\nwake up for?" = "Για τι θα ξυπνούσες\nνωρίς;";
-"What you did is saved." = "Ό,τι έκανες αποθηκεύτηκε.";
 "What’s your name?" = "Πώς σε λένε;";
 "When off, only friends and people in your plans see you" = "Αν είναι ανενεργό, σε βλέπουν μόνο οι φίλοι σου και όσοι είναι στα σχέδιά σου";
 "Where are you?" = "Πού βρίσκεσαι;";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Ετήσια";
 "Yearly. %@ a year. Renews automatically." = "Ετήσια. %@ τον χρόνο. Ανανεώνεται αυτόματα.";
 "You" = "Εσύ";
-"You are back" = "Γύρισες";
 "You are back where you started." = "Γύρισες εκεί που ξεκίνησες.";
 "You are offline" = "Είσαι εκτός σύνδεσης";
 "You are offline, so places cannot be looked up." = "Είσαι εκτός σύνδεσης, οπότε δεν γίνεται αναζήτηση για μέρη.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "αυτό το Σαββατοκύριακο";
 "thrift shop" = "μαγαζί μεταχειρισμένων";
 "thunderstorms" = "καταιγίδες";
-"to go" = "απομένουν";
 "today" = "σήμερα";
 "today, now##typed" = "σήμερα, τώρα, σημεριν*";
 "tomorrow" = "αύριο";
@@ -1324,7 +1281,6 @@
 "windy" = "αέρας";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "με έναν φίλο, με ένα φίλο, με μια φίλη, με μία φίλη, με φίλο, με φίλη, με τον φίλο μου, με το φίλο μου, με τη φίλη μου, με την κοπέλα μου, με το αγόρι μου, με το κορίτσι μου, με τον κολλητό μου, με την κολλητή μου";
 "with friends##typed" = "με φίλους, με τους φίλους μου, με φίλες, με τις φίλες μου, με παρέα, με την παρέα μου, με την παρέα";
-"your passcode" = "τον κωδικό σου";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Συνεισφέροντες του OpenStreetMap. Μέρη και μονοπάτια από το OpenStreetMap, με άδεια Open Database License.";
 "¼ mi" = "¼ μιλίου";
 "½ mi" = "½ μίλι";

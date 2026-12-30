@@ -30,9 +30,9 @@ import SwiftData
     /// `Outings.dueInHealth`.
     var wantsHealth = false
     var inHealth = false
-    /// A watch recorded with the phone, and puts the outing in Health itself.
+    /// Nothing sets or reads it any more. It stays because taking it out of the store would need a migration.
     var onWatch = false
-    /// Kilocalories burnt by moving, where a watch measured them.
+    /// Kilocalories burnt by moving, as the app it was brought in from told them. The phone does not measure them.
     var energy: Double?
     /// The app or the device it was brought in from. Empty: recorded with Cursive.
     var source = ""
@@ -156,19 +156,9 @@ enum Packed {
     func one(_ id: UUID) -> Outing? { some(#Predicate { $0.id == id }).first }
     private func some(_ which: Predicate<Outing>) -> [Outing] { (try? context.fetch(FetchDescriptor<Outing>(predicate: which))) ?? [] }
 
-    /// Outings the phone has to write to Health now. With a watch the watch does it, with its own heart rate, and has ten
-    /// minutes from the end to say so. They are tried at launch, whenever the app comes to the front and at `nextInHealth`,
-    /// until Health has them; Health is asked for the outing's id before each try.
-    var dueInHealth: [Outing] {
-        let ended = Clock.now - Self.patience
-        return some(#Predicate { $0.wantsHealth && !$0.inHealth && $0.source == "" && (!$0.onWatch || $0.end <= ended) })
-    }
-    /// When the next one is due, while a watch has its ten minutes. Nil when none waits.
-    var nextInHealth: Date? {
-        let ended = Clock.now - Self.patience
-        return some(#Predicate { $0.wantsHealth && !$0.inHealth && $0.onWatch && $0.end > ended }).map { $0.end + Self.patience }.min()
-    }
-    nonisolated static let patience: TimeInterval = 600
+    /// Outings to write to Health. They are tried at Finish, at launch and whenever the app comes to the front, until Health
+    /// has them; Health is asked for the outing's id before each try.
+    var dueInHealth: [Outing] { some(#Predicate { $0.wantsHealth && !$0.inHealth && $0.source == "" }) }
     /// The outings to one place, newest first.
     func at(place placeID: String) -> [Outing] {
         guard !placeID.isEmpty else { return [] }   // workouts from anywhere have no place in common

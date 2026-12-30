@@ -2,17 +2,15 @@
 """Which texts of the app a language still lacks. Run it from ios/ after changing any words:  scripts/words.py
 
 The compiler lists every text the code says (about a minute, nothing is built or installed). Each must be in the folder
-of every language, Resources/Languages/CODE.lproj for the app and its card on the Lock Screen, CursiveWatch/Languages/CODE.lproj
-for the watch: a text that is missing there stays English. New words go into every folder, by hand or by asking your Claude for the
-translations, with the same holes (%@, %lld) as the English."""
+of every language, Resources/Languages/CODE.lproj, for the app and for its card on the Lock Screen: a text that is missing there
+stays English. New words go into every folder, by hand or by asking your Claude for the translations, with the same holes
+(%@, %lld) as the English."""
 import collections, glob, json, os, plistlib, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CORE = [f"{HERE}/Cursive/Core/{f}.swift" for f in ("WatchTalk", "WristOuting", "Tracking", "Workout", "Tongue")]
 PARTS = {
     "app": ("iphonesimulator", "arm64-apple-ios26.0-simulator", glob.glob(f"{HERE}/Cursive/**/*.swift", recursive=True), f"{HERE}/Cursive/Resources/Languages"),
     "card": ("iphonesimulator", "arm64-apple-ios26.0-simulator", [f"{HERE}/Cursive/Activity/OutingActivity.swift", f"{HERE}/Cursive/Core/Tongue.swift", *glob.glob(f"{HERE}/CursiveWidgets/*.swift")], f"{HERE}/Cursive/Resources/Languages"),
-    "watch": ("watchsimulator", "arm64-apple-watchos26.0-simulator", CORE + glob.glob(f"{HERE}/CursiveWatch/*.swift"), f"{HERE}/CursiveWatch/Languages"),
 }
 # Signs and numbers need no translation.
 PLAIN = {"", "/", "0", "1", "Cursive", "%@", "%lld", "%@%@%@", "%@, %@", "%@, %@, %@", "%@ · %@", "%@ %@", "%@: %@", "+%lld", "%lld×"}

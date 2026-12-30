@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ à %3$@";
 "%@ %@ to the lookout." = "Encore %1$@ %2$@ jusqu’au point de vue.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ par jour";
 "%@ a day over five years" = "%@ par jour sur cinq ans";
 "%@ a day over five years." = "%@ par jour sur cinq ans.";
 "%@ a day." = "%@ par jour.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %2$@, %3$@. Tu viens ?\nCe rendez-vous est gratuit pour toi dans Cursive.\n%4$@\nOu touche « Saisir un code d’invitation » dans l’app et colle %5$@";
 "%@ at %@, %@." = "%1$@, %2$@, %3$@.";
 "%@ away" = "%@ à vol d’oiseau";
-"%@ back" = "%@ pour rentrer";
 "%@ climbed" = "%@ de dénivelé";
 "%@ compared with %@" = "%1$@ comparé au %2$@";
 "%@ could not be opened just now." = "Impossible d’ouvrir %@ pour le moment.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@ : c’est annulé.";
 "%@ requested" = "Demandé : %@";
 "%@ ride" = "Sortie vélo de %@";
-"%@ route" = "Parcours : %@";
 "%@ run" = "Course de %@";
 "%@ slower" = "%@ de plus";
 "%@ there and back" = "%@ aller-retour";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ aujourd’hui.";
 "%@ today. No renewals." = "%@ aujourd’hui. Aucun renouvellement.";
 "%@ tomorrow at %@" = "%1$@ demain à %2$@";
-"%@ vs. kilometre %lld" = "%1$@ vs kilomètre %2$lld";
-"%@ vs. mile %lld" = "%1$@ vs mile %2$lld";
 "%@ walk" = "Marche de %@";
 "%@ was not found, so this is near you." = "%@ est introuvable, voici donc des lieux près de toi.";
 "%@ was not found. Try another town." = "%@ est introuvable. Essaie une autre ville.";
@@ -155,11 +150,9 @@
 "All outings" = "Toutes les sorties";
 "Also ask for a code from your Passwords app" = "Demander aussi un code de ton app Mots de passe";
 "An hour out" = "Une heure dehors";
-"Another app started a workout." = "Une autre app a démarré un entraînement.";
 "Anyone you asked will hear it only from you." = "Les personnes invitées ne l’apprendront que par toi.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Santé";
-"Apple Health and Watch" = "Apple Santé et Watch";
 "Apple Maps" = "Plans d’Apple";
 "Apple Maps did not answer" = "Plans d’Apple n’a pas répondu";
 "Apple Weather, weather data sources" = "Apple Weather, sources des données météo";
@@ -168,7 +161,6 @@
 "Arrive" = "Arrivée";
 "Ask for a refund" = "Demander un remboursement";
 "Asked" = "En attente";
-"Asked after a minute away, never while you record" = "Demandé après une minute d’absence, jamais pendant un enregistrement";
 "Asked. They see it under Plans." = "Invitations envoyées. Tes amis les voient dans Rendez-vous.";
 "Asking the App Store" = "Connexion à l’App Store";
 "Asking your friends" = "Envoi des invitations";
@@ -267,7 +259,6 @@
 "Choose your language" = "Choisis ta langue";
 "Clear" = "Effacer";
 "Clear above, fog below" = "Ciel clair en haut, brouillard en bas";
-"Clear above, fog below." = "Ciel clair en haut, brouillard en bas.";
 "Clear at sunrise" = "Dégagé au lever du soleil";
 "Clear at sunset" = "Dégagé au coucher du soleil";
 "Clear recent places" = "Effacer les lieux récents";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Ciel dégagé au coucher du soleil";
 "Clear sky" = "Ciel dégagé";
 "Clear sky at sunrise" = "Ciel dégagé au lever du soleil";
-"Clear sky expected at sunrise" = "Ciel dégagé prévu au lever du soleil";
 "Clear, with no fog below the peak" = "Dégagé, sans brouillard sous le sommet";
 "Climb" = "Dénivelé";
 "Climb 1,000 feet in one outing." = "Grimpe 1 000 pieds en une sortie.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Parcours 100 miles sur l’ensemble de tes sorties.";
 "Current pace" = "Allure actuelle";
 "Current speed" = "Vitesse actuelle";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive a besoin de Santé pour enregistrer sur ta montre. Sur ton iPhone, ouvre Santé, touche ta photo, puis Apps.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive a besoin de ta position pour mesurer la distance. Sur ton iPhone, ouvre Réglages, Apps, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive te prévient la veille quand il y en a un.";
 "Damp" = "Humide";
 "Danger" = "Danger";
 "Day streak" = "Série de jours";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Froid extrême prévu";
 "Extreme heat" = "Chaleur extrême";
 "Extreme heat expected" = "Chaleur extrême prévue";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Regarde vers l’est pour le lever du soleil.";
 "Face west for the sunset." = "Regarde vers l’ouest pour le coucher du soleil.";
 "Fair" = "Moyen";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Recherche du GPS";
 "Finding a loop" = "Recherche d’une boucle";
 "Finding more" = "On en cherche d’autres";
-"Finding your morning…" = "On cherche ton matin…";
 "Finish" = "Terminer";
 "Finish an outing to see it here." = "Termine une sortie pour la voir ici.";
 "Finish the outing" = "Terminer la sortie";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Cinq kilomètres";
 "Five places" = "Cinq lieux";
 "Fog" = "Brouillard";
-"Fog below" = "Brouillard en bas";
 "Fog below, clear above" = "Brouillard en bas, ciel clair en haut";
 "Fog below, clear above." = "Brouillard en bas, ciel clair en haut.";
 "Fog likely below" = "Brouillard probable en bas";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "La partie Amis n’est pas encore ouverte. Tu peux quand même envoyer le rendez-vous par message.";
 "Friends see this in plans and chats." = "Tes amis le voient dans les rendez-vous et les discussions.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS et fréquence cardiaque depuis ton poignet";
 "GPS lost" = "GPS perdu";
 "GPS weak" = "Signal GPS faible";
 "Garden" = "Jardin";
@@ -489,7 +472,6 @@
 "In %@" = "Dans %@";
 "In Passwords, tap + and name it Cursive." = "Dans l’app Mots de passe, touche + et saisis Cursive comme nom.";
 "In or out?" = "Tu viens ou pas ?";
-"Install" = "Installer";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter et Manrope, sous licence SIL Open Font License 1.1.";
 "Invite friends" = "Inviter des amis";
 "Island" = "Île";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Pas de signal GPS";
 "No GPS yet" = "Pas encore de GPS";
 "No cadence yet" = "Pas encore de cadence";
-"No clear sunrise in this forecast." = "Aucun lever du soleil dégagé dans ces prévisions.";
 "No climb yet" = "Pas encore de dénivelé";
 "No code? Use the key you kept, or write to %@." = "Pas de code ? Utilise la clé de configuration que tu as gardée ou écris à %@.";
 "No connection. Try again when you are online." = "Pas de connexion. Réessaie une fois en ligne.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Aucun achat trouvé pour ce compte Apple.";
 "No route" = "Aucun parcours";
 "No split yet" = "Pas encore de temps intermédiaire";
-"No watch paired" = "Aucune montre jumelée";
 "No workouts found" = "Aucun entraînement trouvé";
 "Nobody has that username." = "Personne n’a ce nom d’utilisateur.";
 "None" = "Aucune";
 "None yet. Tell a friend your username, or type theirs above." = "Personne pour l’instant. Donne ton nom d’utilisateur à tes amis, ou saisis le leur ci-dessus.";
 "Noon" = "Midi";
 "Not connected" = "Non connecté";
-"Not installed" = "App non installée";
 "Not now" = "Pas maintenant";
 "Not on this device" = "Pas sur cet appareil";
-"Not reachable" = "Injoignable";
 "Not recorded on both" = "Pas mesuré les deux fois";
 "Not sent" = "Non envoyé";
 "Nothing could be restored." = "Rien n’a pu être restauré.";
@@ -689,14 +667,9 @@
 "One more code" = "Encore un code";
 "One more this weekend" = "Encore un ce week-end";
 "Open Cursive" = "Ouvrir Cursive";
-"Open Cursive on your iPhone" = "Ouvre Cursive sur ton iPhone";
 "Open Cursive." = "Ouvrir Cursive.";
 "Open Health" = "Ouvrir Santé";
 "Open Settings" = "Ouvrir Réglages";
-"Open the Watch app on this iPhone" = "Ouvre l’app Apple Watch sur cet iPhone";
-"Open with Face ID" = "Ouvrir avec Face ID";
-"Open with Touch ID" = "Ouvrir avec Touch ID";
-"Open with your passcode" = "Ouvrir avec ton code";
 "Open your Passwords app and find the code for Cursive." = "Ouvre ton app Mots de passe et cherche le code pour Cursive.";
 "Open##an invitation" = "Ouvrir";
 "Open##no goal" = "Libre";
@@ -821,15 +794,12 @@
 "Run for %@" = "Cours %@";
 "Run ten kilometres in one outing." = "Cours dix kilomètres en une sortie.";
 "Run without a route" = "Courir sans parcours";
-"Same as kilometre %lld" = "Comme au kilomètre %lld";
-"Same as mile %lld" = "Comme au mile %lld";
 "Save" = "Enregistrer";
 "Save a place to be told about its sky" = "Enregistre un lieu pour recevoir des alertes sur son ciel";
 "Save film" = "Enregistrer le film";
 "Save or send the file" = "Enregistrer ou envoyer le fichier";
 "Save your first recorded route." = "Enregistre ton premier parcours.";
 "Saved" = "Enregistrés";
-"Saved in Health" = "Enregistré dans Santé";
 "Saving" = "Enregistrement";
 "Say no to %@" = "Refuser %@";
 "Say something about the plan. Everyone who is in can read it." = "Dis quelque chose sur le rendez-vous. Toutes les personnes qui viennent peuvent le lire.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Quelques nuages";
 "Some cloud at sunrise" = "Quelques nuages au lever du soleil";
 "Some cloud at sunset" = "Quelques nuages au coucher du soleil";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Quelques nuages prévus. Cursive te prévient quand un ciel dégagé arrive.";
 "Some cloud over %@" = "Quelques nuages : %@";
 "Some cloud to catch the light" = "Quelques nuages pour accrocher la lumière";
 "Some cloud to catch the light, clear horizon" = "Quelques nuages pour accrocher la lumière, horizon dégagé";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Être au-dessus des nuages";
 "Start" = "Démarrer";
 "Start a workout" = "Démarrer un entraînement";
-"Start on my watch too" = "Démarrer aussi sur ma montre";
 "Start over" = "Recommencer";
 "Start##a time" = "Début";
 "Started" = "Commencé";
@@ -986,8 +954,6 @@
 "The way to %@" = "Le chemin vers %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "La météo n’a pas pu être consultée : impossible de dire si tu seras au-dessus des nuages.";
 "The weather for that hour could not be checked." = "La météo de cette heure n’a pas pu être vérifiée.";
-"The workout stopped." = "L’entraînement s’est arrêté.";
-"The workout stopped. Please start again." = "L’entraînement s’est arrêté. Relances-en un.";
 "Their name" = "Son nom";
 "Their photo" = "Sa photo";
 "Then %@, %@ %@." = "Ensuite %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Trop court pour un parcours";
 "Total" = "Total";
 "Total climb" = "Dénivelé total";
-"Touch ID" = "Touch ID";
 "Town" = "Ville";
 "Traction for snow" = "Crampons pour la neige";
 "Trail" = "Sentier";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Essaie son nom complet, ou dis ce que tu veux voir.";
 "Turn left" = "Tourner à gauche";
 "Turn off" = "Désactiver";
-"Turn off the lock." = "Désactiver le verrouillage.";
 "Turn off two-step sign-in." = "Désactiver la double authentification.";
 "Turn on" = "Activer";
 "Turn on location" = "Activer la localisation";
-"Turn on the lock." = "Activer le verrouillage.";
 "Turn on two-step sign-in." = "Activer la double authentification.";
 "Turn right" = "Tourner à droite";
 "Turn the land" = "Faire tourner le relief";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Débloquer %@";
 "Unfinished outing" = "Sortie inachevée";
 "Unknown device" = "Appareil inconnu";
-"Unlock" = "Déverrouiller";
 "Update payment" = "Mettre à jour le paiement";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Utilise 3 à 20 lettres, chiffres, points ou tirets bas.";
 "Use another app" = "Utiliser une autre app";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "À pied";
 "Warm up" = "Échauffement";
 "Warm up for %@" = "Échauffement, %@";
-"Watch lost, the phone goes on" = "Montre déconnectée, le téléphone continue";
 "Watching %@" = "Cursive surveille le ciel : %@";
 "Water" = "De l’eau";
-"Water Lock" = "Mode Eau";
 "Water to bring" = "Eau à emporter";
 "Waterfall" = "Cascade";
 "Waterfalls" = "Cascades";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Quel est le problème ?";
 "What to bring" = "À emporter";
 "What would you\nwake up for?" = "Qu’est-ce qui te ferait\nsortir du lit ?";
-"What you did is saved." = "Ce que tu as fait est enregistré.";
 "What’s your name?" = "Comment t’appelles-tu ?";
 "When off, only friends and people in your plans see you" = "Si désactivé, seuls tes amis et les personnes de tes rendez-vous te voient";
 "Where are you?" = "Où es-tu ?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Annuel";
 "Yearly. %@ a year. Renews automatically." = "Annuel. %@ par an. Renouvellement automatique.";
 "You" = "Toi";
-"You are back" = "Te voilà de retour";
 "You are back where you started." = "Te voilà à ton point de départ.";
 "You are offline" = "Tu es hors ligne";
 "You are offline, so places cannot be looked up." = "Tu es hors ligne, impossible de chercher des lieux.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "ce week-end";
 "thrift shop" = "boutique de seconde main";
 "thunderstorms" = "orages";
-"to go" = "à faire";
 "today" = "aujourd’hui";
 "today, now##typed" = "aujourd'hui, aujourd’hui, maintenant, ce matin, cet après-midi, cet aprem, tout de suite, cet après midi, cette après-midi, cette après midi, cette aprem, tout à l'heure, tout à l’heure";
 "tomorrow" = "demain";
@@ -1324,7 +1281,6 @@
 "windy" = "venteux";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "avec un ami, avec une amie, avec mon ami, avec mon amie, avec un pote, avec mon pote, avec un copain, avec une copine, avec ma copine, avec mon copain, avec mon mec, avec ma femme, avec mon mari, en amoureux, en couple, avec mon amoureux, avec mon amoureuse, avec mon chéri, avec ma chérie, avec mon compagnon, avec ma compagne, à deux";
 "with friends##typed" = "avec des amis, avec mes amis, avec des amies, avec mes amies, avec les amis, entre amis, entre amies, entre copains, entre copines, avec des potes, avec mes potes, avec les potes, avec des copains, avec mes copains, avec des copines, avec mes copines, en groupe";
-"your passcode" = "ton code";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Contributeurs d’OpenStreetMap. Lieux et chemins issus d’OpenStreetMap, sous licence Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

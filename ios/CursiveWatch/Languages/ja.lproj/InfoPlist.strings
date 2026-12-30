@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "Cursiveは、ワークアウト中に心拍数を表示し、おでかけの記録と一緒に保存します。私たちがこのデータを見ることは一切ありません。";
-"NSHealthUpdateUsageDescription" = "Cursiveは、終えたワークアウトをルート付きで「ヘルスケア」に追加します。ほかのアクティビティと一緒に集計されます。";
-"NSLocationWhenInUseUsageDescription" = "Cursiveは、進んだ距離を測り、ルートを描くために位置情報を使います。手首を下ろしているときも使います。";
-"NSMotionUsageDescription" = "モーションデータは、歩数と登った高さの計測に使います。";
-"Outing" = "進んだ距離を測り、ルートを描くために、正確な位置情報が必要です。";

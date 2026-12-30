@@ -56,7 +56,8 @@ The 3D maps that turn are Apple's own (MapKit), with Apple's mark on them.
 
 Made by our own agents; nothing here has an outside licence.
 
-- The app icon and logo: a pen stroke in the shape of a c on sea glass (`Assets.xcassets/AppIcon.appiconset`, light, dark and tinted).
+- The app icon: the c of our lettering in white glass on a blue sky, an Icon Composer document (`ios/Cursive/AppIcon.icon`); iOS makes
+  its dark, clear and tinted looks. Inside the app its picture is `IconArt`. The lettering itself is drawn in code (`Look/Lettering.swift`).
 - The badges, pen strokes like the logo, by Astra (`Look/BadgeArt.swift`).
 - The skies behind pages and signs: colours drawn in code.
 

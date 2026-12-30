@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@, %3$@ વાગ્યે";
 "%@ %@ to the lookout." = "વ્યૂપૉઇન્ટ સુધી %1$@ %2$@.";
 "%@ L" = "%@ લિટર";
-"%@ a day" = "રોજના %@";
 "%@ a day over five years" = "પાંચ વર્ષ ગણો તો રોજના %@";
 "%@ a day over five years." = "પાંચ વર્ષ ગણો તો રોજના %@.";
 "%@ a day." = "રોજના %@.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %2$@, %3$@. આવવું છે?\nઆ પ્લાન Cursiveમાં તમારા માટે મફત છે.\n%4$@\nઅથવા ત્યાં “આમંત્રણ કોડ નાખો” પર ટૅપ કરીને આ પેસ્ટ કરો: %5$@";
 "%@ at %@, %@." = "%1$@, %2$@, %3$@.";
 "%@ away" = "%@ દૂર";
-"%@ back" = "પાછા ફરવાના %@";
 "%@ climbed" = "%@ ચઢાણ";
 "%@ compared with %@" = "%1$@ની સરખામણી %2$@ સાથે";
 "%@ could not be opened just now." = "%@ હમણાં ખોલી શકાયું નહીં.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: પ્લાન રદ થયો.";
 "%@ requested" = "માંગેલું અંતર: %@";
 "%@ ride" = "%@ રાઇડ";
-"%@ route" = "%@ રૂટ";
 "%@ run" = "%@ દોડ";
 "%@ slower" = "%@ ધીમું";
 "%@ there and back" = "આવવા-જવાના %@";
@@ -66,8 +63,6 @@
 "%@ today." = "આજે %@.";
 "%@ today. No renewals." = "આજે %@. કોઈ રિન્યૂઅલ નહીં.";
 "%@ tomorrow at %@" = "%1$@, કાલે %2$@ વાગ્યે";
-"%@ vs. kilometre %lld" = "%1$@, કિલોમીટર %2$lldની સામે";
-"%@ vs. mile %lld" = "%1$@, માઇલ %2$lldની સામે";
 "%@ walk" = "%@ વૉક";
 "%@ was not found, so this is near you." = "%@ મળ્યું નહીં, એટલે તમારી નજીકની જગ્યાઓ બતાવી છે.";
 "%@ was not found. Try another town." = "%@ મળ્યું નહીં. બીજું શહેર અજમાવો.";
@@ -155,11 +150,9 @@
 "All outings" = "બધાં આઉટિંગ";
 "Also ask for a code from your Passwords app" = "તમારી પાસવર્ડ ઍપનો કોડ પણ માંગવામાં આવે";
 "An hour out" = "એક કલાક બહાર";
-"Another app started a workout." = "બીજી ઍપે વર્કઆઉટ શરૂ કર્યું.";
 "Anyone you asked will hear it only from you." = "તમે જેમને પૂછ્યું છે તેમને આ વાત ફક્ત તમારી પાસેથી જ ખબર પડશે.";
 "App Review" = "ઍપ રિવ્યૂ";
 "Apple Health" = "Apple આરોગ્ય";
-"Apple Health and Watch" = "Apple આરોગ્ય અને Watch";
 "Apple Maps" = "Apple નકશો";
 "Apple Maps did not answer" = "Apple નકશા તરફથી જવાબ મળ્યો નહીં";
 "Apple Weather, weather data sources" = "Apple Weather, હવામાનના ડેટાના સ્રોત";
@@ -168,7 +161,6 @@
 "Arrive" = "પહોંચો";
 "Ask for a refund" = "રિફંડ માંગો";
 "Asked" = "પૂછ્યું છે";
-"Asked after a minute away, never while you record" = "એક મિનિટ દૂર રહ્યા પછી પૂછે છે, રેકોર્ડિંગ વખતે ક્યારેય નહીં";
 "Asked. They see it under Plans." = "પૂછી લીધું. તેમને “પ્લાન”માં દેખાશે.";
 "Asking the App Store" = "App Storeને પૂછીએ છીએ";
 "Asking your friends" = "તમારા મિત્રોને પૂછીએ છીએ";
@@ -267,7 +259,6 @@
 "Choose your language" = "તમારી ભાષા પસંદ કરો";
 "Clear" = "ભૂંસો";
 "Clear above, fog below" = "ઉપર ચોખ્ખું, નીચે ધુમ્મસ";
-"Clear above, fog below." = "ઉપર ચોખ્ખું, નીચે ધુમ્મસ.";
 "Clear at sunrise" = "સૂર્યોદય વખતે ચોખ્ખું";
 "Clear at sunset" = "સૂર્યાસ્ત વખતે ચોખ્ખું";
 "Clear recent places" = "તાજેતરમાં શોધેલી જગ્યાઓ ભૂંસો";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "સૂર્યાસ્ત વખતે ચોખ્ખું આકાશ";
 "Clear sky" = "ચોખ્ખું આકાશ";
 "Clear sky at sunrise" = "સૂર્યોદય વખતે ચોખ્ખું આકાશ";
-"Clear sky expected at sunrise" = "સૂર્યોદય વખતે ચોખ્ખા આકાશની આગાહી";
 "Clear, with no fog below the peak" = "ચોખ્ખું, શિખરની નીચે ધુમ્મસ નહીં";
 "Climb" = "ચઢાણ";
 "Climb 1,000 feet in one outing." = "એક આઉટિંગમાં 1,000 ફૂટ ચઢો.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "બધાં આઉટિંગ મળીને 100 માઇલ પૂરા કરો.";
 "Current pace" = "હાલની પેસ";
 "Current speed" = "હાલની સ્પીડ";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "ઘડિયાળ પર રેકોર્ડ કરવા Cursiveને આરોગ્ય ઍપની પરવાનગી જોઈએ. iPhone પર આરોગ્ય ખોલો, તમારા ફોટા પર ટૅપ કરો, પછી ઍપ્સ પર.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "અંતર માપવા Cursiveને તમારું લોકેશન જોઈએ. iPhone પર સેટિંગ્સ, ઍપ્સ, Cursive ખોલો.";
-"Cursive tells you the night before one comes." = "આવો સૂર્યોદય આવે તેની આગલી રાતે Cursive જણાવશે.";
 "Damp" = "ભેજવાળી";
 "Danger" = "જોખમી";
 "Day streak" = "દિવસની સ્ટ્રીક";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "અતિશય ઠંડીની આગાહી";
 "Extreme heat" = "અતિશય ગરમી";
 "Extreme heat expected" = "અતિશય ગરમીની આગાહી";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "સૂર્યોદય માટે પૂર્વ તરફ જુઓ.";
 "Face west for the sunset." = "સૂર્યાસ્ત માટે પશ્ચિમ તરફ જુઓ.";
 "Fair" = "ઠીકઠાક";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS શોધીએ છીએ";
 "Finding a loop" = "લૂપ શોધીએ છીએ";
 "Finding more" = "વધુ શોધીએ છીએ";
-"Finding your morning…" = "તમારી સવાર શોધીએ છીએ…";
 "Finish" = "પૂરું કરો";
 "Finish an outing to see it here." = "આઉટિંગ પૂરું કરો એટલે અહીં દેખાશે.";
 "Finish the outing" = "આઉટિંગ પૂરું કરો";
@@ -406,7 +391,6 @@
 "Five kilometres" = "પાંચ કિલોમીટર";
 "Five places" = "પાંચ જગ્યાઓ";
 "Fog" = "ધુમ્મસ";
-"Fog below" = "નીચે ધુમ્મસ";
 "Fog below, clear above" = "નીચે ધુમ્મસ, ઉપર ચોખ્ખું";
 "Fog below, clear above." = "નીચે ધુમ્મસ, ઉપર ચોખ્ખું.";
 "Fog likely below" = "નીચે મોટે ભાગે ધુમ્મસ";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "મિત્રોની સુવિધા હજી શરૂ થઈ નથી. તમે પ્લાન મેસેજ તરીકે મોકલી શકો છો.";
 "Friends see this in plans and chats." = "મિત્રોને આ પ્લાન અને ચૅટમાં દેખાય છે.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS અને હાર્ટ રેટ, સીધા તમારા કાંડા પરથી";
 "GPS lost" = "GPS જતું રહ્યું";
 "GPS weak" = "GPS નબળું";
 "Garden" = "બગીચો";
@@ -489,7 +472,6 @@
 "In %@" = "%@ પછી";
 "In Passwords, tap + and name it Cursive." = "પાસવર્ડ ઍપમાં + પર ટૅપ કરો અને નામમાં Cursive લખો.";
 "In or out?" = "આવશો કે નહીં?";
-"Install" = "ઇન્સ્ટૉલ કરો";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter અને Manrope, SIL Open Font License 1.1 હેઠળ.";
 "Invite friends" = "મિત્રોને બોલાવો";
 "Island" = "ટાપુ";
@@ -623,7 +605,6 @@
 "No GPS signal" = "GPS સિગ્નલ નથી";
 "No GPS yet" = "હજી GPS નથી";
 "No cadence yet" = "હજી કેડન્સ નથી";
-"No clear sunrise in this forecast." = "આ આગાહીમાં ચોખ્ખો સૂર્યોદય નથી.";
 "No climb yet" = "હજી ચઢાણ નથી";
 "No code? Use the key you kept, or write to %@." = "કોડ નથી? તમે સાચવેલી સિક્રેટ કી વાપરો અથવા %@ પર લખો.";
 "No connection. Try again when you are online." = "કનેક્શન નથી. ઑનલાઇન થાઓ ત્યારે ફરી પ્રયાસ કરો.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "આ Apple અકાઉંટ માટે કોઈ ખરીદી મળી નહીં.";
 "No route" = "રૂટ નથી";
 "No split yet" = "હજી સ્પ્લિટ નથી";
-"No watch paired" = "કોઈ ઘડિયાળ પેર કરેલી નથી";
 "No workouts found" = "કોઈ વર્કઆઉટ મળ્યું નહીં";
 "Nobody has that username." = "આ યુઝરનેમ કોઈનું નથી.";
 "None" = "જરાય નહીં";
 "None yet. Tell a friend your username, or type theirs above." = "હજી કોઈ નથી. મિત્રને તમારું યુઝરનેમ જણાવો અથવા ઉપર તેમનું લખો.";
 "Noon" = "બપોરે 12";
 "Not connected" = "કનેક્ટ થયેલું નથી";
-"Not installed" = "ઇન્સ્ટૉલ કરેલી નથી";
 "Not now" = "હમણાં નહીં";
 "Not on this device" = "આ ડિવાઇસ પર નથી";
-"Not reachable" = "સંપર્ક થતો નથી";
 "Not recorded on both" = "બંનેમાં રેકોર્ડ થયું નથી";
 "Not sent" = "મોકલાયો નથી";
 "Nothing could be restored." = "કંઈ રિસ્ટોર થઈ શક્યું નહીં.";
@@ -689,14 +667,9 @@
 "One more code" = "હજી એક કોડ";
 "One more this weekend" = "આ વીકએન્ડમાં હજી એક";
 "Open Cursive" = "Cursive ખોલો";
-"Open Cursive on your iPhone" = "તમારા iPhone પર Cursive ખોલો";
 "Open Cursive." = "Cursive ખોલો.";
 "Open Health" = "આરોગ્ય ખોલો";
 "Open Settings" = "સેટિંગ્સ ખોલો";
-"Open the Watch app on this iPhone" = "આ iPhone પર Watch ઍપ ખોલો";
-"Open with Face ID" = "Face IDથી ખોલો";
-"Open with Touch ID" = "Touch IDથી ખોલો";
-"Open with your passcode" = "તમારા પાસકોડથી ખોલો";
 "Open your Passwords app and find the code for Cursive." = "તમારી પાસવર્ડ ઍપ ખોલો અને Cursiveનો કોડ જુઓ.";
 "Open##an invitation" = "ખોલો";
 "Open##no goal" = "લક્ષ્ય વિના";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@ દોડો";
 "Run ten kilometres in one outing." = "એક આઉટિંગમાં દસ કિલોમીટર દોડો.";
 "Run without a route" = "રૂટ વિના દોડો";
-"Same as kilometre %lld" = "કિલોમીટર %lld જેટલું જ";
-"Same as mile %lld" = "માઇલ %lld જેટલું જ";
 "Save" = "સાચવો";
 "Save a place to be told about its sky" = "કોઈ જગ્યા સાચવો, તેના આકાશની જાણ થશે";
 "Save film" = "ફિલ્મ સાચવો";
 "Save or send the file" = "ફાઇલ સાચવો અથવા મોકલો";
 "Save your first recorded route." = "તમારો પહેલો રેકોર્ડ કરેલો રૂટ સાચવો.";
 "Saved" = "સાચવેલી";
-"Saved in Health" = "આરોગ્ય ઍપમાં સચવાયું";
 "Saving" = "સાચવીએ છીએ";
 "Say no to %@" = "%@: ના કહો";
 "Say something about the plan. Everyone who is in can read it." = "પ્લાન વિશે કંઈક લખો. જે આવે છે તે બધા વાંચી શકે છે.";
@@ -879,7 +849,6 @@
 "Some cloud" = "થોડાં વાદળો";
 "Some cloud at sunrise" = "સૂર્યોદય વખતે થોડાં વાદળો";
 "Some cloud at sunset" = "સૂર્યાસ્ત વખતે થોડાં વાદળો";
-"Some cloud expected. Cursive tells you when a clear one comes." = "થોડાં વાદળોની આગાહી છે. ચોખ્ખો સૂર્યોદય આવશે ત્યારે Cursive જણાવશે.";
 "Some cloud over %@" = "%@ પર થોડાં વાદળો";
 "Some cloud to catch the light" = "પ્રકાશ ઝીલવા થોડાં વાદળો";
 "Some cloud to catch the light, clear horizon" = "પ્રકાશ ઝીલવા થોડાં વાદળો, ક્ષિતિજ ચોખ્ખી";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "વાદળોની ઉપર ઊભા રહેવું";
 "Start" = "શરૂ કરો";
 "Start a workout" = "વર્કઆઉટ શરૂ કરો";
-"Start on my watch too" = "મારી ઘડિયાળ પર પણ શરૂ કરો";
 "Start over" = "ફરી શરૂઆત કરો";
 "Start##a time" = "શરૂઆત";
 "Started" = "શરૂ થયું";
@@ -986,8 +954,6 @@
 "The way to %@" = "%@ જવાનો રસ્તો";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "હવામાન તપાસી શકાયું નહીં, એટલે વાદળોની ઉપર હોવાની શક્યતા કેટલી છે તે ખબર નથી.";
 "The weather for that hour could not be checked." = "તે કલાકનું હવામાન તપાસી શકાયું નહીં.";
-"The workout stopped." = "વર્કઆઉટ અટકી ગયું.";
-"The workout stopped. Please start again." = "વર્કઆઉટ અટકી ગયું. ફરીથી શરૂ કરો.";
 "Their name" = "તેમનું નામ";
 "Their photo" = "તેમનો ફોટો";
 "Then %@, %@ %@." = "પછી %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "રૂટ માટે બહુ ટૂંકું";
 "Total" = "કુલ";
 "Total climb" = "કુલ ચઢાણ";
-"Touch ID" = "Touch ID";
 "Town" = "શહેર";
 "Traction for snow" = "શૂઝ માટે સ્નો સ્પાઇક્સ";
 "Trail" = "ટ્રેલ";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "આખું નામ લખો અથવા શું જોવું છે તે કહો.";
 "Turn left" = "ડાબે ફેરવો";
 "Turn off" = "બંધ કરો";
-"Turn off the lock." = "લૉક બંધ કરો.";
 "Turn off two-step sign-in." = "ટૂ-સ્ટેપ વેરિફિકેશન બંધ કરો.";
 "Turn on" = "ચાલુ કરો";
 "Turn on location" = "લોકેશન ચાલુ કરો";
-"Turn on the lock." = "લૉક ચાલુ કરો.";
 "Turn on two-step sign-in." = "ટૂ-સ્ટેપ વેરિફિકેશન ચાલુ કરો.";
 "Turn right" = "જમણે ફેરવો";
 "Turn the land" = "ભૂપ્રદેશ ફેરવો";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "%@: અનબ્લૉક કરો";
 "Unfinished outing" = "અધૂરું આઉટિંગ";
 "Unknown device" = "અજાણ્યું ડિવાઇસ";
-"Unlock" = "અનલૉક કરો";
 "Update payment" = "પેમેન્ટ અપડેટ કરો";
 "Use 3 to 20 letters, numbers, dots or underscores." = "3થી 20 અક્ષર, અંક, ડૉટ અથવા અંડરસ્કોર વાપરો.";
 "Use another app" = "બીજી ઍપ વાપરો";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "વૉક";
 "Warm up" = "વૉર્મ અપ";
 "Warm up for %@" = "%@ વૉર્મ અપ કરો";
-"Watch lost, the phone goes on" = "ઘડિયાળનો સંપર્ક તૂટ્યો, ફોન પર રેકોર્ડિંગ ચાલુ";
 "Watching %@" = "%@ પર નજર છે";
 "Water" = "પાણી";
-"Water Lock" = "વૉટર લૉક";
 "Water to bring" = "સાથે રાખવાનું પાણી";
 "Waterfall" = "ધોધ";
 "Waterfalls" = "ધોધ";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "શું ખોટું છે?";
 "What to bring" = "સાથે શું લાવવું";
 "What would you\nwake up for?" = "શું જોવા માટે\nવહેલું ઊઠવું ગમે?";
-"What you did is saved." = "અત્યાર સુધીનું બધું સચવાયું છે.";
 "What’s your name?" = "તમારું નામ શું છે?";
 "When off, only friends and people in your plans see you" = "બંધ હોય ત્યારે ફક્ત મિત્રો અને તમારા પ્લાનમાંના લોકો તમને જોઈ શકે છે";
 "Where are you?" = "તમે ક્યાં છો?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "વાર્ષિક";
 "Yearly. %@ a year. Renews automatically." = "વાર્ષિક. %@ પ્રતિ વર્ષ. આપમેળે રિન્યૂ થાય છે.";
 "You" = "તમે";
-"You are back" = "શરૂઆતની જગ્યા આવી ગઈ";
 "You are back where you started." = "જ્યાંથી શરૂ કર્યું હતું તે જગ્યા આવી ગઈ.";
 "You are offline" = "તમે ઑફલાઇન છો";
 "You are offline, so places cannot be looked up." = "તમે ઑફલાઇન છો, એટલે જગ્યાઓ શોધી શકાતી નથી.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "આ વીકએન્ડ";
 "thrift shop" = "સેકન્ડહૅન્ડ દુકાન";
 "thunderstorms" = "ગાજવીજ સાથે તોફાન";
-"to go" = "બાકી";
 "today" = "આજે";
 "today, now##typed" = "આજે, આજ, આજની, આજનો, આજનું, આજના, અત્યારે, હમણાં, હમણા, aaje, aje, hamna";
 "tomorrow" = "કાલે";
@@ -1324,7 +1281,6 @@
 "windy" = "પવન";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "મિત્ર સાથે, મિત્ર જોડે, દોસ્ત જોડે, ફ્રેન્ડ જોડે, મિત્રની સાથે, દોસ્ત સાથે, દોસ્તની સાથે, ભાઈબંધ સાથે, ફ્રેન્ડ સાથે, બહેનપણી સાથે, સહેલી સાથે, ગર્લફ્રેન્ડ સાથે, બૉયફ્રેન્ડ સાથે, બોયફ્રેન્ડ સાથે, mitra sathe, dost sathe";
 "with friends##typed" = "મિત્રો સાથે, મિત્રો જોડે, દોસ્તો જોડે, ફ્રેન્ડ્સ જોડે, મિત્રોની સાથે, દોસ્તો સાથે, દોસ્તોની સાથે, ભાઈબંધો સાથે, ફ્રેન્ડ્સ સાથે, ફ્રેન્ડ્સની સાથે, બહેનપણીઓ સાથે, સહેલીઓ સાથે, mitro sathe, dosto sathe";
-"your passcode" = "તમારો પાસકોડ";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap યોગદાનકર્તાઓ. જગ્યાઓ અને રસ્તાઓ OpenStreetMapમાંથી, Open Database License હેઠળ.";
 "¼ mi" = "¼ માઇલ";
 "½ mi" = "½ માઇલ";

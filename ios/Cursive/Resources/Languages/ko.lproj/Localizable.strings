@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ %3$@";
 "%@ %@ to the lookout." = "전망대까지 %1$@ %2$@.";
 "%@ L" = "%@ L";
-"%@ a day" = "하루 %@";
 "%@ a day over five years" = "5년 기준 하루 %@";
 "%@ a day over five years." = "5년 기준 하루 %@.";
 "%@ a day." = "하루 %@.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%3$@, %2$@, %1$@. 같이 갈래요?\nCursive에서 이 일정은 무료예요.\n%4$@\n또는 Cursive에서 “초대 코드 입력”을 누르고 이 코드를 붙여넣으세요: %5$@";
 "%@ at %@, %@." = "%3$@, %2$@, %1$@.";
 "%@ away" = "%@ 거리";
-"%@ back" = "%@ 후 복귀";
 "%@ climbed" = "상승 고도 %@";
 "%@ compared with %@" = "%1$@ 기록과 %2$@ 기록 비교";
 "%@ could not be opened just now." = "지금은 %@ 페이지를 열 수 없어요.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%2$@ %1$@ 일정이 취소됐어요.";
 "%@ requested" = "요청한 거리 %@";
 "%@ ride" = "%@ 라이딩";
-"%@ route" = "%@ 경로";
 "%@ run" = "%@ 러닝";
 "%@ slower" = "%@ 느림";
 "%@ there and back" = "왕복 %@";
@@ -66,8 +63,6 @@
 "%@ today." = "오늘 %@ 결제.";
 "%@ today. No renewals." = "오늘 %@ 결제. 갱신 없음.";
 "%@ tomorrow at %@" = "%1$@, 내일 %2$@";
-"%@ vs. kilometre %lld" = "%2$lldkm 구간 대비 %1$@";
-"%@ vs. mile %lld" = "%2$lld마일 구간 대비 %1$@";
 "%@ walk" = "%@ 걷기";
 "%@ was not found, so this is near you." = "‘%@’ 지역을 찾을 수 없어서 내 주변 장소를 보여 드려요.";
 "%@ was not found. Try another town." = "‘%@’ 지역을 찾을 수 없어요. 다른 지역을 입력해 보세요.";
@@ -155,11 +150,9 @@
 "All outings" = "모든 활동";
 "Also ask for a code from your Passwords app" = "암호 앱의 코드도 요청해요";
 "An hour out" = "밖에서 한 시간";
-"Another app started a workout." = "다른 앱이 운동을 시작했어요.";
 "Anyone you asked will hear it only from you." = "초대한 사람은 내가 직접 알려 줘야만 취소된 것을 알 수 있어요.";
 "App Review" = "앱 심사";
 "Apple Health" = "Apple 건강";
-"Apple Health and Watch" = "Apple 건강 및 Apple Watch";
 "Apple Maps" = "Apple 지도";
 "Apple Maps did not answer" = "Apple 지도가 응답하지 않았어요";
 "Apple Weather, weather data sources" = "Apple Weather, 날씨 데이터 출처";
@@ -168,7 +161,6 @@
 "Arrive" = "도착";
 "Ask for a refund" = "환불 요청";
 "Asked" = "요청 보냄";
-"Asked after a minute away, never while you record" = "앱을 떠난 지 1분이 지나면 잠금 해제를 요청하고, 기록 중에는 요청하지 않아요";
 "Asked. They see it under Plans." = "초대했어요. 친구는 일정 탭에서 볼 수 있어요.";
 "Asking the App Store" = "App Store에 확인하는 중";
 "Asking your friends" = "친구를 초대하는 중";
@@ -267,7 +259,6 @@
 "Choose your language" = "언어를 선택하세요";
 "Clear" = "지우기";
 "Clear above, fog below" = "위는 맑음, 발아래 안개";
-"Clear above, fog below." = "위는 맑고, 발아래는 안개.";
 "Clear at sunrise" = "일출 때 맑음";
 "Clear at sunset" = "일몰 때 맑음";
 "Clear recent places" = "최근 검색한 장소 지우기";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "일몰 때 맑은 하늘";
 "Clear sky" = "맑은 하늘";
 "Clear sky at sunrise" = "일출 때 맑은 하늘";
-"Clear sky expected at sunrise" = "일출 때 맑은 하늘 예상";
 "Clear, with no fog below the peak" = "맑음, 정상 아래 안개 없음";
 "Climb" = "상승 고도";
 "Climb 1,000 feet in one outing." = "활동 한 번에 1,000피트 오르기.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "모든 활동을 합쳐 100마일 이동하기.";
 "Current pace" = "현재 페이스";
 "Current speed" = "현재 속도";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Apple Watch에서 기록하려면 Cursive가 건강 앱에 접근해야 해요. iPhone에서 건강 앱을 열고 프로필 사진을 탭한 다음 ‘앱’을 탭하세요.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "이동 거리를 측정하려면 Cursive에 위치 접근이 필요해요. iPhone에서 설정, 앱, Cursive를 차례로 여세요.";
-"Cursive tells you the night before one comes." = "맑은 일출이 다가오면 Cursive가 전날 밤에 알려 드려요.";
 "Damp" = "축축함";
 "Danger" = "위험";
 "Day streak" = "연속 일수";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "극심한 추위 예상";
 "Extreme heat" = "극심한 더위";
 "Extreme heat expected" = "극심한 더위 예상";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "일출을 보려면 동쪽을 향하세요.";
 "Face west for the sunset." = "일몰을 보려면 서쪽을 향하세요.";
 "Fair" = "보통";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS 찾는 중";
 "Finding a loop" = "순환 코스를 찾는 중";
 "Finding more" = "더 찾는 중";
-"Finding your morning…" = "나에게 맞는 아침을 찾는 중…";
 "Finish" = "종료";
 "Finish an outing to see it here." = "활동을 마치면 여기에 표시돼요.";
 "Finish the outing" = "활동 종료";
@@ -406,7 +391,6 @@
 "Five kilometres" = "5킬로미터";
 "Five places" = "장소 다섯 곳";
 "Fog" = "안개";
-"Fog below" = "발아래 안개";
 "Fog below, clear above" = "발아래 안개, 위는 맑음";
 "Fog below, clear above." = "발아래 안개, 위는 맑음.";
 "Fog likely below" = "발아래 안개 가능성 높음";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "친구 기능은 아직 이용할 수 없어요. 일정은 메시지로 보낼 수 있어요.";
 "Friends see this in plans and chats." = "일정과 채팅에서 친구에게 보여요.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "손목에서 재는 GPS와 심박수";
 "GPS lost" = "GPS 끊김";
 "GPS weak" = "GPS 약함";
 "Garden" = "정원";
@@ -489,7 +472,6 @@
 "In %@" = "%@ 뒤";
 "In Passwords, tap + and name it Cursive." = "암호 앱에서 +를 누르고 이름을 Cursive로 입력하세요.";
 "In or out?" = "갈 수 있나요?";
-"Install" = "설치";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter와 Manrope, SIL Open Font License 1.1 적용.";
 "Invite friends" = "친구 초대";
 "Island" = "섬";
@@ -623,7 +605,6 @@
 "No GPS signal" = "GPS 신호 없음";
 "No GPS yet" = "아직 GPS 없음";
 "No cadence yet" = "아직 케이던스 없음";
-"No clear sunrise in this forecast." = "이번 예보에는 맑은 일출이 없어요.";
 "No climb yet" = "아직 상승 고도 없음";
 "No code? Use the key you kept, or write to %@." = "코드가 없나요? 보관해 둔 설정 키를 사용하거나 %@ 주소로 이메일을 보내세요.";
 "No connection. Try again when you are online." = "인터넷에 연결되어 있지 않아요. 온라인일 때 다시 시도하세요.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "이 Apple 계정의 구입 내역을 찾을 수 없어요.";
 "No route" = "경로 없음";
 "No split yet" = "아직 구간 기록 없음";
-"No watch paired" = "페어링된 Apple Watch 없음";
 "No workouts found" = "찾은 운동 기록이 없어요";
 "Nobody has that username." = "이 사용자 이름을 쓰는 사람이 없어요.";
 "None" = "없음";
 "None yet. Tell a friend your username, or type theirs above." = "아직 친구가 없어요. 친구에게 내 사용자 이름을 알려 주거나, 위에 친구의 사용자 이름을 입력하세요.";
 "Noon" = "정오";
 "Not connected" = "연결 안 됨";
-"Not installed" = "설치 안 됨";
 "Not now" = "나중에";
 "Not on this device" = "이 기기에서는 사용할 수 없음";
-"Not reachable" = "연결할 수 없음";
 "Not recorded on both" = "양쪽 모두에 기록되지 않음";
 "Not sent" = "전송되지 않음";
 "Nothing could be restored." = "복원할 수 있는 항목이 없어요.";
@@ -689,14 +667,9 @@
 "One more code" = "코드가 하나 더 필요해요";
 "One more this weekend" = "이번 주말에 하나 더";
 "Open Cursive" = "Cursive 열기";
-"Open Cursive on your iPhone" = "iPhone에서 Cursive를 여세요";
 "Open Cursive." = "Cursive를 열려면 인증하세요.";
 "Open Health" = "건강 앱 열기";
 "Open Settings" = "설정 열기";
-"Open the Watch app on this iPhone" = "이 iPhone에서 Watch 앱을 여세요";
-"Open with Face ID" = "Face ID로 열기";
-"Open with Touch ID" = "Touch ID로 열기";
-"Open with your passcode" = "암호로 열기";
 "Open your Passwords app and find the code for Cursive." = "암호 앱을 열어 Cursive 코드를 확인하세요.";
 "Open##an invitation" = "열기";
 "Open##no goal" = "자유";
@@ -821,15 +794,12 @@
 "Run for %@" = "러닝 %@";
 "Run ten kilometres in one outing." = "활동 한 번에 10킬로미터 달리기.";
 "Run without a route" = "경로 없이 러닝";
-"Same as kilometre %lld" = "%lldkm 구간과 같음";
-"Same as mile %lld" = "%lld마일 구간과 같음";
 "Save" = "저장";
 "Save a place to be told about its sky" = "장소를 저장하면 그곳의 하늘 소식을 알려 드려요";
 "Save film" = "영상 저장";
 "Save or send the file" = "파일을 저장하거나 보내기";
 "Save your first recorded route." = "기록한 첫 경로 저장하기.";
 "Saved" = "저장됨";
-"Saved in Health" = "건강 앱에 저장됨";
 "Saving" = "저장하는 중";
 "Say no to %@" = "%@님의 요청 거절";
 "Say something about the plan. Everyone who is in can read it." = "일정에 대해 이야기해 보세요. 참석하는 사람은 모두 읽을 수 있어요.";
@@ -879,7 +849,6 @@
 "Some cloud" = "구름 조금";
 "Some cloud at sunrise" = "일출 때 구름 조금";
 "Some cloud at sunset" = "일몰 때 구름 조금";
-"Some cloud expected. Cursive tells you when a clear one comes." = "구름이 조금 낄 것으로 보여요. 맑은 일출이 다가오면 Cursive가 알려 드려요.";
 "Some cloud over %@" = "%@ 하늘에 구름 조금";
 "Some cloud to catch the light" = "빛을 받을 구름 조금";
 "Some cloud to catch the light, clear horizon" = "빛을 받을 구름 조금, 맑은 지평선";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "구름 위에 서기";
 "Start" = "시작";
 "Start a workout" = "운동 시작";
-"Start on my watch too" = "Apple Watch에서도 시작";
 "Start over" = "처음부터 다시";
 "Start##a time" = "시작";
 "Started" = "시작됨";
@@ -986,8 +954,6 @@
 "The way to %@" = "%@까지 가는 길";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "날씨를 확인할 수 없어서 구름 위에 설 가능성을 알 수 없어요.";
 "The weather for that hour could not be checked." = "그 시간의 날씨를 확인하지 못했어요.";
-"The workout stopped." = "운동이 중단됐어요.";
-"The workout stopped. Please start again." = "운동이 중단됐어요. 다시 시작하세요.";
 "Their name" = "이름";
 "Their photo" = "사진";
 "Then %@, %@ %@." = "다음은 %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "경로를 그리기에는 너무 짧음";
 "Total" = "합계";
 "Total climb" = "총 상승 고도";
-"Touch ID" = "Touch ID";
 "Town" = "지역";
 "Traction for snow" = "눈길용 아이젠";
 "Trail" = "트레일";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "전체 이름이나 보고 싶은 것을 입력해 보세요.";
 "Turn left" = "왼쪽으로 돌리기";
 "Turn off" = "끄기";
-"Turn off the lock." = "잠금을 끄려면 인증하세요.";
 "Turn off two-step sign-in." = "2단계 인증을 끄려면 인증하세요.";
 "Turn on" = "켜기";
 "Turn on location" = "위치 켜기";
-"Turn on the lock." = "잠금을 켜려면 인증하세요.";
 "Turn on two-step sign-in." = "2단계 인증을 켜려면 인증하세요.";
 "Turn right" = "오른쪽으로 돌리기";
 "Turn the land" = "지형 돌리기";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "%@님 차단 해제";
 "Unfinished outing" = "끝나지 않은 활동";
 "Unknown device" = "알 수 없는 기기";
-"Unlock" = "잠금 해제";
 "Update payment" = "결제 정보 업데이트";
 "Use 3 to 20 letters, numbers, dots or underscores." = "영문자, 숫자, 마침표, 밑줄로 3~20자를 입력하세요.";
 "Use another app" = "다른 앱 사용";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "걷는 길";
 "Warm up" = "웜업";
 "Warm up for %@" = "웜업 %@";
-"Watch lost, the phone goes on" = "Apple Watch 연결 끊김, iPhone은 계속 기록 중";
 "Watching %@" = "%@ 하늘을 지켜보는 중";
 "Water" = "물";
-"Water Lock" = "수중 잠금";
 "Water to bring" = "챙겨 갈 물";
 "Waterfall" = "폭포";
 "Waterfalls" = "폭포";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "무엇이 문제인가요?";
 "What to bring" = "준비물";
 "What would you\nwake up for?" = "무엇을 보러\n일찍 일어나고 싶나요?";
-"What you did is saved." = "지금까지의 기록은 저장됐어요.";
 "What’s your name?" = "이름이 무엇인가요?";
 "When off, only friends and people in your plans see you" = "끄면 친구와 같은 일정에 있는 사람만 나를 볼 수 있어요";
 "Where are you?" = "지금 어디에 있나요?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "연간";
 "Yearly. %@ a year. Renews automatically." = "연간. 1년에 %@. 자동으로 갱신돼요.";
 "You" = "나";
-"You are back" = "돌아왔어요";
 "You are back where you started." = "출발한 곳으로 돌아왔어요.";
 "You are offline" = "오프라인 상태예요";
 "You are offline, so places cannot be looked up." = "오프라인 상태라 장소를 찾을 수 없어요.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "이번 주말";
 "thrift shop" = "중고 가게";
 "thunderstorms" = "뇌우";
-"to go" = "남음";
 "today" = "오늘";
 "today, now##typed" = "오늘*, 지금*, 당장*, 이따*";
 "tomorrow" = "내일";
@@ -1324,7 +1281,6 @@
 "windy" = "바람 많음";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "친구랑*, 친구와*, 친구하고*, 여자친구*, 남자친구*, 여친*, 남친*, 애인*, 연인*, 둘이*, 친구 한 명*, 친구 한명*";
 "with friends##typed" = "친구들*, 여럿이*, 다 같이, 다같이";
-"your passcode" = "iPhone 암호";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap 기여자. 장소와 길 정보는 Open Database License에 따라 OpenStreetMap에서 제공해요.";
 "¼ mi" = "¼mi";
 "½ mi" = "½mi";

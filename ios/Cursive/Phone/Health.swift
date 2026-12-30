@@ -9,11 +9,8 @@ import HealthKit
     func ask() async
     /// Writes a finished outing as a workout with its route. Writing the same one again changes nothing.
     func write(_ run: Run) async throws
-    /// The same with the kilocalories it took, where a watch measured them.
-    func write(_ run: Run, energy: Double?) async throws
     func heartRate(from start: Date) -> AsyncStream<(Double, Date)>
 }
-extension HealthLog { func write(_ run: Run, energy: Double?) async throws { try await write(run) } }
 
 /// What can honestly be said about Health. Whether it may be read it never tells, so no page claims to know: it shows what
 /// was found.
@@ -36,9 +33,9 @@ enum HealthLink: Equatable, Sendable {
 
     /// All that is ever asked for, in one page of iOS: before the first outing, or with "Connect".
     private var shares: Set<HKSampleType> {
-        [.workoutType(), HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.activeEnergyBurned)]
+        [.workoutType(), HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling)]
     }
-    private var reads: Set<HKObjectType> { Set<HKObjectType>(shares).union([heart, resting, HKCharacteristicType(.dateOfBirth)]) }
+    private var reads: Set<HKObjectType> { Set<HKObjectType>(shares).union([heart, resting, HKQuantityType(.activeEnergyBurned), HKCharacteristicType(.dateOfBirth)]) }
 
     /// What a page can say.
     func link() async -> HealthLink {
@@ -71,16 +68,15 @@ enum HealthLink: Equatable, Sendable {
         try? await store.requestAuthorization(toShare: shares, read: reads)
     }
 
-    func write(_ run: Run) async throws { try await write(run, energy: nil) }
-    func write(_ run: Run, energy: Double?) async throws {
+    func write(_ run: Run) async throws {
         guard writing == .allowed, try await workouts(of: run.id).isEmpty else { return }
-        // The outing's id: Health itself keeps one object per sync identifier, and `workouts(of:)` finds it by it. A watch
-        // writes the same outing as version 2: should both ever arrive, its copy, which knows more, stays.
+        // The outing's id: Health itself keeps one object per sync identifier, and `workouts(of:)` finds it by it.
         let id = run.id.uuidString
-        try await save(run, energy: energy, facts: [HKMetadataKeySyncIdentifier: id, HKMetadataKeySyncVersion: 1, HKMetadataKeyExternalUUID: id])
+        try await save(run, facts: [HKMetadataKeySyncIdentifier: id, HKMetadataKeySyncVersion: 1, HKMetadataKeyExternalUUID: id])
     }
-    /// As a new workout, whatever is there already.
-    func save(_ run: Run, energy: Double?, facts: [String: Any]) async throws {
+    /// As a new workout, whatever is there already. Only what was measured: Cursive never guesses the energy from weight and
+    /// distance.
+    func save(_ run: Run, facts: [String: Any]) async throws {
         let ride = run.mode == OutingKind.ride.rawValue
         let what = HKWorkoutConfiguration()
         what.activityType = switch OutingKind(rawValue: run.mode) { case .ride: .cycling; case .run: .running; case .walk: .walking; case .hike, nil: .hiking }
@@ -92,17 +88,11 @@ enum HealthLink: Equatable, Sendable {
         let stops = run.stops.map { HKWorkoutEvent(type: $0.paused ? .pause : .resume, dateInterval: DateInterval(start: run.start + $0.at, duration: 0), metadata: nil) }
         // One piece for each stretch between pauses: Health takes away the part of a piece that lies in a pause.
         let edges: [Double] = [0] + run.pauses.flatMap { [$0.lowerBound, $0.upperBound] } + [run.elapsed]
-        let stretches = stride(from: 0, to: edges.count, by: 2).map { (from: edges[$0], to: edges[$0 + 1]) }, moving = stretches.reduce(0) { $0 + $1.to - $1.from }
-        func add(_ type: HKQuantityType, _ unit: HKUnit, _ amount: (_ from: Double, _ to: Double) -> Double) async throws {
-            let pieces: [HKSample] = stretches.compactMap { s in
-                let n = amount(s.from, s.to)
-                return n > 0 ? HKQuantitySample(type: type, quantity: HKQuantity(unit: unit, doubleValue: n), start: run.start + s.from, end: run.start + s.to) : nil
-            }
-            if !pieces.isEmpty, store.authorizationStatus(for: type) == .sharingAuthorized { try await workout.addSamples(pieces) }
+        let pieces: [HKSample] = stride(from: 0, to: edges.count, by: 2).compactMap { i in
+            let from = edges[i], to = edges[i + 1], metres = run.metres(at: to) - run.metres(at: from)
+            return metres > 0 ? HKQuantitySample(type: far, quantity: HKQuantity(unit: .meter(), doubleValue: metres), start: run.start + from, end: run.start + to) : nil
         }
-        try await add(far, .meter()) { run.metres(at: $1) - run.metres(at: $0) }
-        // Only what was measured: Cursive never guesses it from weight and distance.
-        if let energy { try await add(HKQuantityType(.activeEnergyBurned), .kilocalorie()) { energy * ($1 - $0) / max(1, moving) } }
+        if !pieces.isEmpty, store.authorizationStatus(for: far) == .sharingAuthorized { try await workout.addSamples(pieces) }
         if !stops.isEmpty { try await workout.addWorkoutEvents(stops) }
         var facts = facts
         if let climb = run.climb { facts[HKMetadataKeyElevationAscended] = HKQuantity(unit: .meter(), doubleValue: climb) }
@@ -155,7 +145,7 @@ enum HealthLink: Equatable, Sendable {
             if let s = try? await HKSampleQueryDescriptor(predicates: [.workout(running)], sortDescriptors: [SortDescriptor(\.startDate, order: .reverse)]).result(for: store) {
                 for w in s {
                     let d = w.statistics(for: HKQuantityType(.distanceWalkingRunning))?.sumQuantity()?.doubleValue(for: .meter()) ?? 0
-                    // The same run from a watch must not count twice.
+                    // The same run, recorded by another app as well, must not count twice.
                     if w.startDate >= week, !weekRuns.contains(where: { $0.0 < w.endDate && w.startDate < $0.1 }) { weekRuns.append((w.startDate, w.endDate, d)) }
                     if d >= 1000, paces.count < 10 { paces.append(w.duration / d) }
                 }
@@ -167,7 +157,7 @@ enum HealthLink: Equatable, Sendable {
         return t
     }
 
-    /// The heart rate zones of this person, by age and by the resting heart rate of the last month where a watch knows it. Nil
+    /// The heart rate zones of this person, by age and by the resting heart rate of the last month where Health has it. Nil
     /// when Health does not know the age, or was not allowed to say.
     func zones(now: Date = .now) async -> HeartZones? {
         #if DEBUG
@@ -187,7 +177,7 @@ enum HealthLink: Equatable, Sendable {
         return (s ?? []).map { Pulse(at: $0.endDate, rate: $0.quantity.doubleValue(for: beats)) }
     }
 
-    /// Heart rate as it arrives, from a watch, earphones or a strap that writes to Health.
+    /// Heart rate as it arrives in Health, from earphones, a strap or whatever else writes it there.
     func heartRate(from start: Date) -> AsyncStream<(Double, Date)> {
         let store = store, beats = beats
         let query = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: heart, predicate: HKQuery.predicateForSamples(withStart: start, end: nil))], anchor: nil)

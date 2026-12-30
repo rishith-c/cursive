@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@, %3$@";
 "%@ %@ to the lookout." = "До смотровой площадки %1$@ %2$@.";
 "%@ L" = "%@ л";
-"%@ a day" = "%@ в день";
 "%@ a day over five years" = "%@ в день в расчёте на пять лет";
 "%@ a day over five years." = "%@ в день в расчёте на пять лет.";
 "%@ a day." = "%@ в день.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %3$@: %2$@. Кто со мной?\nЭтот план в Cursive для вас бесплатный.\n%4$@\nИли нажмите там «Ввести код приглашения» и вставьте %5$@";
 "%@ at %@, %@." = "%1$@, %3$@: %2$@.";
 "%@ away" = "%@ до места";
-"%@ back" = "%@ обратно";
 "%@ climbed" = "набор %@";
 "%@ compared with %@" = "Сравнение: %1$@ и %2$@";
 "%@ could not be opened just now." = "Сейчас не удалось открыть: %@.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: план отменён.";
 "%@ requested" = "Запрошено: %@";
 "%@ ride" = "Заезд, %@";
-"%@ route" = "Маршрут: %@";
 "%@ run" = "Пробежка, %@";
 "%@ slower" = "На %@ медленнее";
 "%@ there and back" = "%@ туда и обратно";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ сегодня.";
 "%@ today. No renewals." = "%@ сегодня. Без продлений.";
 "%@ tomorrow at %@" = "%1$@, завтра в %2$@";
-"%@ vs. kilometre %lld" = "%1$@ к километру %2$lld";
-"%@ vs. mile %lld" = "%1$@ к миле %2$lld";
 "%@ walk" = "Прогулка, %@";
 "%@ was not found, so this is near you." = "Не нашли «%@», поэтому показываем места рядом с вами.";
 "%@ was not found. Try another town." = "Город не найден: %@. Попробуйте другой.";
@@ -155,11 +150,9 @@
 "All outings" = "Все вылазки";
 "Also ask for a code from your Passwords app" = "Запрашивать также код из приложения «Пароли»";
 "An hour out" = "Час в пути";
-"Another app started a workout." = "Другое приложение начало тренировку.";
 "Anyone you asked will hear it only from you." = "Приглашённые узнают об этом только от вас.";
 "App Review" = "App Review";
 "Apple Health" = "Здоровье";
-"Apple Health and Watch" = "Здоровье и Apple Watch";
 "Apple Maps" = "Карты Apple";
 "Apple Maps did not answer" = "Карты Apple не отвечают";
 "Apple Weather, weather data sources" = "Apple Weather, источники данных о погоде";
@@ -168,7 +161,6 @@
 "Arrive" = "Прибытие";
 "Ask for a refund" = "Запросить возврат";
 "Asked" = "Ждём ответа";
-"Asked after a minute away, never while you record" = "Запрашивается после минуты отсутствия, но никогда во время записи";
 "Asked. They see it under Plans." = "Приглашения отправлены. Друзья увидят их в разделе «Планы».";
 "Asking the App Store" = "Запрашиваем App Store";
 "Asking your friends" = "Приглашаем друзей";
@@ -267,7 +259,6 @@
 "Choose your language" = "Выберите язык";
 "Clear" = "Очистить";
 "Clear above, fog below" = "Наверху ясно, внизу туман";
-"Clear above, fog below." = "Наверху ясно, внизу туман.";
 "Clear at sunrise" = "На рассвете ясно";
 "Clear at sunset" = "На закате ясно";
 "Clear recent places" = "Очистить недавние места";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Ясное небо на закате";
 "Clear sky" = "Ясное небо";
 "Clear sky at sunrise" = "Ясное небо на рассвете";
-"Clear sky expected at sunrise" = "На рассвете ожидается ясное небо";
 "Clear, with no fog below the peak" = "Ясно, тумана под вершиной нет";
 "Climb" = "Набор";
 "Climb 1,000 feet in one outing." = "Наберите 1000 футов высоты за одну вылазку.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Преодолейте 100 миль за все вылазки.";
 "Current pace" = "Текущий темп";
 "Current speed" = "Текущая скорость";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Для записи на часах Cursive нужен доступ к «Здоровью». На iPhone откройте «Здоровье», коснитесь своего фото, затем «Приложения».";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive нужна ваша геопозиция, чтобы измерять путь. На iPhone откройте Настройки, Приложения, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive предупредит о нём накануне вечером.";
 "Damp" = "Влажно";
 "Danger" = "Опасно";
 "Day streak" = "Серия";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Ожидается экстремальный холод";
 "Extreme heat" = "Экстремальная жара";
 "Extreme heat expected" = "Ожидается экстремальная жара";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Чтобы увидеть рассвет, смотрите на восток.";
 "Face west for the sunset." = "Чтобы увидеть закат, смотрите на запад.";
 "Fair" = "Средне";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Поиск GPS";
 "Finding a loop" = "Ищем круговой маршрут";
 "Finding more" = "Ищем ещё";
-"Finding your morning…" = "Ищем ваш рассвет…";
 "Finish" = "Завершить";
 "Finish an outing to see it here." = "Завершите вылазку, и она появится здесь.";
 "Finish the outing" = "Завершить вылазку";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Пять километров";
 "Five places" = "Пять мест";
 "Fog" = "Туман";
-"Fog below" = "Туман внизу";
 "Fog below, clear above" = "Внизу туман, наверху ясно";
 "Fog below, clear above." = "Внизу туман, наверху ясно.";
 "Fog likely below" = "Внизу вероятен туман";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Раздел «Друзья» пока не открыт. Но план уже можно отправить сообщением.";
 "Friends see this in plans and chats." = "Друзья видят это в планах и чатах.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS и пульс с запястья";
 "GPS lost" = "GPS потерян";
 "GPS weak" = "Слабый GPS";
 "Garden" = "Сад";
@@ -489,7 +472,6 @@
 "In %@" = "Через %@";
 "In Passwords, tap + and name it Cursive." = "В приложении «Пароли» нажмите + и введите название Cursive.";
 "In or out?" = "Вы с нами?";
-"Install" = "Установить";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter и Manrope, лицензия SIL Open Font License 1.1.";
 "Invite friends" = "Пригласить друзей";
 "Island" = "Остров";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Нет сигнала GPS";
 "No GPS yet" = "GPS пока нет";
 "No cadence yet" = "Каденса пока нет";
-"No clear sunrise in this forecast." = "В этом прогнозе нет ясного рассвета.";
 "No climb yet" = "Набора пока нет";
 "No code? Use the key you kept, or write to %@." = "Нет кода? Используйте сохранённый ключ настройки или напишите на %@.";
 "No connection. Try again when you are online." = "Нет подключения. Попробуйте ещё раз, когда появится интернет.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Для этого Аккаунта Apple покупок не найдено.";
 "No route" = "Нет маршрута";
 "No split yet" = "Отрезков пока нет";
-"No watch paired" = "Нет сопряжённых часов";
 "No workouts found" = "Тренировок не найдено";
 "Nobody has that username." = "Такого имени пользователя нет.";
 "None" = "Нисколько";
 "None yet. Tell a friend your username, or type theirs above." = "Пока никого. Сообщите другу своё имя пользователя или введите выше имя друга.";
 "Noon" = "Полдень";
 "Not connected" = "Не подключено";
-"Not installed" = "Не установлено";
 "Not now" = "Не сейчас";
 "Not on this device" = "Недоступно на этом устройстве";
-"Not reachable" = "Нет связи";
 "Not recorded on both" = "Есть не в обеих записях";
 "Not sent" = "Не отправлено";
 "Nothing could be restored." = "Ничего не удалось восстановить.";
@@ -689,14 +667,9 @@
 "One more code" = "Ещё один код";
 "One more this weekend" = "Ещё один вариант на эти выходные";
 "Open Cursive" = "Открыть Cursive";
-"Open Cursive on your iPhone" = "Откройте Cursive на iPhone";
 "Open Cursive." = "Открыть Cursive.";
 "Open Health" = "Открыть Здоровье";
 "Open Settings" = "Открыть Настройки";
-"Open the Watch app on this iPhone" = "Откройте приложение Watch на этом iPhone";
-"Open with Face ID" = "Вход по Face ID";
-"Open with Touch ID" = "Вход по Touch ID";
-"Open with your passcode" = "Вход по код-паролю";
 "Open your Passwords app and find the code for Cursive." = "Откройте приложение «Пароли» и найдите код для Cursive.";
 "Open##an invitation" = "Открыть";
 "Open##no goal" = "Без цели";
@@ -821,15 +794,12 @@
 "Run for %@" = "Бег, %@";
 "Run ten kilometres in one outing." = "Пробегите десять километров за одну вылазку.";
 "Run without a route" = "Бежать без маршрута";
-"Same as kilometre %lld" = "Как на километре %lld";
-"Same as mile %lld" = "Как на миле %lld";
 "Save" = "Сохранить";
 "Save a place to be told about its sky" = "Сохраните место, чтобы узнавать о небе над ним";
 "Save film" = "Сохранить фильм";
 "Save or send the file" = "Сохранить или отправить файл";
 "Save your first recorded route." = "Сохраните свой первый записанный маршрут.";
 "Saved" = "Сохранённые";
-"Saved in Health" = "Сохранено в «Здоровье»";
 "Saving" = "Сохраняем";
 "Say no to %@" = "Отклонить заявку: %@";
 "Say something about the plan. Everyone who is in can read it." = "Напишите что-нибудь о плане. Это прочтут все, кто идёт.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Небольшая облачность";
 "Some cloud at sunrise" = "На рассвете небольшая облачность";
 "Some cloud at sunset" = "На закате небольшая облачность";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Ожидается небольшая облачность. Cursive сообщит, когда будет ясный рассвет.";
 "Some cloud over %@" = "%@: небольшая облачность";
 "Some cloud to catch the light" = "Немного облаков для игры света";
 "Some cloud to catch the light, clear horizon" = "Немного облаков для игры света, горизонт чистый";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Стоять над облаками";
 "Start" = "Старт";
 "Start a workout" = "Начать тренировку";
-"Start on my watch too" = "Начинать и на часах";
 "Start over" = "Начать заново";
 "Start##a time" = "Начало";
 "Started" = "Началось";
@@ -986,8 +954,6 @@
 "The way to %@" = "Путь до места: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Не удалось проверить погоду, поэтому шансы оказаться над облаками неизвестны.";
 "The weather for that hour could not be checked." = "Не удалось проверить погоду на этот час.";
-"The workout stopped." = "Тренировка остановлена.";
-"The workout stopped. Please start again." = "Тренировка остановлена. Начните заново.";
 "Their name" = "Имя";
 "Their photo" = "Фото профиля";
 "Then %@, %@ %@." = "Затем %1$@: %2$@, %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Слишком мало для маршрута";
 "Total" = "Итого";
 "Total climb" = "Общий набор";
-"Touch ID" = "Touch ID";
 "Town" = "Город";
 "Traction for snow" = "Ледоступы для снега";
 "Trail" = "Тропа";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Введите полное название или напишите, что хотите увидеть.";
 "Turn left" = "Поверните налево";
 "Turn off" = "Выключить";
-"Turn off the lock." = "Выключить блокировку.";
 "Turn off two-step sign-in." = "Выключить двухэтапную аутентификацию.";
 "Turn on" = "Включить";
 "Turn on location" = "Включить геопозицию";
-"Turn on the lock." = "Включить блокировку.";
 "Turn on two-step sign-in." = "Включить двухэтапную аутентификацию.";
 "Turn right" = "Поверните направо";
 "Turn the land" = "Повернуть рельеф";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Разблокировать: %@";
 "Unfinished outing" = "Незавершённая вылазка";
 "Unknown device" = "Неизвестное устройство";
-"Unlock" = "Разблокировать";
 "Update payment" = "Обновить оплату";
 "Use 3 to 20 letters, numbers, dots or underscores." = "От 3 до 20 символов: буквы, цифры, точки или подчёркивания.";
 "Use another app" = "Другое приложение";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Пешком";
 "Warm up" = "Разминка";
 "Warm up for %@" = "Разминка, %@";
-"Watch lost, the phone goes on" = "Часы не на связи, телефон продолжает запись";
 "Watching %@" = "Следим за небом: %@";
 "Water" = "Вода";
-"Water Lock" = "Блокировка в воде";
 "Water to bring" = "Сколько взять воды";
 "Waterfall" = "Водопад";
 "Waterfalls" = "Водопады";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Что не так?";
 "What to bring" = "Что взять с собой";
 "What would you\nwake up for?" = "Ради чего вы\nвстали бы пораньше?";
-"What you did is saved." = "Всё, что вы успели, сохранено.";
 "What’s your name?" = "Как вас зовут?";
 "When off, only friends and people in your plans see you" = "Если выключено, вас видят только друзья и участники ваших планов";
 "Where are you?" = "Где вы?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "На год";
 "Yearly. %@ a year. Renews automatically." = "На год. %@ в год. Продлевается автоматически.";
 "You" = "Вы";
-"You are back" = "Вы вернулись";
 "You are back where you started." = "Вы вернулись туда, откуда начали.";
 "You are offline" = "Нет подключения к интернету";
 "You are offline, so places cannot be looked up." = "Нет подключения к интернету, поэтому поиск мест недоступен.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "в эти выходные";
 "thrift shop" = "секонд-хенд";
 "thunderstorms" = "грозы";
-"to go" = "осталось";
 "today" = "сегодня";
 "today, now##typed" = "сегодня, сегодняшн*, сейчас, прямо сейчас";
 "tomorrow" = "завтра";
@@ -1324,7 +1281,6 @@
 "windy" = "ветрено";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "с другом, с подругой, с девушкой, с парнем, с приятелем, с приятельницей, с женой, с мужем, вдвоем, с подружкой";
 "with friends##typed" = "с друзьями, с подругами, с компанией, компанией, с ребятами";
-"your passcode" = "код-пароль";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Участники OpenStreetMap. Места и тропы взяты из OpenStreetMap по лицензии Open Database License.";
 "¼ mi" = "¼ ми";
 "½ mi" = "½ ми";

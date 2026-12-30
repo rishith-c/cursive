@@ -1,7 +1,7 @@
 import XCTest
 @testable import Cursive
 
-/// The GPS made better: by the speed it tells, by the steps where it is silent, and by the watch's own.
+/// The GPS made better: by the speed it tells, and by the steps where it is silent.
 final class BestFixTests: XCTestCase {
     let start = Date(timeIntervalSince1970: 1_800_000_000), home = Point(lat: 37.77, lon: -122.45)
 
@@ -14,8 +14,6 @@ final class BestFixTests: XCTestCase {
         Fix(time: start + Double(t), point: home.moved(east: east + off.east, north: off.north), accuracy: accuracy,
             motion: speed.flatMap { Fix.Motion(speed: $0, course: 90, speedAccuracy: 0.3, courseAccuracy: 5) })
     }
-
-    // MARK: The phone alone
 
     func testTheToldSpeedMakesTheDistanceExact() {
         func walked(told: Bool) -> Double {
@@ -46,7 +44,6 @@ final class BestFixTests: XCTestCase {
         XCTAssertEqual(walked(steps: true) - walked(steps: false), 60, accuracy: 8)
     }
 
-    /// Steps made in a pause, or while standing about, are not on the way.
     /// The first reading comes after ten minutes, on Start and again after a pause: the steps know the way until then.
     func testStepsFillAGapBeforeTheFirstReading() {
         var r = Recorder(start: start, kind: .run)
@@ -62,6 +59,7 @@ final class BestFixTests: XCTestCase {
         soon.add(fix(10, east: 0))
         XCTAssertEqual(soon.distance, 0)
     }
+    /// Steps made in a pause, or while standing about, are not on the way.
     func testStepsInAPauseDoNotCount() {
         var r = Recorder(start: start, kind: .walk)
         for t in 0...60 { r.stepped(Double(t) * 1.3); r.add(fix(t, east: Double(t) * 1.3)) }
@@ -93,52 +91,6 @@ final class BestFixTests: XCTestCase {
         XCTAssertEqual(again.distance, 120, accuracy: 6)
     }
 
-    // MARK: Two of them
-
-    /// Runs east at 3 m/s with both, and gives what draws the way.
-    private func both(_ seconds: Int, phone: (Int) -> Double?, wrist: (Int) -> Double?) -> (drawn: [Fix], best: BestFix, changes: Int) {
-        var best = BestFix(), out: [Fix] = [], changes = 0, side = BestFix.Side.phone
-        for t in 0...seconds {
-            // The phone stands 6 m to the north of the way, the watch 6 m to the south.
-            if let a = phone(t) { out += best.take(fix(t, east: Double(t) * 3, accuracy: a, off: (0, 6), speed: 3), from: .phone) }
-            if let a = wrist(t) { out += best.take(fix(t, east: Double(t) * 3, accuracy: a, off: (0, -6), speed: 3), from: .wrist) }
-            if best.side != side { side = best.side; changes += 1 }
-        }
-        return (out, best, changes)
-    }
-    private func smooth(_ fixes: [Fix], file: StaticString = #filePath, line: UInt = #line) {
-        for (a, b) in zip(fixes, fixes.dropFirst()) {
-            XCTAssertGreaterThan(b.time, a.time, file: file, line: line)
-            XCTAssertLessThan(a.point.distance(to: b.point) - 3 * b.time.timeIntervalSince(a.time), 1, "the line jumped", file: file, line: line)
-        }
-    }
-
-    func testThePhoneAloneIsAsItWas() {
-        let r = both(60, phone: { _ in 5 }, wrist: { _ in nil })
-        XCTAssertEqual(r.drawn, (0...60).map { fix($0, east: Double($0) * 3, off: (0, 6), speed: 3) })
-    }
-    func testAsGoodAsEachOtherChangesNothing() {
-        let r = both(300, phone: { $0 / 5 % 2 == 0 ? 5 : 9 }, wrist: { $0 / 5 % 2 == 0 ? 9 : 5 })
-        XCTAssertEqual(r.changes, 0)
-    }
-    func testTheClearlyBetterOneTakesOverOnceWithoutAJump() {
-        let r = both(300, phone: { _ in 18 }, wrist: { _ in 5 })
-        XCTAssertEqual(r.changes, 1); XCTAssertEqual(r.best.side, .wrist)
-        smooth(r.drawn)
-        XCTAssertEqual(r.drawn.last!.point.offset(from: home).y, -6, accuracy: 0.5, "the step between them never faded")
-    }
-    func testWhenOneFallsSilentTheOtherGoesOnAndNothingIsMissing() {
-        let r = both(300, phone: { $0 < 100 ? 5 : nil }, wrist: { _ in 9 })
-        XCTAssertEqual(r.changes, 1); XCTAssertEqual(r.best.side, .wrist)
-        smooth(r.drawn)
-        XCTAssertEqual(r.drawn.count, 301)
-    }
-    /// A watch that comes and goes must not pull the line to and fro.
-    func testOneThatComesAndGoesIsTrustedLess() {
-        XCTAssertLessThan(both(1200, phone: { _ in 14 }, wrist: { $0 / 25 % 2 == 0 ? 5 : nil }).changes, 9)
-    }
-
-    // into CursiveTests/BestFixTests.swift, after testStepsInAPauseDoNotCount
     /// The last ten minutes without GPS, then Finish: no reading comes back, but the steps know the way.
     func testStepsFillAGapThatNeverEnds() {
         var r = Recorder(start: start, kind: .run)

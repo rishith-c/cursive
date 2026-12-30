@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@ %2$@ pada pukul %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ lagi ke tempat tinjau.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ sehari";
 "%@ a day over five years" = "%@ sehari dalam tempoh lima tahun";
 "%@ a day over five years." = "%@ sehari dalam tempoh lima tahun.";
 "%@ a day." = "%@ sehari.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ di %2$@ pada %3$@. Nak ikut?\nRancangan ini percuma untuk anda di Cursive.\n%4$@\nAtau ketik “Masukkan kod jemputan” di sana dan tampal %5$@";
 "%@ at %@, %@." = "%1$@ di %2$@, %3$@.";
 "%@ away" = "%@ dari sini";
-"%@ back" = "%@ untuk kembali";
 "%@ climbed" = "kenaikan %@";
 "%@ compared with %@" = "%1$@ berbanding %2$@";
 "%@ could not be opened just now." = "%@ tidak dapat dibuka buat masa ini.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@ pada %2$@ dibatalkan.";
 "%@ requested" = "%@ diminta";
 "%@ ride" = "Kayuhan %@";
-"%@ route" = "Laluan %@";
 "%@ run" = "Larian %@";
 "%@ slower" = "%@ lebih perlahan";
 "%@ there and back" = "%@ pergi dan balik";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ hari ini.";
 "%@ today. No renewals." = "%@ hari ini. Tiada pembaharuan.";
 "%@ tomorrow at %@" = "%1$@ esok pada pukul %2$@";
-"%@ vs. kilometre %lld" = "%1$@ berbanding kilometer ke-%2$lld";
-"%@ vs. mile %lld" = "%1$@ berbanding batu ke-%2$lld";
 "%@ walk" = "Jalan kaki %@";
 "%@ was not found, so this is near you." = "%@ tidak ditemui, jadi ini yang berdekatan anda.";
 "%@ was not found. Try another town." = "%@ tidak ditemui. Cuba bandar lain.";
@@ -155,11 +150,9 @@
 "All outings" = "Semua aktiviti";
 "Also ask for a code from your Passwords app" = "Minta juga kod daripada app Kata Laluan anda";
 "An hour out" = "Sejam di luar";
-"Another app started a workout." = "App lain telah memulakan senaman.";
 "Anyone you asked will hear it only from you." = "Sesiapa yang anda ajak hanya akan tahu daripada anda sendiri.";
 "App Review" = "Semakan App";
 "Apple Health" = "Kesihatan Apple";
-"Apple Health and Watch" = "Kesihatan Apple dan Watch";
 "Apple Maps" = "Peta Apple";
 "Apple Maps did not answer" = "Peta Apple tidak menjawab";
 "Apple Weather, weather data sources" = "Apple Weather, sumber data cuaca";
@@ -168,7 +161,6 @@
 "Arrive" = "Tiba";
 "Ask for a refund" = "Minta bayaran balik";
 "Asked" = "Dijemput";
-"Asked after a minute away, never while you record" = "Diminta selepas seminit anda meninggalkan app, tidak sekali-kali semasa merakam";
 "Asked. They see it under Plans." = "Sudah dijemput. Mereka melihatnya di bawah Rancangan.";
 "Asking the App Store" = "Menyemak dengan App Store";
 "Asking your friends" = "Menjemput kawan anda";
@@ -267,7 +259,6 @@
 "Choose your language" = "Pilih bahasa anda";
 "Clear" = "Kosongkan";
 "Clear above, fog below" = "Cerah di atas, kabus di bawah";
-"Clear above, fog below." = "Cerah di atas, kabus di bawah.";
 "Clear at sunrise" = "Cerah ketika matahari terbit";
 "Clear at sunset" = "Cerah ketika matahari terbenam";
 "Clear recent places" = "Kosongkan carian tempat terkini";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Langit cerah ketika matahari terbenam";
 "Clear sky" = "Langit cerah";
 "Clear sky at sunrise" = "Langit cerah ketika matahari terbit";
-"Clear sky expected at sunrise" = "Langit dijangka cerah ketika matahari terbit";
 "Clear, with no fog below the peak" = "Cerah, tiada kabus di bawah puncak";
 "Climb" = "Kenaikan";
 "Climb 1,000 feet in one outing." = "Naik setinggi 1,000 kaki dalam satu aktiviti.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Kumpul 100 batu daripada semua aktiviti.";
 "Current pace" = "Rentak semasa";
 "Current speed" = "Kelajuan semasa";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive memerlukan Kesihatan untuk merakam pada jam anda. Pada iPhone, buka Kesihatan, ketik gambar anda, kemudian App.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive memerlukan lokasi anda untuk mengukur jarak. Pada iPhone, buka Seting, App, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive akan memberitahu anda pada malam sebelumnya apabila ada.";
 "Damp" = "Lembap";
 "Danger" = "Bahaya";
 "Day streak" = "Hari berturut-turut";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Sejuk melampau dijangka";
 "Extreme heat" = "Panas melampau";
 "Extreme heat expected" = "Panas melampau dijangka";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Hadap ke timur untuk matahari terbit.";
 "Face west for the sunset." = "Hadap ke barat untuk matahari terbenam.";
 "Fair" = "Sederhana";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Mencari GPS";
 "Finding a loop" = "Mencari laluan gelung";
 "Finding more" = "Mencari lagi";
-"Finding your morning…" = "Mencari pagi anda…";
 "Finish" = "Tamatkan";
 "Finish an outing to see it here." = "Tamatkan satu aktiviti untuk melihatnya di sini.";
 "Finish the outing" = "Tamatkan aktiviti";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Lima kilometer";
 "Five places" = "Lima tempat";
 "Fog" = "Kabus";
-"Fog below" = "Kabus di bawah";
 "Fog below, clear above" = "Kabus di bawah, cerah di atas";
 "Fog below, clear above." = "Kabus di bawah, cerah di atas.";
 "Fog likely below" = "Kemungkinan besar kabus di bawah";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Ciri kawan belum dibuka. Anda masih boleh menghantar rancangan sebagai mesej.";
 "Friends see this in plans and chats." = "Kawan melihatnya dalam rancangan dan sembang.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS dan kadar jantung dari pergelangan tangan anda";
 "GPS lost" = "GPS terputus";
 "GPS weak" = "GPS lemah";
 "Garden" = "Taman bunga";
@@ -489,7 +472,6 @@
 "In %@" = "%@ lagi";
 "In Passwords, tap + and name it Cursive." = "Dalam app Kata Laluan, ketik + dan beri nama Cursive.";
 "In or out?" = "Nak ikut atau tidak?";
-"Install" = "Pasang";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter dan Manrope, di bawah SIL Open Font License 1.1.";
 "Invite friends" = "Jemput kawan";
 "Island" = "Pulau";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Tiada isyarat GPS";
 "No GPS yet" = "Belum ada GPS";
 "No cadence yet" = "Belum ada kadens";
-"No clear sunrise in this forecast." = "Tiada matahari terbit yang cerah dalam ramalan ini.";
 "No climb yet" = "Belum ada kenaikan";
 "No code? Use the key you kept, or write to %@." = "Tiada kod? Gunakan kunci persediaan yang anda simpan, atau hantar e-mel ke %@.";
 "No connection. Try again when you are online." = "Tiada sambungan. Cuba lagi apabila anda dalam talian.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Tiada pembelian ditemui untuk Akaun Apple ini.";
 "No route" = "Tiada laluan";
 "No split yet" = "Belum ada masa pecahan";
-"No watch paired" = "Tiada jam berpasangan";
 "No workouts found" = "Tiada senaman ditemui";
 "Nobody has that username." = "Tiada sesiapa dengan nama pengguna itu.";
 "None" = "Tiada";
 "None yet. Tell a friend your username, or type theirs above." = "Belum ada. Beritahu kawan nama pengguna anda, atau taip nama penggunanya di atas.";
 "Noon" = "Tengah hari";
 "Not connected" = "Tidak bersambung";
-"Not installed" = "Belum dipasang";
 "Not now" = "Bukan sekarang";
 "Not on this device" = "Tidak tersedia pada peranti ini";
-"Not reachable" = "Tidak dapat dihubungi";
 "Not recorded on both" = "Tidak dirakam pada kedua-duanya";
 "Not sent" = "Tidak dihantar";
 "Nothing could be restored." = "Tiada apa-apa yang dapat dipulihkan.";
@@ -689,14 +667,9 @@
 "One more code" = "Satu kod lagi";
 "One more this weekend" = "Satu lagi hujung minggu ini";
 "Open Cursive" = "Buka Cursive";
-"Open Cursive on your iPhone" = "Buka Cursive pada iPhone anda";
 "Open Cursive." = "Buka Cursive.";
 "Open Health" = "Buka Kesihatan";
 "Open Settings" = "Buka Seting";
-"Open the Watch app on this iPhone" = "Buka app Watch pada iPhone ini";
-"Open with Face ID" = "Buka dengan Face ID";
-"Open with Touch ID" = "Buka dengan Touch ID";
-"Open with your passcode" = "Buka dengan kod laluan anda";
 "Open your Passwords app and find the code for Cursive." = "Buka app Kata Laluan anda dan cari kod untuk Cursive.";
 "Open##an invitation" = "Buka";
 "Open##no goal" = "Bebas";
@@ -821,15 +794,12 @@
 "Run for %@" = "Lari %@";
 "Run ten kilometres in one outing." = "Berlari sejauh sepuluh kilometer dalam satu aktiviti.";
 "Run without a route" = "Lari tanpa laluan";
-"Same as kilometre %lld" = "Sama dengan kilometer ke-%lld";
-"Same as mile %lld" = "Sama dengan batu ke-%lld";
 "Save" = "Simpan";
 "Save a place to be told about its sky" = "Simpan tempat untuk dimaklumkan tentang langitnya";
 "Save film" = "Simpan filem";
 "Save or send the file" = "Simpan atau hantar fail";
 "Save your first recorded route." = "Simpan laluan pertama yang anda rakam.";
 "Saved" = "Disimpan";
-"Saved in Health" = "Disimpan dalam Kesihatan";
 "Saving" = "Menyimpan";
 "Say no to %@" = "Tolak %@";
 "Say something about the plan. Everyone who is in can read it." = "Tulis sesuatu tentang rancangan ini. Semua yang ikut boleh membacanya.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Sedikit berawan";
 "Some cloud at sunrise" = "Sedikit berawan ketika matahari terbit";
 "Some cloud at sunset" = "Sedikit berawan ketika matahari terbenam";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Dijangka sedikit berawan. Cursive akan memberitahu anda apabila ada pagi yang cerah.";
 "Some cloud over %@" = "Sedikit berawan di %@";
 "Some cloud to catch the light" = "Sedikit awan untuk menangkap cahaya";
 "Some cloud to catch the light, clear horizon" = "Sedikit awan untuk menangkap cahaya, ufuk cerah";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Berdiri di atas awan";
 "Start" = "Mula";
 "Start a workout" = "Mulakan senaman";
-"Start on my watch too" = "Mulakan pada jam saya juga";
 "Start over" = "Mula semula";
 "Start##a time" = "Mula";
 "Started" = "Bermula";
@@ -986,8 +954,6 @@
 "The way to %@" = "Perjalanan ke %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Cuaca tidak dapat disemak, jadi peluang untuk berada di atas awan tidak diketahui.";
 "The weather for that hour could not be checked." = "Cuaca untuk jam itu tidak dapat disemak.";
-"The workout stopped." = "Senaman terhenti.";
-"The workout stopped. Please start again." = "Senaman terhenti. Sila mulakan semula.";
 "Their name" = "Namanya";
 "Their photo" = "Fotonya";
 "Then %@, %@ %@." = "Kemudian %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Terlalu pendek untuk laluan";
 "Total" = "Jumlah";
 "Total climb" = "Jumlah kenaikan";
-"Touch ID" = "Touch ID";
 "Town" = "Bandar";
 "Traction for snow" = "Alat cengkam kasut untuk salji";
 "Trail" = "Denai";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Cuba nama penuhnya, atau nyatakan apa yang anda mahu lihat.";
 "Turn left" = "Putar ke kiri";
 "Turn off" = "Matikan";
-"Turn off the lock." = "Matikan kunci.";
 "Turn off two-step sign-in." = "Matikan pengesahan dua langkah.";
 "Turn on" = "Hidupkan";
 "Turn on location" = "Hidupkan lokasi";
-"Turn on the lock." = "Hidupkan kunci.";
 "Turn on two-step sign-in." = "Hidupkan pengesahan dua langkah.";
 "Turn right" = "Putar ke kanan";
 "Turn the land" = "Putar rupa bumi";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Nyahsekat %@";
 "Unfinished outing" = "Aktiviti belum tamat";
 "Unknown device" = "Peranti tidak diketahui";
-"Unlock" = "Buka kunci";
 "Update payment" = "Kemas kini bayaran";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Gunakan 3 hingga 20 huruf, nombor, titik atau garis bawah.";
 "Use another app" = "Gunakan app lain";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Jalan kaki";
 "Warm up" = "Panaskan badan";
 "Warm up for %@" = "Panaskan badan, %@";
-"Watch lost, the phone goes on" = "Jam terputus, telefon terus merakam";
 "Watching %@" = "Memantau %@";
 "Water" = "Air minuman";
-"Water Lock" = "Kunci Air";
 "Water to bring" = "Air untuk dibawa";
 "Waterfall" = "Air terjun";
 "Waterfalls" = "Air terjun";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Apa masalahnya?";
 "What to bring" = "Apa yang perlu dibawa";
 "What would you\nwake up for?" = "Apa yang buat anda\nsanggup bangun awal?";
-"What you did is saved." = "Apa yang anda lakukan telah disimpan.";
 "What’s your name?" = "Siapa nama anda?";
 "When off, only friends and people in your plans see you" = "Apabila dimatikan, hanya kawan dan orang dalam rancangan anda dapat melihat anda";
 "Where are you?" = "Anda di mana?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Tahunan";
 "Yearly. %@ a year. Renews automatically." = "Tahunan. %@ setahun. Diperbaharui secara automatik.";
 "You" = "Anda";
-"You are back" = "Anda sudah kembali";
 "You are back where you started." = "Anda sudah kembali ke tempat mula.";
 "You are offline" = "Anda di luar talian";
 "You are offline, so places cannot be looked up." = "Anda di luar talian, jadi tempat tidak dapat dicari.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "hujung minggu ini";
 "thrift shop" = "kedai bundle";
 "thunderstorms" = "ribut petir";
-"to go" = "lagi";
 "today" = "hari ini";
 "today, now##typed" = "hari ini, hari ni, harini, sekarang, pagi ini, pagi ni";
 "tomorrow" = "esok";
@@ -1324,7 +1281,6 @@
 "windy" = "berangin";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "dengan kawan, dengan seorang kawan, bersama kawan, sama kawan, dgn kawan, dengan rakan, bersama rakan, dengan teman wanita, dengan teman lelaki, dengan awek, dengan pakwe, dengan isteri, dengan suami, berdua";
 "with friends##typed" = "dengan kawan-kawan, dengan kawan kawan, dengan rakan-rakan, dengan rakan rakan, bersama kawan-kawan, bersama rakan-rakan, sama kawan-kawan, dgn kawan-kawan, ramai-ramai, beramai-ramai";
-"your passcode" = "kod laluan anda";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Penyumbang OpenStreetMap. Tempat dan laluan daripada OpenStreetMap, di bawah Open Database License.";
 "¼ mi" = "¼ batu";
 "½ mi" = "½ batu";

@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ %3$@-ന്";
 "%@ %@ to the lookout." = "വ്യൂപോയിന്റിലേക്ക് ഇനി %1$@ %2$@ കൂടി";
 "%@ L" = "%@ ലി.";
-"%@ a day" = "ദിവസം %@";
 "%@ a day over five years" = "അഞ്ചു വർഷം കണക്കാക്കിയാൽ ദിവസം %@";
 "%@ a day over five years." = "അഞ്ചു വർഷം കണക്കാക്കിയാൽ ദിവസം %@.";
 "%@ a day." = "ദിവസം %@.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %2$@, %3$@. കൂടെ വരുന്നോ?\nCursive-ൽ ഈ പ്ലാൻ നിങ്ങൾക്ക് സൗജന്യമാണ്.\n%4$@\nഅല്ലെങ്കിൽ അവിടെ “ക്ഷണ കോഡ് നൽകുക” ടാപ്പ് ചെയ്ത് ഇത് പേസ്റ്റ് ചെയ്യൂ: %5$@";
 "%@ at %@, %@." = "%1$@, %2$@, %3$@.";
 "%@ away" = "%@ അകലെ";
-"%@ back" = "മടങ്ങാൻ %@";
 "%@ climbed" = "%@ കയറി";
 "%@ compared with %@" = "%1$@, %2$@: താരതമ്യം";
 "%@ could not be opened just now." = "%@: ഇപ്പോൾ തുറക്കാനായില്ല.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@, %2$@: പ്ലാൻ റദ്ദാക്കി.";
 "%@ requested" = "ആവശ്യപ്പെട്ടത് %@";
 "%@ ride" = "%@ റൈഡ്";
-"%@ route" = "%@ റൂട്ട്";
 "%@ run" = "%@ ഓട്ടം";
 "%@ slower" = "%@ പിന്നിൽ";
 "%@ there and back" = "പോയി വരാൻ %@";
@@ -66,8 +63,6 @@
 "%@ today." = "ഇന്ന് %@.";
 "%@ today. No renewals." = "ഇന്ന് %@. പുതുക്കലില്ല.";
 "%@ tomorrow at %@" = "%1$@, നാളെ %2$@-ന്";
-"%@ vs. kilometre %lld" = "%1$@, കിലോമീറ്റർ %2$lld-നെ അപേക്ഷിച്ച്";
-"%@ vs. mile %lld" = "%1$@, മൈൽ %2$lld-നെ അപേക്ഷിച്ച്";
 "%@ walk" = "%@ നടത്തം";
 "%@ was not found, so this is near you." = "“%@” കണ്ടെത്തിയില്ല, അതിനാൽ നിങ്ങളുടെ അടുത്തുള്ളത് കാണിക്കുന്നു.";
 "%@ was not found. Try another town." = "“%@” കണ്ടെത്തിയില്ല. മറ്റൊരു പട്ടണം നോക്കൂ.";
@@ -155,11 +150,9 @@
 "All outings" = "എല്ലാ യാത്രകളും";
 "Also ask for a code from your Passwords app" = "നിങ്ങളുടെ പാസ്‌വേഡ്സ് ആപ്പിലെ കോഡും ആവശ്യപ്പെടുക";
 "An hour out" = "ഒരു മണിക്കൂർ പുറത്ത്";
-"Another app started a workout." = "മറ്റൊരു ആപ്പ് വർക്കൗട്ട് തുടങ്ങി.";
 "Anyone you asked will hear it only from you." = "നിങ്ങൾ ക്ഷണിച്ചവർ ഇത് നിങ്ങളിൽ നിന്ന് മാത്രമേ അറിയൂ.";
 "App Review" = "ആപ്പ് റിവ്യൂ";
 "Apple Health" = "Apple ആരോഗ്യം";
-"Apple Health and Watch" = "Apple ആരോഗ്യം, Watch";
 "Apple Maps" = "Apple മാപ്പ്സ്";
 "Apple Maps did not answer" = "Apple മാപ്പ്സ് മറുപടി നൽകിയില്ല";
 "Apple Weather, weather data sources" = "Apple Weather, കാലാവസ്ഥാ വിവരങ്ങളുടെ ഉറവിടങ്ങൾ";
@@ -168,7 +161,6 @@
 "Arrive" = "എത്തിച്ചേരൽ";
 "Ask for a refund" = "റീഫണ്ട് ആവശ്യപ്പെടുക";
 "Asked" = "ക്ഷണിച്ചു";
-"Asked after a minute away, never while you record" = "ഒരു മിനിറ്റ് മാറിനിന്നാൽ ചോദിക്കും, റെക്കോർഡ് ചെയ്യുമ്പോൾ ഒരിക്കലുമില്ല";
 "Asked. They see it under Plans." = "ക്ഷണിച്ചു. അവർക്ക് പ്ലാനുകൾ എന്നതിൽ കാണാം.";
 "Asking the App Store" = "App Store-ൽ പരിശോധിക്കുന്നു";
 "Asking your friends" = "സുഹൃത്തുക്കളെ ക്ഷണിക്കുന്നു";
@@ -267,7 +259,6 @@
 "Choose your language" = "ഭാഷ തിരഞ്ഞെടുക്കൂ";
 "Clear" = "മായ്ക്കുക";
 "Clear above, fog below" = "മുകളിൽ തെളിഞ്ഞ ആകാശം, താഴെ മൂടൽമഞ്ഞ്";
-"Clear above, fog below." = "മുകളിൽ തെളിഞ്ഞ ആകാശം, താഴെ മൂടൽമഞ്ഞ്.";
 "Clear at sunrise" = "സൂര്യോദയത്തിന് തെളിഞ്ഞ ആകാശം";
 "Clear at sunset" = "സൂര്യാസ്തമയത്തിന് തെളിഞ്ഞ ആകാശം";
 "Clear recent places" = "അടുത്തിടെ തിരഞ്ഞ സ്ഥലങ്ങൾ മായ്ക്കുക";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "സൂര്യാസ്തമയത്തിന് തെളിഞ്ഞ ആകാശം";
 "Clear sky" = "തെളിഞ്ഞ ആകാശം";
 "Clear sky at sunrise" = "സൂര്യോദയത്തിന് തെളിഞ്ഞ ആകാശം";
-"Clear sky expected at sunrise" = "സൂര്യോദയത്തിന് തെളിഞ്ഞ ആകാശം പ്രതീക്ഷിക്കുന്നു";
 "Clear, with no fog below the peak" = "തെളിഞ്ഞ ആകാശം, കൊടുമുടിക്കു താഴെ മൂടൽമഞ്ഞില്ല";
 "Climb" = "കയറ്റം";
 "Climb 1,000 feet in one outing." = "ഒരു യാത്രയിൽ 1,000 അടി കയറൂ.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "എല്ലാ യാത്രകളിലുമായി 100 മൈൽ പിന്നിടൂ.";
 "Current pace" = "ഇപ്പോഴത്തെ പേസ്";
 "Current speed" = "ഇപ്പോഴത്തെ വേഗം";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "വാച്ചിൽ റെക്കോർഡ് ചെയ്യാൻ Cursive-ന് ആരോഗ്യം ആപ്പിന്റെ അനുമതി വേണം. iPhone-ൽ ആരോഗ്യം തുറന്ന്, നിങ്ങളുടെ ചിത്രവും പിന്നെ ആപ്പുകളും ടാപ്പ് ചെയ്യൂ.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "ദൂരം അളക്കാൻ Cursive-ന് നിങ്ങളുടെ ലൊക്കേഷൻ വേണം. iPhone-ൽ ക്രമീകരണം, ആപ്പുകൾ, Cursive തുറക്കൂ.";
-"Cursive tells you the night before one comes." = "അങ്ങനെയൊന്ന് വരുന്നതിന്റെ തലേന്ന് രാത്രി Cursive അറിയിക്കും.";
 "Damp" = "നനവുള്ളത്";
 "Danger" = "അപകടം";
 "Day streak" = "ദിവസങ്ങളുടെ തുടർച്ച";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "കൊടുംതണുപ്പ് പ്രതീക്ഷിക്കുന്നു";
 "Extreme heat" = "കൊടുംചൂട്";
 "Extreme heat expected" = "കൊടുംചൂട് പ്രതീക്ഷിക്കുന്നു";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "സൂര്യോദയം കാണാൻ കിഴക്കോട്ട് നോക്കൂ.";
 "Face west for the sunset." = "സൂര്യാസ്തമയം കാണാൻ പടിഞ്ഞാറോട്ട് നോക്കൂ.";
 "Fair" = "ഇടത്തരം";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS തിരയുന്നു";
 "Finding a loop" = "ലൂപ്പ് തിരയുന്നു";
 "Finding more" = "കൂടുതൽ തിരയുന്നു";
-"Finding your morning…" = "നിങ്ങളുടെ പ്രഭാതം തിരയുന്നു…";
 "Finish" = "പൂർത്തിയാക്കുക";
 "Finish an outing to see it here." = "ഒരു യാത്ര പൂർത്തിയാക്കിയാൽ ഇവിടെ കാണാം.";
 "Finish the outing" = "യാത്ര പൂർത്തിയാക്കുക";
@@ -406,7 +391,6 @@
 "Five kilometres" = "അഞ്ച് കിലോമീറ്റർ";
 "Five places" = "അഞ്ച് സ്ഥലങ്ങൾ";
 "Fog" = "മൂടൽമഞ്ഞ്";
-"Fog below" = "താഴെ മൂടൽമഞ്ഞ്";
 "Fog below, clear above" = "താഴെ മൂടൽമഞ്ഞ്, മുകളിൽ തെളിഞ്ഞ ആകാശം";
 "Fog below, clear above." = "താഴെ മൂടൽമഞ്ഞ്, മുകളിൽ തെളിഞ്ഞ ആകാശം.";
 "Fog likely below" = "താഴെ മൂടൽമഞ്ഞിന് സാധ്യതയേറെ";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "സുഹൃത്തുക്കൾ എന്ന ഭാഗം ഇതുവരെ തുറന്നിട്ടില്ല. എങ്കിലും പ്ലാൻ സന്ദേശമായി അയയ്ക്കാം.";
 "Friends see this in plans and chats." = "പ്ലാനുകളിലും ചാറ്റുകളിലും സുഹൃത്തുക്കൾ ഇത് കാണും.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "കൈത്തണ്ടയിൽ നിന്ന് GPS, ഹൃദയമിടിപ്പ്";
 "GPS lost" = "GPS നഷ്ടമായി";
 "GPS weak" = "GPS ദുർബലം";
 "Garden" = "പൂന്തോട്ടം";
@@ -489,7 +472,6 @@
 "In %@" = "%@ കഴിഞ്ഞ്";
 "In Passwords, tap + and name it Cursive." = "പാസ്‌വേഡ്സ് ആപ്പിൽ + ടാപ്പ് ചെയ്ത് Cursive എന്ന് പേര് നൽകുക.";
 "In or out?" = "വരുന്നോ ഇല്ലയോ?";
-"Install" = "ഇൻസ്റ്റാൾ ചെയ്യുക";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter, Manrope എന്നിവ SIL Open Font License 1.1 പ്രകാരം.";
 "Invite friends" = "സുഹൃത്തുക്കളെ ക്ഷണിക്കുക";
 "Island" = "ദ്വീപ്";
@@ -623,7 +605,6 @@
 "No GPS signal" = "GPS സിഗ്നലില്ല";
 "No GPS yet" = "GPS കിട്ടിയിട്ടില്ല";
 "No cadence yet" = "കേഡൻസ് കിട്ടിയിട്ടില്ല";
-"No clear sunrise in this forecast." = "ഈ പ്രവചനത്തിൽ തെളിഞ്ഞ സൂര്യോദയമില്ല.";
 "No climb yet" = "ഇതുവരെ കയറ്റമില്ല";
 "No code? Use the key you kept, or write to %@." = "കോഡ് ഇല്ലേ? നിങ്ങൾ സൂക്ഷിച്ചുവച്ച രഹസ്യ കീ ഉപയോഗിക്കുക, അല്ലെങ്കിൽ %@ എന്ന വിലാസത്തിലേക്ക് എഴുതുക.";
 "No connection. Try again when you are online." = "കണക്ഷനില്ല. ഓൺലൈനാകുമ്പോൾ വീണ്ടും ശ്രമിക്കൂ.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "ഈ Apple അക്കൗണ്ടിൽ വാങ്ങലൊന്നും കണ്ടെത്തിയില്ല.";
 "No route" = "റൂട്ടില്ല";
 "No split yet" = "ഇതുവരെ സ്പ്ലിറ്റില്ല";
-"No watch paired" = "ജോടിയാക്കിയ വാച്ചില്ല";
 "No workouts found" = "വർക്കൗട്ടൊന്നും കണ്ടെത്തിയില്ല";
 "Nobody has that username." = "ആ യൂസർനെയിം ആർക്കുമില്ല.";
 "None" = "ഒട്ടുമില്ല";
 "None yet. Tell a friend your username, or type theirs above." = "ഇതുവരെ ആരുമില്ല. നിങ്ങളുടെ യൂസർനെയിം ഒരു സുഹൃത്തിനോട് പറയൂ, അല്ലെങ്കിൽ അവരുടേത് മുകളിൽ ടൈപ്പ് ചെയ്യൂ.";
 "Noon" = "നട്ടുച്ച";
 "Not connected" = "കണക്റ്റ് ചെയ്തിട്ടില്ല";
-"Not installed" = "ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല";
 "Not now" = "ഇപ്പോൾ വേണ്ട";
 "Not on this device" = "ഈ ഉപകരണത്തിൽ ലഭ്യമല്ല";
-"Not reachable" = "ബന്ധപ്പെടാനാകുന്നില്ല";
 "Not recorded on both" = "രണ്ടിലും റെക്കോർഡ് ചെയ്തിട്ടില്ല";
 "Not sent" = "അയച്ചില്ല";
 "Nothing could be restored." = "ഒന്നും വീണ്ടെടുക്കാനായില്ല.";
@@ -689,14 +667,9 @@
 "One more code" = "ഒരു കോഡ് കൂടി";
 "One more this weekend" = "ഈ വാരാന്ത്യം ഒന്നു കൂടി";
 "Open Cursive" = "Cursive തുറക്കുക";
-"Open Cursive on your iPhone" = "iPhone-ൽ Cursive തുറക്കൂ";
 "Open Cursive." = "Cursive തുറക്കുക.";
 "Open Health" = "ആരോഗ്യം തുറക്കുക";
 "Open Settings" = "ക്രമീകരണം തുറക്കുക";
-"Open the Watch app on this iPhone" = "ഈ iPhone-ൽ Watch ആപ്പ് തുറക്കൂ";
-"Open with Face ID" = "Face ID ഉപയോഗിച്ച് തുറക്കുക";
-"Open with Touch ID" = "Touch ID ഉപയോഗിച്ച് തുറക്കുക";
-"Open with your passcode" = "ഫോണിന്റെ പാസ്കോഡ് ഉപയോഗിച്ച് തുറക്കുക";
 "Open your Passwords app and find the code for Cursive." = "നിങ്ങളുടെ പാസ്‌വേഡ്സ് ആപ്പ് തുറന്ന് Cursive-നുള്ള കോഡ് കണ്ടെത്തുക.";
 "Open##an invitation" = "തുറക്കുക";
 "Open##no goal" = "ലക്ഷ്യമില്ല";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@ ഓടൂ";
 "Run ten kilometres in one outing." = "ഒരു യാത്രയിൽ പത്ത് കിലോമീറ്റർ ഓടൂ.";
 "Run without a route" = "റൂട്ടില്ലാതെ ഓടുക";
-"Same as kilometre %lld" = "കിലോമീറ്റർ %lld പോലെ തന്നെ";
-"Same as mile %lld" = "മൈൽ %lld പോലെ തന്നെ";
 "Save" = "സേവ് ചെയ്യുക";
 "Save a place to be told about its sky" = "ആകാശവിവരം അറിയാൻ ഒരു സ്ഥലം സേവ് ചെയ്യൂ";
 "Save film" = "ഫിലിം സേവ് ചെയ്യുക";
 "Save or send the file" = "ഫയൽ സേവ് ചെയ്യുക അല്ലെങ്കിൽ അയയ്ക്കുക";
 "Save your first recorded route." = "ആദ്യമായി റെക്കോർഡ് ചെയ്ത റൂട്ട് സേവ് ചെയ്യൂ.";
 "Saved" = "സേവ് ചെയ്തവ";
-"Saved in Health" = "ആരോഗ്യം ആപ്പിൽ സേവ് ചെയ്തു";
 "Saving" = "സേവ് ചെയ്യുന്നു";
 "Say no to %@" = "%@: അഭ്യർത്ഥന നിരസിക്കുക";
 "Say something about the plan. Everyone who is in can read it." = "പ്ലാനിനെക്കുറിച്ച് എന്തെങ്കിലും പറയൂ. കൂടെയുള്ള എല്ലാവർക്കും വായിക്കാം.";
@@ -879,7 +849,6 @@
 "Some cloud" = "കുറച്ച് മേഘങ്ങൾ";
 "Some cloud at sunrise" = "സൂര്യോദയത്തിന് കുറച്ച് മേഘങ്ങൾ";
 "Some cloud at sunset" = "സൂര്യാസ്തമയത്തിന് കുറച്ച് മേഘങ്ങൾ";
-"Some cloud expected. Cursive tells you when a clear one comes." = "കുറച്ച് മേഘങ്ങൾ പ്രതീക്ഷിക്കുന്നു. തെളിഞ്ഞൊരു പ്രഭാതം വരുമ്പോൾ Cursive അറിയിക്കും.";
 "Some cloud over %@" = "%@: കുറച്ച് മേഘങ്ങൾ";
 "Some cloud to catch the light" = "വെളിച്ചം പിടിക്കാൻ കുറച്ച് മേഘങ്ങൾ";
 "Some cloud to catch the light, clear horizon" = "വെളിച്ചം പിടിക്കാൻ കുറച്ച് മേഘങ്ങൾ, തെളിഞ്ഞ ചക്രവാളം";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "മേഘങ്ങൾക്ക് മുകളിൽ നിൽക്കാൻ";
 "Start" = "തുടങ്ങുക";
 "Start a workout" = "വർക്കൗട്ട് തുടങ്ങുക";
-"Start on my watch too" = "എന്റെ വാച്ചിലും തുടങ്ങുക";
 "Start over" = "ആദ്യം മുതൽ തുടങ്ങുക";
 "Start##a time" = "തുടക്കം";
 "Started" = "തുടങ്ങി";
@@ -986,8 +954,6 @@
 "The way to %@" = "%@: അങ്ങോട്ടുള്ള വഴി";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "കാലാവസ്ഥ പരിശോധിക്കാനായില്ല, അതിനാൽ മേഘങ്ങൾക്ക് മുകളിലെത്താനുള്ള സാധ്യത അറിയില്ല.";
 "The weather for that hour could not be checked." = "ആ സമയത്തെ കാലാവസ്ഥ പരിശോധിക്കാനായില്ല.";
-"The workout stopped." = "വർക്കൗട്ട് നിന്നുപോയി.";
-"The workout stopped. Please start again." = "വർക്കൗട്ട് നിന്നുപോയി. വീണ്ടും തുടങ്ങൂ.";
 "Their name" = "അവരുടെ പേര്";
 "Their photo" = "അവരുടെ ഫോട്ടോ";
 "Then %@, %@ %@." = "പിന്നെ %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "റൂട്ടിന് നീളം പോരാ";
 "Total" = "ആകെ";
 "Total climb" = "ആകെ കയറ്റം";
-"Touch ID" = "Touch ID";
 "Town" = "പട്ടണം";
 "Traction for snow" = "മഞ്ഞിന് ഷൂ സ്പൈക്കുകൾ";
 "Trail" = "ട്രെയിൽ";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "മുഴുവൻ പേര് നൽകി നോക്കൂ, അല്ലെങ്കിൽ എന്താണ് കാണേണ്ടതെന്ന് പറയൂ.";
 "Turn left" = "ഇടത്തോട്ട് തിരിയുക";
 "Turn off" = "ഓഫാക്കുക";
-"Turn off the lock." = "ലോക്ക് ഓഫാക്കുക.";
 "Turn off two-step sign-in." = "രണ്ട് ഘട്ട പരിശോധന ഓഫാക്കുക.";
 "Turn on" = "ഓണാക്കുക";
 "Turn on location" = "ലൊക്കേഷൻ ഓണാക്കുക";
-"Turn on the lock." = "ലോക്ക് ഓണാക്കുക.";
 "Turn on two-step sign-in." = "രണ്ട് ഘട്ട പരിശോധന ഓണാക്കുക.";
 "Turn right" = "വലത്തോട്ട് തിരിയുക";
 "Turn the land" = "ഭൂപ്രകൃതി തിരിക്കുക";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "%@ എന്നയാളെ അൺബ്ലോക്ക് ചെയ്യുക";
 "Unfinished outing" = "പൂർത്തിയാകാത്ത യാത്ര";
 "Unknown device" = "അറിയാത്ത ഉപകരണം";
-"Unlock" = "അൺലോക്ക് ചെയ്യുക";
 "Update payment" = "പേയ്മെന്റ് വിവരം മാറ്റുക";
 "Use 3 to 20 letters, numbers, dots or underscores." = "3 മുതൽ 20 വരെ അക്ഷരങ്ങൾ, അക്കങ്ങൾ, ഡോട്ടുകൾ അല്ലെങ്കിൽ അണ്ടർസ്കോറുകൾ ഉപയോഗിക്കൂ.";
 "Use another app" = "മറ്റൊരു ആപ്പ് ഉപയോഗിക്കുക";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "നടത്തം";
 "Warm up" = "വാം അപ്പ്";
 "Warm up for %@" = "%@ വാം അപ്പ് ചെയ്യൂ";
-"Watch lost, the phone goes on" = "വാച്ച് വിട്ടുപോയി, ഫോൺ തുടരുന്നു";
 "Watching %@" = "ആകാശം നിരീക്ഷിക്കുന്നു: %@";
 "Water" = "കുടിവെള്ളം";
-"Water Lock" = "Water Lock";
 "Water to bring" = "കരുതേണ്ട വെള്ളം";
 "Waterfall" = "വെള്ളച്ചാട്ടം";
 "Waterfalls" = "വെള്ളച്ചാട്ടങ്ങൾ";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "എന്താണ് പ്രശ്നം?";
 "What to bring" = "എന്തൊക്കെ കരുതണം";
 "What would you\nwake up for?" = "എന്തു കാണാനാണ്\nനിങ്ങൾ ഉണരുക?";
-"What you did is saved." = "ഇതുവരെ ചെയ്തത് സേവ് ചെയ്തു.";
 "What’s your name?" = "നിങ്ങളുടെ പേരെന്താണ്?";
 "When off, only friends and people in your plans see you" = "ഓഫാണെങ്കിൽ, സുഹൃത്തുക്കളും നിങ്ങളുടെ പ്ലാനുകളിലുള്ളവരും മാത്രമേ നിങ്ങളെ കാണൂ";
 "Where are you?" = "നിങ്ങൾ എവിടെയാണ്?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "പ്രതിവർഷം";
 "Yearly. %@ a year. Renews automatically." = "പ്രതിവർഷം. വർഷം %@. തനിയെ പുതുക്കപ്പെടും.";
 "You" = "നിങ്ങൾ";
-"You are back" = "നിങ്ങൾ തിരിച്ചെത്തി";
 "You are back where you started." = "തുടങ്ങിയ സ്ഥലത്ത് തിരിച്ചെത്തി.";
 "You are offline" = "നിങ്ങൾ ഓഫ്‌ലൈനാണ്";
 "You are offline, so places cannot be looked up." = "നിങ്ങൾ ഓഫ്‌ലൈനാണ്, അതിനാൽ സ്ഥലങ്ങൾ തിരയാനാകില്ല.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "ഈ വാരാന്ത്യത്തിൽ";
 "thrift shop" = "സെക്കൻഡ് ഹാൻഡ് കട";
 "thunderstorms" = "ഇടിമിന്നൽ";
-"to go" = "ബാക്കി";
 "today" = "ഇന്ന്";
 "today, now##typed" = "ഇന്ന്, ഇന്നു, ഇന്നത്തെ, ഇപ്പോൾ, ഇപ്പോ";
 "tomorrow" = "നാളെ";
@@ -1324,7 +1281,6 @@
 "windy" = "കാറ്റുണ്ട്";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "സുഹൃത്തിനൊപ്പം, സുഹൃത്തിനോടൊപ്പം, സുഹൃത്തിന്റെ കൂടെ, ഒരു സുഹൃത്തിനൊപ്പം, കൂട്ടുകാരനൊപ്പം, കൂട്ടുകാരന്റെ കൂടെ, കൂട്ടുകാരിക്കൊപ്പം, കൂട്ടുകാരിയുടെ കൂടെ, കാമുകിക്കൊപ്പം, കാമുകിയുടെ കൂടെ, കാമുകനൊപ്പം, കാമുകന്റെ കൂടെ";
 "with friends##typed" = "സുഹൃത്തുക്കൾക്കൊപ്പം, സുഹൃത്തുക്കളോടൊപ്പം, സുഹൃത്തുക്കളുടെ കൂടെ, സുഹൃത്തുക്കളുമായി, കൂട്ടുകാർക്കൊപ്പം, കൂട്ടുകാരോടൊപ്പം, കൂട്ടുകാരുടെ കൂടെ, കൂട്ടുകാരുമായി, കൂട്ടുകാരുമൊത്ത്, ഫ്രണ്ട്സിന്റെ കൂടെ, ഫ്രണ്ട്സിനൊപ്പം";
-"your passcode" = "ഫോണിന്റെ പാസ്കോഡ്";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap സംഭാവകർ. സ്ഥലങ്ങളും വഴികളും OpenStreetMap-ൽ നിന്ന്, Open Database License പ്രകാരം.";
 "¼ mi" = "¼ മൈൽ";
 "½ mi" = "½ മൈൽ";

@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "A Cursive a Face ID-t kéri az app megnyitásához, ha a zár be van kapcsolva, a kétlépcsős azonosítás módosítása előtt, valamint a fiókod törlése előtt.";
+"NSFaceIDUsageDescription" = "A Cursive a Face ID-t kéri a kétlépcsős azonosítás módosítása előtt, valamint a fiókod törlése előtt.";
 "NSHealthShareUsageDescription" = "A Cursive a kimozdulás közben mutatja a pulzusodat, az életkorod és a nyugalmi pulzusod alapján értékeli, és ha kéred, importálja a korábbi edzéseidet. Mi ezekből soha semmit nem látunk.";
 "NSHealthUpdateUsageDescription" = "A Cursive minden befejezett kimozdulást edzésként, az útvonalával együtt ad hozzá az Egészség apphoz, így az is beleszámít a többi mozgásodba.";
 "NSLocationWhenInUseUsageDescription" = "A Cursive a helyzeted alapján keres közeli helyeket, és rögzíti a kimozdulásaidat, kikapcsolt képernyőnél is.";

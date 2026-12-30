@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Cursive ber om Face ID for å åpne appen når låsen er på, før totrinnsbekreftelsen endres, og før du sletter kontoen din.";
+"NSFaceIDUsageDescription" = "Cursive ber om Face ID før totrinnsbekreftelsen endres, og før du sletter kontoen din.";
 "NSHealthShareUsageDescription" = "Cursive viser pulsen din under turen, vurderer den ut fra alderen og hvilepulsen din og importerer tidligere økter hvis du ber om det. Vi ser aldri noe av dette.";
 "NSHealthUpdateUsageDescription" = "Cursive legger til hver tur du fullfører i Helse som en treningsøkt med rute, slik at den teller sammen med den andre aktiviteten din.";
 "NSLocationWhenInUseUsageDescription" = "Cursive bruker posisjonen din til å finne steder nær deg og til å registrere turen din, også når skjermen er av.";

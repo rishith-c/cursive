@@ -81,7 +81,7 @@ Rishith: the fonts and layout look AI made. Make it nicer and dreamier, an exact
 |---|---|
 | **Ask** | The phrase and leaf, plus: weather now and the best hour to go, how recovered you are and why (sleep, resting heart rate), miles this week against your usual, next calendar event |
 | **Route** | Name, distance, time, climb, steepest part, surface, shade, weather while you are out, water and toilets, finish time; full elevation profile; a real map one tap away; two other routes to compare |
-| **Go** | Target pace and heart-rate zone, first turn, GPS and watch status, the big Go |
+| **Go** | Target pace and heart-rate zone, first turn, GPS status, the big Go |
 | **Live** | Distance huge; time, current and average pace, heart rate and zone, climb, cadence, distance left, finish time; next turn; elevation profile with your position. Swipe for splits, then map |
 | **Summary** | Splits for every mile; pace, heart rate and climb on one shared axis with the scrub line; bests; effort against your usual; what to do tomorrow |
 | **Progress** | Weeks and months, trends for pace at the same heart rate, time in zones, shoes' mileage |

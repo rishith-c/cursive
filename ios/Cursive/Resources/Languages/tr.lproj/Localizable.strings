@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ %3$@";
 "%@ %@ to the lookout." = "Seyir noktasına %1$@ %2$@.";
 "%@ L" = "%@ L";
-"%@ a day" = "günde %@";
 "%@ a day over five years" = "beş yıla bölünce günde %@";
 "%@ a day over five years." = "Beş yıla bölünce günde %@.";
 "%@ a day." = "Günde %@.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %2$@, %3$@. Gelmek ister misin?\nBu plan Cursive’de sana ücretsiz.\n%4$@\nYa da orada “Davet kodu gir”e dokunup şunu yapıştır: %5$@";
 "%@ at %@, %@." = "%1$@, %2$@, %3$@.";
 "%@ away" = "%@ uzakta";
-"%@ back" = "dönüş %@";
 "%@ climbed" = "%@ tırmanış";
 "%@ compared with %@" = "%1$@ ile %2$@ karşılaştırması";
 "%@ could not be opened just now." = "%@ şu anda açılamadı.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%2$@ günkü %1$@ planı iptal.";
 "%@ requested" = "İstenen: %@";
 "%@ ride" = "%@ sürüş";
-"%@ route" = "%@ rotası";
 "%@ run" = "%@ koşu";
 "%@ slower" = "%@ daha yavaş";
 "%@ there and back" = "gidiş dönüş %@";
@@ -66,8 +63,6 @@
 "%@ today." = "Bugün %@.";
 "%@ today. No renewals." = "Bugün %@. Yenileme yok.";
 "%@ tomorrow at %@" = "%1$@, yarın %2$@";
-"%@ vs. kilometre %lld" = "%2$lld. kilometreye göre %1$@";
-"%@ vs. mile %lld" = "%2$lld. mile göre %1$@";
 "%@ walk" = "%@ yürüyüş";
 "%@ was not found, so this is near you." = "%@ bulunamadı, bu yüzden yakınındaki yerler gösteriliyor.";
 "%@ was not found. Try another town." = "%@ bulunamadı. Başka bir şehir dene.";
@@ -155,11 +150,9 @@
 "All outings" = "Tüm aktiviteler";
 "Also ask for a code from your Passwords app" = "Parolalar uygulamandaki kodu da iste";
 "An hour out" = "Dışarıda bir saat";
-"Another app started a workout." = "Başka bir uygulama antrenman başlattı.";
 "Anyone you asked will hear it only from you." = "Davet ettiklerin bunu yalnızca senden öğrenir.";
 "App Review" = "Uygulama İncelemesi";
 "Apple Health" = "Apple Sağlık";
-"Apple Health and Watch" = "Apple Sağlık ve Watch";
 "Apple Maps" = "Apple Harita";
 "Apple Maps did not answer" = "Apple Harita yanıt vermedi";
 "Apple Weather, weather data sources" = "Apple Weather, hava durumu verisi kaynakları";
@@ -168,7 +161,6 @@
 "Arrive" = "Varış";
 "Ask for a refund" = "Para iadesi iste";
 "Asked" = "Davetli";
-"Asked after a minute away, never while you record" = "Bir dakika uzak kalınca sorulur, kayıt sırasında hiç sorulmaz";
 "Asked. They see it under Plans." = "Davet edildiler. Planlar’da görürler.";
 "Asking the App Store" = "App Store’a soruluyor";
 "Asking your friends" = "Arkadaşların davet ediliyor";
@@ -267,7 +259,6 @@
 "Choose your language" = "Dilini seç";
 "Clear" = "Temizle";
 "Clear above, fog below" = "Yukarısı açık, aşağıda sis";
-"Clear above, fog below." = "Yukarısı açık, aşağıda sis.";
 "Clear at sunrise" = "Gün doğumunda hava açık";
 "Clear at sunset" = "Gün batımında hava açık";
 "Clear recent places" = "Son aranan yerleri temizle";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Gün batımında gökyüzü açık";
 "Clear sky" = "Açık gökyüzü";
 "Clear sky at sunrise" = "Gün doğumunda gökyüzü açık";
-"Clear sky expected at sunrise" = "Gün doğumunda açık hava bekleniyor";
 "Clear, with no fog below the peak" = "Açık, zirvenin altında sis yok";
 "Climb" = "Tırmanış";
 "Climb 1,000 feet in one outing." = "Tek aktivitede 1.000 fit tırman.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Tüm aktivitelerinde toplam 100 mil git.";
 "Current pace" = "Anlık tempo";
 "Current speed" = "Anlık hız";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive’in saatinde kayıt yapması için Sağlık gerekiyor. iPhone’unda Sağlık’ı aç, profil resmine, sonra Uygulamalar’a dokun.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive’in mesafeyi ölçmesi için konumun gerekiyor. iPhone’unda sırayla Ayarlar, Uygulamalar ve Cursive’i aç.";
-"Cursive tells you the night before one comes." = "Cursive, açık bir sabahtan önceki gece haber verir.";
 "Damp" = "Nemli";
 "Danger" = "Tehlikeli";
 "Day streak" = "Günlük seri";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Aşırı soğuk bekleniyor";
 "Extreme heat" = "Aşırı sıcak";
 "Extreme heat expected" = "Aşırı sıcak bekleniyor";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Gün doğumu için doğuya dön.";
 "Face west for the sunset." = "Gün batımı için batıya dön.";
 "Fair" = "Orta";
@@ -390,7 +376,6 @@
 "Finding GPS" = "GPS aranıyor";
 "Finding a loop" = "Halka rota aranıyor";
 "Finding more" = "Daha fazlası aranıyor";
-"Finding your morning…" = "Sabahın aranıyor…";
 "Finish" = "Bitir";
 "Finish an outing to see it here." = "Burada görmek için bir aktivite tamamla.";
 "Finish the outing" = "Aktiviteyi bitir";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Beş kilometre";
 "Five places" = "Beş yer";
 "Fog" = "Sis";
-"Fog below" = "Aşağıda sis";
 "Fog below, clear above" = "Aşağıda sis, yukarısı açık";
 "Fog below, clear above." = "Aşağıda sis, yukarısı açık.";
 "Fog likely below" = "Aşağıda sis muhtemel";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Arkadaşlar özelliği henüz açılmadı. Planı yine de mesajla gönderebilirsin.";
 "Friends see this in plans and chats." = "Arkadaşların bunu planlarda ve sohbetlerde görür.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "Bileğinden GPS ve nabız";
 "GPS lost" = "GPS kayboldu";
 "GPS weak" = "GPS zayıf";
 "Garden" = "Bahçe";
@@ -489,7 +472,6 @@
 "In %@" = "%@ sonra";
 "In Passwords, tap + and name it Cursive." = "Parolalar uygulamasında + simgesine dokun ve ad olarak Cursive yaz.";
 "In or out?" = "Var mısın, yok musun?";
-"Install" = "Yükle";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter ve Manrope, SIL Open Font License 1.1 kapsamında.";
 "Invite friends" = "Arkadaş davet et";
 "Island" = "Ada";
@@ -623,7 +605,6 @@
 "No GPS signal" = "GPS sinyali yok";
 "No GPS yet" = "Henüz GPS yok";
 "No cadence yet" = "Henüz kadans yok";
-"No clear sunrise in this forecast." = "Bu tahminde açık bir gün doğumu yok.";
 "No climb yet" = "Henüz tırmanış yok";
 "No code? Use the key you kept, or write to %@." = "Kodun yok mu? Sakladığın kurulum anahtarını kullan ya da %@ adresine yaz.";
 "No connection. Try again when you are online." = "Bağlantı yok. Çevrimiçi olduğunda tekrar dene.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Bu Apple Hesabı için satın alma bulunamadı.";
 "No route" = "Rota yok";
 "No split yet" = "Henüz ara zaman yok";
-"No watch paired" = "Eşlenmiş saat yok";
 "No workouts found" = "Antrenman bulunamadı";
 "Nobody has that username." = "Bu kullanıcı adına sahip kimse yok.";
 "None" = "Yok";
 "None yet. Tell a friend your username, or type theirs above." = "Henüz kimse yok. Bir arkadaşına kullanıcı adını söyle ya da onunkini yukarıya yaz.";
 "Noon" = "Öğle";
 "Not connected" = "Bağlı değil";
-"Not installed" = "Yüklü değil";
 "Not now" = "Şimdi değil";
 "Not on this device" = "Bu cihazda yok";
-"Not reachable" = "Ulaşılamıyor";
 "Not recorded on both" = "İkisinde birden kayıtlı değil";
 "Not sent" = "Gönderilmedi";
 "Nothing could be restored." = "Hiçbir şey geri yüklenemedi.";
@@ -689,14 +667,9 @@
 "One more code" = "Bir kod daha";
 "One more this weekend" = "Bu hafta sonu bir tane daha";
 "Open Cursive" = "Cursive’i aç";
-"Open Cursive on your iPhone" = "iPhone’unda Cursive’i aç";
 "Open Cursive." = "Cursive’i aç.";
 "Open Health" = "Sağlık’ı aç";
 "Open Settings" = "Ayarlar’ı aç";
-"Open the Watch app on this iPhone" = "Bu iPhone’da Watch uygulamasını aç";
-"Open with Face ID" = "Face ID ile aç";
-"Open with Touch ID" = "Touch ID ile aç";
-"Open with your passcode" = "Parolanla aç";
 "Open your Passwords app and find the code for Cursive." = "Parolalar uygulamanı aç ve Cursive kodunu bul.";
 "Open##an invitation" = "Aç";
 "Open##no goal" = "Serbest";
@@ -821,15 +794,12 @@
 "Run for %@" = "%@ koş";
 "Run ten kilometres in one outing." = "Tek aktivitede on kilometre koş.";
 "Run without a route" = "Rotasız koş";
-"Same as kilometre %lld" = "%lld. kilometre ile aynı";
-"Same as mile %lld" = "%lld. mil ile aynı";
 "Save" = "Kaydet";
 "Save a place to be told about its sky" = "Gökyüzünden haberdar olmak için bir yer kaydet";
 "Save film" = "Filmi kaydet";
 "Save or send the file" = "Dosyayı kaydet veya gönder";
 "Save your first recorded route." = "İlk rotanı kaydet.";
 "Saved" = "Kaydedilenler";
-"Saved in Health" = "Sağlık’a kaydedildi";
 "Saving" = "Kaydediliyor";
 "Say no to %@" = "Reddet: %@";
 "Say something about the plan. Everyone who is in can read it." = "Plan hakkında bir şey yaz. Plana katılan herkes okuyabilir.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Biraz bulut";
 "Some cloud at sunrise" = "Gün doğumunda biraz bulut";
 "Some cloud at sunset" = "Gün batımında biraz bulut";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Biraz bulut bekleniyor. Açık bir sabah geldiğinde Cursive haber verir.";
 "Some cloud over %@" = "Biraz bulut: %@";
 "Some cloud to catch the light" = "Işığı yakalayacak biraz bulut";
 "Some cloud to catch the light, clear horizon" = "Işığı yakalayacak biraz bulut, ufuk açık";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Bulutların üstünde durmak";
 "Start" = "Başlat";
 "Start a workout" = "Antrenman başlat";
-"Start on my watch too" = "Saatimde de başlat";
 "Start over" = "Baştan başla";
 "Start##a time" = "Başlangıç";
 "Started" = "Başladı";
@@ -986,8 +954,6 @@
 "The way to %@" = "Gidilecek yer: %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Hava durumuna bakılamadı, bu yüzden bulutların üstünde olma şansı bilinmiyor.";
 "The weather for that hour could not be checked." = "O saatin hava durumuna bakılamadı.";
-"The workout stopped." = "Antrenman durdu.";
-"The workout stopped. Please start again." = "Antrenman durdu. Yeniden başlat.";
 "Their name" = "Adı";
 "Their photo" = "Fotoğrafı";
 "Then %@, %@ %@." = "Sonra %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Rota için fazla kısa";
 "Total" = "Toplam";
 "Total climb" = "Toplam tırmanış";
-"Touch ID" = "Touch ID";
 "Town" = "Şehir";
 "Traction for snow" = "Kar için krampon";
 "Trail" = "Patika";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Tam adını dene veya ne görmek istediğini söyle.";
 "Turn left" = "Sola döndür";
 "Turn off" = "Devre dışı bırak";
-"Turn off the lock." = "Kilidi devre dışı bırak.";
 "Turn off two-step sign-in." = "İki adımlı doğrulamayı devre dışı bırak.";
 "Turn on" = "Etkinleştir";
 "Turn on location" = "Konumu aç";
-"Turn on the lock." = "Kilidi etkinleştir.";
 "Turn on two-step sign-in." = "İki adımlı doğrulamayı etkinleştir.";
 "Turn right" = "Sağa döndür";
 "Turn the land" = "Araziyi döndür";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Engeli kaldır: %@";
 "Unfinished outing" = "Yarım kalan aktivite";
 "Unknown device" = "Bilinmeyen cihaz";
-"Unlock" = "Kilidi aç";
 "Update payment" = "Ödemeyi güncelle";
 "Use 3 to 20 letters, numbers, dots or underscores." = "3 ile 20 arasında harf, rakam, nokta veya alt çizgi kullan.";
 "Use another app" = "Başka bir uygulama kullan";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Yürüyüş";
 "Warm up" = "Isınma";
 "Warm up for %@" = "%@ ısın";
-"Watch lost, the phone goes on" = "Saat bağlantısı koptu, telefon devam ediyor";
 "Watching %@" = "%@ izleniyor";
 "Water" = "Su";
-"Water Lock" = "Su Kilidi";
 "Water to bring" = "Yanına alacağın su";
 "Waterfall" = "Şelale";
 "Waterfalls" = "Şelaleler";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Sorun ne?";
 "What to bring" = "Yanına alacakların";
 "What would you\nwake up for?" = "Ne için\nerken kalkardın?";
-"What you did is saved." = "Yaptıkların kaydedildi.";
 "What’s your name?" = "Adın ne?";
 "When off, only friends and people in your plans see you" = "Kapalıyken seni yalnızca arkadaşların ve planlarındaki kişiler görür";
 "Where are you?" = "Neredesin?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Yıllık";
 "Yearly. %@ a year. Renews automatically." = "Yıllık. Yılda %@. Otomatik yenilenir.";
 "You" = "Sen";
-"You are back" = "Geri döndün";
 "You are back where you started." = "Başladığın yere döndün.";
 "You are offline" = "Çevrimdışısın";
 "You are offline, so places cannot be looked up." = "Çevrimdışısın, bu yüzden yerler aranamıyor.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "bu hafta sonu";
 "thrift shop" = "ikinci el mağazası";
 "thunderstorms" = "gök gürültülü fırtına";
-"to go" = "kaldı";
 "today" = "bugün";
 "today, now##typed" = "bugün*, şimdi*, hemen, şu an, şu anda";
 "tomorrow" = "yarın";
@@ -1324,7 +1281,6 @@
 "windy" = "rüzgârlı";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "arkadaşla, arkadaşım*, arkadaşim*, bir arkadaş*, sevgilim*, kız arkadaşım*, kiz arkadaşim*, erkek arkadaşım*, erkek arkadaşim*, eşim*";
 "with friends##typed" = "arkadaşlar*, dostlar*, arkadaş grubu*";
-"your passcode" = "parolan";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap katkıda bulunanları. Yerler ve yollar, Open Database License kapsamında OpenStreetMap’ten alınmıştır.";
 "¼ mi" = "¼ mil";
 "½ mi" = "½ mil";

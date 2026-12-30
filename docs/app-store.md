@@ -1,7 +1,7 @@
 # Cursive on the App Store: the listing (draft, 2026-12-29)
 
-Written from what the app does today. Nothing here promises a feature that is not built. The Apple Watch app is not in the
-text yet, because it has not run on a real watch. The plans and prices are in
+Written from what the app does today. Nothing here promises a feature that is not built. Cursive is for the iPhone alone:
+there is no Apple Watch app. The plans and prices are in
 [pricing.md](pricing.md); no price belongs in the name, subtitle or pictures (2.3.7), and the text must say that the app is
 paid (2.3.2). Limits are Apple's: name and subtitle 30 characters, keywords 100, description 4,000.
 
@@ -57,7 +57,7 @@ GO
   stand.
 - The Lock Screen and the Dynamic Island show the distance and time. Pause, resume and finish from there.
 - If you stop to look at the view, it pauses by itself and goes on when you walk on.
-- Heart rate from your Apple Watch, if you allow it. Finished outings can go to Apple Health as workouts.
+- Heart rate from Apple Health, if you allow it. Finished outings can go there as workouts.
 
 REMEMBER IT
 - Every outing on the land you crossed, in 3D, with the photos you took on the way.
@@ -96,8 +96,7 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
 ## Review notes (for App Review)
 - The way in: a language, once. Then three short screens: what Cursive is, with the demo and "Enter invite code"; what you would wake
   up for, in one tap; where you start, by "Use my location" or a typed town. Then the prices. No place is shown or opened before them.
-  After paying, one page connects Apple Health and Apple Watch, if something is to connect; its "Continue" leads to iOS's own question
-  about Health, where any answer goes on. Then the sign-in page, then Home. Whoever has not paid starts on the prices the next time.
+  After paying, one page connects Apple Health; its "Continue" leads to iOS's own question, where any answer goes on. Then the sign-in page, then Home. Whoever has not paid starts on the prices the next time.
 - The prices: a page of their own, over the whole screen, titled "Join Cursive". Monthly and Yearly stand side by side, Lifetime under
   them across the page, chosen from the start and right over the button. Under the button stands what is charged and when, then Demo,
   Restore, Terms and Privacy, and Delete account for whoever is signed in. On the way in it has no cross and no Back, because nothing
@@ -126,8 +125,8 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
   location indicator shows the whole time. It stops when the outing is finished.
 - HealthKit: asked on one iOS page, and optional. Reads heart rate, resting heart rate and date of birth (to judge the heart rate),
   and past workouts with their route, walking, running and cycling distance and active energy, brought in only when the person
-  asks. Writes each finished outing as a workout with its route, distance and, where a watch measured it, active energy. Nothing
-  from Health is sent to us; it stays on the person's own iPhone, in its own backup and on the Apple Watch.
+  asks. Writes each finished outing as a workout with its route and distance. Nothing from Health is sent to us; it stays on the
+  person's own iPhone and in its own backup.
 - Photos: read only, to show the photos taken during an outing on its route.
 - Background audio: only the spoken cues during a workout, its steps, miles, turns and end (You > Settings > Spoken cues).
 - Motion: steps and the barometer, for cadence and climb.
@@ -148,7 +147,7 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
 
 ## The seven screenshots
 The files are `docs/store/1.jpg` to `7.jpg`, and the same in `docs/store/6.3-inch/`, the size Apple requires. Both sets are in
-App Store Connect (2026-12-29). Apple also asks for pictures of the Apple Watch app: there are none yet.
+App Store Connect (2026-12-29).
 Made on 2026-12-29 from the real app on the largest iPhone (6.9 inch, 1320 x 2868) with live places, photos and forecasts, by
 `CursiveUITests/StoreShots.swift`, then framed as `ios/scripts/store-shots.py` does it. One short line above each, in Manrope, ink
 on paper. No device frame. The first two decide whether someone downloads.

@@ -4,6 +4,16 @@ Rishith, 2026-12-20, on the built screens: the button spacing looks off; be "a s
 interactive UI; study (Not Boring) Weather for what makes it special; group plans like Luma.
 This file is law for every screen, in the mockups and in SwiftUI.
 
+## The look since 29 December 2026 (Mario; wins over whatever below differs from it)
+- **White, black and one blue.** White paper, near-black ink (#0B0C0E), grey second lines (#545C66), and the sky blue #0063D9. The blue
+  says only one thing: this can be touched, or this is done. No teal, no sea green, no orange.
+- **What floats over a page is Apple's real Liquid Glass** (`Circled()`, `GlassPill()`, the tab bar): controls only. Never on cards or
+  lists, never glass on glass. Our own frosted glass is out. One blue-filled button a page.
+- **The lettering "cursive" always stands at the top of Home**, also when the page is scrolled. The dot of its i is the sun, the only yellow.
+  The app icon is its c in white glass on a blue sky.
+- **The days in a row are always shown**, as a number, also at 0. No flame.
+- The colours, sizes and buttons are set in one place, `Look/Kit.swift`.
+
 ## What the references do (read from Apple's and RevenueCat's write-ups, 2026-12-20)
 - **(Not Boring) apps:** the main control is a real 3D object (SceneKit, low-poly, authored in Blender) that turns,
   tilts and has weight. Sound and haptics are layered on that one control: about a dozen slightly different
@@ -18,11 +28,11 @@ This file is law for every screen, in the mockups and in SwiftUI.
 - Grid of 4. Allowed gaps: 4, 8, 12, 16, 24, 32, 48, 64. Nothing else.
 - **Side margin 24 on every screen.** One left edge per screen: title, text, rows and buttons all start on it.
 - Section to section 32. Heading to its text 12. Row to row 16. Rows at least 56 tall.
-- **Type, five sizes only:** 34/40 title on photo (Manrope bold), 24/30 heading, 17/24 text (Inter), 15/20
-  secondary, 13/18 fine print.
+- **Type, six sizes only:** 44/50 the one line a page opens on (Manrope), 34/40 title (Manrope), 24/30 heading, 17/24 text
+  (Inter), 15/20 secondary, 13/18 fine print.
 - Corners: 28 photos and cards, 20 small tiles, pills fully round.
 - Round buttons on a photo: 44, 24 from the side, 8 under the status bar.
-- **Action bar (the bottom):** pill 56 tall, 28 padding each side, at least 148 wide, **label always on one line**
+- **Action bar (the bottom):** pill 60 tall, 28 padding each side, at least 148 wide, **label always on one line**
   (shorten the words, never wrap, never shrink below 17). Quiet text button on the left margin, pill on the right
   margin, both centred on one line. 16 above the bar, 12 above the home indicator. The page ends in a soft fade
   behind the bar and **scrolling content is inset by the bar's height + 24, so nothing is ever cut by it.**
@@ -64,6 +74,6 @@ No row of three pills. If a screen needs a fourth button look, the screen is wro
 - The host sees guests, one "message everyone" and the chat on the ticket.
 - "Add to Calendar" on the ticket. A crew has a shared list of what is coming up.
 
-## Skins (Pro)
+## Skins
 Terrain styles: Sage (default), Clay, Snow, Night, Blueprint. New ones each season. A skin changes the model, the
 sky and the dial together.

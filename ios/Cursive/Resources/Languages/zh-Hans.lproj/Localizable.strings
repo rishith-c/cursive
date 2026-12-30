@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@，%2$@ %3$@";
 "%@ %@ to the lookout." = "距观景点 %1$@ %2$@。";
 "%@ L" = "%@ 升";
-"%@ a day" = "每天 %@";
 "%@ a day over five years" = "按五年计，每天 %@";
 "%@ a day over five years." = "按五年计，每天 %@。";
 "%@ a day." = "每天 %@。";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "“%2$@”%1$@，%3$@。一起来吗？\n这个计划在 Cursive 中对你免费。\n%4$@\n也可以在 Cursive 中轻点“输入邀请码”，然后粘贴 %5$@";
 "%@ at %@, %@." = "“%2$@”%1$@，%3$@。";
 "%@ away" = "%@外";
-"%@ back" = "%@（返程）";
 "%@ climbed" = "爬升 %@";
 "%@ compared with %@" = "%1$@对比 %2$@";
 "%@ could not be opened just now." = "暂时无法打开“%@”。";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%2$@去“%1$@”的计划取消了。";
 "%@ requested" = "目标 %@";
 "%@ ride" = "%@骑行";
-"%@ route" = "“%@”路线";
 "%@ run" = "%@跑步";
 "%@ slower" = "慢 %@";
 "%@ there and back" = "往返 %@";
@@ -66,8 +63,6 @@
 "%@ today." = "今天支付 %@。";
 "%@ today. No renewals." = "今天支付 %@。不会续期。";
 "%@ tomorrow at %@" = "%1$@，明天 %2$@";
-"%@ vs. kilometre %lld" = "%1$@，对比第 %2$lld 公里";
-"%@ vs. mile %lld" = "%1$@，对比第 %2$lld 英里";
 "%@ walk" = "%@步行";
 "%@ was not found, so this is near you." = "没有找到“%@”，这里显示的是你附近的地点。";
 "%@ was not found. Try another town." = "没有找到“%@”。换个城市试试。";
@@ -155,11 +150,9 @@
 "All outings" = "全部活动";
 "Also ask for a code from your Passwords app" = "登录时还需要“密码”App 中的验证码";
 "An hour out" = "户外一小时";
-"Another app started a workout." = "另一个 App 开始了训练。";
 "Anyone you asked will hear it only from you." = "你邀请过的人不会收到通知，只能由你告诉他们。";
 "App Review" = "App 审核";
 "Apple Health" = "Apple 健康";
-"Apple Health and Watch" = "Apple 健康与 Apple Watch";
 "Apple Maps" = "Apple 地图";
 "Apple Maps did not answer" = "Apple 地图没有响应";
 "Apple Weather, weather data sources" = "Apple Weather，天气数据来源";
@@ -168,7 +161,6 @@
 "Arrive" = "到达";
 "Ask for a refund" = "申请退款";
 "Asked" = "已邀请";
-"Asked after a minute away, never while you record" = "离开一分钟后需要验证，记录期间不会";
 "Asked. They see it under Plans." = "已邀请。他们可在“计划”中看到。";
 "Asking the App Store" = "正在向 App Store 查询";
 "Asking your friends" = "正在邀请好友";
@@ -267,7 +259,6 @@
 "Choose your language" = "选择语言";
 "Clear" = "清除";
 "Clear above, fog below" = "上方晴朗，下方有雾";
-"Clear above, fog below." = "上方晴朗，下方有雾。";
 "Clear at sunrise" = "日出时晴朗";
 "Clear at sunset" = "日落时晴朗";
 "Clear recent places" = "清除最近搜索的地点";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "日落时天空晴朗";
 "Clear sky" = "天空晴朗";
 "Clear sky at sunrise" = "日出时天空晴朗";
-"Clear sky expected at sunrise" = "预计日出时天空晴朗";
 "Clear, with no fog below the peak" = "晴朗，山峰下方没有雾";
 "Climb" = "爬升";
 "Climb 1,000 feet in one outing." = "在一次活动中爬升 1,000 英尺。";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "所有活动累计 100 英里。";
 "Current pace" = "当前配速";
 "Current speed" = "当前速度";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive 需要访问“健康”，才能在手表上记录。请在 iPhone 上打开“健康”，轻点你的头像，再轻点 App。";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive 需要你的位置来测量路程。请在 iPhone 上依次打开“设置”、App、Cursive。";
-"Cursive tells you the night before one comes." = "一有晴朗的日出，Cursive 会在前一晚告诉你。";
 "Damp" = "潮湿";
 "Danger" = "危险";
 "Day streak" = "连续天数";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "预计有极端低温";
 "Extreme heat" = "极端高温";
 "Extreme heat expected" = "预计有极端高温";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "看日出请面向东方。";
 "Face west for the sunset." = "看日落请面向西方。";
 "Fair" = "一般";
@@ -390,7 +376,6 @@
 "Finding GPS" = "正在搜索 GPS";
 "Finding a loop" = "正在寻找环线";
 "Finding more" = "正在寻找更多";
-"Finding your morning…" = "正在寻找你的早晨…";
 "Finish" = "结束";
 "Finish an outing to see it here." = "完成一次活动后，会显示在这里。";
 "Finish the outing" = "结束活动";
@@ -406,7 +391,6 @@
 "Five kilometres" = "五公里";
 "Five places" = "五个地点";
 "Fog" = "雾";
-"Fog below" = "下方有雾";
 "Fog below, clear above" = "上方晴朗，下方有雾";
 "Fog below, clear above." = "上方晴朗，下方有雾。";
 "Fog likely below" = "下方很可能有雾";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "好友功能尚未开放。你仍可用信息发送计划。";
 "Friends see this in plans and chats." = "好友会在计划和聊天中看到。";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "手表提供 GPS 和心率";
 "GPS lost" = "GPS 信号丢失";
 "GPS weak" = "GPS 信号弱";
 "Garden" = "花园";
@@ -489,7 +472,6 @@
 "In %@" = "%@后";
 "In Passwords, tap + and name it Cursive." = "在“密码”App 中轻点 +，并命名为 Cursive。";
 "In or out?" = "来不来？";
-"Install" = "安装";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter 和 Manrope，依据 SIL Open Font License 1.1 许可使用。";
 "Invite friends" = "邀请好友";
 "Island" = "岛屿";
@@ -623,7 +605,6 @@
 "No GPS signal" = "没有 GPS 信号";
 "No GPS yet" = "还没有 GPS";
 "No cadence yet" = "还没有步频";
-"No clear sunrise in this forecast." = "预报期内没有晴朗的日出。";
 "No climb yet" = "还没有爬升";
 "No code? Use the key you kept, or write to %@." = "没有验证码？请使用你保存的密钥，或发邮件至 %@。";
 "No connection. Try again when you are online." = "没有网络连接。请联网后再试。";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "没有找到此 Apple 账户的购买记录。";
 "No route" = "没有路线";
 "No split yet" = "还没有分段";
-"No watch paired" = "没有已配对的手表";
 "No workouts found" = "没有找到体能训练";
 "Nobody has that username." = "没有人使用这个用户名。";
 "None" = "无";
 "None yet. Tell a friend your username, or type theirs above." = "还没有好友。把你的用户名告诉好友，或在上方输入对方的用户名。";
 "Noon" = "正午";
 "Not connected" = "未连接";
-"Not installed" = "未安装";
 "Not now" = "以后再说";
 "Not on this device" = "此设备不支持";
-"Not reachable" = "无法连接";
 "Not recorded on both" = "并非两次都有记录";
 "Not sent" = "未发送";
 "Nothing could be restored." = "没有可恢复的内容。";
@@ -689,14 +667,9 @@
 "One more code" = "还需要一个验证码";
 "One more this weekend" = "本周末还有 1 个";
 "Open Cursive" = "打开 Cursive";
-"Open Cursive on your iPhone" = "在 iPhone 上打开 Cursive";
 "Open Cursive." = "打开 Cursive。";
 "Open Health" = "打开“健康”";
 "Open Settings" = "打开“设置”";
-"Open the Watch app on this iPhone" = "请在这部 iPhone 上打开 Watch App";
-"Open with Face ID" = "使用 Face ID 打开";
-"Open with Touch ID" = "使用 Touch ID 打开";
-"Open with your passcode" = "使用锁屏密码打开";
 "Open your Passwords app and find the code for Cursive." = "打开“密码”App，找到 Cursive 的验证码。";
 "Open##an invitation" = "打开";
 "Open##no goal" = "不限";
@@ -821,15 +794,12 @@
 "Run for %@" = "跑步 %@";
 "Run ten kilometres in one outing." = "在一次活动中跑完十公里。";
 "Run without a route" = "不带路线跑步";
-"Same as kilometre %lld" = "与第 %lld 公里相同";
-"Same as mile %lld" = "与第 %lld 英里相同";
 "Save" = "保存";
 "Save a place to be told about its sky" = "保存一个地点，即可收到它的天空提醒";
 "Save film" = "保存影片";
 "Save or send the file" = "保存或发送文件";
 "Save your first recorded route." = "保存你记录的第一条路线。";
 "Saved" = "已保存";
-"Saved in Health" = "已存入“健康”";
 "Saving" = "正在保存";
 "Say no to %@" = "拒绝 %@";
 "Say something about the plan. Everyone who is in can read it." = "聊聊这个计划吧。所有参加的人都能看到。";
@@ -879,7 +849,6 @@
 "Some cloud" = "有些云";
 "Some cloud at sunrise" = "日出时有些云";
 "Some cloud at sunset" = "日落时有些云";
-"Some cloud expected. Cursive tells you when a clear one comes." = "预计有些云。遇到晴朗的日出，Cursive 会告诉你。";
 "Some cloud over %@" = "“%@”上空有些云";
 "Some cloud to catch the light" = "有些云可映出霞光";
 "Some cloud to catch the light, clear horizon" = "有些云可映出霞光，地平线处晴朗";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "站在云海之上";
 "Start" = "开始";
 "Start a workout" = "开始训练";
-"Start on my watch too" = "同时在手表上开始";
 "Start over" = "重新开始";
 "Start##a time" = "开始";
 "Started" = "已开始";
@@ -986,8 +954,6 @@
 "The way to %@" = "前往“%@”的路线";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "无法查看天气，因此不知道有没有机会站在云海之上。";
 "The weather for that hour could not be checked." = "无法查看那个时段的天气。";
-"The workout stopped." = "训练已停止。";
-"The workout stopped. Please start again." = "训练已停止。请重新开始。";
 "Their name" = "对方的名字";
 "Their photo" = "对方的照片";
 "Then %@, %@ %@." = "然后是“%1$@”，%2$@ %3$@。";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "太短，无法形成路线";
 "Total" = "总计";
 "Total climb" = "总爬升";
-"Touch ID" = "Touch ID";
 "Town" = "城市";
 "Traction for snow" = "雪地防滑装备";
 "Trail" = "步道";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "试试输入全名，或者说说你想看什么。";
 "Turn left" = "左转";
 "Turn off" = "关闭";
-"Turn off the lock." = "关闭应用锁。";
 "Turn off two-step sign-in." = "关闭两步验证。";
 "Turn on" = "开启";
 "Turn on location" = "打开定位";
-"Turn on the lock." = "开启应用锁。";
 "Turn on two-step sign-in." = "开启两步验证。";
 "Turn right" = "右转";
 "Turn the land" = "转动地形";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "取消屏蔽 %@";
 "Unfinished outing" = "未结束的活动";
 "Unknown device" = "未知设备";
-"Unlock" = "解锁";
 "Update payment" = "更新付款方式";
 "Use 3 to 20 letters, numbers, dots or underscores." = "请使用 3 到 20 个字母、数字、点或下划线。";
 "Use another app" = "使用其他 App";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "步行";
 "Warm up" = "热身";
 "Warm up for %@" = "热身 %@";
-"Watch lost, the phone goes on" = "手表已断开，手机继续记录";
 "Watching %@" = "正在关注“%@”";
 "Water" = "水";
-"Water Lock" = "入水锁定";
 "Water to bring" = "需带饮水";
 "Waterfall" = "瀑布";
 "Waterfalls" = "瀑布";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "有什么问题？";
 "What to bring" = "携带物品";
 "What would you\nwake up for?" = "什么样的风景\n值得你早起？";
-"What you did is saved." = "已完成的部分已保存。";
 "What’s your name?" = "你叫什么名字？";
 "When off, only friends and people in your plans see you" = "关闭后，只有好友和你计划中的人能看到你";
 "Where are you?" = "你在哪里？";
@@ -1139,7 +1098,6 @@
 "Yearly" = "年度";
 "Yearly. %@ a year. Renews automatically." = "年度会员。每年 %@。自动续期。";
 "You" = "你";
-"You are back" = "你回来了";
 "You are back where you started." = "你已回到起点。";
 "You are offline" = "你已离线";
 "You are offline, so places cannot be looked up." = "你已离线，无法查找地点。";
@@ -1300,7 +1258,6 @@
 "this weekend" = "本周末";
 "thrift shop" = "二手店";
 "thunderstorms" = "雷暴";
-"to go" = "剩余";
 "today" = "今天";
 "today, now##typed" = "今天, 今日, 今早, 现在, 马上";
 "tomorrow" = "明天";
@@ -1324,7 +1281,6 @@
 "windy" = "风较大";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "和女朋友, 和男朋友, 跟女朋友, 跟男朋友, 和对象, 跟对象, 和闺蜜, 跟闺蜜, 和一个朋友, 跟一个朋友, 和女友, 和男友, 跟女友, 跟男友, 和老婆, 和老公, 跟老婆, 跟老公, 约会";
 "with friends##typed" = "和朋友, 跟朋友, 和朋友们, 跟朋友们, 约朋友, 叫上朋友, 和好友, 跟好友";
-"your passcode" = "锁屏密码";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap 贡献者。地点和路径来自 OpenStreetMap，依据 Open Database License 提供。";
 "¼ mi" = "¼ 英里";
 "½ mi" = "½ 英里";

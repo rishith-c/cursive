@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@ klo %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ näköalapaikalle.";
 "%@ L" = "%@ l";
-"%@ a day" = "%@ päivässä";
 "%@ a day over five years" = "%@ päivässä viiden vuoden aikana";
 "%@ a day over five years." = "%@ päivässä viiden vuoden aikana.";
 "%@ a day." = "%@ päivässä.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@, %2$@, %3$@. Lähdetkö mukaan?\nTämä retki on sinulle ilmainen Cursivessa.\n%4$@\nTai napauta siellä ”Syötä kutsukoodi” ja liitä %5$@";
 "%@ at %@, %@." = "%1$@, %2$@, %3$@.";
 "%@ away" = "%@ päässä";
-"%@ back" = "%@ takaisin";
 "%@ climbed" = "%@ nousua";
 "%@ compared with %@" = "Vertailussa %1$@ ja %2$@";
 "%@ could not be opened just now." = "Paikkaa %@ ei juuri nyt voitu avata.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "Retki on peruttu: %1$@, %2$@";
 "%@ requested" = "Pyydetty %@";
 "%@ ride" = "Pyörälenkki, %@";
-"%@ route" = "Reitti: %@";
 "%@ run" = "Juoksu, %@";
 "%@ slower" = "%@ hitaampi";
 "%@ there and back" = "%@ edestakaisin";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ tänään.";
 "%@ today. No renewals." = "%@ tänään. Ei uusiudu.";
 "%@ tomorrow at %@" = "%1$@ huomenna klo %2$@";
-"%@ vs. kilometre %lld" = "%1$@ vs. kilometri %2$lld";
-"%@ vs. mile %lld" = "%1$@ vs. maili %2$lld";
 "%@ walk" = "Kävely, %@";
 "%@ was not found, so this is near you." = "Paikkaa %@ ei löytynyt, joten tässä on paikkoja läheltäsi.";
 "%@ was not found. Try another town." = "Paikkakuntaa %@ ei löytynyt. Kokeile toista.";
@@ -155,11 +150,9 @@
 "All outings" = "Kaikki lenkit";
 "Also ask for a code from your Passwords app" = "Pyydä myös koodi Salasanat-apista";
 "An hour out" = "Tunti ulkona";
-"Another app started a workout." = "Toinen appi aloitti treenin.";
 "Anyone you asked will hear it only from you." = "Kaikki, joita pyysit mukaan, kuulevat siitä vain sinulta.";
 "App Review" = "App Review";
 "Apple Health" = "Applen Terveys";
-"Apple Health and Watch" = "Applen Terveys ja Watch";
 "Apple Maps" = "Applen Kartat";
 "Apple Maps did not answer" = "Applen Kartat ei vastannut";
 "Apple Weather, weather data sources" = "Apple Weather, säätietojen lähteet";
@@ -168,7 +161,6 @@
 "Arrive" = "Saapuminen";
 "Ask for a refund" = "Pyydä hyvitystä";
 "Asked" = "Kutsuttu";
-"Asked after a minute away, never while you record" = "Kysytään, kun olet ollut poissa minuutin, ei koskaan tallennuksen aikana";
 "Asked. They see it under Plans." = "Kutsuttu. He näkevät kutsun Retket-sivulla.";
 "Asking the App Store" = "Kysytään App Storesta";
 "Asking your friends" = "Kutsutaan kavereitasi";
@@ -267,7 +259,6 @@
 "Choose your language" = "Valitse kieli";
 "Clear" = "Tyhjennä";
 "Clear above, fog below" = "Yllä selkeää, alapuolella sumua";
-"Clear above, fog below." = "Yllä selkeää, alapuolella sumua.";
 "Clear at sunrise" = "Selkeää auringon noustessa";
 "Clear at sunset" = "Selkeää auringon laskiessa";
 "Clear recent places" = "Tyhjennä viimeisimmät paikat";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Selkeä taivas auringon laskiessa";
 "Clear sky" = "Selkeä taivas";
 "Clear sky at sunrise" = "Selkeää auringon noustessa";
-"Clear sky expected at sunrise" = "Auringon noustessa odotettavissa selkeää";
 "Clear, with no fog below the peak" = "Selkeää, ei sumua huipun alapuolella";
 "Climb" = "Nousu";
 "Climb 1,000 feet in one outing." = "Nouse 1 000 jalkaa yhdellä lenkillä.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Kulje yhteensä 100 mailia kaikilla lenkeilläsi.";
 "Current pace" = "Vauhti nyt";
 "Current speed" = "Nopeus nyt";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive tarvitsee Terveys-apin, jotta se voi tallentaa treenejä kellossasi. Avaa iPhonessa Terveys, napauta kuvaasi ja sitten Apit.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive tarvitsee sijaintisi matkan mittaamiseen. Avaa iPhonessa Asetukset, Apit, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive kertoo sellaisesta edellisenä iltana.";
 "Damp" = "Kostea";
 "Danger" = "Vaara";
 "Day streak" = "Päiväputki";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Odotettavissa äärimmäistä kylmyyttä";
 "Extreme heat" = "Äärimmäisen kuuma";
 "Extreme heat expected" = "Odotettavissa äärimmäistä kuumuutta";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Katso itään auringonnousun aikaan.";
 "Face west for the sunset." = "Katso länteen auringonlaskun aikaan.";
 "Fair" = "Kohtalainen";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Etsitään GPS:ää";
 "Finding a loop" = "Etsitään rengasreittiä";
 "Finding more" = "Etsitään lisää";
-"Finding your morning…" = "Etsitään aamuasi…";
 "Finish" = "Lopeta";
 "Finish an outing to see it here." = "Kun lopetat lenkin, se näkyy täällä.";
 "Finish the outing" = "Lopeta lenkki";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Viisi kilometriä";
 "Five places" = "Viisi paikkaa";
 "Fog" = "Sumua";
-"Fog below" = "Sumua alapuolella";
 "Fog below, clear above" = "Alapuolella sumua, yllä selkeää";
 "Fog below, clear above." = "Alapuolella sumua, yllä selkeää.";
 "Fog likely below" = "Alapuolella todennäköisesti sumua";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Kaverit eivät ole vielä käytössä. Voit silti lähettää retken viestinä.";
 "Friends see this in plans and chats." = "Kaverit näkevät tämän retkillä ja keskusteluissa.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS ja syke ranteestasi";
 "GPS lost" = "GPS katosi";
 "GPS weak" = "GPS on heikko";
 "Garden" = "Puutarha";
@@ -489,7 +472,6 @@
 "In %@" = "%@ kuluttua";
 "In Passwords, tap + and name it Cursive." = "Napauta Salasanat-apissa + ja kirjoita nimeksi Cursive.";
 "In or out?" = "Lähdetkö mukaan?";
-"Install" = "Asenna";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter ja Manrope, lisenssi SIL Open Font License 1.1.";
 "Invite friends" = "Kutsu kavereita";
 "Island" = "Saari";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Ei GPS-signaalia";
 "No GPS yet" = "Ei vielä GPS:ää";
 "No cadence yet" = "Ei vielä askeltiheyttä";
-"No clear sunrise in this forecast." = "Tässä ennusteessa ei ole selkeää auringonnousua.";
 "No climb yet" = "Ei vielä nousua";
 "No code? Use the key you kept, or write to %@." = "Eikö sinulla ole koodia? Käytä talteen ottamaasi salaista avainta tai kirjoita osoitteeseen %@.";
 "No connection. Try again when you are online." = "Ei yhteyttä. Yritä uudelleen, kun yhteys toimii.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "Tältä Apple-tililtä ei löytynyt ostoa.";
 "No route" = "Ei reittiä";
 "No split yet" = "Ei vielä väliaikaa";
-"No watch paired" = "Ei pariliitettyä kelloa";
 "No workouts found" = "Treenejä ei löytynyt";
 "Nobody has that username." = "Kenelläkään ei ole tätä käyttäjänimeä.";
 "None" = "Ei yhtään";
 "None yet. Tell a friend your username, or type theirs above." = "Ei vielä ketään. Kerro käyttäjänimesi kaverille tai kirjoita kaverin käyttäjänimi ylle.";
 "Noon" = "Keskipäivä";
 "Not connected" = "Ei yhdistetty";
-"Not installed" = "Ei asennettu";
 "Not now" = "Ei nyt";
 "Not on this device" = "Ei tällä laitteella";
-"Not reachable" = "Ei tavoitettavissa";
 "Not recorded on both" = "Ei tallennettu molemmilla kerroilla";
 "Not sent" = "Ei lähetetty";
 "Nothing could be restored." = "Mitään ei voitu palauttaa.";
@@ -689,14 +667,9 @@
 "One more code" = "Vielä yksi koodi";
 "One more this weekend" = "Vielä yksi tänä viikonloppuna";
 "Open Cursive" = "Avaa Cursive";
-"Open Cursive on your iPhone" = "Avaa Cursive iPhonessa";
 "Open Cursive." = "Avaa Cursive.";
 "Open Health" = "Avaa Terveys";
 "Open Settings" = "Avaa Asetukset";
-"Open the Watch app on this iPhone" = "Avaa Watch-appi tässä iPhonessa";
-"Open with Face ID" = "Avaa Face ID:llä";
-"Open with Touch ID" = "Avaa Touch ID:llä";
-"Open with your passcode" = "Avaa pääsykoodilla";
 "Open your Passwords app and find the code for Cursive." = "Avaa Salasanat-appi ja etsi Cursiven koodi.";
 "Open##an invitation" = "Avaa";
 "Open##no goal" = "Vapaa";
@@ -821,15 +794,12 @@
 "Run for %@" = "Juokse %@";
 "Run ten kilometres in one outing." = "Juokse kymmenen kilometriä yhdellä lenkillä.";
 "Run without a route" = "Juokse ilman reittiä";
-"Same as kilometre %lld" = "Sama kuin kilometri %lld";
-"Same as mile %lld" = "Sama kuin maili %lld";
 "Save" = "Tallenna";
 "Save a place to be told about its sky" = "Tallenna paikka, niin saat ilmoituksia sen taivaasta";
 "Save film" = "Tallenna video";
 "Save or send the file" = "Tallenna tai lähetä tiedosto";
 "Save your first recorded route." = "Tallenna ensimmäinen reittisi.";
 "Saved" = "Tallennetut";
-"Saved in Health" = "Tallennettu Terveyteen";
 "Saving" = "Tallennetaan";
 "Say no to %@" = "Hylkää pyyntö: %@";
 "Say something about the plan. Everyone who is in can read it." = "Kirjoita jotain retkestä. Kaikki mukana olevat voivat lukea sen.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Jonkin verran pilviä";
 "Some cloud at sunrise" = "Jonkin verran pilviä auringon noustessa";
 "Some cloud at sunset" = "Jonkin verran pilviä auringon laskiessa";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Odotettavissa jonkin verran pilviä. Cursive kertoo, kun selkeä aamu on tulossa.";
 "Some cloud over %@" = "Jonkin verran pilviä: %@";
 "Some cloud to catch the light" = "Vähän pilviä, joihin valo tarttuu";
 "Some cloud to catch the light, clear horizon" = "Vähän pilviä, joihin valo tarttuu, horisontti selkeä";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Hetki pilvien yläpuolella";
 "Start" = "Aloita";
 "Start a workout" = "Aloita treeni";
-"Start on my watch too" = "Aloita myös kellossani";
 "Start over" = "Aloita alusta";
 "Start##a time" = "Alku";
 "Started" = "Alkoi";
@@ -986,8 +954,6 @@
 "The way to %@" = "Reitti kohteeseen %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "Säätä ei voitu tarkistaa, joten mahdollisuus päästä pilvien yläpuolelle ei ole tiedossa.";
 "The weather for that hour could not be checked." = "Tuon tunnin säätä ei voitu tarkistaa.";
-"The workout stopped." = "Treeni keskeytyi.";
-"The workout stopped. Please start again." = "Treeni keskeytyi. Aloita uudelleen.";
 "Their name" = "Nimi";
 "Their photo" = "Profiilikuva";
 "Then %@, %@ %@." = "Sitten %1$@, %2$@na klo %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Liian lyhyt reitiksi";
 "Total" = "Yhteensä";
 "Total climb" = "Nousua yhteensä";
-"Touch ID" = "Touch ID";
 "Town" = "Paikkakunta";
 "Traction for snow" = "Liukuesteet lumelle";
 "Trail" = "Polku";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Kokeile koko nimeä tai kerro, mitä haluat nähdä.";
 "Turn left" = "Käännä vasemmalle";
 "Turn off" = "Poista käytöstä";
-"Turn off the lock." = "Poista lukitus käytöstä.";
 "Turn off two-step sign-in." = "Poista kaksivaiheinen tunnistautuminen käytöstä.";
 "Turn on" = "Ota käyttöön";
 "Turn on location" = "Laita sijainti päälle";
-"Turn on the lock." = "Ota lukitus käyttöön.";
 "Turn on two-step sign-in." = "Ota kaksivaiheinen tunnistautuminen käyttöön.";
 "Turn right" = "Käännä oikealle";
 "Turn the land" = "Käännä maastoa";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Poista esto: %@";
 "Unfinished outing" = "Kesken jäänyt lenkki";
 "Unknown device" = "Tuntematon laite";
-"Unlock" = "Avaa lukitus";
 "Update payment" = "Päivitä maksutapa";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Käytä 3–20 kirjainta, numeroa, pistettä tai alaviivaa.";
 "Use another app" = "Käytä toista appia";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Kävely";
 "Warm up" = "Lämmittely";
 "Warm up for %@" = "Lämmittele %@";
-"Watch lost, the phone goes on" = "Yhteys kelloon katkesi, puhelin jatkaa";
 "Watching %@" = "Seurataan: %@";
 "Water" = "Vettä";
-"Water Lock" = "Vesilukko";
 "Water to bring" = "Vettä mukaan";
 "Waterfall" = "Vesiputous";
 "Waterfalls" = "Vesiputoukset";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Mikä on vialla?";
 "What to bring" = "Mitä ottaa mukaan";
 "What would you\nwake up for?" = "Minkä takia\nheräisit aikaisin?";
-"What you did is saved." = "Siihenastinen on tallennettu.";
 "What’s your name?" = "Mikä nimesi on?";
 "When off, only friends and people in your plans see you" = "Kun tämä on pois päältä, vain kaverit ja retkiesi osallistujat näkevät sinut";
 "Where are you?" = "Missä olet?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Vuositilaus";
 "Yearly. %@ a year. Renews automatically." = "Vuositilaus. %@ vuodessa. Uusiutuu automaattisesti.";
 "You" = "Sinä";
-"You are back" = "Olet takaisin";
 "You are back where you started." = "Olet takaisin lähtöpaikassa.";
 "You are offline" = "Olet offline-tilassa";
 "You are offline, so places cannot be looked up." = "Olet offline-tilassa, joten paikkoja ei voi hakea.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "tänä viikonloppuna";
 "thrift shop" = "kirpputori";
 "thunderstorms" = "ukkosta";
-"to go" = "jäljellä";
 "today" = "tänään";
 "today, now##typed" = "tänään, nyt, heti";
 "tomorrow" = "huomenna";
@@ -1324,7 +1281,6 @@
 "windy" = "tuulista";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "kaverin kanssa, kaverini kanssa, ystävän kanssa, ystäväni kanssa, tyttöystävän kanssa, tyttöystäväni kanssa, poikaystävän kanssa, poikaystäväni kanssa, puolison kanssa, kumppanin kanssa";
 "with friends##typed" = "kavereiden kanssa, kaverien kanssa, kavereitten kanssa, kavereitteni kanssa, kavereideni kanssa, kaverieni kanssa, ystävien kanssa, ystävieni kanssa, porukalla";
-"your passcode" = "pääsykoodi";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMapin tekijät. Paikat ja polut ovat peräisin OpenStreetMapista, lisenssi Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

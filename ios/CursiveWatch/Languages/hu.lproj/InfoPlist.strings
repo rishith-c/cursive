@@ -1,5 +1,0 @@
-"NSHealthShareUsageDescription" = "A Cursive az edzés közben mutatja a pulzusodat, és a kimozdulással együtt menti. Mi ezt soha nem látjuk.";
-"NSHealthUpdateUsageDescription" = "A Cursive minden befejezett edzést az útvonalával együtt ad hozzá az Egészség apphoz, így az is beleszámít a többi mozgásodba.";
-"NSLocationWhenInUseUsageDescription" = "A Cursive a helyzeted alapján méri, mennyit teszel meg, és rajzolja ki az útvonaladat, leengedett csuklóval is.";
-"NSMotionUsageDescription" = "A mozgásadatok alapján számoljuk a lépéseidet, és mérjük, mekkora szintemelkedést teszel meg.";
-"Outing" = "A pontos helyzetedre azért van szükség, hogy megmérjük, mennyit teszel meg, és kirajzoljuk az útvonaladat.";

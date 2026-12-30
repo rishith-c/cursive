@@ -27,21 +27,8 @@ import UserNotifications
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var steppedAt = Date.distantPast
-    /// When a heart rate last came in, by the phone's clock.
-    @ObservationIgnored private(set) var beatAt = Date.distantPast
-    /// The phone's GPS and the watch's: which of them draws.
-    @ObservationIgnored private var best = BestFix()
-    /// When the watch last said its steps: its own arm counts them better than a pocket.
-    @ObservationIgnored private var armAt = Date.distantPast
-    /// A watch has recorded along. It then puts the outing in Health.
-    private(set) var onWatch: Bool
-    /// The watch was not heard for a while, or the app was closed meanwhile: it may have more of the way than the phone.
-    @ObservationIgnored private(set) var apart = false
-    @ObservationIgnored private var feltAt = Date.now
-    /// The watch is there now: it is felt and shown on the wrist, and no message is needed for it.
-    @ObservationIgnored var joined: () -> Bool = { false }
-    /// Something happened that the watch cannot know by itself.
-    @ObservationIgnored var nudge: (Nudge) -> Void = { _ in }
+    /// The last good reading that was drawn, by its own time.
+    @ObservationIgnored private var drawn: Date?
     /// The last good reading of the GPS, by its own time, and the moving seconds then.
     @ObservationIgnored private var fixed: Date?
     private(set) var lastHeard = 0.0
@@ -65,7 +52,7 @@ import UserNotifications
     /// Made at Start, never before: its clock runs from the moment it exists.
     init(plan: Plan? = nil, kind: OutingKind = .hike, name: String, target: Double, route: Route?, units: Units, demo: DemoFile? = nil) {
         id = UUID(); start = Clock.now; checkpointed = start
-        self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo; workout = nil; onWatch = false
+        self.plan = plan; self.kind = kind; self.name = name; self.target = target; self.units = units; self.demo = demo; workout = nil
         trip = route.map(RoundTrip.init(to:))
         recorder = Recorder(start: start, kind: kind)
         super.init()
@@ -76,7 +63,7 @@ import UserNotifications
     init(_ w: Workout, units: Units) {
         id = UUID(); start = Clock.now; checkpointed = start
         plan = nil; workout = w; kind = w.kind; name = w.name ?? Workout.name(w.kind, at: start, calendar: .current); target = w.metres ?? 0
-        self.units = units; demo = nil; onWatch = false
+        self.units = units; demo = nil
         coach = Coach(w, units: units); trip = w.loop.map(RoundTrip.init(home:))
         recorder = Recorder(start: start, kind: w.kind)
         super.init()
@@ -89,13 +76,12 @@ import UserNotifications
     init(_ u: Unfinished, units: Units, reopen: Bool = true) {
         id = u.id; plan = u.plan; workout = u.workout; coach = u.coach; kind = u.kind; name = u.name; target = u.target ?? 0
         self.units = units; start = u.recorder.start; demo = nil; checkpointed = start
-        trip = u.trip; recorder = u.recorder; onWatch = u.onWatch == true
-        apart = u.onWatch == true
+        trip = u.trip; recorder = u.recorder
         super.init()
         if reopen { recorder.reopen(at: Clock.now, stopped: u.saved) } else { recorder.pause(at: u.saved); now = u.saved }
     }
     /// What goes on disk while recording. A Demo is nobody's outing.
-    var unfinished: Unfinished? { demo == nil ? Unfinished(id: id, plan: plan, kind: kind, recorder: recorder, trip: trip, saved: now, workout: workout, coach: coach, onWatch: onWatch) : nil }
+    var unfinished: Unfinished? { demo == nil ? Unfinished(id: id, plan: plan, kind: kind, recorder: recorder, trip: trip, saved: now, workout: workout, coach: coach) : nil }
 
     func begin(health: any HealthLog) {
         if demo == nil {
@@ -137,25 +123,12 @@ import UserNotifications
     private func stepped(_ cadence: Double?, _ metres: Double?) {
         // Pedalling is no walking.
         if let metres, kind != .ride { recorder.stepped(metres) }
-        if Date.now.timeIntervalSince(armAt) > 10 { recorder.cadence = cadence; steppedAt = .now }
+        recorder.cadence = cadence; steppedAt = .now
     }
-    /// The same beat can come twice, from the watch at once and through Health later: only a newer one counts.
+    /// Health can tell a beat late, or twice: only a newer one counts.
     private func beat(_ rate: Double, at time: Date) {
         guard time > heardAt else { return }
-        recorder.heart = rate; heardAt = time; beatAt = .now
-    }
-    /// Cursive is open on the watch: from now on it may record, whether it is heard or not.
-    func along() { stray(); onWatch = true; feltAt = .now }
-    private func stray() { if onWatch, abs(Date.now.timeIntervalSince(feltAt)) > 60 { apart = true } }
-    /// What the watch has felt.
-    func feel(_ s: Senses) {
-        guard demo == nil else { return }
-        along()
-        if let rate = s.heart, let at = s.heartAt { beat(rate, at: at) }
-        if let steps = s.cadence { recorder.cadence = steps; steppedAt = .now; armAt = .now }
-        if let energy = s.energy { recorder.energy = max(energy, recorder.energy ?? 0) }
-        for fix in s.fixes { draw(fix, from: .wrist) }
-        tune()
+        recorder.heart = rate; heardAt = time
     }
 
     /// Starts the GPS when it is allowed, and again when it is allowed later.
@@ -206,17 +179,22 @@ import UserNotifications
             accuracy = l.horizontalAccuracy
             let motion = Fix.Motion(speed: l.speed, course: l.course, speedAccuracy: l.speedAccuracy, courseAccuracy: l.courseAccuracy)
             if l.verticalAccuracy > 0, l.verticalAccuracy <= 10 { recorder.rise(to: l.altitude, by: .gps, at: l.timestamp) }
-            draw(Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy, motion: motion), from: .phone)
+            draw(Fix(time: l.timestamp, point: Point(l.coordinate), accuracy: l.horizontalAccuracy, motion: motion))
         }
         tune()
     }
-    private func draw(_ reading: Fix, from side: BestFix.Side) {
-        for fix in best.take(reading, from: side) {
-            recorder.add(fix)
-            guard fix.accuracy >= 0, fix.accuracy <= Recorder.worstAccuracy else { continue }
-            fixed = max(fixed ?? fix.time, fix.time); lastHeard = recorder.moving(at: max(fix.time, start)); lost = false
-            if !paused { trip?.update(fix.point) }
+    private func draw(_ fix: Fix) {
+        let good = fix.accuracy >= 0 && fix.accuracy <= Recorder.worstAccuracy
+        // A good one that comes late, or twice, is left out. A rough one draws nothing, but the recorder looks at it while
+        // the person rests.
+        if good {
+            guard fix.time > drawn ?? .distantPast else { return }
+            drawn = fix.time
         }
+        recorder.add(fix)
+        guard good else { return }
+        fixed = max(fixed ?? fix.time, fix.time); lastHeard = recorder.moving(at: max(fix.time, start)); lost = false
+        if !paused { trip?.update(fix.point) }
     }
     /// Asks the GPS for less while paused. It never stops, and it is never given a distance filter: either can let iOS
     /// suspend the app in the background (developer.apple.com/forums/thread/726945), and a long pause would end it.
@@ -235,14 +213,9 @@ import UserNotifications
     var paused: Bool { demo == nil ? recorder.paused : demoPaused }
     /// Paused because the person stands still; it goes on by itself.
     var resting: Bool { demo == nil && recorder.resting }
-    func toggle(at time: Date = Clock.now) { hold(!paused, at: time) }
-    /// Paused by hand, not because the person stands still.
-    var held: Bool { demo == nil ? recorder.paused && !recorder.resting : demoPaused }
-    /// A moment the watch tells. Its clock differs a little, and nothing goes back before the last sample.
-    func heard(_ time: Date) -> Date { max(min(time, Clock.now), start + (recorder.samples.last?.at ?? 0)) }
-    func hold(_ on: Bool, at time: Date) {
+    func toggle(at time: Date = Clock.now) {
         now = time
-        if demo != nil { demoPaused = on } else if on { recorder.pause(at: now) } else { recorder.resume(at: now) }
+        if demo != nil { demoPaused.toggle() } else if paused { recorder.resume(at: now) } else { recorder.pause(at: now) }
         // The wait for a reading starts again: there may have been none in a long pause.
         if fixed != nil { fixed = now }
         lost = false
@@ -262,7 +235,6 @@ import UserNotifications
     /// Stops every sensor and returns what was recorded.
     func finish(at time: Date = Clock.now) -> Run {
         now = time
-        stray()
         if demo == nil { recorder.finish(at: now) }
         tasks.forEach { $0.cancel() }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.cue])
@@ -421,7 +393,6 @@ import UserNotifications
         if let n = next, n.metres < 60, warned != n.turn.along {
             warned = n.turn.along
             tell { (Turn.words(n.turn.way, in: units.height(n.metres), units), n.turn.road) }
-            nudge(.turn(n.turn.way, metres: n.metres, road: n.turn.road))
         }
         // After a long silence several can come at once: only the last step and the last mile are still news.
         let last = cues.last { if case .step = $0 { true } else { false } }, mile = cues.last { if case .unit = $0 { true } else { false } }
@@ -447,7 +418,6 @@ import UserNotifications
                     return (units == .miles ? tr("\(far) miles") : tr("\(far) kilometres"),
                             demo == nil ? tr("You are back where you started.") + " " + tr("Finish when you like.") : tr("That is your run.") + " " + tr("Keep going, or finish when you like."))
                 }
-                nudge(.home)
             }
         }
     }
@@ -457,7 +427,7 @@ import UserNotifications
     private static let cue = "cue"
     private func tell(_ words: (title: String, body: String), spoken: String) {
         say(spoken)
-        guard demo == nil, !joined() else { return }
+        guard demo == nil else { return }
         let c = UNMutableNotificationContent()
         c.title = words.title; c.body = words.body
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.cue, content: c, trigger: nil))

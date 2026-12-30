@@ -13,7 +13,7 @@ protocol PastSource: Sendable {
     func run(_ past: Past) async throws -> Run
 }
 
-/// Reads runs, walks, hikes and rides from Health, whichever app or watch put them there.
+/// Reads runs, walks, hikes and rides from Health, whichever app or device put them there.
 actor HealthReader: PastSource {
     private let store = HKHealthStore()
     private let beats = HKUnit.count().unitDivided(by: .minute())
@@ -45,7 +45,7 @@ actor HealthReader: PastSource {
         p.heart = w.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: beats)
         p.energy = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
         p.indoor = facts[HKMetadataKeyIndoorWorkout] as? Bool ?? false
-        // Cursive's own, from the phone or the watch, stay without a source: they never come in.
+        // Cursive's own stay without a source: they never come in. An older Cursive also wrote some under a longer name.
         if app != "app.cursive", !app.hasPrefix("app.cursive.") { p.source = Past.source(app: from.source.name, bundle: app, device: from.productType) }
         return p
     }
@@ -168,9 +168,11 @@ actor HealthReader: PastSource {
     }
     private func tell(_ n: Int, of all: Int) { going = (n, all) }
 
-    /// `waits`: a workout has only just ended, and its way may still be coming from the watch. It is left for the next time.
+    /// How long after its end a workout may still be getting its way.
+    nonisolated static let patience: TimeInterval = 600
+    /// `waits`: a workout has only just ended, and its way may still be coming. It is left for the next time.
     @concurrent private static func plan(_ source: any PastSource, _ box: ModelContainer, anchor: Data?, from: Date) async throws -> (take: Intake, next: Data, waits: Bool) {
-        let (all, next) = try await source.found(since: anchor), late = Clock.now - Outings.patience
+        let (all, next) = try await source.found(since: anchor), late = Clock.now - Self.patience
         let wanted = all.filter { anchor != nil || $0.start >= from }, ready = wanted.filter { $0.route || $0.end < late }
         let here = try ModelContext(box).fetch(FetchDescriptor<Outing>()).map(\.past)
         return (Intake(ready, here: here, deleted: Outings.deleted(box)), next, ready.count < wanted.count)

@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@ %2$@ at %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ to the lookout.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ a day";
 "%@ a day over five years" = "%@ a day over five years";
 "%@ a day over five years." = "%@ a day over five years.";
 "%@ a day." = "%@ a day.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ at %2$@ on %3$@. Want to come?\nThis plan is free for you in Cursive.\n%4$@\nOr tap “Enter invite code” there and paste %5$@";
 "%@ at %@, %@." = "%1$@ at %2$@, %3$@.";
 "%@ away" = "%@ away";
-"%@ back" = "%@ back";
 "%@ climbed" = "%@ climbed";
 "%@ compared with %@" = "%1$@ compared with %2$@";
 "%@ could not be opened just now." = "%@ could not be opened just now.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "%1$@ on %2$@ is off.";
 "%@ requested" = "%@ requested";
 "%@ ride" = "%@ ride";
-"%@ route" = "%@ route";
 "%@ run" = "%@ run";
 "%@ slower" = "%@ slower";
 "%@ there and back" = "%@ there and back";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ today.";
 "%@ today. No renewals." = "%@ today. No renewals.";
 "%@ tomorrow at %@" = "%1$@ tomorrow at %2$@";
-"%@ vs. kilometre %lld" = "%1$@ vs. kilometer %2$lld";
-"%@ vs. mile %lld" = "%1$@ vs. mile %2$lld";
 "%@ walk" = "%@ walk";
 "%@ was not found, so this is near you." = "%@ was not found, so this is near you.";
 "%@ was not found. Try another town." = "%@ was not found. Try another town.";
@@ -155,11 +150,9 @@
 "All outings" = "All outings";
 "Also ask for a code from your Passwords app" = "Also ask for a code from your Passwords app";
 "An hour out" = "An hour out";
-"Another app started a workout." = "Another app started a workout.";
 "Anyone you asked will hear it only from you." = "Anyone you asked will hear it only from you.";
 "App Review" = "App Review";
 "Apple Health" = "Apple Health";
-"Apple Health and Watch" = "Apple Health and Watch";
 "Apple Maps" = "Apple Maps";
 "Apple Maps did not answer" = "Apple Maps did not answer";
 "Apple Weather, weather data sources" = "Apple Weather, weather data sources";
@@ -168,7 +161,6 @@
 "Arrive" = "Arrive";
 "Ask for a refund" = "Ask for a refund";
 "Asked" = "Asked";
-"Asked after a minute away, never while you record" = "Asked after a minute away, never while you record";
 "Asked. They see it under Plans." = "Asked. They see it under Plans.";
 "Asking the App Store" = "Asking the App Store";
 "Asking your friends" = "Asking your friends";
@@ -267,7 +259,6 @@
 "Choose your language" = "Choose your language";
 "Clear" = "Clear";
 "Clear above, fog below" = "Clear above, fog below";
-"Clear above, fog below." = "Clear above, fog below.";
 "Clear at sunrise" = "Clear at sunrise";
 "Clear at sunset" = "Clear at sunset";
 "Clear recent places" = "Clear recent places";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Clear skies at sunset";
 "Clear sky" = "Clear sky";
 "Clear sky at sunrise" = "Clear sky at sunrise";
-"Clear sky expected at sunrise" = "Clear sky expected at sunrise";
 "Clear, with no fog below the peak" = "Clear, with no fog below the peak";
 "Climb" = "Climb";
 "Climb 1,000 feet in one outing." = "Climb 1,000 feet in one outing.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Cover 100 miles across all outings.";
 "Current pace" = "Current pace";
 "Current speed" = "Current speed";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive tells you the night before one comes.";
 "Damp" = "Damp";
 "Danger" = "Danger";
 "Day streak" = "Day streak";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Extreme cold expected";
 "Extreme heat" = "Extreme heat";
 "Extreme heat expected" = "Extreme heat expected";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Face east for the sunrise.";
 "Face west for the sunset." = "Face west for the sunset.";
 "Fair" = "Fair";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Finding GPS";
 "Finding a loop" = "Finding a loop";
 "Finding more" = "Finding more";
-"Finding your morning…" = "Finding your morning…";
 "Finish" = "Finish";
 "Finish an outing to see it here." = "Finish an outing to see it here.";
 "Finish the outing" = "Finish the outing";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Five kilometers";
 "Five places" = "Five places";
 "Fog" = "Fog";
-"Fog below" = "Fog below";
 "Fog below, clear above" = "Fog below, clear above";
 "Fog below, clear above." = "Fog below, clear above.";
 "Fog likely below" = "Fog likely below";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Friends are not open yet. You can still send the plan as a message.";
 "Friends see this in plans and chats." = "Friends see this in plans and chats.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS and heart rate from your wrist";
 "GPS lost" = "GPS lost";
 "GPS weak" = "GPS weak";
 "Garden" = "Garden";
@@ -489,7 +472,6 @@
 "In %@" = "In %@";
 "In Passwords, tap + and name it Cursive." = "In Passwords, tap + and name it Cursive.";
 "In or out?" = "In or out?";
-"Install" = "Install";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter and Manrope, under the SIL Open Font License 1.1.";
 "Invite friends" = "Invite friends";
 "Island" = "Island";
@@ -623,7 +605,6 @@
 "No GPS signal" = "No GPS signal";
 "No GPS yet" = "No GPS yet";
 "No cadence yet" = "No cadence yet";
-"No clear sunrise in this forecast." = "No clear sunrise in this forecast.";
 "No climb yet" = "No climb yet";
 "No code? Use the key you kept, or write to %@." = "No code? Use the key you kept, or write to %@.";
 "No connection. Try again when you are online." = "No connection. Try again when you are online.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "No purchase was found for this Apple Account.";
 "No route" = "No route";
 "No split yet" = "No split yet";
-"No watch paired" = "No watch paired";
 "No workouts found" = "No workouts found";
 "Nobody has that username." = "Nobody has that username.";
 "None" = "None";
 "None yet. Tell a friend your username, or type theirs above." = "None yet. Tell a friend your username, or type theirs above.";
 "Noon" = "Noon";
 "Not connected" = "Not connected";
-"Not installed" = "Not installed";
 "Not now" = "Not now";
 "Not on this device" = "Not on this device";
-"Not reachable" = "Not reachable";
 "Not recorded on both" = "Not recorded on both";
 "Not sent" = "Not sent";
 "Nothing could be restored." = "Nothing could be restored.";
@@ -689,14 +667,9 @@
 "One more code" = "One more code";
 "One more this weekend" = "One more this weekend";
 "Open Cursive" = "Open Cursive";
-"Open Cursive on your iPhone" = "Open Cursive on your iPhone";
 "Open Cursive." = "Open Cursive.";
 "Open Health" = "Open Health";
 "Open Settings" = "Open Settings";
-"Open the Watch app on this iPhone" = "Open the Watch app on this iPhone";
-"Open with Face ID" = "Open with Face ID";
-"Open with Touch ID" = "Open with Touch ID";
-"Open with your passcode" = "Open with your passcode";
 "Open your Passwords app and find the code for Cursive." = "Open your Passwords app and find the code for Cursive.";
 "Open##an invitation" = "Open";
 "Open##no goal" = "Open";
@@ -821,15 +794,12 @@
 "Run for %@" = "Run for %@";
 "Run ten kilometres in one outing." = "Run ten kilometers in one outing.";
 "Run without a route" = "Run without a route";
-"Same as kilometre %lld" = "Same as kilometer %lld";
-"Same as mile %lld" = "Same as mile %lld";
 "Save" = "Save";
 "Save a place to be told about its sky" = "Save a place to be told about its sky";
 "Save film" = "Save film";
 "Save or send the file" = "Save or send the file";
 "Save your first recorded route." = "Save your first recorded route.";
 "Saved" = "Saved";
-"Saved in Health" = "Saved in Health";
 "Saving" = "Saving";
 "Say no to %@" = "Say no to %@";
 "Say something about the plan. Everyone who is in can read it." = "Say something about the plan. Everyone who is in can read it.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Some cloud";
 "Some cloud at sunrise" = "Some cloud at sunrise";
 "Some cloud at sunset" = "Some cloud at sunset";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Some cloud expected. Cursive tells you when a clear one comes.";
 "Some cloud over %@" = "Some cloud over %@";
 "Some cloud to catch the light" = "Some cloud to catch the light";
 "Some cloud to catch the light, clear horizon" = "Some cloud to catch the light, clear horizon";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Standing above the clouds";
 "Start" = "Start";
 "Start a workout" = "Start a workout";
-"Start on my watch too" = "Start on my watch too";
 "Start over" = "Start over";
 "Start##a time" = "Start";
 "Started" = "Started";
@@ -986,8 +954,6 @@
 "The way to %@" = "The way to %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "The weather could not be checked, so the chance of being above the clouds is not known.";
 "The weather for that hour could not be checked." = "The weather for that hour could not be checked.";
-"The workout stopped." = "The workout stopped.";
-"The workout stopped. Please start again." = "The workout stopped. Please start again.";
 "Their name" = "Their name";
 "Their photo" = "Their photo";
 "Then %@, %@ %@." = "Then %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Too short for a route";
 "Total" = "Total";
 "Total climb" = "Total climb";
-"Touch ID" = "Touch ID";
 "Town" = "Town";
 "Traction for snow" = "Traction for snow";
 "Trail" = "Trail";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Try its full name, or say what you want to see.";
 "Turn left" = "Turn left";
 "Turn off" = "Turn off";
-"Turn off the lock." = "Turn off the lock.";
 "Turn off two-step sign-in." = "Turn off two-step sign-in.";
 "Turn on" = "Turn on";
 "Turn on location" = "Turn on location";
-"Turn on the lock." = "Turn on the lock.";
 "Turn on two-step sign-in." = "Turn on two-step sign-in.";
 "Turn right" = "Turn right";
 "Turn the land" = "Turn the land";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Unblock %@";
 "Unfinished outing" = "Unfinished outing";
 "Unknown device" = "Unknown device";
-"Unlock" = "Unlock";
 "Update payment" = "Update payment";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Use 3 to 20 letters, numbers, dots or underscores.";
 "Use another app" = "Use another app";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "Walk";
 "Warm up" = "Warm up";
 "Warm up for %@" = "Warm up for %@";
-"Watch lost, the phone goes on" = "Watch lost, the phone goes on";
 "Watching %@" = "Watching %@";
 "Water" = "Water";
-"Water Lock" = "Water Lock";
 "Water to bring" = "Water to bring";
 "Waterfall" = "Waterfall";
 "Waterfalls" = "Waterfalls";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "What is wrong?";
 "What to bring" = "What to bring";
 "What would you\nwake up for?" = "What would you\nwake up for?";
-"What you did is saved." = "What you did is saved.";
 "What’s your name?" = "What’s your name?";
 "When off, only friends and people in your plans see you" = "When off, only friends and people in your plans see you";
 "Where are you?" = "Where are you?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Yearly";
 "Yearly. %@ a year. Renews automatically." = "Yearly. %@ a year. Renews automatically.";
 "You" = "You";
-"You are back" = "You are back";
 "You are back where you started." = "You are back where you started.";
 "You are offline" = "You are offline";
 "You are offline, so places cannot be looked up." = "You are offline, so places cannot be looked up.";
@@ -1274,7 +1232,6 @@
 "this weekend" = "this weekend";
 "thrift shop" = "thrift shop";
 "thunderstorms" = "thunderstorms";
-"to go" = "to go";
 "today" = "today";
 "tomorrow" = "tomorrow";
 "tomorrow afternoon" = "tomorrow afternoon";
@@ -1289,7 +1246,6 @@
 "waterfall" = "waterfall";
 "wetland" = "wetland";
 "windy" = "windy";
-"your passcode" = "your passcode";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

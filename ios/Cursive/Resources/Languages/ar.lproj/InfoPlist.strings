@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "يطلب Cursive استخدام Face ID لفتح التطبيق عندما يكون القفل قيد التشغيل، وكذلك قبل تغيير التحقق بخطوتين وقبل حذف حسابك.";
+"NSFaceIDUsageDescription" = "يطلب Cursive استخدام Face ID قبل تغيير التحقق بخطوتين وقبل حذف حسابك.";
 "NSHealthShareUsageDescription" = "يعرض Cursive نبض قلبك أثناء الجولة، ويقيّمه حسب عمرك ونبضك أثناء الراحة، ويستورد تمارينك السابقة إذا طلبت ذلك. ولا نرى أيًا من ذلك أبدًا.";
 "NSHealthUpdateUsageDescription" = "يضيف Cursive كل جولة مكتملة إلى تطبيق صحتي كتمرين مع مسارها، لتُحتسب مع بقية نشاطك.";
 "NSLocationWhenInUseUsageDescription" = "يستخدم Cursive موقعك للعثور على أماكن قريبة منك ولتسجيل جولتك، حتى عندما تكون الشاشة مطفأة.";

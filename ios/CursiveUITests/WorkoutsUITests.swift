@@ -60,16 +60,6 @@ import XCTest
         app.buttons["Close"].firstMatch.tap(); XCTAssertTrue(app.buttons["startWorkout"].firstMatch.waitForExistence(timeout: 5), "Close does not close")
     }
 
-    /// With a watch that is ready, a sign beside Start says whether it records along.
-    func testTheWatchBesideStart() {
-        let app = open(["-watch", "ready"]), along = app.buttons["startAlong"].firstMatch
-        XCTAssertTrue(along.waitForExistence(timeout: 5), "no watch beside Start"); shot("workouts-watch")
-        XCTAssertGreaterThanOrEqual(min(along.frame.width, along.frame.height), 44); XCTAssertFalse(along.frame.intersects(OutingTests.sign(app).frame))
-        let was = along.value as? String
-        along.tap(); XCTAssertTrue(Trip.until(along, "value != '\(was ?? "")'", 3), "a tap changes nothing")
-        along.tap(); XCTAssertTrue(Trip.until(along, "value == '\(was ?? "")'", 3))
-    }
-
     func testASportAndItsDistanceAreKept() {
         var app = open()
         choose("Hike", "Distance", in: app)

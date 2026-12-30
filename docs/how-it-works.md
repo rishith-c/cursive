@@ -11,7 +11,7 @@ State words used below:
 
 What stands between today and "anyone can use it":
 1. The steps in `APPSTORE.md`: the paid agreement, the App IDs, the sign-in switches, the prices, new pictures, the review.
-2. Trying it on real iPhones (`phone-tests.md`) and on a real Apple Watch.
+2. Trying it on real iPhones (`phone-tests.md`).
 3. A page behind the invitation link for a friend who does not have the app yet (section 6).
 
 ## 1. The loop
@@ -35,8 +35,7 @@ A second door into step 2, **sharing a Reel from Instagram**, is planned (sectio
 
 No place is picked for you, shown or opened on the way. As soon as the app knows where you start, it looks for the places near there
 in the background and you go on: to the prices (section 9), or straight to Home if you have paid. Once you pay, one page connects
-Apple Health and Apple Watch, if something is to connect. Then you sign in, once, and you are on Home. Whoever was here before and
-has not paid starts on the prices.
+Apple Health. Then you sign in, once, and you are on Home. Whoever was here before and has not paid starts on the prices.
 
 ## 2. The parts
 
@@ -44,7 +43,6 @@ has not paid starts on the prices.
 |---|---|---|
 | iPhone app (Swift 6, SwiftUI) | Every screen, search, planning, recording, purchases | built, about 30,000 lines |
 | Live Activity `CursiveWidgets` | The outing on the Lock Screen and in the Dynamic Island | built |
-| Apple Watch app `CursiveWatch` | Starts and records alone, or along with the phone | built, not tried on a real watch yet |
 | Share extension `CursiveShare` | Receives a link from Instagram's share sheet and saves the place | planned |
 | Supabase database (Postgres) | Places, accounts, friends, shared plans, chat, blocks, reports. More tables wait there unused (section 10) | live, 21 tables, the app is connected |
 | Supabase Realtime | Would push changes to everyone in a plan | not used: the app asks again every few seconds (section 6) |
@@ -317,7 +315,7 @@ wall, no signal), the flow drops to "type the place" and still saves. It works f
 | Crews | Named groups of friends for one-tap invites | on the server only, no screen |
 | Block and report | A block ends the friendship, takes the person out of any plan you own (and you out of theirs), hides each person's profile, files and chat messages from the other, and closes that person's invite links. Two guests of a third person's plan both stay and simply stop seeing each other. A report keeps a server-made copy of the message; only Rishith reads reports, in the Supabase dashboard. Apple requires both for an app with chat | built, live |
 | Two-step sign-in | A switch in Account and security: on a new phone Cursive then also asks for a code from the Passwords app (or any app that makes codes). It works with email, Apple and Google. A sign-in left half done ends after ten minutes, and ten wrong codes are enough for a day | built; the switch shows itself once `second_step.sql` is on the server |
-| Account and security | The phones you are signed in on, signing one out, the people you blocked, whether your username can be found, a copy of everything the server has, a lock with Face ID | built, live |
+| Account and security | The phones you are signed in on, signing one out, the people you blocked, whether your username can be found, a copy of everything the server has, and the way to the iPhone's own Face ID lock | built, live |
 | Delete account | One button. It tells Apple when Apple was used to sign in, erases the photo's files, then calls `delete_account()`: the account and every row tied to it are gone (tested: 0 rows left) | built, live |
 
 The session token lives in the Keychain, never in plain settings.
@@ -357,7 +355,7 @@ copy goes to the server, without the drive, the time you leave, your contacts an
 | A workout without a plan | Run, walk, hike or ride: open, by distance or time, ready-made with steps, or a loop from where you stand with turns. The phone speaks the cues if you want | built |
 | On the way | The way on Apple's 3D map, distance, moving time, pace, climb; heart rate where a watch, earphones or a strap write it to Health | built |
 | Lock Screen, Dynamic Island, Siri | Pause, resume and finish without opening the app; "Start a workout" by Siri, Shortcuts or the Action button; a shortcut can also hold a distance or a time | built |
-| Apple Watch, Apple Health | The watch records alone or along with the phone. Finished outings go to Health as workouts, past ones can be brought in | built, not tried on a real watch yet |
+| Apple Health | Heart rate is read from it. Finished outings go there as workouts, past ones can be brought in | built; live heart rate not tried with a real sensor yet |
 | After it | The way in 3D with the photos you took, splits, climb, visits side by side, the route as GPX. All of it stays on the phone: the `trips` table is unused | built |
 | Goal, streak, badges | Worked out from your own outings on the phone (`Core/Progress.swift`). 14 badges | built |
 | Patch | One per place, for a planned place you reached, with a picture for Stories | built, on the phone |
@@ -528,8 +526,8 @@ This is a list of what was **not** tested. Nothing here says the app has no hole
 ### 11.5 The check of 29 December 2026
 Five readers went through the app, the server's code and the website; four others then tried to disprove each finding. Nobody
 gets into somebody else's account. What they found in the app is closed: a plan with impossible numbers stopped the app, a link
-showed your name and photo by itself, Siri or signing out got past the Face ID lock, a shared route showed the front door, and
-signing out left friends' plans behind. What they found on the server is written as migrations and **not applied yet**: they are
+showed your name and photo by itself, Siri or signing out got past the Face ID lock (Cursive's own, which is out since: the
+iPhone's took its place), a shared route showed the front door, and signing out left friends' plans behind. What they found on the server is written as migrations and **not applied yet**: they are
 in `backend/supabase/not-applied`, with their order, their tests, a way back and what stays open. A second look the same
 day went over all of these fixes. It found ten smaller things in the app, among them a stranger who stood in a notice under a
 friend's name, and gaps in the server files; both are mended. The agent `security-check` (`.claude/agents`) looks again before
@@ -549,8 +547,8 @@ every upload.
 ## 13. Build order from here
 | # | Work | Who |
 |---|---|---|
-| 1 | Try it on real iPhones and a real Apple Watch: recording, Health, two people in one plan | Mario, Rishith |
-| 2 | New App Store pictures in today's look, for iPhone and Apple Watch; put the new web pages online | Mario's lead Claude |
+| 1 | Try it on real iPhones: recording, Health, two people in one plan | Mario, Rishith |
+| 2 | New App Store pictures in today's look; put the new web pages online | Mario's lead Claude |
 | 3 | The steps in `APPSTORE.md` | Mario; Rishith for step 7 |
 | 4 | The page behind an invitation for a friend without the app | app builder |
 | 5 | Later: photos for more places (3.8), save from a Reel (4), Home and Lock Screen widgets, push | open |

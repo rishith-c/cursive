@@ -381,7 +381,7 @@ private extension XCTestCase {
 }
 
 /// The steps of the way in that need no answer from iOS, each opened by itself: nothing is cut or covered at the largest
-/// text, the prices lead to Home once they are paid, the last one says how Apple Health and the watch stand, and the
+/// text, the prices lead to Home once they are paid, the last one says how Apple Health stands, and the
 /// language is chosen before everything else.
 @MainActor final class FirstRunStepsTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
@@ -398,7 +398,7 @@ private extension XCTestCase {
     func testPromiseLargest() { largest(0, "firstRun.promise") }
     func testTasteLargest() { largest(1, "firstRun.taste") }
     func testTownLargest() { largest(2, "firstRun.town") }
-    func testConnectLargest() { largest(4, "firstRun.connect", ["-health", "notasked", "-watch", "missing"]) }
+    func testConnectLargest() { largest(4, "firstRun.connect", ["-health", "notasked"]) }
     private func largest(_ step: Int, _ id: String, _ args: [String] = []) {
         continueAfterFailure = true
         let app = open(step, args + LargestTextTests.largest)
@@ -416,7 +416,7 @@ private extension XCTestCase {
     func testThePricesThenHome() throws {
         let shop = try ProPriceTests.shop(); defer { shop.clearTransactions() }
         // With these made-up mornings Home has one whatever iOS says of the phone's place.
-        let app = open(3, ["-health", "connected", "-watch", "none", "-mornings", "near"])
+        let app = open(3, ["-health", "connected", "-mornings", "near"])
         XCTAssertTrue(app.staticTexts["prices"].firstMatch.waitForExistence(timeout: 20), "no prices")
         ProPriceTests.waitForPrices(app); picture("prices"); alone(app)
         let main = app.buttons["Get Cursive for life"].firstMatch
@@ -424,19 +424,18 @@ private extension XCTestCase {
         main.tap(); atHome(app); picture("home")
     }
 
-    /// What is there to connect, each with its state, and one button that leads to iOS's own question and then into the app.
+    /// What is there to connect, with its state, and one button that leads to iOS's own question and then into the app.
     func testConnect() {
-        let app = open(4, ["-health", "notasked", "-watch", "missing"])
+        let app = open(4, ["-health", "notasked"])
         XCTAssertTrue(stands("Apple Health", "Not connected", app).waitForExistence(timeout: 20), "Apple Health does not say how it stands")
-        XCTAssertTrue(stands("Apple Watch", "Not installed", app).exists, "the watch does not say how it stands")
-        XCTAssertEqual(app.buttons["plug"].firstMatch.label, "Install"); XCTAssertFalse(app.buttons["Not now"].exists, "a way round the question"); picture("connect")
+        XCTAssertFalse(app.buttons["plug"].exists, "two buttons ask for the same"); XCTAssertFalse(app.buttons["Not now"].exists, "a way round the question"); picture("connect")
         XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists, "iOS asks before the tap")
         app.buttons["Continue"].firstMatch.tap(); XCTAssertTrue(any("tabBar", app).waitForExistence(timeout: 10), "Continue does not open the app")
     }
-    /// Without a watch nobody is told about one, and once Health is connected there is only the way on.
-    func testConnectedNoWatch() {
-        let app = open(4, ["-health", "connected", "-watch", "none"])
-        XCTAssertTrue(stands("Apple Health", "Connected", app).waitForExistence(timeout: 20)); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Apple Watch'")).firstMatch.exists, "a watch nobody has")
+    /// Once Health is connected there is only the way on.
+    func testConnected() {
+        let app = open(4, ["-health", "connected"])
+        XCTAssertTrue(stands("Apple Health", "Connected", app).waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Not now"].exists); app.buttons["Open Cursive"].firstMatch.tap()
         XCTAssertTrue(any("tabBar", app).waitForExistence(timeout: 10), "it does not open the app")
     }

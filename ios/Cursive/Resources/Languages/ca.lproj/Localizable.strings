@@ -1,7 +1,6 @@
 "%@ %@ at %@" = "%1$@, %2$@, %3$@";
 "%@ %@ to the lookout." = "%1$@ %2$@ fins al mirador.";
 "%@ L" = "%@ L";
-"%@ a day" = "%@ al dia";
 "%@ a day over five years" = "%@ al dia, repartit en cinc anys";
 "%@ a day over five years." = "%@ al dia, repartit en cinc anys.";
 "%@ a day." = "%@ al dia.";
@@ -13,7 +12,6 @@
 "%@ at %@ on %@. Want to come?\nThis plan is free for you in Cursive.\n%@\nOr tap “Enter invite code” there and paste %@" = "%1$@ a %2$@, %3$@. Hi vens?\nAquest pla és gratuït per a tu a Cursive.\n%4$@\nO toca «Introdueix el codi d’invitació» a l’app i enganxa-hi %5$@";
 "%@ at %@, %@." = "%1$@ a %2$@, %3$@.";
 "%@ away" = "%@ en línia recta";
-"%@ back" = "%@ de tornada";
 "%@ climbed" = "%@ de desnivell";
 "%@ compared with %@" = "%1$@, en comparació amb %2$@";
 "%@ could not be opened just now." = "Ara mateix no s’ha pogut obrir %@.";
@@ -52,7 +50,6 @@
 "%@ on %@ is off." = "Pla cancel·lat: %1$@, %2$@.";
 "%@ requested" = "Has demanat %@";
 "%@ ride" = "Bici, %@";
-"%@ route" = "Ruta: %@";
 "%@ run" = "Córrer %@";
 "%@ slower" = "A %@ de la millor";
 "%@ there and back" = "%@ anar i tornar";
@@ -66,8 +63,6 @@
 "%@ today." = "%@ avui.";
 "%@ today. No renewals." = "%@ avui. Sense renovacions.";
 "%@ tomorrow at %@" = "%1$@, demà %2$@";
-"%@ vs. kilometre %lld" = "%1$@ vs. quilòmetre %2$lld";
-"%@ vs. mile %lld" = "%1$@ vs. milla %2$lld";
 "%@ walk" = "Caminar %@";
 "%@ was not found, so this is near you." = "No s’ha trobat %@, així que et mostrem el que hi ha a prop teu.";
 "%@ was not found. Try another town." = "No s’ha trobat %@. Prova amb una altra població.";
@@ -155,11 +150,9 @@
 "All outings" = "Totes les sortides";
 "Also ask for a code from your Passwords app" = "Demana també un codi de la teva app Contrasenyes";
 "An hour out" = "Una hora a fora";
-"Another app started a workout." = "Una altra app ha començat un entrenament.";
 "Anyone you asked will hear it only from you." = "Les persones que has convidat només ho sabran si els ho dius tu.";
 "App Review" = "App Review";
 "Apple Health" = "Salut d’Apple";
-"Apple Health and Watch" = "Salut i Apple Watch";
 "Apple Maps" = "Mapes d’Apple";
 "Apple Maps did not answer" = "Mapes d’Apple no ha respost";
 "Apple Weather, weather data sources" = "Apple Weather, fonts de les dades del temps";
@@ -168,7 +161,6 @@
 "Arrive" = "Arribada";
 "Ask for a refund" = "Demana un reemborsament";
 "Asked" = "Pendent";
-"Asked after a minute away, never while you record" = "Es demana després d’un minut fora de l’app, mai mentre registres";
 "Asked. They see it under Plans." = "Invitacions enviades. Les veuran a Plans.";
 "Asking the App Store" = "Consultant l’App Store";
 "Asking your friends" = "Convidant els amics";
@@ -267,7 +259,6 @@
 "Choose your language" = "Tria la teva llengua";
 "Clear" = "Esborra";
 "Clear above, fog below" = "Cel serè a dalt, boira a sota";
-"Clear above, fog below." = "Cel serè a dalt, boira a sota.";
 "Clear at sunrise" = "Cel serè a l’alba";
 "Clear at sunset" = "Cel serè a la posta de sol";
 "Clear recent places" = "Esborra els llocs recents";
@@ -275,7 +266,6 @@
 "Clear skies at sunset" = "Cel serè a la posta de sol";
 "Clear sky" = "Cel serè";
 "Clear sky at sunrise" = "Cel serè a l’alba";
-"Clear sky expected at sunrise" = "Es preveu cel serè a l’alba";
 "Clear, with no fog below the peak" = "Cel serè, sense boira sota el cim";
 "Climb" = "Desnivell";
 "Climb 1,000 feet in one outing." = "Puja 1.000 peus en una sortida.";
@@ -309,9 +299,6 @@
 "Cover 100 miles across all outings." = "Fes 100 milles entre totes les sortides.";
 "Current pace" = "Ritme actual";
 "Current speed" = "Velocitat actual";
-"Cursive needs Health to record on your watch. On your iPhone, open Health, tap your picture, then Apps." = "Cursive necessita accés a Salut per registrar al rellotge. A l’iPhone, obre Salut, toca la teva foto i després Apps.";
-"Cursive needs your location to measure the way. On your iPhone, open Settings, Apps, Cursive." = "Cursive necessita la teva ubicació per mesurar el recorregut. A l’iPhone, obre Configuració, Apps, Cursive.";
-"Cursive tells you the night before one comes." = "Cursive t’avisa la nit abans quan n’hi hagi una.";
 "Damp" = "Humit";
 "Danger" = "Perill";
 "Day streak" = "Dies de ratxa";
@@ -363,7 +350,6 @@
 "Extreme cold expected" = "Es preveu fred extrem";
 "Extreme heat" = "Calor extrema";
 "Extreme heat expected" = "Es preveu calor extrema";
-"Face ID" = "Face ID";
 "Face east for the sunrise." = "Mira cap a l’est per veure l’alba.";
 "Face west for the sunset." = "Mira cap a l’oest per veure la posta de sol.";
 "Fair" = "Regular";
@@ -390,7 +376,6 @@
 "Finding GPS" = "Buscant GPS";
 "Finding a loop" = "Buscant un circuit";
 "Finding more" = "Buscant-ne més";
-"Finding your morning…" = "Busquem el teu matí…";
 "Finish" = "Acaba";
 "Finish an outing to see it here." = "Acaba una sortida per veure-la aquí.";
 "Finish the outing" = "Acaba la sortida";
@@ -406,7 +391,6 @@
 "Five kilometres" = "Cinc quilòmetres";
 "Five places" = "Cinc llocs";
 "Fog" = "Boira";
-"Fog below" = "Boira a sota";
 "Fog below, clear above" = "Boira a sota, cel serè a dalt";
 "Fog below, clear above." = "Boira a sota, cel serè a dalt.";
 "Fog likely below" = "Boira probable a sota";
@@ -422,7 +406,6 @@
 "Friends are not open yet. You can still send the plan as a message." = "Els amics encara no estan disponibles. De moment, pots enviar el pla en un missatge.";
 "Friends see this in plans and chats." = "Els amics ho veuen als plans i als xats.";
 "GPS" = "GPS";
-"GPS and heart rate from your wrist" = "GPS i freqüència cardíaca des del canell";
 "GPS lost" = "Sense GPS";
 "GPS weak" = "GPS feble";
 "Garden" = "Jardí";
@@ -489,7 +472,6 @@
 "In %@" = "D’aquí a %@";
 "In Passwords, tap + and name it Cursive." = "A l’app Contrasenyes, toca + i escriu Cursive com a nom.";
 "In or out?" = "Hi vens o no?";
-"Install" = "Instal·la";
 "Inter and Manrope, under the SIL Open Font License 1.1." = "Inter i Manrope, amb la llicència SIL Open Font License 1.1.";
 "Invite friends" = "Convida amics";
 "Island" = "Illa";
@@ -623,7 +605,6 @@
 "No GPS signal" = "Sense senyal GPS";
 "No GPS yet" = "Encara sense GPS";
 "No cadence yet" = "Encara sense cadència";
-"No clear sunrise in this forecast." = "Cap alba serena en aquesta previsió.";
 "No climb yet" = "Encara sense desnivell";
 "No code? Use the key you kept, or write to %@." = "No tens cap codi? Fes servir la clau de configuració que vas guardar o escriu a %@.";
 "No connection. Try again when you are online." = "No hi ha connexió. Torna-ho a provar quan en tinguis.";
@@ -658,17 +639,14 @@
 "No purchase was found for this Apple Account." = "No s’ha trobat cap compra per a aquest compte d’Apple.";
 "No route" = "Sense ruta";
 "No split yet" = "Encara sense parcials";
-"No watch paired" = "Cap rellotge enllaçat";
 "No workouts found" = "No s’ha trobat cap entrenament";
 "Nobody has that username." = "Ningú no té aquest nom d’usuari.";
 "None" = "Gens";
 "None yet. Tell a friend your username, or type theirs above." = "Encara no n’hi ha cap. Digues el teu nom d’usuari als amics o escriu el seu aquí dalt.";
 "Noon" = "Migdia";
 "Not connected" = "No connectat";
-"Not installed" = "No instal·lada";
 "Not now" = "Ara no";
 "Not on this device" = "No disponible en aquest dispositiu";
-"Not reachable" = "Fora de l’abast";
 "Not recorded on both" = "No registrat en totes dues";
 "Not sent" = "No enviat";
 "Nothing could be restored." = "No s’ha pogut restaurar res.";
@@ -689,14 +667,9 @@
 "One more code" = "Un codi més";
 "One more this weekend" = "Un més aquest cap de setmana";
 "Open Cursive" = "Obre Cursive";
-"Open Cursive on your iPhone" = "Obre Cursive a l’iPhone";
 "Open Cursive." = "Obre Cursive.";
 "Open Health" = "Obre Salut";
 "Open Settings" = "Obre Configuració";
-"Open the Watch app on this iPhone" = "Obre l’app Apple Watch en aquest iPhone";
-"Open with Face ID" = "Obre amb el Face ID";
-"Open with Touch ID" = "Obre amb el Touch ID";
-"Open with your passcode" = "Obre amb el codi";
 "Open your Passwords app and find the code for Cursive." = "Obre la teva app Contrasenyes i busca el codi de Cursive.";
 "Open##an invitation" = "Obre";
 "Open##no goal" = "Lliure";
@@ -821,15 +794,12 @@
 "Run for %@" = "Corre %@";
 "Run ten kilometres in one outing." = "Corre deu quilòmetres en una sortida.";
 "Run without a route" = "Córrer sense ruta";
-"Same as kilometre %lld" = "Igual que el quilòmetre %lld";
-"Same as mile %lld" = "Igual que la milla %lld";
 "Save" = "Desa";
 "Save a place to be told about its sky" = "Desa un lloc per rebre avisos del seu cel";
 "Save film" = "Desa el vídeo";
 "Save or send the file" = "Desa o envia el fitxer";
 "Save your first recorded route." = "Desa la teva primera ruta registrada.";
 "Saved" = "Desats";
-"Saved in Health" = "Desat a Salut";
 "Saving" = "Desant";
 "Say no to %@" = "Rebutja %@";
 "Say something about the plan. Everyone who is in can read it." = "Digues alguna cosa sobre el pla. Ho pot llegir tothom qui ve.";
@@ -879,7 +849,6 @@
 "Some cloud" = "Alguns núvols";
 "Some cloud at sunrise" = "Alguns núvols a l’alba";
 "Some cloud at sunset" = "Alguns núvols a la posta de sol";
-"Some cloud expected. Cursive tells you when a clear one comes." = "Es preveuen alguns núvols. Cursive t’avisa quan vingui una alba serena.";
 "Some cloud over %@" = "Alguns núvols a %@";
 "Some cloud to catch the light" = "Alguns núvols per atrapar la llum";
 "Some cloud to catch the light, clear horizon" = "Alguns núvols per atrapar la llum, horitzó net";
@@ -898,7 +867,6 @@
 "Standing above the clouds" = "Ser per sobre dels núvols";
 "Start" = "Comença";
 "Start a workout" = "Comença un entrenament";
-"Start on my watch too" = "Comença també al meu rellotge";
 "Start over" = "Torna a començar";
 "Start##a time" = "Inici";
 "Started" = "Ha començat";
@@ -986,8 +954,6 @@
 "The way to %@" = "Com arribar a %@";
 "The weather could not be checked, so the chance of being above the clouds is not known." = "No s’ha pogut consultar el temps, així que no se sap quina probabilitat hi ha de ser per sobre dels núvols.";
 "The weather for that hour could not be checked." = "No s’ha pogut consultar el temps que farà a aquella hora.";
-"The workout stopped." = "L’entrenament s’ha aturat.";
-"The workout stopped. Please start again." = "L’entrenament s’ha aturat. Torna a començar.";
 "Their name" = "El seu nom";
 "Their photo" = "La seva foto";
 "Then %@, %@ %@." = "Després, %1$@, %2$@ %3$@.";
@@ -1041,7 +1007,6 @@
 "Too short for a route" = "Massa curta per a una ruta";
 "Total" = "Total";
 "Total climb" = "Desnivell total";
-"Touch ID" = "Touch ID";
 "Town" = "Població";
 "Traction for snow" = "Grampons lleugers per a la neu";
 "Trail" = "Sender";
@@ -1052,11 +1017,9 @@
 "Try its full name, or say what you want to see." = "Prova amb el nom complet o digues què vols veure.";
 "Turn left" = "Gira a l’esquerra";
 "Turn off" = "Desactiva";
-"Turn off the lock." = "Desactiva el bloqueig.";
 "Turn off two-step sign-in." = "Desactiva la verificació en dos passos.";
 "Turn on" = "Activa";
 "Turn on location" = "Activa la ubicació";
-"Turn on the lock." = "Activa el bloqueig.";
 "Turn on two-step sign-in." = "Activa la verificació en dos passos.";
 "Turn right" = "Gira a la dreta";
 "Turn the land" = "Gira el terreny";
@@ -1072,7 +1035,6 @@
 "Unblock %@" = "Desbloqueja %@";
 "Unfinished outing" = "Sortida sense acabar";
 "Unknown device" = "Dispositiu desconegut";
-"Unlock" = "Desbloqueja";
 "Update payment" = "Actualitza el pagament";
 "Use 3 to 20 letters, numbers, dots or underscores." = "Fes servir de 3 a 20 lletres, números, punts o guions baixos.";
 "Use another app" = "Fes servir una altra app";
@@ -1097,10 +1059,8 @@
 "Walk##the way on foot" = "A peu";
 "Warm up" = "Escalfament";
 "Warm up for %@" = "Escalfa %@";
-"Watch lost, the phone goes on" = "Rellotge sense connexió, el telèfon continua";
 "Watching %@" = "Vigilant el cel: %@";
 "Water" = "Aigua";
-"Water Lock" = "Mode d’aigua";
 "Water to bring" = "Aigua que cal portar";
 "Waterfall" = "Cascada";
 "Waterfalls" = "Cascades";
@@ -1117,7 +1077,6 @@
 "What is wrong?" = "Què passa?";
 "What to bring" = "Què cal portar";
 "What would you\nwake up for?" = "Què et faria\nmatinar?";
-"What you did is saved." = "El que has fet està desat.";
 "What’s your name?" = "Com et dius?";
 "When off, only friends and people in your plans see you" = "Si ho desactives, només et veuen els amics i la gent dels teus plans";
 "Where are you?" = "On ets?";
@@ -1139,7 +1098,6 @@
 "Yearly" = "Anual";
 "Yearly. %@ a year. Renews automatically." = "Anual. %@ a l’any. Es renova automàticament.";
 "You" = "Tu";
-"You are back" = "Ja has tornat";
 "You are back where you started." = "Tornes a ser on has començat.";
 "You are offline" = "No tens connexió";
 "You are offline, so places cannot be looked up." = "No tens connexió i no es poden buscar llocs.";
@@ -1300,7 +1258,6 @@
 "this weekend" = "aquest cap de setmana";
 "thrift shop" = "botiga de segona mà";
 "thunderstorms" = "tempestes";
-"to go" = "per fer";
 "today" = "avui";
 "today, now##typed" = "avui, ara, ara mateix, aquest matí, aquesta tarda";
 "tomorrow" = "demà";
@@ -1324,7 +1281,6 @@
 "windy" = "vent";
 "with a friend, with my girlfriend, with my boyfriend##typed" = "amb un amic, amb una amiga, amb el meu amic, amb la meva amiga, amb el meu xicot, amb la meva xicota, amb el meu nòvio, amb la meva nòvia, amb la parella, amb la meva parella, en parella, amb el xicot, amb la xicota, amb el nòvio, amb la nòvia";
 "with friends##typed" = "amb amics, amb amigues, amb els amics, amb les amigues, amb uns amics, amb unes amigues, amb els meus amics, amb les meves amigues, amb la colla, en colla, en grup";
-"your passcode" = "el codi del telèfon";
 "© OpenStreetMap contributors. Places and paths from OpenStreetMap, under the Open Database License." = "© Col·laboradors d’OpenStreetMap. Llocs i camins d’OpenStreetMap, amb la llicència Open Database License.";
 "¼ mi" = "¼ mi";
 "½ mi" = "½ mi";

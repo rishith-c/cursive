@@ -75,7 +75,7 @@ struct NamePage: View {
         busy = true; problem = nil
         Task {
             defer { busy = false }
-            guard await Lock.ask(tr("Delete your Cursive account.")) else { return }
+            guard await Owner.ask(tr("Delete your Cursive account.")) else { return }
             var code: String?
             // Cancel on Apple's sheet is a change of mind.
             if await social.api.account.way == .apple { do { code = try await AppleCode.fresh() } catch { return } }
