@@ -1,6 +1,6 @@
 # Cursive: find the cool spots near you, then go with friends
 
-Newest brief (2026-12-20). It replaces modes.md, worlds.md, onboarding.md and the running app. Where any other doc differs, this one wins.
+Brief of 2026-12-20, with the decisions since in the order they came. It replaces modes.md, worlds.md, onboarding.md and the running app. Where any other doc differs, this one wins; inside it the newest does: **the last section, of 29 December 2026, wins over all before it.**
 
 ## Why it can make money
 - "Gorpcore" is now "quiet outdoor": earth tones, real places, attainable outdoor moments, and over 1 billion TikTok views. Gen Z wants the spot, not the gear.
@@ -156,7 +156,7 @@ Roc Grotesque (his idea) needs a paid app licence, and Adobe Fonts does not allo
 11. **Scout.** Each Thursday, three ready plans for the weekend built from the weather and what your friends liked.
 12. Offline packs, widgets, Live Activity, Siri.
 
-Free keeps: Discover, 3 gems a day, 1 plan a week with 2 people, patches. Pro adds: unlimited plans and people, Sky Dial alerts, trip film without watermark, friends map history, Scout, offline, secret spots.
+Everything is for members: there is no free version (`pricing.md`).
 
 ### Accounts and friends now run on Supabase (replaces CloudKit)
 Project `cursive` (ref hkcdejhruhvtzzsunhnr, us-west-1, free plan) in Rishith's Supabase. Tables with row-level security: profiles, friendships, plans, plan_members, messages, trips, patches; `join_plan(code)` for invite links; realtime on messages and plan_members. Sign-in: email code now; Sign in with Apple and Google when the paid Apple Developer account exists (Apple requires its own sign-in beside Google). The URL and publishable key live in `ios/Config/Backend.xcconfig`, which git ignores.
@@ -268,3 +268,17 @@ He called out the look, not the places: the NEMA tile in that crop has a wrong p
 - **Workout history (A19-memory): 1.** Route on the land with photos pinned; history opens on the same land.
 - **Lock Screen and Dynamic Island (A20): 1.** Distance beside the route on the land.
 The Plans tab look (A15) is still open.
+
+## Mario's decisions of 29 December 2026 (win over everything above)
+
+- **Near first.** Home shows places within the drive you allow: 30 minutes, 1 hour or 2 hours. Near ones and well-known ones come
+  first. How far is always the real way by road, from Apple Maps, never a guess from the straight line. Where too few are near, it
+  looks one step farther and says so.
+- **The look is "Sky":** white paper, black ink, one blue (#0063D9), and Apple's real Liquid Glass for the controls that float. No teal,
+  no sea green, no navy, no orange, no frosted glass of our own. The rules are in `feel.md`.
+- **The lettering "cursive" always stands at the top of Home**, and the app icon is its c in glass.
+- **The days in a row are always shown**, as a number, also at 0, without a flame.
+- **iPhone only.** The Apple Watch app is out; it is in git at `c6e533b`.
+- **Paid from day one:** $9.99 a month, $49.99 a year, or $80 for life ($120 from April 1, 2027). The prices fill the whole screen
+  after the first questions, and nothing opens until one is bought. There is no free version and no trial; only a friend you ask
+  along opens that one plan free (`pricing.md`).

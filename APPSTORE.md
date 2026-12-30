@@ -13,10 +13,11 @@ Your name is the seller's name if your developer account is a personal one, and 
 - [ ] Wait until Paid Apps says **Active**. Subscriptions cannot be sold or sent for review before that. You can do steps 2 to 6 meanwhile.
 
 ## 2. App IDs
-[Identifiers](https://developer.apple.com/account/resources/identifiers/list) > **+** > App IDs > App, three times:
+[Identifiers](https://developer.apple.com/account/resources/identifiers/list) > **+** > App IDs > App, twice:
 - [x] Description `Cursive`, Explicit bundle ID `app.cursive`. Under **Capabilities** tick **HealthKit**, **Sign in with Apple** and **WeatherKit**. Then open the **App Services** tab and tick **WeatherKit** there too. (Done 2026-12-29. The one under App Services was still off: without it there is no forecast.)
 - [x] Description `Cursive Widgets`, Explicit bundle ID `app.cursive.widgets`. Tick nothing.
-- [x] Description `Cursive Watch`, Explicit bundle ID `app.cursive.watchkitapp`. Under **Capabilities** tick **HealthKit**. This is the Apple Watch app.
+
+A third one, `app.cursive.watchkitapp`, was made for the Apple Watch app, which is out. It can stay: nothing uses it.
 
 If Apple says `app.cursive` is taken, stop and tell Rishith: the app has to be changed first.
 
@@ -78,8 +79,8 @@ cd cursive/ios
 - [x] `ios/Config/Backend.xcconfig` is on Mario's Mac (2026-12-28). It is not on GitHub on purpose; on another Mac get its two lines from Rishith. Without it the app cannot reach the server.
 - [x] Xcode > **Settings** > **Accounts** > **+**: sign in with your developer Apple Account. (Done 2026-12-29.)
 - [x] Connect your iPhone by cable, tap Trust, and turn on Settings > Privacy & Security > **Developer Mode**. Apple needs one registered iPhone before it can sign the app. (Two are registered, 2026-12-29.)
-- [x] Open `Cursive.xcodeproj`. Click the blue Cursive project, then **Signing & Capabilities**, and choose your team for **Cursive**, for the widgets and for the watch app. Pick your iPhone at the top and press **Run**. If it opens on the phone, signing works. (On two iPhones, 2026-12-29.)
-- [x] Test that the project builds for the App Store. This sends nothing. (Passed 2026-12-29, with the Apple Watch app in it.)
+- [x] Open `Cursive.xcodeproj`. Click the blue Cursive project, then **Signing & Capabilities**, and choose your team for **Cursive** and for the widgets. Pick your iPhone at the top and press **Run**. If it opens on the phone, signing works. (On two iPhones, 2026-12-29.)
+- [ ] Test that the project builds for the App Store. This sends nothing. (It passed on 2026-12-29. The Apple Watch app has left the project since, so run it once more.)
 
 ```sh
 scripts/appstore.sh check
@@ -114,12 +115,11 @@ In TestFlight add yourselves as internal testers and install Cursive. Buying in 
 - [ ] Places near you show up, with a sky forecast. If there is no forecast, WeatherKit is missing in step 2; it can take a while to start working.
 - [ ] Go through the first screens. Once you have said where you start, the prices come, a page of their own: all three show, Lifetime is chosen, and there is no cross and no Back.
 - [ ] Watch the demo, from the first screen and from the prices.
-- [ ] Choose Yearly and buy it. A page for Apple Health and your watch comes, then signing in, then Home. Delete the app and install it again. The first screen should say **Skip**: it knows that you paid. If it shows prices instead, press Restore.
+- [ ] Choose Yearly and buy it. A page for Apple Health comes, then signing in, then Home. Delete the app and install it again. The first screen should say **Skip**: it knows that you paid. If it shows prices instead, press Restore.
 - [ ] Open You, the gear, **Membership**. It names your plan and the next payment (in TestFlight a year lasts one day). Cancel it there: the page then says the day it ends, and the app stays open. Then turn it on again, for the next line.
 - [ ] Buy Lifetime with Yearly still on (**Change plan**, on the same page): the app should tell you to cancel the subscription.
 - [ ] Make a plan, send the link to the other phone, chat both ways.
 - [ ] Record a short walk with the screen locked, then finish it from the app.
-- [ ] With an Apple Watch: start a walk on the watch, finish it there, and find it on the phone and in Apple Health.
 - [ ] Turn on an alert for a place.
 - [ ] Delete an account you made with Apple. Cursive should then be gone from iPhone Settings > your name > Sign in with Apple.
 
@@ -150,14 +150,13 @@ https://gocursive.vercel.app/privacy.html
 **The 1.0 version page**
 - [x] Screenshots: `docs/store/6.3-inch/1.jpg` to `7.jpg` in the box "iPhone with Dynamic Island (medium display)", which Apple requires. Then **View All Sizes in Media Manager** > "large display": `docs/store/1.jpg` to `7.jpg`. Both in that order.
       They have to show today's app. If 7.jpg still has an orange line, they are the old ones: ask your Claude for new ones first.
-- [ ] Screenshots, Apple Watch: Apple asks for them because there is a watch app. None are made yet: ask your Claude.
 - [x] Promotional text:
 
 ```text
 Find the places near you worth the trip, see where the sun will be, and leave at the right time. Then record the walk, run or ride, all on your phone.
 ```
 
-- [ ] Description. Its second paragraph is new since it was filled in (2026-12-29): paste the whole text once more.
+- [ ] Description. Its second paragraph and the line about heart rate are new since it was filled in (2026-12-29): paste the whole text once more.
 
 ```text
 Know which morning the view is worth waking up for.
@@ -194,7 +193,7 @@ GO
 - Or start a run, walk, hike or ride on its own: open, by distance or time, with intervals, or on a loop from where you stand.
 - The Lock Screen and the Dynamic Island show the distance and time. Pause, resume and finish from there.
 - If you stop to look at the view, it pauses by itself and goes on when you walk on.
-- Heart rate from your Apple Watch, if you allow it. Finished outings can go to Apple Health as workouts.
+- Heart rate from Apple Health, if you allow it. Finished outings can go there as workouts.
 
 REMEMBER IT
 - Every outing on the land you crossed, in 3D, with the photos you took on the way.
@@ -235,7 +234,7 @@ https://gocursive.vercel.app/support.html
 - [ ] **Build**: press + and choose the one you tested.
 - [ ] **In-App Purchases and Subscriptions**: add all three: yearly, monthly and lifetime. The first ones must go in with the app, so do not skip this.
 - [ ] **App Review Information**: Sign-in required on and user name `review@gocursive.vercel.app` are filled in. Missing: the password from Rishith, and your own name, phone and email.
-- [ ] Review notes. The first three paragraphs are new since they were filled in (2026-12-29): paste the whole text once more.
+- [ ] Review notes. The first three paragraphs, SOUND and HEALTH are new since they were filled in (2026-12-29): paste the whole text once more.
 
 ```text
 FIRST SCREENS: Cursive is a paid app with no free version, and the store page says so. First choose a language and tap "Continue". Then tap "Find my morning", choose a view, then "Use my location", or type a town, for example Oakland, and pick it. The prices come next, a page of their own. It has no cross, because nothing else opens without a membership. From then on the app starts there until one is bought. "See how it works" on the first screen, and "Demo" on the prices, play one made-up morning in 20 seconds.
@@ -252,9 +251,9 @@ DELETE ACCOUNT: You, Settings, Account and security, Delete your account. It is 
 
 LOCATION: used to find places near you, and in the background only while an outing is being recorded, so it goes on with the screen off. The blue indicator shows the whole time, and it stops when the outing is finished. To see it: tap "Start" at the foot of the screen, choose a sport, tap "Start" again, and walk or simulate a location. Lock the phone to see the Live Activity.
 
-SOUND: with "Spoken cues" on, the steps, miles, turns and end of a workout are said aloud, also with the screen off. Background audio is only for that. The watch app has it because Apple asks it of workouts that tap the wrist.
+SOUND: with "Spoken cues" on, the steps, miles, turns and end of a workout are said aloud, also with the screen off. Background audio is only for that.
 
-HEALTH: optional, asked on one iOS page. Read: heart rate, judged by date of birth and resting heart rate, and past workouts with their route, distance and active energy, which are brought in only when the person asks for it. Written: each finished outing as a workout with its route, distance and, where a watch measured it, active energy. It is never sent to us.
+HEALTH: optional, asked on one iOS page. Read: heart rate, judged by date of birth and resting heart rate, and past workouts with their route, distance and active energy, which are brought in only when the person asks for it. Written: each finished outing as a workout with its route and distance. It is never sent to us.
 
 NOTIFICATIONS: asked for once, after the first plan is made or a friend's plan is joined, or when "Sky alerts" is turned on for a place. Sky alerts come the evening before a good forecast, so there may be none during review.
 

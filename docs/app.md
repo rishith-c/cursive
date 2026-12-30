@@ -17,7 +17,6 @@ Invite a friend from any plan: the share sheet sends the route, time and pace as
 - All twelve modes from `docs/modes.md`, each with its own Ask, Plan, Live and Summary, built from one shared engine with one file per mode. Where a number needs hardware the phone lacks, say so and leave it out.
 - Routes: MapKit walking and cycling directions joined into loops near the asked distance, showing the real distance found. Spots come from MapKit search.
 - Live Activity and Dynamic Island, Lock Screen and Home Screen widgets, Siri, Shortcuts and Action button through App Intents, haptics per mode, spoken cues, workouts saved to Health if allowed, share picture from Summary, history and trends.
-- Apple Watch app: after the phone build runs.
 - Everything stays on the phone. No accounts, server, analytics or keys. Apple's map and speech services are the only outside help, and speech stays on the device.
 - A clearly marked Demo for every mode, so all of it can be seen indoors.
 

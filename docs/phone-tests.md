@@ -72,12 +72,13 @@ Expected
 ## 6. Heart rate
 
 Steps
-1. Wear an Apple Watch that is paired with the phone. Record a 15-minute run.
-2. Take the watch off for 2 minutes in the middle.
+1. Wear something that writes your heart rate to Apple Health while you move: a strap, earphones or a watch. Record a
+   15-minute run in Cursive on the iPhone.
+2. Take it off for 2 minutes in the middle.
 
 Expected
-- The heart rate shows in the app within 1 minute of Start, and agrees with the watch within 5 beats.
-- With the watch off, within 60 seconds the heart rate goes away; it does not show an old number.
+- The heart rate shows in the app within 1 minute of its first value in Health, and is the same number.
+- With it off, within 60 seconds the heart rate goes away; it does not show an old number.
 - The summary shows an average heart rate.
 
 ## 7. Automatic pause
@@ -129,26 +130,7 @@ Steps
 Expected
 - The outing was not paused or finished by itself. Finish needs Pause first and two taps, so a pocket cannot end it.
 
-## 11. Apple Watch
-
-Needs a paired Apple Watch. If Cursive is not on it, install it from the Watch app on the iPhone.
-
-Steps
-1. In Cursive on the iPhone: Workouts, Run, Start. Do not touch the watch.
-2. Run for 5 minutes. Look at the watch, then pause on the watch and resume on the iPhone.
-3. Finish on the iPhone. Open the Health app > Browse > Activity > Workouts.
-4. Start a second run on the iPhone, leave the iPhone at home, run for 5 minutes with the watch alone, and come back.
-5. Start a run on the watch without the iPhone near. Finish it there. Bring the iPhone near and open Cursive.
-
-Expected
-- The watch opens Cursive by itself within 10 seconds of Start, and shows the same time and distance within 5 seconds.
-- Pause and resume work from either side, and both show it within 5 seconds.
-- Health has each run once, with a heart rate and a route.
-- With the iPhone away, the watch goes on and the way is whole once they meet again.
-- The run made on the watch alone is in History, once.
-- An hour of running uses at most 15% of the watch's battery.
-
-## 12. The map in 3D
+## 11. The map in 3D
 
 Steps
 1. Start an outing with a walk (a hike to a peak is best). Turn, tilt and pinch the map with two fingers while you walk.
@@ -161,7 +143,7 @@ Expected
 - After the pocket your dot is on the way within a second, not on another slope and not under the numbers.
 - The phone does not get hot: an hour with the map open uses at most 25% of the battery.
 
-## 13. Without a network
+## 12. Without a network
 
 Steps
 1. Plan an outing at home. Turn on Airplane Mode and open Cursive again.
@@ -172,7 +154,7 @@ Expected
 - The outing is recorded and saved, with its route.
 - Back online, the pages fill in without closing the app.
 
-## 14. Directions, search and languages
+## 13. Directions, search and languages
 
 Steps
 1. Open a place, tap Directions, and choose Apple Maps. Do it again and choose Google Maps, once with its app on the phone and once without.
@@ -184,7 +166,7 @@ Expected
 - The places are outdoors, and none is a shop or a restaurant.
 - Every page changes at once, without closing the app.
 
-## 15. The Action button, and the light of another day
+## 14. The Action button, and the light of another day
 
 Steps
 1. Shortcuts app: new shortcut, action "Start a workout" from Cursive, activity Run, distance 3 miles. Put it on the Action button (Settings > Action Button > Shortcut) and press it with the phone locked.

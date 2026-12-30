@@ -21,11 +21,11 @@ Messages are encrypted on the way to our server, but not end to end.
 Supabase runs our server and Google sends our sign-in emails. They handle this data only to do that work for us, and may log internet addresses for a short time to keep the service safe.
 # What Cursive asks for
 - Location: to find places near you and record an outing. It records with the screen off only during an outing you started.
-- Health: to show your heart rate, judged by your age and resting heart rate, to save finished outings as workouts, and to bring in past workouts when you ask for it. It stays on your iPhone, in its own backup and on your Apple Watch, and is never sent to us.
+- Health: to show your heart rate, judged by your age and resting heart rate, to save finished outings as workouts, and to bring in past workouts when you ask for it. It stays on your iPhone and in its own backup, and is never sent to us.
 - Photos: to show photos you took during an outing on its route. For a profile photo you pick one picture, and where it was taken is removed before it is sent.
 - Motion: to count steps and climb.
 - Notifications: for sky alerts you turn on, a changed forecast for a plan, new messages and invitations, and cues during an outing.
-- Face ID: to open Cursive if you turn on the lock, before two-step sign-in is changed, and before your account is deleted. Your iPhone does the check and tells us only yes or no.
+- Face ID: before two-step sign-in is changed, and before your account is deleted. Your iPhone does the check and tells us only yes or no.
 Each one is optional and can be changed in the iPhone’s Settings.
 # Your choices
 Open You, Settings, then Account and security. There you can get a copy of everything our server has about you, sign out other phones, hide from username search, see who you blocked, and delete your account. You can also write to us for any of these, or to correct something.
