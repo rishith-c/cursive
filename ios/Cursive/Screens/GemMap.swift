@@ -21,7 +21,7 @@ struct GemMap: View {
     @AppStorage(World.named) private var names = false
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
     @Environment(\.accessibilityReduceMotion) private var still
-    private var places: [Gem] { (finder.feed + finder.more).filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
+    private var places: [Gem] { (finder.feed + finder.more).filter { !Filters.off(hiddenKinds).contains($0.kind) } }
 
     var body: some View {
         MapReader { map in
@@ -62,6 +62,7 @@ struct GemMap: View {
         .navigationDestination(item: $open) { PlaceView(gem: $0, finder: finder) }
         .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
         .kitSheet(isPresented: $choosing) { TownSheet(finder: finder) }
+        .task(id: chosen?.id) { if let chosen { await Roads.shared.measure(chosen) } }
     }
 
     /// The place picked, on paper over the foot of the map.

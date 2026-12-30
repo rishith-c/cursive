@@ -82,7 +82,7 @@ struct ScenePage<Picture: View, Signs: View, Content: View>: View {
         GeometryReader { g in
             let full = g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom
             // On a small phone the picture gives way before the words do.
-            let k = min(g.size.width / 402, full / 800), head = g.safeAreaInsets.top + 60, top = words.map { $0 * k } ?? head + Spacing.x12
+            let k = min(g.size.width / 402, full / 800), head = g.safeAreaInsets.top + 76, top = words.map { $0 * k } ?? head
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,8 +97,9 @@ struct ScenePage<Picture: View, Signs: View, Content: View>: View {
                             .padding(.top, -head)
                     }
             }
-            // The signs float in glass, and what scrolls past goes soft under them, as in Apple's own apps. No bar.
-            .safeAreaBar(edge: .top, spacing: 0) { HStack(spacing: Spacing.x8) { signs }.padding(.horizontal, Kit.margin).padding(.vertical, Spacing.x8).frame(minHeight: 60).dynamicTypeSize(...DynamicTypeSize.accessibility2) }
+            // The signs float in glass, and what scrolls past goes soft under them, as in Apple's own apps. No bar. The room
+            // below them is where words lose their shape, before they come to the lettering.
+            .safeAreaBar(edge: .top, spacing: 0) { HStack(spacing: Spacing.x8) { signs }.padding(.horizontal, Kit.margin).padding(.top, Spacing.x8).padding(.bottom, Spacing.x24).frame(minHeight: 76).dynamicTypeSize(...DynamicTypeSize.accessibility2) }
             .scrollEdgeEffectStyle(.soft, for: .top)
         }
         .background(Kit.paper)

@@ -6,76 +6,22 @@ import os
 import UIKit
 import Vision
 
-/// Discover's places, from our own database (docs/brief-v1.md 5A2, 5A6, 5A7).
+/// Home's places: the best ones near the person, chosen by `Near`, and the last ones kept to be drawn at once.
 enum Feed {
-    /// Photo places within 150 km, hidden ones first; then within 400 km; then the best without a photo.
-    static let near = 150.0, far = 400.0
-    /// Enough photo cards that the second step is not needed.
-    static let enough = 8
-
-    struct Found: Equatable { var cards: [Gem]; var rows: [Gem] }
-
-    /// Near places without a photo come before far ones only when they are worth seeing.
-    static let worth = 0.6
-
-    /// The ladder: near photo places (hidden first), then near places worth seeing without a photo, then far photo
-    /// places, a weekend trip away. The first two asks go together; the far one only when the near ones are short.
-    static func find(_ here: CLLocation, api: PlacesAPI, maps: Bool = true) async throws -> Found {
-        func ask(_ km: Double, photo: Bool) async throws -> [PlaceRow] {
-            try await api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: km,
-                                       hidden_first: true, photo_only: photo, lim: 30))
-        }
-        async let pictured = ask(near, photo: true)
-        async let any = ask(near, photo: false)
-        // Who gets up for the clouds is asked for a summit too: the photo places may hold none, or only a low one.
-        let liked = Taste.chosen
-        async let summits = liked.contains(.clouds) ? try? api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: Taste.hour / 1_000,
-                                                                           kinds: Kind.peak.server + Kind.volcano.server, hidden_first: false, photo_only: true, lim: 30)) : nil
-        let t0 = Date.now, log = Logger(subsystem: "app.cursive.prototype", category: "feed")
-        // Outside the United States our own list has nothing, or only what lies across the border: Apple's maps, with free photos.
-        async let out = maps ? Abroad.foreign(here) : false
-        func abroad(_ ours: [Gem]) async -> Found? {
-            guard maps else { return nil }
-            let all = await Abroad.places(around: here, radius: 60_000, kinds: Abroad.wide + [.trail, .park], count: 24)
-            guard !all.isEmpty else { return nil }
-            return Taste.lead(split(all.filter { $0.candidate.photoFile != nil }, [], await Abroad.others(ours, than: all), all.filter { $0.candidate.photoFile == nil }), liked: liked)
-        }
-        let photos: [PlaceRow]
-        do { photos = try await pictured }
-        catch {
-            if error as? PlacesError != .offline, await out, let found = await abroad([]) { return found }
-            throw error
-        }
-        log.debug("find near photos \(photos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
-        var plain = ((try? await any) ?? []).filter { $0.photo_file == nil }
-        log.debug("find near any \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
-        let good = plain.filter { ($0.quality ?? 0) >= worth }
-        var farPhotos: [PlaceRow] = []
-        if photos.count + good.count < enough {
-            farPhotos = ((try? await ask(far, photo: true)) ?? []).filter { r in !photos.contains { $0.id == r.id } }
-            log.debug("find far photos \(farPhotos.count) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
-        }
-        let foreign = await out
-        if foreign || photos.isEmpty && good.isEmpty && farPhotos.isEmpty && plain.isEmpty, let found = await abroad((photos + farPhotos).map(gem)) { return found }
-        if photos.isEmpty, good.isEmpty, farPhotos.isEmpty, plain.isEmpty { plain = ((try? await ask(far, photo: false)) ?? []).filter { $0.photo_file == nil } }
-        var found = split(photos.map(gem), good.map(gem), farPhotos.map(gem), plain.map(gem))
-        found.cards = order(found.cards, here: here)
-        found = Taste.lead(found, liked: liked)
-        if let top = await summit(summits ?? []) { found.cards = [top] + found.cards.filter { $0.id != top.id }; found.rows.removeAll { $0.id == top.id } }
-        return found
+    /// `cards`: the best, the nearest by road first. `rows`: what else there is, for the map.
+    struct Found: Equatable {
+        var cards: [Gem], rows: [Gem]
+        /// It had to look this far, since there is too little within the drive that was asked for.
+        var widened: Radius? = nil
+    }
+    @MainActor static func find(_ here: CLLocation, from: CLLocation? = nil, within: Radius = .chosen, api: PlacesAPI, maps: Bool = true, roads: Roads = .shared) async throws -> Found {
+        // The kinds somebody turned off make room for others.
+        let off = Filters.off()
+        let c = try await Near.choose(around: here, from: from, within: within, only: off.isEmpty ? nil : Set(Kind.allCases).subtracting(off), api: api, maps: maps, roads: roads)
+        return Found(cards: c.best, rows: c.rest, widened: c.widened)
     }
 
-    /// The summit to stand on above the clouds: worth seeing, near, and high, though past 900 m more height counts for
-    /// nothing: it only finds harder climbs. Checked for eleven cities (2026-12-24): Mount Tamalpais, Green Mountain,
-    /// Camelback, Ensign Peak, East Tiger.
-    static func summit(_ rows: [PlaceRow]) -> Gem? {
-        func worth(_ r: PlaceRow) -> Double { min(900, r.ele_m ?? 0) * (r.quality ?? 0) / (1 + (r.distance_km ?? 0) / 40) }
-        let easy = rows.filter { r in (r.ele_m ?? 0) <= Taste.alpine && worth(r) > 0 && !indoors(r.name) }
-        return easy.max { worth($0) < worth($1) }.map(gem)
-    }
-
-    /// Outdoors with a wide view: the lead and the second card are these when any is there (coordinator, 2026-12-21:
-    /// bushes on Jayne's Hill, a dark creek in Chicago and a hotel bar led).
+    /// Outdoors with a wide view: what a morning is watched from.
     static let wide: Set<Kind> = [.peak, .view, .volcano, .lighthouse, .beach, .arch, .waterfall, .canyon]
 
     /// A bar, a terrace or a private room, even when the map calls it a view: never a card.
@@ -84,23 +30,7 @@ enum Feed {
         return [" bar ", " bar,", " lounge", " terrace", " room ", " restaurant", " hotel", " club ", " suite", " rooftop", " cafe", " café", " observation deck", " skydeck", " top of the mark "].contains { n.contains($0) }
     }
 
-    /// Discover's order: the places chosen by eye for this area first (picks.json), then two wide views, then the rest.
-    static func order(_ cards: [Gem], here: CLLocation) -> [Gem] {
-        var rest = lead(cards.filter { !indoors($0.name) }), top: [Gem] = []
-        for id in Picks.ids(near: here) { if let i = rest.firstIndex(where: { $0.id == id }) { top.append(rest.remove(at: i)) } }
-        while top.count < 2, let i = rest.firstIndex(where: { wide.contains($0.kind) }) { top.append(rest.remove(at: i)) }
-        return top + rest
-    }
-
     static func gem(_ r: PlaceRow) -> Gem { Gem(candidate: Candidate(r), area: nil, shot: Photos.cached(Candidate(r))) }
-
-    /// Cards in that order; with none of those, the best places without a photo become cards that show their land.
-    static func split(_ photos: [Gem], _ good: [Gem], _ far: [Gem], _ plain: [Gem]) -> Found {
-        var cards = Array((photos + good + far).prefix(12))
-        if cards.isEmpty { cards = Array(plain.prefix(6)) }
-        let rows = plain.filter { p in !cards.contains { $0.id == p.id } }
-        return Found(cards: lead(cards), rows: Array(rows.prefix(8)))
-    }
 
     /// A town park or garden is not a gem: it never leads while any other kind is there (5A7).
     static func lead(_ cards: [Gem]) -> [Gem] {
@@ -109,18 +39,26 @@ enum Feed {
         var c = cards; c.insert(c.remove(at: i), at: 0); return c
     }
 
-    /// The cards as wide as the page, in Discover's rhythm: today's gem, then the first of every six.
-    static func large(_ i: Int) -> Bool { i == 0 || (i - 1) % 6 == 0 }
-
-    /// Fresh places after a saved feed: what is on screen stays where it is, new places come in below (5A6).
+    /// Fresh places in their order, each with the photo and the town it already had on screen.
     static func merge(shown: [Gem], fresh: [Gem]) -> [Gem] {
-        let kept = shown.compactMap { s in fresh.first { $0.id == s.id }.map { f in var f = f; f.shot = f.shot ?? s.shot; f.area = f.area ?? s.area; return f } }
-        return kept + fresh.filter { f in !kept.contains { $0.id == f.id } }
+        fresh.map { f in
+            guard let s = shown.first(where: { $0.id == f.id }) else { return f }
+            var f = f; f.shot = f.shot ?? s.shot; f.area = f.area ?? s.area; return f
+        }
     }
 
     // MARK: The last good feed, drawn at once next time
 
-    struct Saved: Codable { var cards: [Gem]; var rows: [Gem]; var city: String?; var lat: Double; var lon: Double }
+    struct Saved: Codable {
+        var cards: [Gem], rows: [Gem], city: String?
+        /// Where the places are looked for.
+        var lat: Double, lon: Double
+        /// The phone stood there. False or nil: a town or an address somebody chose, or not known.
+        var stood: Bool?
+        /// The drive they were chosen for, in minutes.
+        var within: Int?
+        var widened: Radius?
+    }
     static let file = URL.applicationSupportDirectory.appending(path: "feed.json")
     static func load() -> Saved? { (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } }
     static func save(_ s: Saved) {
@@ -129,18 +67,6 @@ enum Feed {
     }
     /// A saved feed far from here is someone else's town: it is replaced, not merged.
     static func sameTown(_ s: Saved, _ here: CLLocation) -> Bool { here.distance(from: CLLocation(latitude: s.lat, longitude: s.lon)) < 30_000 }
-}
-
-/// Places chosen by eye for an area, in order, used before any ranking (Resources/picks.json, ids from our database).
-enum Picks {
-    struct Area: Decodable, Sendable { var area: String; var lat: Double; var lon: Double; var km: Double; var ids: [String] }
-    static let areas: [Area] = Bundle.main.url(forResource: "picks", withExtension: "json")
-        .flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Area].self, from: $0) } ?? []
-    /// The nearest area that holds this point; none, none.
-    static func ids(near here: CLLocation, in areas: [Area] = areas) -> [String] {
-        func d(_ a: Area) -> Double { here.distance(from: CLLocation(latitude: a.lat, longitude: a.lon)) }
-        return areas.filter { d($0) <= $0.km * 1_000 }.min { d($0) < d($1) }?.ids ?? []
-    }
 }
 
 extension Photos {

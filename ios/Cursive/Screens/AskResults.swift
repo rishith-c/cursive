@@ -21,7 +21,7 @@ struct AskResults: View {
     @Namespace private var zoom
 
     private var all: [Gem] { finder.answer?.gems ?? [] }
-    private var shown: [Gem] { all.filter { !hiddenKinds.split(separator: ",").contains(Substring($0.kind.rawValue)) } }
+    private var shown: [Gem] { all.filter { !Filters.off(hiddenKinds).contains($0.kind) } }
     /// The place the page opens with.
     private var top: Gem? { finder.busy || finder.followUp != nil ? nil : shown.first }
     private var fade: Animation { still ? .linear(duration: 0.08) : .easeOut(duration: 0.15) }

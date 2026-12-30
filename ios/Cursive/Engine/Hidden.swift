@@ -12,10 +12,17 @@ struct Candidate: Hashable, Codable, Sendable {
     var ele: Double? = nil
     /// Has a Wikipedia page: well known, so likely crowded.
     var famous = false
+    /// How many people read that page a day.
+    var reads: Double? = nil
+    /// Its point is where one drives to: Apple Maps has a park at its entrance, the others at its middle.
+    var gate: Bool? = nil
     /// Came from OpenStreetMap, which must then be credited.
     var osm = false
     /// How good its photo is, 0 to 1. The photo is the product.
     var photo = 0.0
+    /// How good our own list finds the place, 0 to 1. A place from Apple's maps has the middle.
+    var quality: Double { get { fine ?? 0.55 } set { fine = newValue } }
+    var fine: Double? = nil
     /// Its photo in our database: the Commons file name, its author and licence.
     var photoFile: String? = nil
     var photoAuthor: String? = nil

@@ -8,23 +8,11 @@ struct Gem: Identifiable, Hashable, Codable, Sendable {
     var candidate: Candidate
     var area: String?
     var shot: Shot?
-    /// The drive there in seconds, once measured: said for a far place instead of its distance.
-    var drive: Double? = nil
     var id: String { candidate.id }
-    /// Past 150 km it is a weekend trip, never "near you" (coordinator: Dallas and Houston's photo places are 270 to 320 km off).
-    var far: Bool { candidate.metres > Feed.near * 1_000 }
-    /// How far, as the feed says it: the distance, or for a far place "Weekend trip" and its drive.
-    var reach: String {
-        // Past a thousand kilometres it is no weekend trip any more.
-        guard far, candidate.metres < 1_000_000 else { return distance }
-        guard let drive else { return tr("Weekend trip") + " · " + distance }
-        let m = Int((drive / 60).rounded(.up))
-        return tr("Weekend trip") + " · " + (m < 60 ? tr("\(m) min drive") : m % 60 == 0 ? tr("\(m / 60) h drive") : tr("\(m / 60) h \(m % 60) min drive"))
-    }
     var name: String { candidate.name.bare }
     var kind: Kind { candidate.kind }
     var coordinate: CLLocationCoordinate2D { .init(latitude: candidate.latitude, longitude: candidate.longitude) }
-    /// Empty while it is not known.
+    /// The straight line, which is only ever said as "away". Empty while it is not known.
     var distance: String { candidate.metres > 0 ? Gem.distance(candidate.metres) : "" }
     /// A distance in miles or kilometres, never feet or metres: beside a height, "1,450 ft" read as one.
     static func distance(_ metres: Double) -> String {
@@ -275,22 +263,34 @@ extension String {
 
     static var allowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
 
-    /// The last place known without a new fix: the phone's own, the last feed's, or the town typed, which comes first while
-    /// location is off.
+    /// The last place known without a new fix. While location is on, only where the phone really stood: a town typed once
+    /// must not make a drive start there. While it is off: the town or address chosen, else the last feed's place.
     static var known: CLLocation? {
         if allowed, let l = manager.location { return l }
-        if !allowed, let chosen { return chosen }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-fresh") { return chosen }
+        if ProcessInfo.processInfo.arguments.contains("-fresh") { return allowed ? nil : chosen }
         #endif
-        if let s = Feed.load() { return CLLocation(latitude: s.lat, longitude: s.lon) }
-        return chosen
+        let last = Feed.load().flatMap { s in !allowed || s.stood == true ? CLLocation(latitude: s.lat, longitude: s.lon) : nil }
+        return allowed ? last : chosen ?? last
+    }
+    /// Where the way to places around `point` starts: where the person is, also when they look around another town; from a
+    /// town too far for a day it starts there, as it will on the trip.
+    static func start(for point: CLLocation) -> CLLocation {
+        if allowed, let l = known, l.distance(from: point) < 300_000 { return l }
+        return point
     }
 
-    /// A town typed in when the phone's place is not known.
+    /// A town or an address typed in when the phone's place is not known.
     static var chosen: CLLocation? {
         get { (UserDefaults.standard.array(forKey: "chosenTown") as? [Double]).flatMap { $0.count == 2 ? CLLocation(latitude: $0[0], longitude: $0[1]) : nil } }
         set { UserDefaults.standard.set(newValue.map { [$0.coordinate.latitude, $0.coordinate.longitude] }, forKey: "chosenTown") }
+    }
+
+    /// iOS may give only a rough place, miles off, and then every drive is wrong: the exact one is asked for, once a week.
+    static func precise() async {
+        guard allowed, manager.accuracyAuthorization == .reducedAccuracy, UserDefaults.standard.double(forKey: "askedPrecise") < Date.now.timeIntervalSince1970 - 7 * 86_400 else { return }
+        UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "askedPrecise")
+        try? await manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "Outing")
     }
 
     /// Finds a typed town with Apple Maps and keeps it; its name as Maps says it.

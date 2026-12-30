@@ -6,7 +6,7 @@ struct MorningsSource: Sendable {
     var here: @MainActor () async -> CLLocation?
     var town: @MainActor (String) async -> (location: CLLocation, name: String, zone: TimeZone?)?
     /// The best places around a point, best first, each with its distance from it.
-    var places: @Sendable (CLLocation) async throws -> [Gem]
+    var places: @MainActor @Sendable (CLLocation) async throws -> [Gem]
     /// The height of the ground at a point; nil when it cannot be had.
     var ground: @Sendable (CLLocation) async -> Double?
     var sky: @MainActor () -> SkySource
@@ -24,28 +24,14 @@ struct MorningsSource: Sendable {
     /// At most this many places are asked about in one search: each needs its own forecast.
     static let most = 12
 
-    /// Places with a wide view (a waterfall has none of the sky) and a photograph, within Discover's near step, hidden ones first.
-    static func best(around here: CLLocation, api: PlacesAPI) async throws -> [Gem] {
-        func ask(photo: Bool) async throws -> [Gem] {
-            let rows = try await api.search(.init(near_lat: here.coordinate.latitude, near_lon: here.coordinate.longitude, radius_km: Feed.near,
-                                                  kinds: Feed.wide.subtracting([.waterfall]).flatMap(\.server).sorted(), hidden_first: true, photo_only: photo, lim: 30))
-            return Feed.order(rows.map(Feed.gem).filter { !Feed.indoors($0.name) }, here: here)
-        }
-        async let out = Abroad.foreign(here)
-        var found: [Gem] = [], failure: (any Error)?
-        do {
-            found = try await ask(photo: true)
-            if found.isEmpty { found = try await ask(photo: false) }
-        } catch { failure = error }
-        if let failure, failure as? PlacesError == .offline { throw failure }
-        // Outside the United States: tops, views and beaches from Apple's maps, those with a photo first; ours across the border after them.
-        let foreign = await out
-        if foreign || found.isEmpty && failure == nil {
-            let abroad = Feed.order(await Abroad.places(around: here, radius: 80_000, kinds: [.peak, .view, .beach, .historicSite], count: 24), here: here)
-            found = abroad + (await Abroad.others(found, than: abroad))
-        }
-        if found.isEmpty, let failure { throw failure }
-        return Array(found.prefix(most))
+    /// The best places with a wide view within the drive the person allows, the same Home knows of; a waterfall has none of
+    /// the sky, and from a canyon one sees little of it. In flat country, where there are hardly any, the sun comes up over a
+    /// lake or the open land of a reserve.
+    @MainActor static func best(around here: CLLocation, api: PlacesAPI, maps: Bool = true, roads: Roads = .shared) async throws -> [Gem] {
+        let wide = Feed.wide.subtracting([.waterfall, .canyon]).union([.historicSite, .cape])
+        let first = try await Near.choose(around: here, count: most, only: wide, api: api, maps: maps, roads: roads).best
+        guard first.count(where: { $0.candidate.photoFile != nil }) < Near.few else { return first }
+        return try await Near.choose(around: here, count: most, only: wide.union([.lake, .natureReserve, .nationalPark, .island]), api: api, maps: maps, roads: roads).best
     }
 }
 

@@ -188,9 +188,9 @@ struct SearchPage: View {
         case .town(let t): PlaceHit(name: hit.name, typed: words, detail: t.land.isEmpty ? tr("Places nearby") : PlaceSearch.brief(t.land, home: []), icon: nil, busy: opening == hit.id)
         }
     }
-    /// "Peak · CA · 34 mi".
+    /// "Peak · CA · 41 min · 34 mi".
     private static func detail(_ gem: Gem, _ place: String = "") -> String {
-        [gem.kind == .place ? "" : gem.kind.name, place, gem.distance].filter { !$0.isEmpty }.joined(separator: " · ")
+        [gem.kind == .place ? "" : gem.kind.name, place, gem.reach].filter { !$0.isEmpty }.joined(separator: " · ")
     }
     /// Nothing has that name and no word of it is known here: it can still be asked, and the phone's own model may read it.
     private var nothing: some View {

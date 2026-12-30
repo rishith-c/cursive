@@ -7,13 +7,13 @@ import UserNotifications
 protocol NearbyPlaces: Sendable { func places(near home: Home) async -> [Watched] }
 
 /// The places Discover last found here and kept on the phone: the ones the person has seen, with nothing asked of the
-/// network. Only those with a wide view and within Discover's near step, and few, since each needs a forecast.
+/// network. Only those with a wide view, which are within the drive the person allows, and few, since each needs a forecast.
 struct DiscoverPlaces: NearbyPlaces {
     static let most = 6
     var feed: @Sendable () -> Feed.Saved? = { Feed.load() }
     func places(near home: Home) async -> [Watched] {
         guard let feed = feed(), Feed.sameTown(feed, CLLocation(latitude: home.lat, longitude: home.lon)) else { return [] }
-        return feed.cards.filter { Feed.wide.contains($0.kind) && home.metres(lat: $0.candidate.latitude, lon: $0.candidate.longitude) <= Feed.near * 1_000 }
+        return feed.cards.filter { Feed.wide.contains($0.kind) && home.metres(lat: $0.candidate.latitude, lon: $0.candidate.longitude) <= Radius.two.line }
             .prefix(Self.most).map(Watched.init)
     }
 }

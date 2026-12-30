@@ -48,8 +48,13 @@ struct LocationWayBack: View {
     }
     /// Where places are looked for, as soon as that is known.
     private(set) var near: CLLocation?
-    /// The best places near you that have no photograph of their own.
+    /// A town or an address looked around instead of the phone's own place, while location is on. The drives still start
+    /// where the person is. Forgotten with the next start.
+    private(set) var elsewhere: CLLocation?
+    /// What else there is within the drive, for the map.
     var more: [Gem] = []
+    /// There was too little within the drive asked for: it looked this far.
+    private(set) var widened: Radius?
     var answer: Answer?
     var sentence = ""
     var followUp: FollowUp?
@@ -63,8 +68,6 @@ struct LocationWayBack: View {
     var city: String?
     /// Discover's own sky photo, never one of the cards' photos.
     var header: Shot?
-    /// Today's gem: how open its sky is in the next daylight hours, and when.
-    var todaySky: (chance: SkyCall.Chance, when: String)?
     /// The peaks within reach, from the database (not only the feed's cards), and the ground here: what the wishes
     /// offered are judged on (coordinator, 2026-12-21: SF did not offer above the clouds; Dallas offered a peak for an
     /// 830 ft knob).
@@ -94,7 +97,7 @@ struct LocationWayBack: View {
             status = online ? tr("\(town) was not found. Try another town.") : Finder.noConnection; trouble = online ? .unknown : .offline
             return
         }
-        city = name; needTown = false; status = nil; fresh = false
+        city = name; needTown = false; status = nil; fresh = false; elsewhere = Here.allowed ? at : nil
         found()
         if !sentence.isEmpty, answer == nil { await ask(sentence) }
         await loadFeed(at: at)
@@ -103,7 +106,7 @@ struct LocationWayBack: View {
     /// "Use my location" from the town line: iOS asks now, on this tap, then the ask waiting (if any) and the feed.
     func useLocation() async {
         Here.explained = true
-        status = nil; fresh = false
+        status = nil; fresh = false; elsewhere = nil
         if !sentence.isEmpty, answer == nil { await ask(sentence) }
         await loadFeed()
     }
@@ -166,7 +169,7 @@ struct LocationWayBack: View {
     /// nothing any more.
     func forget() { load += 1; loading = false; fresh = false; near = nil; feed = []; more = [] }
 
-    /// `place`: the town just chosen; else where the phone is.
+    /// `place`: the town or address just chosen; else where the phone is.
     func loadFeed(at place: CLLocation? = nil) async {
         guard place != nil || !fresh && !loading else { return }
         load += 1
@@ -174,12 +177,23 @@ struct LocationWayBack: View {
         loading = true; defer { if mine == load { loading = false } }
         status = nil
         let t0 = Date.now
-        func mark(_ s: String) { Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
-        var at = place
-        if at == nil { at = await Here.now() }
+        #if DEBUG
+        var times: [String] = []
+        #endif
+        func mark(_ s: String) {
+            Finder.log.debug("feed \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s")
+            #if DEBUG
+            // How long each step took, to be read from outside: the simulator's log does not show debug lines.
+            times.append(String(format: "%@ %.2f", s, Date.now.timeIntervalSince(t0))); try? times.joined(separator: "\n").write(to: URL.cachesDirectory.appending(path: "feed-times.txt"), atomically: true, encoding: .utf8)
+            #endif
+        }
+        var at = place ?? elsewhere
+        if at == nil { await Here.precise(); at = await Here.now() }
         guard mine == load else { return }
         guard let here = at else { needTown = true; status = Finder.townLine; trouble = .town; return }
         needTown = false; near = here
+        let from = Here.start(for: here), radius = Radius.chosen, stood = place == nil && elsewhere == nil && Here.allowed
+        Roads.shared.stand(at: from)
         // Asked for before the places: a first morning is judged by it, and on a new phone it comes over the network.
         measured = false
         Task {
@@ -192,7 +206,7 @@ struct LocationWayBack: View {
         Task { if let r = MKReverseGeocodingRequest(location: here), let item = try? await r.mapItems.first, mine == load { city = item.addressRepresentations?.cityName } }
         let found: Feed.Found
         mark("here")
-        do { found = try await Feed.find(here, api: PlacesAPI.live) }
+        do { found = try await Feed.find(here, from: from, within: radius, api: PlacesAPI.live) }
         catch {
             guard mine == load else { return }
             // With a saved feed nothing is said; on a first start, one sentence and Try again.
@@ -201,40 +215,43 @@ struct LocationWayBack: View {
         }
         guard mine == load else { return }
         fresh = true
-        if let saved, Feed.sameTown(saved, here) {
-            feed = Feed.merge(shown: feed, fresh: found.cards); more = Feed.merge(shown: more, fresh: found.rows)
-        } else { feed = found.cards; more = found.rows }
+        feed = Feed.merge(shown: feed, fresh: found.cards); more = Feed.merge(shown: more, fresh: found.rows); widened = found.widened
         status = feed.isEmpty ? tr("No places are known near here yet.") : nil
         mark("cards \(feed.count)")
         Task { await land(here) }
-        let place = Feed.Saved(cards: feed, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude)
-        Feed.save(place)
+        func keep() {
+            Feed.save(.init(cards: feed, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude, stood: stood, within: radius.minutes, widened: widened))
+        }
+        keep()
         await photos { [self] in
             guard mine == load else { return }
             mark("first photo")
             // Saved as soon as the first card has its photo, so the next start draws it from the first frame.
-            Feed.save(.init(cards: feed, rows: more, city: city, lat: place.lat, lon: place.lon))
+            keep()
         }
         guard mine == load else { return }
         mark("photos")
-        // Today's gem speaks of its sky only when it is good soon (coordinator, a97094c: "Poor sky tomorrow" led). The
-        // card on screen does not move; a later card with a good sky leads from the next start.
-        var order = feed
-        for (i, g) in feed.prefix(4).enumerated() {
-            guard let hours = try? await Sky.live.hours(at: g.coordinate), let b = Finder.best(hours), b.chance == .good else { continue }
-            guard mine == load else { return }
-            if i == 0 { todaySky = b } else if Feed.wide.contains(g.kind), !Picks.ids(near: here).contains(order[0].id) { order.insert(order.remove(at: i), at: 0) }
-            break
-        }
-        guard mine == load else { return }
-        Feed.save(.init(cards: order, rows: more, city: city, lat: here.coordinate.latitude, lon: here.coordinate.longitude))
-        saved = Feed.load()
         await areas()
-        // A far place says its drive, measured once.
-        for i in feed.indices where mine == load && i < feed.count && feed[i].far && feed[i].drive == nil {
-            let id = feed[i].id, drive = await Planner.travel(to: feed[i], from: here).driveSeconds
-            if let j = feed.firstIndex(where: { $0.id == id }) { feed[j].drive = drive }
+        guard mine == load else { return }
+        // Not every drive was known when the places were chosen. Now that they are, one that is too far gives way.
+        await Roads.shared.measure(feed, from: from)
+        let far = radius.seconds * (widened == nil ? 1.1 : 4)
+        if mine == load, feed.contains(where: { Roads.shared.apart.contains($0.id) || (Roads.shared.way(to: $0.id)?.seconds ?? 0) > far }), let again = try? await Feed.find(here, from: from, within: radius, api: PlacesAPI.live), mine == load {
+            withAnimation(.easeInOut(duration: 0.3)) { feed = Feed.merge(shown: feed, fresh: again.cards); more = Feed.merge(shown: more, fresh: again.rows); widened = again.widened }
+            await photos()
+            guard mine == load else { return }
         }
+        keep(); saved = Feed.load()
+    }
+
+    /// Another drive: the places and the mornings within it.
+    func look(within radius: Radius) async {
+        guard radius != .chosen else { return }
+        Radius.chosen = radius
+        fresh = false; load += 1; loading = false
+        async let sky: Void = mornings.load(quietly: true)
+        await loadFeed()
+        await sky
     }
 
     /// Every card's sharp photo, in the order they are on screen; the first three also get their small copy (A25), which
@@ -252,7 +269,7 @@ struct LocationWayBack: View {
         }
         func sharp(_ i: Int) async {
             guard i < feed.count else { return }
-            let gem = feed[i], width = Photos.width(for: Feed.large(i) ? 393 : 200, scale: scale)
+            let gem = feed[i], width = Photos.width(for: 200, scale: scale)
             // A copy fetched for a small row is not enough for a card.
             let short = gem.shot.map { $0.source == .commons && (Photos.widest($0).width ?? width) < width } ?? false
             guard gem.shot?.waiting ?? true || (gem.candidate.photoFile != nil && (short || bare(gem.shot))) else { return }
@@ -276,24 +293,23 @@ struct LocationWayBack: View {
 
     /// The town each place is in, from Apple Maps, once the cards are up.
     private func areas() async {
-        for i in feed.indices + more.indices.map({ $0 + 10_000 }) {
+        for i in feed.indices {
             // Another town's places may have come in meanwhile, and fewer of them.
-            guard i < 10_000 ? i < feed.count : i - 10_000 < more.count else { continue }
-            let gem = i < 10_000 ? feed[i] : more[i - 10_000]
+            guard i < feed.count else { return }
+            let gem = feed[i]
             guard gem.area == nil, let r = MKReverseGeocodingRequest(location: CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)),
                   let item = try? await r.mapItems.first else { continue }
             let area = item.addressRepresentations?.cityWithContext ?? item.addressRepresentations?.regionName
-            if i < 10_000, i < feed.count, feed[i].id == gem.id { feed[i].area = area }
-            else if i >= 10_000, i - 10_000 < more.count, more[i - 10_000].id == gem.id { more[i - 10_000].area = area }
+            if i < feed.count, feed[i].id == gem.id { feed[i].area = area }
         }
     }
 
-    /// Back on Home: in another town by now, the places near that one.
+    /// Back on Home. A few miles on, the drives are measured from where the person is now; in another town, the places near
+    /// that one come in.
     func back() async {
-        let here = await Here.now()
-        guard !loading, let saved, let here, !Feed.sameTown(saved, here) else { return }
-        fresh = false
-        await loadFeed()
+        guard let here = await Here.now(), !loading, fresh, let near else { return }
+        if elsewhere == nil, near.distance(from: here) > 8_000 { fresh = false; await loadFeed(); return }
+        await Roads.shared.measure(feed, from: elsewhere == nil ? here : Here.start(for: near))
     }
 
     /// Try again, after a first start that could not reach places.
@@ -360,9 +376,11 @@ struct LocationWayBack: View {
         let t0 = Date.now
         func mark(_ s: String) { Finder.log.debug("ask \(s, privacy: .public) \(Date.now.timeIntervalSince(t0), format: .fixed(precision: 2)) s") }
         // Its own finder: why it found nothing, and the nearest instead, are kept in there.
+        let from = person.map { p in p.distance(from: here) < 300_000 ? p : here } ?? here
         let shown = await Asker.rows(wish, byModel: false, here: here, finder: GemFinder())
         guard mine == asked else { return }
         answer = shown; busy = false; filling = true
+        Task { await Roads.shared.measure(shown.gems, from: from) }
         defer { if mine == asked { filling = false } }
         mark("rows \(shown.gems.count)")
         let dressed = await engine.dress(shown.gems)
@@ -469,7 +487,24 @@ extension EnvironmentValues {
 /// Which kinds of place the feed shows: one real switch each.
 struct Filters: View {
     @Binding var hidden: String
-    private let kinds: [Kind] = [.view, .peak, .beach, .trail, .park]
+    /// The families of places, each called by one of its kinds.
+    private let kinds: [Kind] = [.peak, .view, .beach, .lake, .trail, .park]
+    /// The family a kind goes with.
+    nonisolated static func family(_ k: Kind) -> Kind {
+        switch k {
+        case .peak, .volcano: .peak
+        case .beach, .cape, .island, .lighthouse, .pier: .beach
+        case .lake, .waterfall, .river, .swim, .spring, .hotSpring, .geyser, .wetland: .lake
+        case .trail: .trail
+        case .park, .nationalPark, .natureReserve, .garden: .park
+        default: .view
+        }
+    }
+    /// The kinds that are not wanted, from what is kept in the settings.
+    nonisolated static func off(_ hidden: String = UserDefaults.standard.string(forKey: "hiddenKinds") ?? "") -> Set<Kind> {
+        let families = Set(hidden.split(separator: ",").map(String.init))
+        return Set(Kind.allCases.filter { families.contains(family($0).rawValue) })
+    }
     /// "Filters", with how many kinds are off (audit 29).
     static func word(_ hidden: String) -> String { hidden.isEmpty ? tr("Filters") : tr("Filters \(hidden.split(separator: ",").count)") }
     var body: some View {
@@ -485,7 +520,7 @@ struct Filters: View {
                     // drawing the switch, since a system Toggle reports its 27 pt switch as a second, smaller target.
                     Button { on.wrappedValue.toggle() } label: {
                         HStack {
-                            SignWord(icon: Self.icon(k), text: k.title)
+                            SignWord(icon: Self.icon(k), text: k == .lake ? tr("Water") : k.title)
                             Spacer()
                             SwitchTrack(on: on.wrappedValue)
                         }
@@ -494,7 +529,7 @@ struct Filters: View {
                     .buttonStyle(.plain)
                     .animation(.snappy(duration: 0.2), value: on.wrappedValue)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(k.title).accessibilityValue(on.wrappedValue ? "1" : "0")
+                    .accessibilityLabel(k == .lake ? tr("Water") : k.title).accessibilityValue(on.wrappedValue ? "1" : "0")
                     .accessibilityAddTraits(.isToggle)
                 }
             }
@@ -504,5 +539,5 @@ struct Filters: View {
         .presentationDetents([.medium, .large])
     }
     private var set: Set<String> { Set(hidden.split(separator: ",").map(String.init)) }
-    private static func icon(_ k: Kind) -> String { switch k { case .peak: "mountain.2"; case .beach: "water.waves"; case .trail: "figure.hiking"; case .park: "tree"; default: "binoculars" } }
+    private static func icon(_ k: Kind) -> String { switch k { case .peak: "mountain.2"; case .beach: "beach.umbrella"; case .lake: "water.waves"; case .trail: "figure.hiking"; case .park: "tree"; default: "binoculars" } }
 }

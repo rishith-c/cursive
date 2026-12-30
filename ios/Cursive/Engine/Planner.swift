@@ -71,7 +71,7 @@ import MapKit
             return Legs(driveSeconds: m * 60)
         }
         #endif
-        let destination = CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude)
+        let destination = await Entrance.of(gem)
         var legs = Legs()
         legs.away = here.distance(from: destination)
         let request = MKDirections.Request()

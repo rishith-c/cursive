@@ -48,7 +48,7 @@ enum BestMornings {
 
     /// `places` carry their distance from the centre; `ground` is the height there, nil when not known, and then nothing
     /// is said about standing above the clouds. Days are counted, two to a day, in `zone`. nil: no forecast at all.
-    static func rank(places: [Gem], forecasts: [String: [SkyHour]], now: Date, zone: TimeZone, ground: Double?) -> Ranked? {
+    static func rank(places: [Gem], forecasts: [String: [SkyHour]], now: Date, zone: TimeZone, ground: Double?, drives: [String: Double] = [:]) -> Ranked? {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
         let today = cal.startOfDay(for: now)
         guard let last = places.compactMap({ forecasts[$0.id]?.map(\.date).max() }).max() else { return nil }
@@ -60,7 +60,7 @@ enum BestMornings {
             let lat = gem.candidate.latitude, lon = gem.candidate.longitude
             let relief = ground.flatMap { g in gem.candidate.ele.map { $0 - g } }.flatMap { $0 >= Sky.goodRelief && [.peak, .volcano].contains(gem.kind) ? $0 : nil }
             // Not a time you could no longer get there for.
-            let first = now + PlanMath.lead(nil, metres: gem.candidate.metres)
+            let first = now + PlanMath.lead(drives[gem.id].map { Legs(driveSeconds: $0) }, metres: gem.candidate.metres)
             for d in 0..<reach {
                 let start = cal.date(byAdding: .day, value: d, to: today)!
                 for event in [SkyEvent.sunrise, .aboveClouds] where event != .aboveClouds || relief != nil {
@@ -136,6 +136,11 @@ enum BestMornings {
         if far(date, now, zone) { day = day.month(.abbreviated).day() }
         day.timeZone = zone; time.timeZone = zone
         return date.formatted(day) + Tongue.beforeTime + date.formatted(time)
+    }
+    /// "7:22 AM", on the clock of `zone`.
+    static func hour(_ date: Date, zone: TimeZone, locale: Locale = Tongue.locale) -> String {
+        var time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale); time.timeZone = zone
+        return date.formatted(time)
     }
     /// "Wed", or past a week "Wed 6".
     static func weekday(_ date: Date, now: Date, zone: TimeZone, locale: Locale = Tongue.locale) -> String {

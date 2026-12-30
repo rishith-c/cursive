@@ -86,7 +86,8 @@ import UIKit
         async let height = source.ground(location)
         let forecasts = await Forecasts.shared.hours(for: places, from: source.sky(), now: now)
         let ground = await height
-        guard var ranked = BestMornings.rank(places: places, forecasts: forecasts, now: now, zone: zone, ground: ground) else {
+        let drives = places.reduce(into: [String: Double]()) { $0[$1.id] = Roads.shared.way(to: $1.id)?.seconds }
+        guard var ranked = BestMornings.rank(places: places, forecasts: forecasts, now: now, zone: zone, ground: ground, drives: drives) else {
             // The forecast came, but the sun does not rise in these days: asking again would not change that.
             if !forecasts.isEmpty { say(.stopped(tr("Nothing stands out"), again: false)); return }
             say(.stopped(await source.online() ? tr("Forecast unavailable") : tr("You are offline, so there is no forecast to rank."), again: true)); return

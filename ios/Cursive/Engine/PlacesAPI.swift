@@ -143,5 +143,6 @@ extension Candidate {
         self.init(id: row.id, name: row.name, kind: Kind(server: row.kind), metres: (row.distance_km ?? 0) * 1_000, latitude: row.lat, longitude: row.lon,
                   ele: row.ele_m, famous: row.known ?? false, osm: true, photo: row.photo_file == nil ? 0 : row.quality ?? 0.5)
         photoFile = row.photo_file; photoAuthor = row.photo_author; photoLicense = row.photo_license
+        if let q = row.quality { quality = q }
     }
 }

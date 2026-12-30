@@ -82,7 +82,7 @@ afterwards.
 | **Places database** (Supabase) | Named peaks, volcanoes, viewpoints, waterfalls, hot springs, geysers, arches, caves, beaches and lighthouses from OpenStreetMap, with a licence-checked photo where one exists. Counts on 2026-12-20, all 50 states: 93,582 places after 605 junk pins and 828 duplicates were dropped: 74,299 peaks, 6,723 viewpoints, 4,577 waterfalls, 4,253 beaches, 887 caves, 792 lighthouses, 657 volcanoes, 537 geysers, 525 arches, 332 hot springs. 3,080 have a photo we may show (3.3%), 2,363 have other names, 2,229 are marked known. On 2026-12-21, 581 places found through Wikipedia, Wikidata and Wikivoyage were added | **live**, all 50 states; the app asks it by position and by name |
 | Apple Maps (MapKit) | Outdoor places by name all over the world (tops, lakes, beaches, trails, parks, castles; no food, shops or errands), towns, parking, drive and walk times | built (`Engine/Abroad.swift`, `Engine/PlaceSearch.swift`) |
 | Wikipedia and Wikimedia Commons | A photo for a place that comes from Apple Maps, looked up by its name and position | built (`Engine/Abroad.swift`) |
-| Places chosen by eye | `Resources/picks.json` can put chosen places first around five cities. Its lists are empty today | built, empty |
+| Known places, in the app itself | `Resources/known.tsv`: more than 21,000 outdoor places in the United States that have a Wikipedia article, from Wikidata (CC0), with the readers of that article a day, the height, and one photo with its author and licence. Without it Home knew hidden overlooks but not Mission Peak's neighbours, Alum Rock Park or Golden Gate Park | built (`Engine/Known.swift`) |
 | Your saves and outings | What you kept or did | built, on the phone |
 
 **Changed on 2026-12-20, on Rishith's word ("have a big database for places that are really good"): places live
@@ -134,9 +134,9 @@ cities were read by the lead):
   Francisco lists included paid observation decks and a hotel bar tagged as viewpoints; the app now leaves those out by
   their names. Release gate line 12 covers these cities and failed that day. The 581 Wikipedia places came after that;
   no new reading is written down.
-- So Home cannot be photo-only everywhere. The rule in the app (`Feed.swift`): photo places within 150 km, the hidden ones
-  first; then near places without a photo that score 0.6 or more; and when those are fewer than eight, photo places within
-  400 km. A place without a photo shows its own land.
+- **Changed on 2026-12-29, on Mario's word** (San Jose was sent to beaches in Santa Cruz and never saw Mission Peak). Until
+  then: photo places within 150 km, the hidden ones first. Now the nearest known ones first, inside a drive the person sets:
+  section 3.3, stage 2.
 - "Hidden" only means "few Wikipedia language editions", so a small city hill counts as hidden.
 - Some famous summits are on the map under another name: Katahdin is "Baxter Peak" and Grandfather Mountain is
   "Calloway Peak", and Wikidata lists no other name for them, so those two searches miss in our own list.
@@ -160,19 +160,30 @@ Stage 1, on the server, in `search_places(q, near_lat, near_lon, radius_km, kind
    a signed-in caller; the app searches without an account. `get_places(ids)` returns up to 50 places by id for Saved and
    plans.
 
-Stage 2, on the phone:
-5. Names that say bar, hotel or observation deck stay off Home, and a town park never leads while there is anything
-   else (`Feed.swift`).
+Stage 2, on the phone. Home, Best mornings, the sky alerts and an ask without a name all use the same choice (`Near.swift`):
+1. It starts where the person is, or in the town or at the address they typed. Never at the middle of a city they are not in.
+2. The circle is a drive: 30 minutes, 1 hour (as delivered) or 2 hours, set on Home.
+3. Everything known inside it is put together: our server, the list in the app, Apple Maps. Two names of one place become one.
+4. Each gets points: 35% how near, 30% how known (readers a day of its Wikipedia article), 20% how good the data says it
+   is, 15% a real photo. A lawn between houses, a bridge or a plaque loses some.
+5. No more than a few of one kind, so that Home is not ten hills.
+6. Apple Maps says the real drive to each, to the entrance of a park and not its middle (`Roads.swift`, `Entrance.swift`). One
+   that takes longer than the circle goes, and so does one no road leads to. The list is in the order of that drive. "15 min
+   · 7.9 mi" on Home is the drive the Directions button then shows.
+7. Fewer than five: one circle wider, and Home says so.
+
+Also on the phone:
+5. Names that say bar, hotel or observation deck stay off Home (`Feed.swift`).
 6. An ask keeps up to twelve places in the server's order. For "above the clouds" the highest top leads (`Answer.swift`).
 7. The forecast over the five highest is said afterwards in its place and never moves the list (section 8).
-8. Drive time from Apple Maps, on the place's own page and in the plan (`Planner.swift`).
+8. Drive time from Apple Maps for the very hour one would leave, on the place's own page and in the plan (`Planner.swift`).
 9. Nothing within reach: the nearest that fits, and how far it is, said plainly.
 
 The first result is shown as **one answer, ready to plan** (built). The list comes under it.
 
 ### 3.4 Filters
-Home, the results and the map have one filter: the kinds of place to show (viewpoints, peaks, beaches, trails, parks).
-How far, which day and sunrise or sunset are said in the wish itself. A filter is shown only where the data really backs it.
+Home, the results and the map have one filter: the kinds of place to show (peaks, viewpoints, beaches, water, trails, parks).
+Home also has the length of the drive. Which day and sunrise or sunset are said in the wish itself. A filter is shown only where the data really backs it.
 "Dog friendly" or "free parking" are not in our data, so we do not offer them; we never guess.
 
 ### 3.5 People

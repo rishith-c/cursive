@@ -2,9 +2,9 @@ import Foundation
 
 /// What a card and a row say about a gem: facts only, never a sentence repeating its name.
 enum Line {
-    /// "Peak · 13 mi · 2,572 ft high".
-    static func facts(_ gem: Gem) -> String {
-        [gem.kind.name, gem.reach, gem.height.map { tr("\($0) high") }].compactMap { $0 }.joined(separator: " · ")
+    /// "Peak · 28 min · 21 mi · 2,572 ft high".
+    @MainActor static func facts(_ gem: Gem) -> String {
+        [gem.kind.name, gem.reach, gem.height.map { tr("\($0) high") } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// The place page's line, from facts only: how high, and which way to face when the hour offered is within an hour

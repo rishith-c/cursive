@@ -29,11 +29,12 @@ import SwiftUI
     @ObservationIgnored private let maps = MKLocalSearchCompleter()
     @ObservationIgnored private var asked = ""
 
-    override init() {
+    /// `streets`: a whole address too, where the way from the very door counts.
+    init(streets: Bool = false) {
         super.init()
         maps.resultTypes = .address
         // Towns alone leave out London, Tokyo and Singapore: Apple keeps those as a region or a country.
-        maps.addressFilter = MKAddressFilter(including: [.locality, .subAdministrativeArea, .administrativeArea, .country])
+        maps.addressFilter = streets ? .includingAll : MKAddressFilter(including: [.locality, .subAdministrativeArea, .administrativeArea, .country])
         maps.delegate = self
     }
     func ask(_ words: String) {
@@ -62,6 +63,8 @@ import SwiftUI
 struct TownField: View {
     var prompt: String
     var icon = "mappin.and.ellipse"
+    /// A street and its number may be typed too.
+    var streets = false
     /// The one taken, as it is read.
     var town = ""
     var typing: FocusState<Bool>.Binding
@@ -88,14 +91,14 @@ struct TownField: View {
             SignField(icon: icon) {
                 HStack(spacing: 0) {
                     TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Kit.muted))
-                        .textContentType(.addressCity).autocorrectionDisabled().submitLabel(.go).focused(typing)
+                        .textContentType(streets ? .fullStreetAddress : .addressCity).autocorrectionDisabled().submitLabel(.go).focused(typing)
                         .onSubmit {
                             guard !text.allSatisfy(\.isWhitespace), text != town else { return }
                             // The list may still be the one for the letters before: never a town they did not write.
                             if let first = towns.first(for: text) { return pick(first) }
                             sent = text
                             // No answer came before: asked anew, there may be a connection by now.
-                            if towns.failed { towns = Towns() }
+                            if towns.failed { towns = Towns(streets: streets) }
                             towns.ask(text)
                         }
                         .accessibilityLabel(prompt).accessibilityIdentifier("townField")
@@ -109,7 +112,7 @@ struct TownField: View {
             if open { list.transition(.opacity.combined(with: .offset(y: -Spacing.x8))) }
         }
         .animation(still ? nil : .easeOut(duration: 0.2), value: open)
-        .onAppear { text = town }
+        .onAppear { text = town; if streets { towns = Towns(streets: true) } }
         .onChange(of: town) { text = town }
         .onChange(of: text) {
             if text != sent { sent = "" }

@@ -140,14 +140,56 @@ private struct CreditSheet: View {
     }
 }
 
+/// Everyone whose photos a page shows, one below the other, behind one word at its foot: on a page of small pictures a mark
+/// on each would be the first thing one sees.
+private struct PhotoCredits: View {
+    var gems: [Gem]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("Photos")).kitType(.heading).accessibilityAddTraits(.isHeader).padding(.bottom, Spacing.x8)
+                ForEach(gems) { gem in
+                    if let credit = Credit(gem.shot) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(gem.name).kitType(.text, 650).padding(.top, Spacing.x12)
+                            Text([credit.title, credit.author].compactMap { $0 }.joined(separator: ", ")).kitType(.secondary).foregroundStyle(Kit.muted)
+                            // Below each other where they do not fit beside each other.
+                            ViewThatFits(in: .horizontal) { HStack(spacing: Spacing.x16) { links(credit) }; VStack(alignment: .leading, spacing: 0) { links(credit) } }
+                        }
+                        .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .bottom) { Hairline() }
+                    }
+                }
+                Text(tr("The photos are cropped.")).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true).padding(.vertical, Spacing.x16)
+            }
+            .foregroundStyle(Kit.ink).padding(Spacing.margin).padding(.top, Spacing.x8)
+        }
+        .presentationDetents([.medium, .large])
+    }
+    @ViewBuilder private func links(_ c: Credit) -> some View {
+        if let licence = c.licence { if let terms = c.terms { link(licence, terms) } else { Text(licence).kitType(.secondary).foregroundStyle(Kit.muted) } }
+        if let original = c.original { link(tr("View the original"), original) }
+    }
+    private func link(_ words: String, _ to: URL) -> some View {
+        Link(destination: to) { Text(words).kitType(.secondary, 600).foregroundStyle(Kit.accent).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }.buttonStyle(Pressed())
+    }
+}
+
 /// Whose facts a page shows, as their owners ask, in one small line at its foot: Apple's mark where there is a forecast,
-/// and OpenStreetMap, whose places these are.
+/// OpenStreetMap, whose places these are, and who took the photos.
 struct Sources: View {
     var weather = true
+    /// The places whose photos stand on the page without a mark of their own.
+    var photos: [Gem] = []
+    @State private var open = false
     var body: some View {
         HStack(spacing: Spacing.x16) {
             if weather { WeatherMark() }
             Link(destination: URL(string: "https://www.openstreetmap.org/copyright")!) { Text(verbatim: "© OpenStreetMap").kitType(.fine).foregroundStyle(Kit.muted).frame(minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
+            if photos.contains(where: { Credit($0.shot) != nil }) {
+                Button { open = true } label: { Text(tr("Photos")).kitType(.fine).foregroundStyle(Kit.muted).frame(minWidth: 44, minHeight: 44).contentShape([.interaction, .accessibility], .rect) }
+                    .buttonStyle(Pressed()).accessibilityLabel(tr("About this photo")).accessibilityIdentifier("photoCredits")
+                    .kitSheet(isPresented: $open) { PhotoCredits(gems: photos) }
+            }
         }
     }
 }

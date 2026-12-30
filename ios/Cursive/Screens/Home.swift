@@ -1,14 +1,12 @@
 import CoreLocation
 import SwiftUI
 
-/// The first page: the best morning near you as one large picture under the clock, the next days as small skies to touch,
-/// the weekend, then places nearby. Search and the map float at the top; the bar starts a workout.
+/// The first page: the best mornings near you side by side, then the places a drive away, each with its photo and the real
+/// way to it. The name, search and the map stay at the top; the bar starts a workout. A screen and a half, no more.
 struct HomePage: View {
     var finder: Finder
     @Binding var tab: Tab
     @State private var open: Finder.Opening?
-    /// The day whose morning is on top; nil is the best one.
-    @State private var day: String?
     @State private var results = false
     @State private var mapping = false
     @State private var searching = false
@@ -17,31 +15,29 @@ struct HomePage: View {
     @State private var choosing = false
     @State private var paywall = false
     @AppStorage("hiddenKinds") private var hiddenKinds = ""
+    @AppStorage(Radius.key) private var drive = Radius.hour.minutes
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
     @Environment(\.setUp) private var setUp
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.layoutDirection) private var direction
     @Namespace private var zoom
 
     private var large: Bool { type.isAccessibilitySize }
-    private var found: (ranked: BestMornings.Ranked, centre: Mornings.Centre, now: Date)? {
-        if case .found(let r, let c, let now) = finder.mornings.state { (r, c, now) } else { nil }
+    private var found: (ranked: BestMornings.Ranked, centre: Mornings.Centre)? {
+        if case .found(let r, let c, _) = finder.mornings.state { (r, c) } else { nil }
     }
-    /// The best of all, or the one of the day that was touched.
-    private var shown: BestMornings.Morning? { found.flatMap { f in f.ranked.each.first { $0.id == day } ?? f.ranked.list.first } }
 
     var body: some View {
         NavigationStack {
-            ScenePage(tall: 560, words: 348) { picture } signs: { signs } content: {
-                if let found, let m = shown { words(m, found.ranked, found.centre); days(found.ranked, found.centre) } else { waiting }
-                below
+            ScenePage(tall: 512) { SkyGround() } signs: { signs } content: {
+                if finder.needTown { nowhere } else { best; nearby }
+                Sources(photos: pictured).padding(.horizontal, Kit.margin).padding(.top, Spacing.x24).padding(.bottom, Spacing.x24)
             }
             .floatingBar { TabBar(tab: $tab) }
             .accessibilityHidden(searching)
             .overlay {
                 if searching {
-                    SearchPage(finder: finder, picture: shown?.gem, zoom: zoom, open: { open = .init(gem: $0) }, results: { results = true }, workout: { setUp() }) { withAnimation(fade) { searching = false } }.transition(.opacity)
+                    SearchPage(finder: finder, picture: nil, zoom: zoom, open: { open = .init(gem: $0) }, results: { results = true }, workout: { setUp() }) { withAnimation(fade) { searching = false } }.transition(.opacity)
                 }
             }
             .navigationDestination(isPresented: $results) { AskResults(finder: finder) }
@@ -56,6 +52,7 @@ struct HomePage: View {
             .kitSheet(isPresented: $choosing) { TownSheet(finder: finder) }
             // A place is known now: the town typed, or the phone's.
             .onChange(of: finder.needTown) { was, need in if was, !need { Task { await finder.mornings.load() } } }
+            .onChange(of: hiddenKinds) { Task { await finder.retry() } }
             .onChange(of: phase) { if phase == .active { Task { await finder.mornings.refresh() }; Task { await finder.loadFeed(); await finder.back() } } }
             .task {
                 #if DEBUG
@@ -73,6 +70,7 @@ struct HomePage: View {
                 case "mornings": mornings = .all
                 case "weekend": mornings = .weekend
                 case "search": searching = true
+                case "town": choosing = true
                 default: break
                 }
                 #endif
@@ -83,151 +81,153 @@ struct HomePage: View {
         }
     }
 
-    // MARK: The picture and what floats on it
+    // MARK: What stays at the top
 
-    @ViewBuilder private var picture: some View {
-        ZStack {
-            SkyGround()
-            if let m = shown { Melt { Scenery(gem: m.gem, at: m.date) }.id(m.id).transition(.opacity) }
-        }
-        .animation(still ? nil : .easeInOut(duration: 0.35), value: shown?.id)
-        .contentShape(.rect).simultaneousGesture(swipe)
-    }
-    /// A swipe across the picture brings the next of the days, or the one before. The page itself still scrolls.
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 24).onEnded { d in
-            guard abs(d.translation.width) > 1.5 * abs(d.translation.height), abs(d.predictedEndTranslation.width) > 60 else { return }
-            turn(by: (d.translation.width < 0) == (direction == .leftToRight) ? 1 : -1)
-        }
-    }
-    private func turn(by step: Int) {
-        guard let found, let now = shown else { return }
-        let each = found.ranked.each, calendar = Zones.calendar(found.centre.zone)
-        guard let i = each.firstIndex(where: { $0.id == now.id }) ?? each.firstIndex(where: { calendar.isDate($0.date, inSameDayAs: now.date) }), each.indices.contains(i + step) else { return }
-        day = each[i + step].id; Haptics.play(.tick)
-    }
     private var fade: Animation { still ? .linear(duration: 0.08) : .easeOut(duration: 0.15) }
     @ViewBuilder private var signs: some View {
+        Lettering().frame(width: 124).padding(.trailing, Spacing.x4)
         Button { withAnimation(fade) { searching = true } } label: {
-            HStack(spacing: Spacing.x8) {
-                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).accessibilityHidden(true)
-                Text(SearchPage.prompt).kitType(.text, 600).lineLimit(1)
+            // The sign alone where a language or a large text needs more than the pill.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.x8) { glass; Text(tr("Search")).kitType(.text, 550).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .leading)
+                glass.frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(GlassPill()).accessibilityIdentifier("search")
+        .buttonStyle(GlassPill()).accessibilityLabel(SearchPage.prompt).accessibilityIdentifier("search")
         RoundSign("map", tr("Map")) { mapping = true }
     }
+    private var glass: some View { Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).accessibilityHidden(true) }
 
-    // MARK: The morning
+    // MARK: The best mornings
 
-    private func words(_ m: BestMornings.Morning, _ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        Button { go(m, centre) } label: {
-            SceneWords(name: m.gem.name, when: BestMornings.brief(m.date, now: Clock.now, zone: centre.zone), icon: m.look.icon, line: ranked.poor && m.sight == .none ? tr("Least cloudy") : m.short)
-                .matchedTransitionSource(id: m.gem.id, in: zoom)
-        }
-        .buttonStyle(Pressed()).padding(.horizontal, Kit.margin)
-        .contentTransition(.opacity).animation(still ? nil : .easeInOut(duration: 0.25), value: m.id)
-        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("morning")
+    /// The few best, each at another place: the good ones in the order they come, those with a photo as long as there are
+    /// three. Where there are fewer, the least cloudy ones follow, without rain as long as there is one.
+    static func rail(_ r: BestMornings.Ranked) -> [BestMornings.Morning] {
+        // The days in their order; of one day's, the better first.
+        func turn(_ a: BestMornings.Morning, _ b: BestMornings.Morning) -> Bool { abs(a.date.timeIntervalSince(b.date)) > 6 * 3_600 && a.date < b.date }
+        func days(_ l: [BestMornings.Morning]) -> [BestMornings.Morning] { l.enumerated().sorted { turn($0.element, $1.element) || !turn($1.element, $0.element) && $0.offset < $1.offset }.map(\.element) }
+        let good = r.list.filter { $0.sight != .none }, seen = good.filter { $0.gem.candidate.photoFile != nil }
+        var out = Array((seen.count < 3 ? good : seen).prefix(6))
+        for m in r.all where out.count < 3 && m.sight != .none && !out.contains(where: { $0.gem.id == m.gem.id }) { out.append(m) }
+        out = days(out)
+        let grey = days(r.each.filter { $0.sight == .none })
+        for m in grey.filter({ $0.rain != true }) + grey.filter({ $0.rain == true }) where out.count < 3 && !out.contains(where: { $0.gem.id == m.gem.id }) { out.append(m) }
+        return out
     }
-
-    /// Each of the next days as its own small sky.
-    private func days(_ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.x8) {
-            PartHead(tr("Best mornings")) { mornings = .all }.padding(.horizontal, Kit.margin).accessibilityIdentifier("allMornings")
-            discs(ranked, centre)
-        }
-        .padding(.top, Spacing.x16)
-    }
-    private func discs(_ ranked: BestMornings.Ranked, _ centre: Mornings.Centre) -> some View {
-        // The best morning opens the page, and it need not be the one its day has in the row.
-        let on = { (m: BestMornings.Morning) in m.id == shown?.id || (day == nil && shown.map { Zones.calendar(centre.zone).isDate($0.date, inSameDayAs: m.date) } == true) }
-        return DayStrip(each: ranked.each, seen: day ?? ranked.each.first(where: on)?.id, on: on) { BestMornings.weekday($0.date, now: Clock.now, zone: centre.zone) } said: { "\(BestMornings.brief($0.date, now: Clock.now, zone: centre.zone)), \($0.gem.name), \($0.short)" } choose: { if !on($0) { day = $0.id } }
-    }
-    private func go(_ m: BestMornings.Morning, _ centre: Mornings.Centre) { open = .init(gem: centre.placed(m.gem), aim: centre.aim(m), sky: centre.call(m)) }
-
-    /// No ranking yet, or none to be had: what is missing, and the way to it.
-    private var waiting: some View {
-        VStack(alignment: .leading, spacing: Spacing.x8) {
-            if finder.needTown {
-                Text(tr("Where are you?")).kitType(large ? .title : .hero).fixedSize(horizontal: false, vertical: true)
-                KitButton(text: tr("Choose a town"), style: .clear) { choosing = true }.padding(.top, Spacing.x16)
-                LocationWayBack(finder: finder)
-            } else if case .stopped(let sentence, let again) = finder.mornings.state {
-                Text(sentence).kitType(.heading).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("morningsStopped")
-                if again { KitButton(text: tr("Try again"), style: .quiet) { Task { await finder.mornings.load() } } }
-            } else {
-                Text(tr("Best mornings")).kitType(large ? .title : .hero)
-                Text(tr("Checking the sky…")).kitType(.text)
-                HStack(spacing: Spacing.x16) { ForEach(0..<5, id: \.self) { _ in Circle().fill(Kit.track).frame(width: 52, height: 52) } }.padding(.top, Spacing.x24).accessibilityHidden(true)
-            }
-        }
-        .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin)
-    }
-
-    // MARK: Further down
-
-    /// The places near here with a photograph, no photo twice, and none of the kinds filtered out.
-    private var places: [Gem] {
+    /// Whose photos are on the page.
+    private var pictured: [Gem] {
         var used: Set<String> = []
-        let off = Set(hiddenKinds.split(separator: ",").map(String.init))
-        return finder.feed.filter { g in !off.contains(g.kind.rawValue) && (g.shot.map { used.insert($0.page?.absoluteString ?? $0.file).inserted } ?? true) }
+        return ((found.map { Self.rail($0.ranked).map(\.gem) } ?? []) + places).filter { used.insert($0.id).inserted }
     }
-    @ViewBuilder private var below: some View {
-        if let found {
-            // A place once, on its better day, and not the one again that opens the page.
-            let good = BestMornings.weekend(found.ranked.all, now: found.now, zone: found.centre.zone).filter { $0.gem.id != found.ranked.list.first?.gem.id }
-            let weekend = good.reduce(into: [BestMornings.Morning]()) { all, m in if !all.contains(where: { $0.gem.id == m.gem.id }) { all.append(m) } }.prefix(3)
-            if !weekend.isEmpty {
-                PartHead(tr("This weekend")) { mornings = .weekend }.padding(.horizontal, Kit.margin).padding(.top, Spacing.x32)
-                VStack(spacing: 0) {
-                    ForEach(weekend) { m in
-                        Button { go(m, found.centre) } label: { PlaceLine(gem: m.gem, at: m.date, line: "\(BestMornings.brief(m.date, now: Clock.now, zone: found.centre.zone)) · \(m.short)", icon: m.look.icon) }
-                            .buttonStyle(Pressed()).accessibilityIdentifier("morningRow")
+    @ViewBuilder private var best: some View {
+        HStack(spacing: Spacing.x8) {
+            Button { mornings = .all } label: {
+                HStack(spacing: Spacing.x8) {
+                    Whole(tr("Best mornings")).kitType(.heading, 700)
+                    Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
+                }
+                .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(.rect)
+            }
+            .buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).accessibilityIdentifier("allMornings")
+            Spacer(minLength: 0)
+            if !large { town }
+        }
+        .padding(.horizontal, Kit.margin)
+        if large { town.padding(.horizontal, Kit.margin) }
+        switch finder.mornings.state {
+        case .found(let ranked, let centre, _):
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: Spacing.x12) {
+                    ForEach(Self.rail(ranked)) { m in
+                        Button { open = .init(gem: centre.placed(m.gem), aim: centre.aim(m), sky: centre.call(m)) } label: { MorningTile(morning: m, zone: centre.zone).matchedTransitionSource(id: m.gem.id, in: zoom) }
+                            .buttonStyle(Pressed()).accessibilityIdentifier("morning")
                     }
                 }
-                .padding(.horizontal, Kit.margin)
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned).contentMargins(.horizontal, Kit.margin, for: .scrollContent).padding(.top, Spacing.x8)
+        case .stopped(let sentence, let again):
+            VStack(alignment: .leading, spacing: Spacing.x8) {
+                Text(sentence).kitType(.text).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("morningsStopped")
+                if again { KitButton(text: tr("Try again"), style: .quiet) { Task { await finder.mornings.load() } } }
+            }
+            .padding(.horizontal, Kit.margin).padding(.top, Spacing.x8)
+        default:
+            // Their room is kept, so nothing jumps when they come.
+            HStack(alignment: .top, spacing: Spacing.x12) {
+                ForEach(0..<3, id: \.self) { _ in blank(width: MorningTile.width, height: 104, lines: 3) }
+            }
+            .frame(width: 0, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, Kit.margin).padding(.top, Spacing.x8)
+            .accessibilityElement().accessibilityLabel(tr("Checking the sky…"))
+        }
+    }
+    /// Where all this is, and the way to look somewhere else.
+    @ViewBuilder private var town: some View {
+        if let city = finder.city { TownChip(name: city, here: Here.allowed && finder.elsewhere == nil) { choosing = true } }
+    }
+    private func blank(width: CGFloat? = nil, height: CGFloat, lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.x12) {
+            RoundedRectangle(cornerRadius: Kit.radiusSmall, style: .continuous).fill(Kit.ink.opacity(0.06)).frame(width: width, height: height)
+            ForEach(0..<lines, id: \.self) { i in Capsule().fill(Kit.ink.opacity(0.06)).frame(width: [120, 96, 72][i], height: 12) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Nearby
+
+    /// The places near here, no photo twice, and no row half empty.
+    private var places: [Gem] {
+        var used: Set<String> = []
+        let all = finder.feed.filter { g in g.shot.map { used.insert($0.page?.absoluteString ?? $0.file).inserted } ?? true }
+        return all.count > 4 && !all.count.isMultiple(of: 2) ? all.dropLast() : all
+    }
+    @ViewBuilder private var nearby: some View {
+        let title = Whole(tr("Nearby")).kitType(.heading, 700).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+        let choice = HStack(spacing: 0) {
+            DrivePicker(within: Radius(minutes: drive)) { r in Task { await finder.look(within: r) } }
+            Sign("slider.horizontal.3", Filters.word(hiddenKinds)) { filtering = true }
+        }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.x8) { title; Spacer(minLength: 0); choice }
+            VStack(alignment: .leading, spacing: 0) { title; choice }
+        }
+        // The sign's own line ends at the margin, not its target.
+        .padding(.leading, Kit.margin).padding(.trailing, Kit.margin - Spacing.x12).padding(.top, Spacing.x24)
+        if let wide = finder.widened {
+            Text(tr("Not much within \(Radius(minutes: drive).words). Showing up to \(wide.words).")).kitType(.secondary).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Kit.margin).accessibilityIdentifier("widened")
         }
         if !places.isEmpty {
-            HStack(spacing: Spacing.x8) {
-                PartHead(tr("Nearby"))
-                Sign("slider.horizontal.3", Filters.word(hiddenKinds)) { filtering = true }
-            }
-            .padding(.horizontal, Kit.margin).padding(.top, Spacing.x32)
-            LazyVStack(alignment: .leading, spacing: Spacing.x24) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.x12, alignment: .top), count: large ? 1 : 2), alignment: .leading, spacing: Spacing.x24) {
                 ForEach(places) { gem in
-                    Button { open = .init(gem: gem) } label: {
-                        VStack(alignment: .leading, spacing: Spacing.x12) {
-                            Scenery(gem: gem).aspectRatio(large ? 2 : 1.62, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: Kit.radius, style: .continuous))
-                                .overlay(alignment: .bottomTrailing) { CreditMark(shot: gem.shot).padding(Spacing.x4) }
-                            // Under each other at the largest text, where side by side they break in the middle of a word.
-                            (large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.x4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.x12))) {
-                                Whole(gem.name).font(Kit.font("Manrope", 19, 700, .title3)).tracking(-0.7).fixedSize(horizontal: false, vertical: true)
-                                if !large { Spacer(minLength: 0) }
-                                Text(gem.reach).kitType(.secondary).foregroundStyle(Kit.muted)
-                            }
-                        }
-                        .foregroundStyle(Kit.ink).multilineTextAlignment(.leading).contentShape(.rect)
-                    }
-                    .buttonStyle(Pressed()).accessibilityElement(children: .combine).accessibilityIdentifier("nearby")
+                    Button { open = .init(gem: gem) } label: { NearTile(gem: gem).matchedTransitionSource(id: gem.id, in: zoom) }
+                        .buttonStyle(Pressed()).accessibilityIdentifier("nearby")
                 }
             }
             .padding(.horizontal, Kit.margin).padding(.top, Spacing.x8)
-        } else if let s = finder.status, !finder.needTown {
+        } else if let s = finder.status {
             VStack(alignment: .leading, spacing: 0) {
                 Text(s).kitType(.text).foregroundStyle(Kit.muted)
                 if !finder.fresh { KitButton(text: tr("Try again"), style: .quiet) { Task { await finder.retry() } } }
             }
-            .padding(.horizontal, Kit.margin).padding(.top, Spacing.x32)
+            .padding(.horizontal, Kit.margin).padding(.top, Spacing.x8)
+        } else {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.x12, alignment: .top), count: large ? 1 : 2), alignment: .leading, spacing: Spacing.x24) {
+                ForEach(0..<4, id: \.self) { _ in blank(height: 96, lines: 2) }
+            }
+            .padding(.horizontal, Kit.margin).padding(.top, Spacing.x8).accessibilityHidden(true)
         }
-        VStack(alignment: .leading, spacing: 0) {
-            if !finder.more.isEmpty { Button { mapping = true } label: { SignRow(icon: "map", text: tr("\(finder.more.count) more on the map")) }.buttonStyle(Pressed()).accessibilityIdentifier("moreOnMap") }
-            // Without the phone's place these stand around a town, and that can be another one.
-            if !Here.allowed, !finder.needTown { Button { choosing = true } label: { SignRow(icon: "mappin.and.ellipse", text: tr("Choose another town")) }.buttonStyle(Pressed()).accessibilityIdentifier("otherTown") }
-            Sources()
+    }
+
+    /// The phone's place is not known: the way to it, or an address in its stead.
+    private var nowhere: some View {
+        VStack(alignment: .leading, spacing: Spacing.x8) {
+            Text(tr("Where are you?")).kitType(large ? .title : .hero).fixedSize(horizontal: false, vertical: true)
+            KitButton(text: tr("Town or address"), style: .clear) { choosing = true }.padding(.top, Spacing.x16)
+            LocationWayBack(finder: finder)
         }
-        .padding(.horizontal, Kit.margin).padding(.top, Spacing.x24).padding(.bottom, Spacing.x24)
+        .foregroundStyle(Kit.ink).padding(.horizontal, Kit.margin).padding(.top, Spacing.x24)
     }
 }
 
@@ -246,7 +246,7 @@ extension Mornings.Centre {
     func aim(_ m: BestMornings.Morning) -> Aim { Aim(date: m.date, name: m.event == .sunrise ? "Sunrise" : "Above the clouds") }
 }
 
-/// Where to look when the phone's place is not known, or not wanted.
+/// Where to look when the phone's place is not known, or not wanted: a town, or the very address the drives start from.
 struct TownSheet: View {
     var finder: Finder
     @State private var town: Towns.Town?
@@ -256,8 +256,12 @@ struct TownSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.x16) {
-                Text(tr("Choose a town")).kitType(.heading).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
-                TownField(prompt: tr("Your town"), icon: "magnifyingglass", town: town?.short ?? "", typing: $typing) { town = $0; choose() }
+                Text(tr("Where will you start?")).kitType(.heading).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                TownField(prompt: tr("Town or address"), icon: "magnifyingglass", streets: true, town: town?.short ?? "", typing: $typing) { town = $0; choose() }
+                // Back to where the phone is, after looking somewhere else.
+                if Here.allowed, finder.elsewhere != nil {
+                    Button { dismiss(); Task { await finder.useLocation(); await finder.mornings.load() } } label: { SignRow(icon: "location.fill", text: tr("Use my location")) }.buttonStyle(Pressed()).accessibilityIdentifier("myLocation")
+                } else if !Here.allowed, !finder.needTown { LocationWayBack(finder: finder) }
                 if busy { Text(tr("Looking…")).kitType(.secondary).foregroundStyle(Kit.muted) }
                 else if let s = finder.status, finder.trouble != .town {
                     Text(s).kitType(.text).foregroundStyle(Kit.ink)

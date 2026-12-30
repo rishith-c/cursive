@@ -63,15 +63,13 @@ struct Wish: Codable, Equatable, Sendable {
     }
 
     /// As far as an ask looks, in metres.
-    static let farthest = 80_000.0
+    static let farthest = 90_000.0
 
-    /// How far to look: about 0.75 km per minute of driving, an hour for peaks when not said.
+    /// How far to look: about 0.75 km per minute of driving, for the drive the person allows when they said none.
     func reach() -> Double {
         // "Near Tahoe" is a region, and "in Portugal" a whole country.
         if let spot { return min(250_000, max(Double(driveMinutes ?? 60) * 750, spot.wide)) }
-        // What is rare is farther apart.
-        let wide = [.peak, .view, .lighthouse, .cave, .island, .canyon, .volcano, .castle, .hotSpring].contains(want) || mood == .aboveClouds
-        let minutes = Double(driveMinutes ?? (wide ? 60 : 30))
+        let minutes = Double(driveMinutes ?? Radius.chosen.minutes)
         return min(Self.farthest, max(2_000, minutes * 750))
     }
 

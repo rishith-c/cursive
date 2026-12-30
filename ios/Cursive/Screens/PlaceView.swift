@@ -58,8 +58,8 @@ struct PlaceView: SamePage {
         g.shot = photo
         return g
     }
-    /// How far, with the drive the sign below says: the list measured a far place's for no hour of its own.
-    private var reach: String { var g = gem; g.drive = legs?.driveSeconds ?? g.drive; return g.reach }
+    /// The drive for the hour one would go, else as every list says it.
+    private var reach: String { if let s = legs?.driveSeconds, let m = legs?.driveMetres { Roads.say(s, m) } else { gem.reach } }
     private var days: Calendar { whole.calendar }
     private var kept: Bool { saved.contains { $0.id == gem.id } }
     private var lat: Double { gem.candidate.latitude }

@@ -86,19 +86,67 @@ import os
         return all.map { var g = $0; g.shot = Photos.cached(g.candidate); return g }
     }
 
+    /// The large parks people know, which our own list mostly lacks: "Mission Peak Regional Preserve", "Castle Rock State Park".
+    static func parks(around here: CLLocation, radius: Double) async -> [Gem] {
+        #if DEBUG
+        if PlacesAPI.fixture != nil { return [] }
+        #endif
+        let at = here.coordinate, key = "parks \(Int(at.latitude * 50)) \(Int(at.longitude * 50)) \(Int(radius)) \(Tongue.code)"
+        if let running = kept[key] { return await running.value }
+        let job = Task { () -> [Gem] in
+            // The last one finds what no word in its name gives away: Alum Rock Park, Villa Montalvo.
+            let asked = ["state park", "open space preserve", "regional park", "national park", "park with hiking trails"].map { words in
+                Task { () -> [Gem] in
+                    await items(words, land: false, only: [.park, .nationalPark], around: here, radius: radius).compactMap { item in
+                        guard let name = item.name?.bare, says(name), item.location.distance(from: here) <= radius else { return nil }
+                        let kind: Kind = Kind(named: name) == .nationalPark || item.pointOfInterestCategory == .nationalPark && name.lowercased().contains("national") ? .nationalPark : .park
+                        guard !Access.closed(name, kind: kind) else { return nil }
+                        var gem = GemFinder.plain(item, name: name, kind: kind, here: here)
+                        // What nobody has rated: a state's own parks first, then land that is known for its trails, then any large one.
+                        gem.candidate.fine = kind == .nationalPark || name.lowercased().contains("state park") ? 0.8 : words.contains("trails") ? 0.75 : large(name) ? 0.65 : 0.5
+                        return gem
+                    }
+                }
+            }
+            var seen: Set<String> = [], all: [Gem] = []
+            for task in asked {
+                for gem in await task.value {
+                    if seen.insert(PlaceSearch.words(gem.name).joined()).inserted { all.append(gem) }
+                    else if let i = all.firstIndex(where: { $0.id == gem.id }) { all[i].candidate.fine = max(all[i].candidate.fine ?? 0, gem.candidate.fine ?? 0) }
+                }
+            }
+            return all.sorted { $0.candidate.metres < $1.candidate.metres }
+        }
+        kept[key] = job
+        let found = await job.value
+        if found.isEmpty { kept[key] = nil }
+        return found
+    }
+    /// A state's or a country's own land.
+    nonisolated static func states(_ name: String) -> Bool {
+        let n = PlaceSearch.words(name).joined(separator: " ")
+        return ["state park", "state natural", "state beach", "state reserve", "national park", "national monument", "national seashore", "national recreation"].contains(where: n.contains)
+    }
+    /// Whether a park's name says that it is a large one, and not a lawn between houses.
+    nonisolated static func large(_ name: String) -> Bool {
+        let n = PlaceSearch.words(name).joined(separator: " ")
+        return ["state park", "state natural", "state recreation", "state beach", "state reserve", "state forest", "state historic park", "national park", "national monument", "national recreation", "national seashore", "national forest", "national wildlife",
+                "regional park", "regional preserve", "regional wilderness", "regional shoreline", "county park", "open space", "preserve", "wilderness", "nature reserve", "nature center", "forest preserve", "redwoods", "quicksilver", "canyon park", "mountain park"].contains(where: n.contains)
+    }
+    private static func items(_ words: String, land: Bool, only: [MKPointOfInterestCategory], around here: CLLocation, radius: Double) async -> [MKMapItem] {
+        let r = MKLocalSearch.Request()
+        r.naturalLanguageQuery = words
+        r.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
+        r.regionPriority = .required
+        r.resultTypes = land ? .physicalFeature : .pointOfInterest
+        if !only.isEmpty { r.pointOfInterestFilter = MKPointOfInterestFilter(including: only) }
+        return (try? await MKLocalSearch(request: r).start().mapItems) ?? []
+    }
+
     private static func search(_ kind: Kind, around here: CLLocation, radius: Double) async -> [Gem] {
         guard let ask = ask(kind) else { return [] }
-        func items(_ words: String) async -> [MKMapItem] {
-            let r = MKLocalSearch.Request()
-            r.naturalLanguageQuery = words
-            r.region = MKCoordinateRegion(center: here.coordinate, latitudinalMeters: radius * 2, longitudinalMeters: radius * 2)
-            r.regionPriority = .required
-            r.resultTypes = ask.land ? .physicalFeature : .pointOfInterest
-            if !ask.only.isEmpty { r.pointOfInterestFilter = MKPointOfInterestFilter(including: ask.only) }
-            return (try? await MKLocalSearch(request: r).start().mapItems) ?? []
-        }
-        var found = await items(ask.words)
-        if found.isEmpty, !Tongue.code.hasPrefix("en") { found = await items(kind.noun) }
+        var found = await items(ask.words, land: ask.land, only: ask.only, around: here, radius: radius)
+        if found.isEmpty, !Tongue.code.hasPrefix("en") { found = await items(kind.noun, land: ask.land, only: ask.only, around: here, radius: radius) }
         return found.compactMap { item in
             guard let name = item.name?.bare, says(name), item.location.distance(from: here) <= radius, !Access.closed(name, kind: kind) else { return nil }
             return GemFinder.plain(item, kind: kind, here: here)
@@ -235,6 +283,11 @@ extension Photos {
     /// Within thirty kilometres: a lake or a park is large, and each map marks its own middle.
     private static func stands(_ page: Page, _ place: Candidate) -> Bool {
         page.coordinates?.first.map { CLLocation(latitude: $0.lat, longitude: $0.lon).distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) < 30_000 } ?? false
+    }
+    /// Whether a file's name promises a view of the place, and not the board at its gate or the houses beside it.
+    static func shows(_ file: String) -> Bool {
+        let words = file.lowercased().split { !$0.isLetter }
+        return !words.contains { w in (w.hasSuffix("sign") || w.hasSuffix("signs")) && !w.hasPrefix("design") || ["plaque", "townhomes", "townhouses", "apartments", "parking", "restrooms", "toilets", "building", "headquarters", "map", "interior"].contains(String(w)) }
     }
     /// Who took each and under which licence; one that is not free for us, or is no photograph, is left out.
     private static func credited(_ files: [String: String]) async -> [String: CommonsImage] {

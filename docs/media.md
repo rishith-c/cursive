@@ -10,6 +10,14 @@ Maps the photo of its Wikipedia article, or one from Commons. Only public domain
 Apple's Look Around, named as such. The phone keeps a photo for 14 days. Code: `ios/Cursive/Engine/Photos.swift`,
 `Abroad.swift` and `GemFinder.swift`.
 
+On Home the photos are small and carry no i: the word "Photos" at the foot of the page opens the list of who took each one,
+its licence and the original (`ios/Cursive/Look/Credit.swift`).
+
+**The list of known places** (`ios/Cursive/Resources/known.tsv`) holds no pictures, only the name of one file on Commons for
+each place, with its author and licence as Commons gave them. Names, positions and heights are from
+[Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0), the readers a day from the
+[Wikimedia pageviews API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) (CC0).
+
 ## Photos in the App Store pictures
 
 `docs/store/1.jpg` to `3.jpg` show photos of places, cropped. Their authors stand at the end of the App Store description, because

@@ -11,12 +11,15 @@ import SwiftUI
         switch self {
         case .apple:
             let place = item ?? {
-                let i = MKMapItem(location: CLLocation(latitude: gem.candidate.latitude, longitude: gem.candidate.longitude), address: nil)
+                let i = MKMapItem(location: Entrance.known(gem), address: nil)
                 i.name = gem.name
                 return i
             }()
             place.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDefault])
-        case .google: UIApplication.shared.open(Self.google(gem.candidate.latitude, gem.candidate.longitude))
+        case .google:
+            // The very spot the drive on the page was measured to, so both say the same.
+            let end = (item?.location ?? Entrance.known(gem)).coordinate
+            UIApplication.shared.open(Self.google(end.latitude, end.longitude))
         }
     }
     /// Opens Google Maps where it is on the phone, its website where it is not.
