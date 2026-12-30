@@ -32,7 +32,7 @@ import UserNotifications
         Dump.seed(.success(container))
         OutingFixture.apply(tracker)
         #endif
-        _tracker = State(initialValue: tracker)
+        _tracker = State(initialValue: tracker); Siri.tracker = tracker
         #if DEBUG
         if Dump.args.contains("-nowatched") {
             try? FileManager.default.removeItem(at: SkyAlerts.file)
