@@ -267,7 +267,8 @@ extension Bests {
 // MARK: Among all outings
 
 /// The best there is of one thing in one sport: whose it is, and which one it beat. The first of its kind beat nothing. It is the
-/// one to beat, and is never announced.
+/// one to beat, and is never announced. One that was better by less than a phone can tell apart is not said to have beaten
+/// anything either.
 struct Record: Equatable, Sendable, Identifiable {
     enum What: Hashable, Sendable {
         case stretch(Stretch)
@@ -293,12 +294,12 @@ struct Record: Equatable, Sendable, Identifiable {
     var what: What { id.what }
     var kind: OutingKind { id.kind }
 
-    /// How much better than the one before, in the digits shown: seconds or metres. Nil for a first one.
-    func gain(_ units: Units, feet: Bool) -> Double? { beaten.map { abs(what.read(best.value, units, feet) - what.read($0.value, units, feet)) } }
+    /// How much better than the one before, in the digits shown: seconds or metres. Nil when it beat nothing.
+    func gain(_ units: Units, feet: Bool) -> Double? { beaten.map { what.apart(best.value, $0.value, units, feet) } }
 }
 
 extension Record.What {
-    /// As it is read on a page. A record by less than the last digit shown is none.
+    /// As fine as anybody is told: seconds, hundredths of a mile, feet. What reads the same is not better.
     fileprivate func read(_ v: Double, _ units: Units, _ feet: Bool) -> Double {
         switch self {
         case .stretch, .way, .long: v.rounded()
@@ -306,6 +307,23 @@ extension Record.What {
         case .high: feet ? (v / 0.3048).rounded() * 0.3048 : v.rounded()
         }
     }
+    /// What lies between two of them as they stand on a page of records: there a distance is in tenths and a time outside in minutes.
+    fileprivate func apart(_ a: Double, _ b: Double, _ units: Units, _ feet: Bool) -> Double {
+        switch self {
+        case .stretch, .way, .high: abs(read(a, units, feet) - read(b, units, feet))
+        case .far: abs((a / units.metres * 10).rounded() - (b / units.metres * 10).rounded()) / 10 * units.metres
+        case .long: abs((a / 60).rounded() - (b / 60).rounded()) * 60
+        }
+    }
+    /// Enough to be said: any second of a time that was raced, but a tenth of a mile or kilometre, ten feet or three metres up, or
+    /// a minute outside. A phone measures the same way a little differently every time.
+    fileprivate func told(_ a: Double, _ b: Double, _ units: Units, _ feet: Bool) -> Bool {
+        let least: Double = switch self { case .stretch, .way: 1; case .far: units.metres / 10; case .high: feet ? 3.048 : 3; case .long: 60 }
+        return apart(a, b, units, feet) >= least - 0.001 && abs(a - b) >= least / 2 - 0.001
+    }
+    /// Metres up from which on it is a climb: everybody gains a few on the way to the park. As much as the smallest that is timed.
+    fileprivate static let climb = Stretch.m150.length
+
     /// The order of a list: a time over a distance, the shorter first, then up, then to a place, then the most of something.
     fileprivate var place: (Int, String) {
         switch self {
@@ -316,10 +334,12 @@ extension Record.What {
         case .long: (902, "")
         }
     }
-    /// How much it says, for the one that is said first: the longest stretch, the highest climb, the way to a place, then the most
-    /// of something.
+}
+extension Record {
+    /// How much it says, for the one that is said first: the longest stretch, and on a hike the highest climb, the way to a place,
+    /// then the most of something.
     fileprivate var weight: Int {
-        switch self { case .stretch(let s): (s.climbs ? 200 : 300) + s.rawValue; case .way: 100; case .far: 3; case .high: 2; case .long: 1 }
+        switch what { case .stretch(let s): (s.climbs == (kind == .hike) ? 300 : 200) + s.rawValue; case .way: 100; case .far: 3; case .high: 2; case .long: 1 }
     }
 }
 
@@ -329,7 +349,7 @@ extension Record {
         let today = calendar.startOfDay(for: now)
         var held: [Key: Record] = [:], ways: [Key: [(metres: Double, times: Int)]] = [:]
         for e in all.filter({ $0.counts && calendar.startOfDay(for: $0.start) <= today }).sorted(by: { ($0.start, $0.id.uuidString) < ($1.start, $1.id.uuidString) }) {
-            var made: [(What, Double)] = [(.far, e.metres), (.high, e.climb), (.long, e.moving)].filter { $0.0.read($0.1, units, feet) > 0 }
+            var made: [(What, Double)] = [(.far, e.metres), (.high, e.climb >= What.climb ? e.climb : 0), (.long, e.moving)].filter { $0.0.read($0.1, units, feet) > 0 }
             for s in Stretch.shown(e.kind, units, feet: feet) { if let b = e.bests?[s] { made.append((.stretch(s), b.seconds)) } }
             if let way = e.bests?.way, e.reached, !e.placeID.isEmpty {
                 // Its first leg stands for the place itself.
@@ -341,7 +361,7 @@ extension Record {
                 let key = Key(what: what, kind: e.kind), mark = Mark(outing: e.id, date: e.start, zone: e.zone, value: value)
                 guard let old = held[key]?.best else { held[key] = Record(id: key, best: mark); continue }
                 let a = what.read(value, units, feet), b = what.read(old.value, units, feet)
-                if what.timed ? a < b : a > b { held[key] = Record(id: key, best: mark, beaten: old) }
+                if what.timed ? a < b : a > b { held[key] = Record(id: key, best: mark, beaten: what.told(value, old.value, units, feet) ? old : nil) }
             }
         }
         // A way to a place has a record once somebody took it twice.
@@ -357,7 +377,24 @@ extension Record {
 
     /// What this outing beat, the one that says most first. Empty when it only was the first of its kind.
     static func beaten(by outing: UUID, _ all: [Record]) -> [Record] {
-        all.filter { $0.best.outing == outing && $0.beaten != nil }.sorted { $0.what.weight > $1.what.weight }
+        all.filter { $0.best.outing == outing && $0.beaten != nil }.sorted { $0.weight > $1.weight }
+    }
+    /// The two that say most about one sport, where they beat something: the time over its hardest stretch, and how far.
+    static func telling(_ all: [Record], _ kind: OutingKind) -> [Record] {
+        let mine = all.filter { $0.kind == kind && $0.beaten != nil }
+        return [mine.filter(\.what.timed).max { $0.weight < $1.weight }, mine.first { $0.what == .far }].compactMap { $0 }
+    }
+    /// A few for a page that shows other things too: the latest that beat something, one of each outing before a second one of the
+    /// same, and only then what is the first of its kind.
+    static func glance(_ all: [Record], _ count: Int = 3) -> [Record] {
+        let latest = latest(all)
+        var some = Set<Key>()
+        for beat in [true, false] {
+            let mine = latest.filter { ($0.beaten != nil) == beat }
+            var seen = Set<UUID>()
+            for r in mine.filter({ seen.insert($0.best.outing).inserted }) + mine where some.count < count { some.insert(r.id) }
+        }
+        return latest.filter { some.contains($0.id) }
     }
     /// The latest first, those that beat something before those that are only the first of their kind.
     static func latest(_ all: [Record]) -> [Record] {
@@ -365,7 +402,7 @@ extension Record {
             let x = a.element, y = b.element
             if (x.beaten == nil) != (y.beaten == nil) { return x.beaten != nil }
             if x.best.outing != y.best.outing { return x.best.date > y.best.date }
-            return (y.what.weight, a.offset) < (x.what.weight, b.offset)
+            return (y.weight, a.offset) < (x.weight, b.offset)
         }.map(\.element)
     }
 }
