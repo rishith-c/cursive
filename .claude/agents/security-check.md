@@ -15,7 +15,7 @@ When you are asked for a whole check: everything below.
 |---|---|
 | Accounts, friends, plans, chat | `ios/Cursive/Engine/Social.swift`, `Plan.swift`, `Screens/SocialViews.swift`, `SignIn.swift`, `SecondStep.swift` |
 | Links into the app, Siri, notices, the Lock Screen | `ios/Cursive/CursiveApp.swift`, `Phone/Shortcuts.swift`, `Phone/SkyAlerts.swift`, `ios/CursiveWidgets` |
-| The Face ID lock | `ios/Cursive/Engine/Lock.swift` |
+| Face ID before two-step sign-in changes and before the account is deleted; the way to the iPhone's own lock | `ios/Cursive/Engine/Owner.swift`, `Screens/FaceIDPage.swift`, `Screens/Profile.swift` |
 | Where you were, heart rate, photos, what is kept on the phone | `ios/Cursive/Phone`, `Engine/Outings.swift`, `Core/GPX.swift`, `Look/ReplayFilm.swift` |
 | The server | `backend/supabase/migrations`, `functions`, `tests` |
 | Website and what we promise | `docs/web`, `ios/Cursive/Resources/Words/privacy.txt`, `ios/Cursive/PrivacyInfo.xcprivacy`, `ios/Info.plist` |
@@ -24,7 +24,7 @@ When you are asked for a whole check: everything below.
 1. Whatever comes from another person (a plan, a name, a message, a photo) goes through `Readable` or `Profile.init(from:)` first.
    Impossible numbers, odd signs and huge pictures never stop the app, and nothing in it can take the place of your own.
 2. A link alone does nothing: who is signed in is asked before a name or a photo goes out.
-3. Nobody gets past the lock: not with Siri, not with a recording that somebody else started, not by signing out.
+3. The app has no lock of its own, the iPhone's is the only one. Two-step sign-in is not changed and the account not deleted before the iPhone has asked for its owner (one without a passcode has nothing to ask with).
 4. A shared film or route hides the 200 metres around the door unless the person chooses the whole route.
 5. Signing out leaves nothing of the account: friends' plans, notices, files made for sharing, web cache, keys.
 6. No secret in the project, the app, a log or a chat. Only the publishable key.
