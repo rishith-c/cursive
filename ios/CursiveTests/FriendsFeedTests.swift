@@ -27,8 +27,9 @@ private final class PostServer: @unchecked Sendable {
 
     static let form = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
     static func person(_ id: UUID) -> [String: Any] { ["id": id.uuidString.lowercased(), "handle": names[id]!.lowercased(), "name": names[id]!] }
+    /// Something shown so many minutes before a moment some months ago.
     func add(_ who: UUID, _ minutes: Double, _ feat: [String: Any] = ["kind": "streak", "count": 3, "day": "2026-12-20"]) -> UUID {
-        let p = Shown(author: who, at: Date(timeIntervalSince1970: 1_800_000_000) - minutes * 60, feat: feat, mark: UUID().uuidString); posts.append(p); return p.id
+        let p = Shown(author: who, at: Date(timeIntervalSince1970: 1_780_000_000) - minutes * 60, feat: feat, mark: UUID().uuidString); posts.append(p); return p.id
     }
     private func circle(_ me: UUID) -> Set<UUID> { Set(friends.compactMap { $0.0 == me ? $0.1 : $0.1 == me ? $0.0 : nil } + [me]) }
     private func hidden(_ a: UUID, _ b: UUID) -> Bool { blocks.contains { ($0.0 == a && $0.1 == b) || ($0.0 == b && $0.1 == a) } }
@@ -88,7 +89,7 @@ private final class PostServer: @unchecked Sendable {
             if loseAnswer { loseAnswer = false; throw URLError(.networkConnectionLost) }
             return give(Self.json(posts[i].comments.first { $0.id == id }!))
         case "delete_comment":
-            for i in posts.indices { posts[i].comments.removeAll { $0.id == (body["comment"] as! String).lowercased() && [$0.author, posts[i].author].contains(me) } }
+            for i in posts.indices { let owner = posts[i].author; posts[i].comments.removeAll { $0.id == (body["comment"] as! String).lowercased() && [$0.author, owner].contains(me) } }
             return give(NSNull())
         case "share_post":
             var feat = body["post"] as! [String: Any]; let mark = feat.removeValue(forKey: "mark") as! String
@@ -196,7 +197,7 @@ private actor Late {
         XCTAssertNil(theirs.feat); XCTAssertNil(theirs.feat(.farthest, metres: 5_000))
         var c = Calendar(identifier: .gregorian); c.timeZone = .gmt
         let week = try XCTUnwrap([theirs, mine].weekFeat(of: Fake.start, calendar: c)); XCTAssertEqual(week.count, 1); XCTAssertEqual(week.metres, 3_000)
-        XCTAssertNil([theirs].weekFeat(of: Fake.start, calendar: c)); XCTAssertNil([theirs].feat(.oneMile, now: Fake.start + 86_400, calendar: c)); XCTAssertNotNil([theirs, mine].feat(.oneMile, now: Fake.start + 86_400, calendar: c))
+        XCTAssertNil([theirs].weekFeat(of: Fake.start, calendar: c)); XCTAssertNil([theirs].feat(.firstTracks, now: Fake.start + 86_400, calendar: c)); XCTAssertNotNil([theirs, mine].feat(.firstTracks, now: Fake.start + 86_400, calendar: c))
     }
 
     // MARK: Making one
@@ -205,7 +206,8 @@ private actor Late {
         var c = Calendar(identifier: .gregorian); c.timeZone = .gmt; c.firstWeekday = 2
         func out(_ days: Double) -> Outing { try! Outing(Fake.run(start: Fake.start - days * 86_400), plan: nil, reached: false) }
         XCTAssertNil([out(0)].streakFeat(now: Fake.start + 3_600, calendar: c), "one day is no streak"); XCTAssertNil([Outing]().streakFeat(now: Fake.start, calendar: c))
-        let three = [out(0), out(1), out(2), out(5)], f = try XCTUnwrap(three.streakFeat(now: Fake.start + 3_600, calendar: c))
+        // Three days off end the row before it.
+        let three = [out(0), out(1), out(2), out(6)], f = try XCTUnwrap(three.streakFeat(now: Fake.start + 3_600, calendar: c))
         XCTAssertEqual(f.count, 3); XCTAssertEqual(f.day, "2027-01-15"); XCTAssertTrue(f.known); XCTAssertTrue(f.parts.isEmpty)
         // A longer row of days is another thing to show, the same one is not.
         XCTAssertNotEqual(f.key, try XCTUnwrap(([out(3)] + three).streakFeat(now: Fake.start + 3_600, calendar: c)).key)
