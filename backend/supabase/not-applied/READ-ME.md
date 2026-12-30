@@ -155,8 +155,6 @@ The Google Group of cursive-support@googlegroups.com should not be readable by t
   `select id, provider, identity_data ->> 'email', created_at from auth.identities where user_id = '…';`
   Deleting that row does not help, because the next sign-in ties it again: the owner has to take over that Google or Apple
   account, which the mailbox lets them do.
-- After ten wrong codes a right one is refused too, for that day. The app as it is built now then says "Try again in a moment". Its
-  next build should know the words "too many second codes" and say "wait a day".
 
 ## Someone lost their second code
 

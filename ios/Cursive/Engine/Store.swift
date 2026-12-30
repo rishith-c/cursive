@@ -29,12 +29,20 @@ import StoreKit
     @ObservationIgnored private var readings = 0
     @ObservationIgnored private var stands = 0
     @ObservationIgnored private var told = 0
+    @ObservationIgnored private var running: [Int: Task<Void, Never>] = [:]
     /// Paid for and verified, and not yet in the App Store's list, which can lag behind.
     @ObservationIgnored private var inHand: [String: Transaction] = [:]
+    /// What that list said last. It still stands while the App Store does not answer.
+    @ObservationIgnored private var listed: Paid = (nil, nil)
+    /// The subscription that is known not to go on.
+    @ObservationIgnored private var cancelled: UInt64?
+    typealias Paid = (once: Transaction?, active: Transaction?)
+    /// Asks for the list. Tests put one in its place that lags, or never answers.
+    @ObservationIgnored var list: @Sendable (_ member: Bool) async -> Paid? = { await Store.counted(member: $0) }
 
     init() {
         #if DEBUG
-        if Dump.args.contains("-notpro") { pro = false }
+        pro = Self.switched(pro)
         #endif
         updates = [
             Task { [weak self] in
@@ -85,20 +93,36 @@ import StoreKit
     }
 
     /// Reads what is paid for, in a task of its own: cut off (a page that is left, a background run out of time), the App
-    /// Store's list ends early and would say that nothing was bought.
-    func refresh() async { await Task { await read() }.value }
-    private func read() async {
-        readings += 1; let mine = readings, member = PayGate.paid
-        let found = await Self.answer(within: 8) { await Self.counted(member: member) }
+    /// Store's list ends early and would say that nothing was bought. A reading that is overtaken waits for the one whose
+    /// answer stands: that one may still be finding out whether an old subscription goes on, and `buy` has to say so.
+    func refresh() async {
+        readings += 1; let mine = readings, reading = Task { await read(mine); running[mine] = nil }
+        running[mine] = reading; await reading.value
+        while told < mine, stands > mine, let newer = running[stands] { await newer.value }
+    }
+    private func read(_ mine: Int) async {
+        let member = PayGate.paid, list = list
+        let found = await Self.answer(within: 8) { await list(member) }
         guard mine > stands else { return }
-        var once = found?.once, active = found?.active
-        for (id, t) in inHand {
-            if once?.productID == id || active?.productID == id { inHand[id] = nil; continue }
+        if let found { listed = found }
+        // What was bought just now comes on top of the list. A year over a month starts at once, and the month is over; a
+        // month over a year only starts when the year ends.
+        var (once, active) = listed, bought = false
+        for id in [Self.lifetime, Self.yearly, Self.monthly] {
+            guard let t = inHand[id] else { continue }
+            let there = id == Self.lifetime ? once : active
+            // The list has it by now, or one bought after it.
+            if there?.productID == id || there?.purchaseDate ?? .distantPast > t.purchaseDate { inHand[id] = nil; continue }
             guard t.revocationDate == nil, !t.isUpgraded, t.expirationDate ?? .distantFuture > .now else { continue }
-            if id == Self.lifetime { once = t } else if active == nil { active = t }
+            if id == Self.lifetime { once = t } else if active == nil || id == Self.yearly { active = t } else { continue }
+            bought = true
         }
         // No answer, and nothing bought just now: what was known stays.
-        guard found != nil || once != nil || active != nil else { checked = true; return }
+        var silent = found == nil && !bought
+        #if DEBUG
+        if Dump.args.contains("-pro") || Dump.args.contains("-notpro") { silent = false }
+        #endif
+        guard !silent else { checked = true; return }
         stands = mine
         let unpaid = checked && !pro, paid = once ?? active
         plan = paid.flatMap { Offer.Plan(id: $0.productID) }
@@ -108,10 +132,7 @@ import StoreKit
         #endif
         pro = plan != nil
         #if DEBUG
-        // -notpro: the paywall as a new customer sees it, whatever the simulator's StoreKit test account holds.
-        if Dump.args.contains("-notpro") { pro = false }
-        // -pro: as a paying customer sees it.
-        if Dump.args.contains("-pro") { pro = true }
+        pro = Self.switched(pro)
         #endif
         PayGate.paid = pro; checked = true
         if unpaid, pro { arrived += 1 }
@@ -125,16 +146,19 @@ import StoreKit
         // Something else was bought meanwhile, and read after this.
         guard plan == seen, mine > told else { return }
         told = mine
-        // Without an answer it is taken to renew: better told once too often than charged twice.
+        // Without an answer it is taken to renew, unless it was known not to: better told once too often than charged twice.
         let info = try? status?.renewalInfo.payloadValue
-        if over, let info, !info.isInBillingRetry { active = nil }
-        payingTwice = once != nil && active != nil && info?.willAutoRenew != false
+        if let info, let active { cancelled = info.willAutoRenew ? nil : active.id }
+        // One that still runs was only missing in the list.
+        if over, let info, !info.isInBillingRetry, active?.expirationDate ?? .distantPast < .now { active = nil }
+        let ends = active != nil && active?.id == cancelled
+        payingTwice = once != nil && active != nil && !ends
         #if DEBUG
         // -pro with nothing bought: a year bought today, so the page has something to say.
         if pro, paid == nil { membership = pretended ?? membership ?? .pretended(.yearly, since: Clock.now); return }
         #endif
         guard pro, let paid, let plan else { membership = nil; return }
-        if once != nil { membership = Membership(once: paid, beside: active, renews: payingTwice, known: active == nil || info != nil) }
+        if once != nil { membership = Membership(once: paid, beside: active, renews: payingTwice, known: active == nil || info != nil || ends) }
         // Without an answer, what was read of the same purchase before still stands.
         else if status != nil || membership?.transaction != paid.id { membership = Membership(paid, plan: plan, status: status, like: offers.first?.format) }
     }
@@ -165,7 +189,7 @@ import StoreKit
         return last
     }
     /// The App Store's list, and when that is empty the last purchases themselves: it can be empty by mistake.
-    nonisolated private static func counted(member: Bool) async -> (once: Transaction?, active: Transaction?) {
+    nonisolated static func counted(member: Bool) async -> Paid {
         var active: Transaction?, once: Transaction?
         for await entitlement in Transaction.currentEntitlements {
             guard case .verified(let t) = entitlement, t.revocationDate == nil else { continue }
@@ -192,6 +216,10 @@ import StoreKit
     }
 
     #if DEBUG
+    /// -notpro: the paywall as a new customer sees it, whatever the simulator's StoreKit test account holds. -pro: as a
+    /// paying customer sees it. From the start, and also where the App Store never answers.
+    private static func switched(_ pro: Bool) -> Bool { Dump.args.contains("-pro") || pro && !Dump.args.contains("-notpro") }
+
     /// A build put on a phone by hand has no App Store products to sell. It shows the planned prices, and "buying" one
     /// charges nothing and is kept on this phone, so the whole way in, and out again, can be tried. Not in a release
     /// build; under UI tests only with -trybuy.

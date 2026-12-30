@@ -194,6 +194,56 @@ final class MembershipTests: XCTestCase {
         }
     }
 
+    /// The App Store's list can lag behind a purchase. A year bought over a month counts at once all the same; a month bought
+    /// over a year would only start when that ends, so it does not take the year's place.
+    @MainActor func testAYearOverAMonthCountsBeforeTheListHasIt() async throws {
+        let session = try await EngineTests.shop(); defer { session.resetToDefaultState(); session.clearTransactions(); PayGate.paid = false }
+        let store = Store(); await store.load()
+        await store.buy(try XCTUnwrap(store.offers[.monthly])); let late = await Store.counted(member: true); XCTAssertEqual(late.active?.productID, Store.monthly)
+        store.list = { _ in late }
+        await store.buy(try XCTUnwrap(store.offers[.yearly]))
+        XCTAssertEqual(store.plan, .yearly, "a year is paid for, and it says Monthly"); XCTAssertEqual(store.membership?.plan, .yearly); XCTAssertTrue(store.pro); XCTAssertFalse(store.payingTwice)
+        store.list = { await Store.counted(member: $0) }
+        for _ in 0..<40 where await Store.counted(member: true).active?.productID != Store.yearly { try await Task.sleep(for: .milliseconds(250)) }
+        await store.refresh(); XCTAssertEqual(store.plan, .yearly); XCTAssertEqual(store.membership?.plan, .yearly)
+    }
+
+    /// Lifetime bought over a month while the App Store's list does not answer: what it said before still stands, so the
+    /// person hears that the month goes on. One that was cancelled before is not brought up.
+    @MainActor func testLifetimeOverAMonthWithNoAnswer() async throws {
+        for stopped in [false, true] {
+            let session = try await EngineTests.shop(); defer { session.resetToDefaultState(); session.clearTransactions(); PayGate.paid = false }
+            let store = Store(); await store.load()
+            for _ in 0..<40 where store.pro { try await Task.sleep(for: .milliseconds(250)); await store.refresh() }
+            await store.buy(try XCTUnwrap(store.offers[.monthly])); let group = store.membership?.group
+            if stopped {
+                try session.disableAutoRenewForTransaction(identifier: XCTUnwrap(session.allTransactions().first).identifier)
+                try await read(store) { $0?.renews == false }
+            }
+            store.list = { _ in nil }
+            await store.buy(try XCTUnwrap(store.offers[.lifetime]))
+            XCTAssertEqual(store.plan, .lifetime); XCTAssertNotNil(group); XCTAssertEqual(store.membership?.group, group)
+            XCTAssertEqual(store.payingTwice, !stopped, stopped ? "told of one that was cancelled" : "nobody is told that the month still renews"); XCTAssertEqual(store.membership?.renews, !stopped)
+        }
+    }
+
+    /// Somebody pays while the purchases are read again (a notice, the app back in front), and that newer reading answers
+    /// first: when `buy` is done, it is known whether the old one still renews, for that is asked for right then.
+    @MainActor func testBuyingWaitsForWhatTheNewerReadingFinds() async throws {
+        let session = try await EngineTests.shop(); defer { session.resetToDefaultState(); session.clearTransactions(); PayGate.paid = false }
+        let store = Store(); await store.load(); let latch = Latch(), offer = try XCTUnwrap(store.offers[.lifetime])
+        await store.buy(try XCTUnwrap(store.offers[.monthly]))
+        store.list = { member in let paid = await Store.counted(member: member); await latch.hold(); return paid }
+        let paying = Task { await store.buy(offer) }
+        // Long enough for its reading to stand there too, beside those that a notice began.
+        try await Task.sleep(for: .milliseconds(700)); await latch.pass()
+        let newer = Task { await store.refresh() }, began = Date.now
+        while store.plan != .lifetime, Date.now.timeIntervalSince(began) < 10 { await Task.yield() }
+        await latch.letGo(); await paying.value
+        XCTAssertEqual(store.plan, .lifetime); XCTAssertTrue(store.payingTwice, "nobody is told they would pay twice"); XCTAssertEqual(store.membership?.plan, .lifetime)
+        await newer.value
+    }
+
     /// A page that is left, or work in the background whose time is up, cuts its reading off. The App Store's list ends early
     /// then, as if nothing had ever been bought, and nobody who has paid may be put out for that.
     @MainActor func testAReadingThatIsCutOffTakesNothingAway() async throws {
@@ -255,6 +305,14 @@ final class MembershipTests: XCTestCase {
         let m = Membership(bought, plan: .yearly, status: nil, like: nil)
         XCTAssertFalse(m.known); XCTAssertTrue(m.renews, "no way to cancel it"); XCTAssertNotNil(m.until); XCTAssertEqual(m.until, bought.expirationDate)
         XCTAssertTrue(said(m)[1].hasPrefix("Paid until "), said(m)[1])
+    }
+
+    /// Holds whoever comes. After `pass` the ones who come go through, and those who stand there wait until they are let go.
+    private actor Latch {
+        private var shut = true, held: [CheckedContinuation<Void, Never>] = []
+        func hold() async { if shut { await withCheckedContinuation { held.append($0) } } }
+        func pass() { shut = false }
+        func letGo() { held.forEach { $0.resume() }; held = [] }
     }
 
     // MARK: The name
