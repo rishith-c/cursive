@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Workouts with no place: `free`, `freepaused`, `loop` and `steps` under way, `freedone` finished, and `week`, a week of both kinds.
 /// Made-up outings for pictures and UI tests: `-outing live`, `paused`, `run`, `ride`, `noroute`, `runpaused`, `lost`, `arrived`, `sea`, `start`, and finished ones:
-/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
+/// `finished`, `dawn` (two and a half hours: `-clock 9:10` starts it before a winter sunrise), `day` (twelve hours), `rode`, `nogps`, `noland`, `history`, `empty`, `you`, `younone`, `yougps`, `year` (thirteen months, for the log and the records), `compare`, `different`, `splits`, `patch`, `story`. The ways are drawn by a
 /// formula, nobody walked them, and they live in a store of their own that is thrown away.
 @MainActor enum OutingFixture {
     /// With `-real` a live one is kept in the app's own store and file, so the app launched again by iOS, without these
@@ -106,6 +106,7 @@ import SwiftUI
             keep(plan(), .hike, ago: 17, seconds: 1816, wave: 0.3)
             keep(beach, .run, ago: 1, seconds: 742, side: -1)
             keep(plan(), .hike, ago: 0, seconds: 1711)
+        case "year": YearFixture.seed(t.outings.context)
         case "different":
             keep(plan(), .hike, ago: 40, seconds: 1500, gps: false)
             keep(plan(), .hike, ago: 17, seconds: 1816, side: -1)
@@ -141,7 +142,7 @@ import SwiftUI
         }
     }
     @ViewBuilder static var screen: some View {
-        if ["you", "younone", "yougps"].contains(name) { YouHome(finder: Finder(), tab: .constant(.you)) } else { stack }
+        if ["you", "younone", "yougps", "year"].contains(name) { YouHome(finder: Finder(), tab: .constant(.you)) } else { stack }
     }
     private static var stack: some View {
         NavigationStack {
