@@ -55,11 +55,16 @@ struct ThemeStand: Equatable, Sendable, Identifiable {
 /// becomes of the outing it came with.
 @MainActor @Observable final class Wardrobe {
     static let shared: Wardrobe = {
-        let w = Wardrobe()
         #if DEBUG
+        // Made-up outings (`-outing week`) earn nothing that stays on the phone.
+        let made = OutingFixture.name != nil && !OutingFixture.real, passing = UserDefaults(suiteName: "madeUpThemes")
+        if made { passing?.removePersistentDomain(forName: "madeUpThemes") }
+        let w = Wardrobe(made ? passing ?? .standard : .standard)
         w.asked()
-        #endif
         return w
+        #else
+        return Wardrobe()
+        #endif
     }()
 
     /// On the Home Screen.

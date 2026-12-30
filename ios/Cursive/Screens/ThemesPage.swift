@@ -31,6 +31,9 @@ struct ThemesPage: View {
     var closes = false
     @State var side = LookSide.icon
     @State private var choosing: Theme?
+    /// Chosen as the icon in the sheet, and put on once that is gone.
+    @State private var next: Theme?
+    @State private var failed = false
     private let wardrobe = Wardrobe.shared
     @Environment(\.dynamicTypeSize) private var type
 
@@ -49,7 +52,14 @@ struct ThemesPage: View {
             }
             .padding(.horizontal, Kit.margin).padding(.bottom, Spacing.x24)
         }
-        .sheet(item: $choosing) { WearSheet(theme: $0, first: side) }
+        .sheet(item: $choosing, onDismiss: change) { WearSheet(theme: $0, first: side, icon: $next) }
+        .alert(tr("That did not work. Try again in a moment."), isPresented: $failed) { Button(tr("OK")) {} }
+    }
+    /// iOS says in a window of its own that the icon has changed, over whatever is on top: never over a sheet on its way out.
+    private func change() {
+        guard let theme = next else { return }
+        next = nil
+        Task { failed = await !wardrobe.wear(icon: theme) }
     }
 
     // MARK: What is worn
@@ -71,10 +81,11 @@ struct ThemesPage: View {
             HStack(spacing: Spacing.x12) {
                 LookArt(theme: worn, side: s, size: 44)
                 VStack(alignment: .leading, spacing: 0) {
-                    Whole(s.name).kitType(.text, 600)
+                    Text(s.name).kitType(.text, 600)
                     Text(worn.name).kitType(.secondary).foregroundStyle(wardrobe.quiet)
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                // One line each, so both sides end at one height. Only the width may make them smaller.
+                .lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             Capsule().fill(on ? (dark ? .white : Kit.accent) : wardrobe.ink.opacity(0.16)).frame(height: on ? 3 : 1).frame(height: 3, alignment: .bottom)
         }
@@ -144,8 +155,7 @@ struct ThemesPage: View {
                 if let rule = s.theme.rule?.todo { Text(rule).kitType(.secondary) }
                 if let far = s.far { Text(far).kitType(.fine).foregroundStyle(Kit.muted).monospacedDigit() }
             }
-            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
         }
         .padding(.vertical, Spacing.x16).frame(maxWidth: .infinity, alignment: .leading).contentShape([.interaction, .accessibility], .rect)
@@ -155,9 +165,10 @@ struct ThemesPage: View {
 /// What to do with a look somebody has: on the app's icon, on its pages, or both. What the page showed comes first.
 struct WearSheet: View {
     var theme: Theme, first: LookSide
+    /// Set when it is to be the icon. The page does that.
+    @Binding var icon: Theme?
     private let wardrobe = Wardrobe.shared
     @State private var tall: CGFloat = 356
-    @State private var failed = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -178,7 +189,6 @@ struct WearSheet: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.height(tall)]).presentationBackground(Kit.paper).presentationCornerRadius(Kit.radius + 8)
-        .alert(tr("That did not work. Try again in a moment."), isPresented: $failed) { Button(tr("OK")) {} }
     }
     private func worn(_ s: LookSide) -> Bool { theme == (s == .icon ? wardrobe.icon : wardrobe.background) }
     private func choice(_ words: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -192,12 +202,11 @@ struct WearSheet: View {
         }
         .accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
-    /// The ground changes at once. The icon only once the phone has taken it, which it says itself.
     private func wear(_ sides: [LookSide]) {
         Haptics.play(.click)
         if sides.contains(.ground) { wardrobe.wear(background: theme) }
-        guard sides.contains(.icon) else { dismiss(); return }
-        Task { if await wardrobe.wear(icon: theme) { dismiss() } else { failed = true } }
+        if sides.contains(.icon) { icon = theme }
+        dismiss()
     }
 }
 
@@ -207,12 +216,16 @@ private struct LookHero<Below: View>: View {
     @ViewBuilder var below: Below
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        LookPage(theme: theme, tall: 620, early: 164) { BackSign(closes: closes); Spacer(minLength: 0) } head: {
-            LookArt(theme: theme, size: type.isAccessibilitySize ? 120 : 164).shadow(color: .black.opacity(0.18), radius: 24, y: 12)
-                .frame(maxWidth: .infinity).padding(.top, type.isAccessibilitySize ? 0 : Spacing.x48).padding(.bottom, Spacing.x24)
+        // Closer together on a small phone, and where the words need the room.
+        GeometryReader { g in page(low: type.isAccessibilitySize || g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom < 740) }
+    }
+    private func page(low: Bool) -> some View {
+        LookPage(theme: theme, tall: low ? 480 : 620, early: low ? 120 : 164) { BackSign(closes: closes); Spacer(minLength: 0) } head: {
+            LookArt(theme: theme, size: low ? 120 : 164).shadow(color: .black.opacity(0.18), radius: 24, y: 12)
+                .frame(maxWidth: .infinity).padding(.top, low ? Spacing.x8 : Spacing.x48).padding(.bottom, low ? Spacing.x12 : Spacing.x24)
         } content: {
             VStack(spacing: 0) {
-                Whole(theme.name).kitType(.title).lineHeight(.title).accessibilityAddTraits(.isHeader).padding(.top, Spacing.x48)
+                Whole(theme.name).kitType(.title).lineHeight(.title).accessibilityAddTraits(.isHeader).padding(.top, low ? Spacing.x24 : Spacing.x48)
                 HStack(spacing: Spacing.x4) {
                     Image(systemName: open ? "checkmark" : "lock").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
                     Text(open ? tr("Unlocked") : tr("Locked")).kitType(.secondary, 600)
@@ -278,16 +291,24 @@ struct EarnedLook: View {
             .task { _ = try? await Task.sleep(for: .seconds(still ? 0.1 : 0.4)); Haptics.play(.rise) }
         }
     }
-    /// On the icon and on the pages: each can be changed alone later.
+    /// On the icon and on the pages: each can be changed alone later. The page closes when iOS has said what it has to say.
     private func wear(_ theme: Theme) {
         wardrobe.wear(background: theme)
-        Task { if await wardrobe.wear(icon: theme) { done() } else { failed = true } }
+        Task {
+            guard await wardrobe.wear(icon: theme) else { failed = true; return }
+            for _ in 0..<200 { try? await Task.sleep(for: .seconds(0.3)); if !Self.told { break } }
+            done()
+        }
+    }
+    private static var told: Bool {
+        var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+        while let over = top?.presentedViewController { top = over }
+        return top is UIAlertController
     }
 }
 
-/// Over the page that follows an outing: what it has just earned, once.
+/// Over the page that follows an outing: what it has just earned, once, a moment after that page has come up.
 private struct TellsLooks: ViewModifier {
-    /// The outing just finished; nil while its page is not at rest.
     var outing: UUID?
     @State private var new: New?
     private struct New: Identifiable { var id: UUID, looks: [Theme] }
@@ -295,10 +316,11 @@ private struct TellsLooks: ViewModifier {
         content
             .background {
                 Tallied { t in
-                    Color.clear.task(id: outing) {
+                    // Asked again once the outing is kept.
+                    Color.clear.task(id: "\(outing?.uuidString ?? "") \(t.all.count)") {
                         guard let outing, new == nil else { return }
                         let looks = Wardrobe.shared.news(of: outing, t.awards, t.all)
-                        guard !looks.isEmpty else { return }
+                        guard !looks.isEmpty, (try? await Task.sleep(for: .seconds(1.6))) != nil else { return }
                         Wardrobe.shared.take(t.awards, t.all); Wardrobe.shared.tell(looks)
                         new = New(id: outing, looks: looks)
                     }
@@ -309,7 +331,7 @@ private struct TellsLooks: ViewModifier {
     }
 }
 extension View {
-    /// Shows the looks an outing has just earned over this page, once and only then.
+    /// Shows the looks an outing has just earned over this page, once and only then. Nil: not yet.
     func earnedLooks(from outing: UUID?) -> some View { modifier(TellsLooks(outing: outing)) }
 }
 
@@ -341,8 +363,7 @@ struct LooksRow: View {
                     Whole(tr("Themes and app icon")).kitType(.text, 600)
                     Text(verbatim: mine.icon.name + " · " + tr("\(mine.count) of \(Theme.offered.count)")).kitType(.secondary).foregroundStyle(Kit.soft).monospacedDigit()
                 }
-                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
             }
             .foregroundStyle(Kit.ink).frame(minHeight: 52).contentShape(.rect)
@@ -364,8 +385,7 @@ struct LookOfBadge: View {
                         Whole(theme.name).kitType(.text, 600)
                         Text(open ? tr("Unlocked") : tr("Locked")).kitType(.secondary).foregroundStyle(Kit.muted)
                     }
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.forward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.icon).accessibilityHidden(true)
                 }
                 .foregroundStyle(Kit.ink).frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).contentShape(.rect)
