@@ -50,7 +50,7 @@ import UserNotifications
         taps = AlertTaps { id in
             if let plan = id.wholeMatch(of: /(?:chat|invite) (.+)/).flatMap({ UUID(uuidString: String($0.1)) }) { social.tapped = plan } else { alerts.tap(id) }
         }
-        if !testing { UNUserNotificationCenter.current().delegate = taps }
+        if !testing { UNUserNotificationCenter.current().delegate = taps; Links.begin(); Glances.begin(container.mainContext, social, tracker) }
     }
 
     /// Under unit tests the app stays idle, so the tests own StoreKit and the network. Tests run Debug builds only.
@@ -85,15 +85,17 @@ import UserNotifications
                 .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
                     if now == .active, store.checked { Task { await tracker.writeToHealth() }; Task { await past.refresh() } }
                     if now == .active { Task { await social.refresh() } } else if now == .background, social.signedIn { SkyAlerts.askForRefresh() }
+                    if now == .background { Glances.write() }
                 }
+                .onOpenURL { if let link = Glances.Link($0) { Links.shared.open(link) } }
                 // Left or deleted through friends: its waiting message goes.
-                .onChange(of: social.plans) { alerts.tripsChanged() }
+                .onChange(of: social.plans) { alerts.tripsChanged(); Glances.write() }
                 // A finished outing takes its plan's waiting message with it.
-                .onChange(of: tracker.live == nil) { alerts.tripsChanged() }
-                .onChange(of: store.pro) { _, pro in if store.checked { Task { await alerts.refresh(pro: pro) } } }
+                .onChange(of: tracker.live == nil) { alerts.tripsChanged(); Glances.write() }
+                .onChange(of: store.pro) { _, pro in Glances.write(); if store.checked { Task { await alerts.refresh(pro: pro) } } }
             }
         }
         .modelContainer(container)
-        .backgroundTask(.appRefresh(SkyAlerts.task)) { [alerts, store, social] in await social.tellNew(); await alerts.backgroundRefresh(store) }
+        .backgroundTask(.appRefresh(SkyAlerts.task)) { [alerts, store, social] in await social.tellNew(); await alerts.backgroundRefresh(store); await Glances.write() }
     }
 }

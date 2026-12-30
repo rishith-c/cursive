@@ -1,0 +1,161 @@
+import Foundation
+
+// What stands on the widgets, in the language the app was told (`Tongue.use`).
+
+extension Glances {
+    /// The language of the note. A widget added before the app was ever opened has none: then it is the phone's own.
+    static func speak(_ note: Snapshot?) {
+        Tongue.use(note.map(\.language).flatMap { Tongue.all.contains($0) ? $0 : nil }
+            ?? Bundle.preferredLocalizations(from: Tongue.all, forPreferences: Locale.preferredLanguages).first ?? "en")
+    }
+
+    // MARK: Times and days
+
+    /// A time as a face sets it: "6:42" large, "AM" small beside it. In Chinese and Korean the half of the day comes first.
+    struct Time: Equatable, Sendable {
+        var digits: String, half: String?, first = false
+        var said: String { guard let half else { return digits }; return first ? "\(half) \(digits)" : "\(digits) \(half)" }
+    }
+    static func time(_ date: Date, _ zone: TimeZone) -> Time {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: Tongue.locale); style.timeZone = zone
+        let said = style.attributed.format(date)
+        var out = Time(digits: "", half: nil)
+        for run in said.runs {
+            let words = String(said[run.range].characters)
+            if run.dateField == .amPM { out.half = words.trimmingCharacters(in: .whitespaces); out.first = out.digits.allSatisfy(\.isWhitespace) } else { out.digits += words }
+        }
+        out.digits = out.digits.trimmingCharacters(in: .whitespaces)
+        return out
+    }
+
+    enum Width: Sendable { case short, wide }
+    /// "Sat" or "Saturday", and from a week ahead "Sat 9" or "Saturday, Jan 9", since ten days hold two Saturdays.
+    static func weekday(_ date: Date, from now: Date, _ zone: TimeZone, _ width: Width) -> String {
+        var style = Date.FormatStyle(locale: Tongue.locale).weekday(width == .wide ? .wide : .abbreviated); style.timeZone = zone
+        if distance(date, from: now, zone) == .far { style = width == .wide ? style.month(.abbreviated).day() : style.day() }
+        return style.format(date)
+    }
+    /// "S", "Sa", "Sat" or "Saturday": a day in a row of them.
+    static func name(_ day: Day, _ symbol: Date.FormatStyle.Symbol.Weekday) -> String {
+        var style = Date.FormatStyle(locale: Tongue.locale).weekday(symbol); style.timeZone = .gmt
+        return style.format(day.date(.gmt) + 43_200)
+    }
+    /// "Saturday, January 2", to be heard.
+    static func date(_ day: Day) -> String {
+        var style = Date.FormatStyle(locale: Tongue.locale).weekday(.wide).month(.wide).day(); style.timeZone = .gmt
+        return style.format(day.date(.gmt) + 43_200)
+    }
+    static func month(_ day: Day) -> String {
+        var style = Date.FormatStyle(locale: Tongue.locale).month(.abbreviated); style.timeZone = .gmt
+        return style.format(day.date(.gmt) + 43_200)
+    }
+
+    // MARK: Counts
+
+    static func inARow(_ days: Int) -> String { tr("\(days) days in a row") }
+    static func days(_ days: Int) -> String { days == 1 ? tr("1 day") : tr("\(days) days") }
+    /// The words that go with a number standing large on its own: "12 days in a row" without the 12. Arabic and Hebrew say one
+    /// and two in the word itself: of "one day" the day stays, of "two days in a row" what comes after them.
+    static func beside(_ number: Int, _ said: String) -> String {
+        for digits in [number.formatted(), "\(number)"] where said.contains(digits) {
+            return said.replacing(digits, with: "", maxReplacements: 1).trimmingCharacters(in: .whitespaces)
+        }
+        let words = said.split(separator: " ")
+        guard words.count > 1 else { return said }
+        return number == 1 ? String(words[0]) : words.dropFirst().joined(separator: " ")
+    }
+    static func status(_ week: Week) -> String { week.row == 0 ? tr("Start with a walk") : week.today ? tr("Today included") : tr("Today still open") }
+    static func goal(_ week: Week) -> String? { week.goal.map { tr("\(week.out.formatted()) of \($0) days") } }
+
+    /// Sentences for the ear, one after the other.
+    static func said(_ parts: [String?]) -> String { parts.compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ". ") }
+}
+
+extension Glances.Sky {
+    /// Its sign, and what it is in a few words.
+    var sign: String {
+        switch self {
+        case .fog: "cloud.fog.fill"
+        case .colour: "sunrise.fill"
+        case .clear: "sun.max.fill"
+        case .cloud: "cloud.fill"
+        case .rain: "cloud.rain.fill"
+        case .snow: "snowflake"
+        case .storm: "cloud.bolt.fill"
+        }
+    }
+    var words: String {
+        switch self {
+        case .fog: tr("Fog likely below")
+        case .colour: tr("Colorful sky possible")
+        case .clear: tr("Clear sky")
+        case .cloud: tr("Cloudy")
+        case .rain: tr("Rain")
+        case .snow: tr("Snow")
+        case .storm: tr("Thunderstorm")
+        }
+    }
+}
+
+/// How a place can be called, the fullest first. Where none of them fits it is left out: a name cut off could be another place's.
+protocol GlanceNamed { var place: String { get }; var short: String? { get }; var area: String? { get } }
+extension GlanceNamed { var names: [String] { [place, short, area].compactMap(\.self).filter { !$0.isEmpty } } }
+extension Glances.Morning: GlanceNamed {}
+extension Glances.Plan: GlanceNamed {}
+
+extension Glances.Plan {
+    /// "Light 6:42 AM", or when somebody only wants to be there by day "Arrive 2:00 PM". On the clock of the place.
+    var lightLine: String { let t = Glances.time(light, Glances.zone(zone)).said; return lit ? tr("Light \(t)") : tr("Arrive") + " " + t }
+    /// "Leave", with its day when that is not today: "Leave · Saturday". Nobody knows the drive: what it is for, "Sunrise · Saturday".
+    func heading(at now: Date, _ width: Glances.Width) -> String {
+        let zone = leave == nil ? Glances.zone(zone) : .current, date = leave ?? light
+        let word = leave != nil ? tr("Leave") : lit ? Tongue.known(name == "Clouds below, best chance" ? "Clouds below" : name) : tr("Arrive")
+        return Glances.distance(date, from: now, zone) == .today ? word : word + " · " + Glances.weekday(date, from: now, zone, width)
+    }
+    /// The time that stands large.
+    var time: Glances.Time { leave.map { Glances.time($0, .current) } ?? Glances.time(light, Glances.zone(zone)) }
+    var company: String? { others > 0 ? tr("\(others) coming") : nil }
+}
+
+// MARK: Without facts
+
+extension Glances {
+    /// The widgets, by what they are about.
+    enum Kind: String, CaseIterable, Sendable {
+        case morning, week, plan, log, start
+        /// What it is called where widgets are chosen, and what it shows.
+        var name: String {
+            switch self {
+            case .morning: tr("Best morning")
+            case .week: tr("This week")
+            case .plan: tr("Next plan")
+            case .log: tr("Training log")
+            case .start: tr("Start a workout")
+            }
+        }
+        var about: String {
+            switch self {
+            case .morning: tr("When and where the light will be best.")
+            case .week: tr("Your days in a row and this week.")
+            case .plan: tr("Where you go next, and when to leave.")
+            case .log: tr("Every day outside. The longer, the darker.")
+            case .start: tr("Start a run, walk, hike or ride.")
+            }
+        }
+    }
+    /// The two lines of a face without facts. `blue`: the second is where a tap leads. `small`: on the Lock Screen.
+    static func blank(_ kind: Kind, _ why: Blank, small: Bool = false) -> (title: String, line: String, blue: Bool) {
+        switch why {
+        case .none: return (tr("No plans yet"), tr("Find a place"), true)
+        case .again: return (tr("Check again"), tr("Looking for clear skies"), false)
+        case .closed, .first:
+            let line = switch kind {
+            case .morning: small ? tr("Find a morning") : tr("to find your first morning")
+            case .week, .log: small ? tr("Start your week") : tr("to start your week")
+            case .plan: small ? tr("Plan an outing") : tr("to plan an outing")
+            case .start: tr("Start a workout")
+            }
+            return (tr("Open Cursive"), line, false)
+        }
+    }
+}

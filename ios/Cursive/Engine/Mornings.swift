@@ -97,7 +97,7 @@ import UIKit
         say(.found(ranked, centre, now: now))
         guard mine == asked else { return }
         at = now; tongue = spoken
-        if typed == nil { Kept(ranked, centre, at: now).write() }
+        if typed == nil { Kept(ranked, centre, at: now).write(); Glances.saw(ranked, at: now) }
         // The photos come after the words, in the order they are looked at. One for each place, however often it is listed.
         var done: Set<String> = []
         for m in ranked.list.prefix(1) + ranked.each + ranked.list + ranked.all where done.insert(m.gem.id).inserted && m.gem.candidate.photoFile != nil {
@@ -107,7 +107,7 @@ import UIKit
             ranked.show(shot, for: m.gem.id)
             say(.found(ranked, centre, now: now))
         }
-        if mine == asked, typed == nil { Kept(ranked, centre, at: now).write() }
+        if mine == asked, typed == nil { Kept(ranked, centre, at: now).write(); Glances.saw(ranked, at: now) }
     }
 
     /// The last answer near the person, on the phone only.
