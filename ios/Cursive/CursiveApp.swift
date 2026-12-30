@@ -61,7 +61,7 @@ import UserNotifications
     #endif
     private var fixture: AnyView? {
         #if DEBUG
-        OutingFixture.name == nil ? nil : AnyView(OutingFixture.screen)
+        GlanceFixture.page ?? (OutingFixture.name == nil ? nil : AnyView(OutingFixture.screen))
         #else
         nil
         #endif
