@@ -178,12 +178,7 @@ struct PlanBuilder: View {
             // -crew: two friends already in, for the ticket's crew rows.
             if Dump.args.contains("-crew") { p.crew = [Person(id: "a", name: "Maya Lin"), Person(id: "b", name: "Eli Park")]; p.people = 3 }
             #endif
-            // Made before for the same place and minute: it stays that plan, with the friends in it.
-            let old = PlanStore.kept(for: p).flatMap { social.mayMove($0) ? $0 : nil }
-            if let old { p.id = old.id }
-            do { try await social.move(p) } catch { problem = (error as? SocialError ?? .server).words; return }
-            if old == nil { Planned.add() }
-            plan = p
+            do { plan = try await Planner.keep(p, social) } catch { problem = (error as? SocialError ?? .server).words; return }
             await alerts.askOnce()
             return
         }

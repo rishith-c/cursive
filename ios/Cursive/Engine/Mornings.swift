@@ -42,9 +42,15 @@ import UIKit
         else if case .found(let ranked, let centre, let then) = state, let at {
             if let left = ranked.standing(since: at, now: Clock.now) { if left != ranked { state = .found(left, centre, now: then) } } else { state = .looking }
         }
-        if let at, tongue == Tongue.code, Clock.now.timeIntervalSince(at) < Self.fresh, case .found(_, _, let then) = state, Calendar.current.isDate(then, inSameDayAs: Clock.now) { return }
+        if let at, tongue == Tongue.code, Clock.now.timeIntervalSince(at) < Self.fresh, case .found(_, let centre, let then) = state, Calendar.current.isDate(then, inSameDayAs: Clock.now) {
+            // Still true, unless the person has gone somewhere else since: then these are the mornings of another place.
+            guard town == nil, let here = await source.here(), here.distance(from: centre.location) > 5_000 else { return }
+        }
         await load(quietly: true)
     }
+
+    /// The first answer, for a page that may be open before Home was.
+    func begin() async { if asked == 0, at == nil { await refresh() } }
 
     /// Another town, or back to near the person with an empty name.
     func choose(_ name: String) async {

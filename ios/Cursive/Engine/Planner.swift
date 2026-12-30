@@ -30,6 +30,16 @@ import MapKit
         return .plan(PlanMath.make(place: gem, wish: wish, moment: moment, momentName: name, legs: legs, sky: sky, hours: hours))
     }
 
+    /// Keeps a plan that was just made. Made before for the same place and minute it stays that plan, with the friends in it.
+    static func keep(_ made: Plan, _ social: Social) async throws -> Plan {
+        var p = made
+        let old = PlanStore.kept(for: p).flatMap { social.mayMove($0) ? $0 : nil }
+        if let old { p.id = old.id }
+        try await social.move(p)
+        if old == nil { Planned.add() }
+        return p
+    }
+
     /// The car park nearest to where the drive ends, if there is one within 800 m.
     static func parking(for gem: Gem, _ legs: Legs) async -> String? { await nearest(.parking, around: end(of: legs, gem), within: 800)?.name }
     private static func end(of legs: Legs, _ gem: Gem) -> CLLocationCoordinate2D {
