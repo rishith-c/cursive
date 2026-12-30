@@ -10,7 +10,7 @@ struct Avatar: View {
     var body: some View {
         Group {
             if let path = profile?.avatar_path, let face = social.faces[path] { Image(uiImage: face).resizable().scaledToFill().frame(width: size, height: size).clipShape(.circle) }
-            else if size >= 60 {
+            else if size >= 44 {
                 Text(Person(id: "", name: name).initials).font(Kit.font("Manrope", size * 0.34, 700, .title)).lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(.white)
                     .padding(Spacing.x8).frame(width: size, height: size).background(Circle().fill(LinearGradient.blue))
             }

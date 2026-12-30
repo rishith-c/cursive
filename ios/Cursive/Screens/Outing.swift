@@ -36,7 +36,7 @@ struct TrackingView: View {
             VStack(spacing: 0) { LiveProblems(tracker: tracker, led: denied, settings: settings); controls }
         }
         .kitSheet(isPresented: $details) { if let live { OutingDetails(run: live.run, elapsed: live.elapsed, moving: live.seconds, pace: live.pace) } }
-        .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan) }
+        .navigationDestination(item: $finished) { SummaryView(run: $0, plan: plan).earnedLooks(from: $0.id) }
         .onAppear { tracker.watched = true }
         .onDisappear { tracker.watched = false; tracker.cancel() }
         .onChange(of: tracker.elsewhere?.run.id) {

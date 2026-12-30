@@ -98,8 +98,8 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
   up for, in one tap; where you start, by "Use my location" or a typed town. Then the prices. No place is shown or opened before them.
   After paying, one page connects Apple Health; its "Continue" leads to iOS's own question, where any answer goes on. Then the sign-in page, then Home. Whoever has not paid starts on the prices the next time.
 - The prices: a page of their own, over the whole screen, titled "Join Cursive". Monthly and Yearly stand side by side, Lifetime under
-  them across the page, chosen from the start and right over the button. Under the button stands what is charged and when, then Demo,
-  Restore, Terms and Privacy, and Delete account for whoever is signed in. On the way in it has no cross and no Back, because nothing
+  them across the page, chosen from the start and right over the button. Under the button stands what is charged and when, on the way
+  in "Enter invite code", then Demo, Restore, Terms and Privacy, and Delete account for whoever is signed in. On the way in it has no cross and no Back, because nothing
   opens without a membership. Opened from inside the app, the same page has a round cross.
 - The whole app needs an account, asked for after paying (Rishith's decision, 2026-12-24): Apple, Google, or a code sent to an email address; no
   passwords. Risk: 5.1.1(v) lets Apple reject a required sign-in when the main features do not need one, and it costs
@@ -110,7 +110,7 @@ Not used: "Strava", "AllTrails" or any other app's name (Apple rejects them), an
 - Sign in with Apple is first on the sign-in page (4.8). Deleting an account made with it asks Apple for a fresh code and our server tells
   Apple to end Cursive's access (`leave-apple`, needs its three secrets).
 - To try the chat: make a plan, tap "Invite friends", then "Share link". On a second device open the link, or tap
-  "Enter invite code" on the first screen, and answer "I'm in". The chat is on the plan, for both. Someone who was invited opens that plan
+  "Enter invite code" on the first screen or under the prices, and answer "I'm in". The chat is on the plan, for both. Someone who was invited opens that plan
   without paying; the rest of the app needs a membership.
 - User content (guideline 1.2): the name page has the Terms and says abuse is not allowed; slurs and threats are refused by
   the server; hold a message to report it or block its sender; friends have the same under "..."; reports reach us and

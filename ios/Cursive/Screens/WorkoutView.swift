@@ -39,7 +39,7 @@ struct WorkoutView: View {
             VStack(spacing: 0) { LiveProblems(tracker: tracker, led: denied, settings: settings); controls }
         }
         .kitSheet(isPresented: $details) { if let live { OutingDetails(run: live.run, elapsed: live.elapsed, moving: live.seconds, pace: live.pace) } }
-        .navigationDestination(item: $finished) { SummaryView(run: $0, plan: nil) }
+        .navigationDestination(item: $finished) { SummaryView(run: $0, plan: nil).earnedLooks(from: $0.id) }
         .onAppear {
             tracker.watched = true
             if live == nil { around.follow() }

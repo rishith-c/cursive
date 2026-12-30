@@ -716,6 +716,9 @@ enum Sent {
     }
     /// They have answered, whichever way: from here on it is a switch in Account and security.
     func answeredProtect() {
+        #if DEBUG
+        if demo { return }
+        #endif
         defaults.removeObject(forKey: "came in")
         if let me { defaults.set(true, forKey: "offered \(me.id)") }
     }
@@ -798,7 +801,7 @@ enum Sent {
         if seen != nil, let all = try? await api.photos(of: id) { photos.formUnion(all) }
         if !photos.isEmpty { try await api.erase(Array(photos), of: id) }
         try await api.call("rpc/delete_account", of: id)
-        await api.forget(id)
+        await api.forget(id); defaults.removeObject(forKey: "offered \(id)")
         // Somebody else signs in here already: what is on the phone by now is theirs.
         guard v == visit else { return }
         // The plans you shared went from the server with it: here they are the phone's own again. Friends' plans go.

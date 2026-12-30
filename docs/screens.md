@@ -22,12 +22,12 @@ Every screen passes these before it counts as done:
 | 2 | First screen | A mountain at first light, "Find a sunrise worth waking up for.", the demo, "Enter invite code" | Find my morning |
 | 3 | What would you wake up for? | A mountain view, Sunrise by the sea, Surprise me | (each row) |
 | 4 | Where will you start? | Location, or a town by name | Use my location |
-| 5 | Your sunrise | A real place near them, its next good sunrise and the time to leave | See prices |
 | 6 | Demo | One made-up morning in twenty seconds, five moments, marked "Demo" the whole time | See prices |
-| 7 | Prices | "Join Cursive": Monthly, Yearly, Lifetime ([pricing.md](pricing.md)), the demo, what is charged, Restore, Terms, Privacy | Buy the chosen one |
+| 7 | Prices | "Join Cursive": Monthly, Yearly, Lifetime ([pricing.md](pricing.md)), what is charged, "Enter invite code" on the way in, the demo, Restore, Terms, Privacy | Buy the chosen one |
 | 8 | Connect | Once, after paying: Apple Health | Continue |
 | 9 | Sign in | Apple, Google, or an email address and a six-digit code | Email me a code |
 | 10 | Your profile | Name, username (checked live), photo | Continue |
+| 55 | Protect your account | Once, after the account is made or at the next sign-in: a second code for signing in. "Not now" is always there | Turn on |
 
 Who has paid already sees "Skip" on the first screens. Who comes with an invitation goes from the code to signing in, and then sees
 only Plans.

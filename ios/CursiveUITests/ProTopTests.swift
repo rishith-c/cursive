@@ -42,7 +42,7 @@ import XCTest
     }
 
     /// The end of the way in, for whoever has not paid: nothing behind the prices and nothing beside them, whatever a finger
-    /// tries. What they show besides, the demo and the small print, leads back to them.
+    /// tries. What they show besides, the demo, the small print and where a friend's invitation is typed, leads back to them.
     func testNoWayPastThemOnTheWayIn() {
         let app = Trip.open(Self.unpaid + ["-trybuy", "-step", "3"]), title = app.staticTexts["prices"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 30), "the way in does not come to the prices")
@@ -56,12 +56,30 @@ import XCTest
         for (from, to) in [(CGVector(dx: 0, dy: 0.25), CGVector(dx: 0.9, dy: 0.25)), (CGVector(dx: 0.3, dy: 0.2), CGVector(dx: 0.3, dy: 0.95))] {
             app.coordinate(withNormalizedOffset: from).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to)); moment(); alone("after a swipe")
         }
-        whole(ProPriceTests.links(app))
-        for link in ["seeDemo", "Privacy"] {
+        whole(ProPriceTests.links(app) + [any("Enter invite code", app)])
+        for link in ["seeDemo", "Privacy", "Enter invite code"] {
             any(link, app).tap(); let close = app.buttons["Close"].firstMatch
             XCTAssertTrue(close.waitForExistence(timeout: 10), "\(link) opens nothing"); XCTAssertTrue(Trip.until(close, "isHittable == true")); close.tap()
             XCTAssertTrue(close.waitForNonExistence(timeout: 5), "\(link) does not close"); moment(); alone("after \(link)")
         }
+    }
+
+    /// Asked along by a friend, and never paid: who was here before starts on the prices, and types the code there.
+    func testACodeOpensTheInvitation() {
+        let app = Trip.open(Self.unpaid + ["-trybuy", "-step", "3"]), code = app.buttons["Enter invite code"].firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 30), "nowhere to type a friend's code"); moment(3); code.tap()
+        let field = app.textFields["Link or code"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10)); XCTAssertTrue(app.staticTexts["Join a plan for free"].firstMatch.exists, "they may think it costs something")
+        XCTAssertTrue(Trip.until(field, "isHittable == true")); field.tap(); field.typeText("aB3_defghi-1"); app.buttons["Open"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Sign in to reply"].waitForExistence(timeout: 10), "the invitation does not open")
+    }
+
+    /// Paid for: that they are in, and one way on. Nothing is sold any more, and no small print is needed.
+    func testOnceTheyAreIn() {
+        let app = Trip.open(["-noaccount", "-osmfixture", "-peaks", "-skyfixture", "good", "-pro", "-screen", "pro"]), title = app.staticTexts["prices"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30)); moment(3); picture("in"); XCTAssertEqual(title.label, "You\u{2019}re in.")
+        for id in ["seeDemo", "Restore", "Terms", "Privacy", "Enter invite code", "plan.lifetime"] { XCTAssertFalse(any(id, app).exists, "\(id) is there for someone who has paid") }
+        whole([any("actionMain", app)])
     }
 
     /// From inside the app they cover everything just the same, and the cross leads back to the page one came from. Opened by a

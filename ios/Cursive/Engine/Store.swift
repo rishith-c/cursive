@@ -118,11 +118,12 @@ import StoreKit
             bought = true
         }
         // No answer, and nothing bought just now: what was known stays.
-        var silent = found == nil && !bought
         #if DEBUG
-        if Dump.args.contains("-pro") || Dump.args.contains("-notpro") { silent = false }
+        let said = found != nil || bought || Dump.args.contains("-pro") || Dump.args.contains("-notpro")
+        #else
+        let said = found != nil || bought
         #endif
-        guard !silent else { checked = true; return }
+        guard said else { checked = true; return }
         stands = mine
         let unpaid = checked && !pro, paid = once ?? active
         plan = paid.flatMap { Offer.Plan(id: $0.productID) }
@@ -252,7 +253,7 @@ import StoreKit
     /// Bumped to start again from the first screen, unpaid.
     private(set) var startsAgain = 0
     func startAgain() async {
-        for key in [Self.tried, Self.triedSince, Self.triedEnds, FirstRunGate.key, Here.explainedKey, Taste.key] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in [Self.tried, Self.triedSince, Self.triedEnds, FirstRunGate.key, FirstRunGate.pricesKey, Here.explainedKey, Taste.key] { UserDefaults.standard.removeObject(forKey: key) }
         await refresh(); await load(); startsAgain += 1
     }
     #endif

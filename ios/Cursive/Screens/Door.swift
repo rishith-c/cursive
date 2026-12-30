@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Whether the app is paid for before it opens. There is no free version (docs/pricing.md): a new person sees their own
-/// first morning, then the prices.
+/// Whether the app is paid for before it opens. There is no free version (docs/pricing.md): a new person says what they would
+/// wake up for and where they start, then sees the prices.
 @MainActor enum PayGate {
     static let needed: Bool = {
         #if DEBUG

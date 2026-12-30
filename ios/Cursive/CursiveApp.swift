@@ -70,7 +70,7 @@ import UserNotifications
         WindowGroup {
             if testing { Color.clear } else if let fixture { fixture.environment(store).environment(tracker).environment(alerts).environment(social).environment(past).tint(Kit.ink) } else {
                 // Reading tracking for every label not set through `kitType` (TOKENS.md: Inter −0.025 em).
-                InTongue { Root() }.modifier(OpensFriends()).environment(store).environment(tracker).environment(alerts).environment(social).environment(past).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
+                InTongue { Root().modifier(OffersProtection()) }.modifier(OpensFriends()).environment(store).environment(tracker).environment(alerts).environment(social).environment(past).tint(Kit.ink).tracking(TextStyle.text.size * TextStyle.text.tracking).task {
                     #if DEBUG
                     await Dump.runIfAsked()
                     #endif
@@ -82,7 +82,8 @@ import UserNotifications
                     await alerts.refreshIfOld(pro: store.pro)
                     await OldBests.find(container)
                 }
-                .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await alerts.refreshIfOld(pro: store.pro) } }
+                // Run out, given back, or paid for on another phone meanwhile: read first, then what hangs on it.
+                .onChange(of: phase) { _, now in if now == .active, store.checked { Task { await store.refresh(); await alerts.refreshIfOld(pro: store.pro) } }
                     if now == .active, store.checked { Task { await tracker.writeToHealth() }; Task { await past.refresh() } }
                     if now == .active { Task { await social.refresh() } } else if now == .background, social.signedIn { SkyAlerts.askForRefresh() }
                     if now == .background { Glances.write() }

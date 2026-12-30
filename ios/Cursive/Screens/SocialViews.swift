@@ -229,7 +229,7 @@ struct FriendsPage: View {
 /// Someone's first letter on a soft sky, in rows and beside messages: the same name always has the same one.
 struct Initials: View {
     var name: String, size: CGFloat = 40
-    private static let skies = [("#bee1ed", "#7fa3bc", "#1d2f3a"), ("#ffe2bb", "#eca287", "#4d271d"), ("#c7e0d2", "#8bb1a9", "#17302a"), ("#f8e9bd", "#dcb56c", "#43300f")]
+    private static let skies = [("#CBE5FF", "#8FC7FF", "#062A52"), ("#8FC7FF", "#4D9DF2", "#062A52"), ("#2F86EA", "#0063D9", "#FFFFFF"), ("#0063D9", "#003D85", "#FFFFFF")]
     var body: some View {
         let sky = Self.skies[Int(name.unicodeScalars.reduce(1) { $0 &* 31 &+ $1.value } % 4)]
         Text(Person(id: "", name: name).initials.prefix(1)).font(Kit.font("Manrope", size * 0.4, 720, .body)).foregroundStyle(Color(hex: sky.2)).dynamicTypeSize(.large)
@@ -432,7 +432,8 @@ struct JoinSheet: View {
     private func found(_ plan: SharedPlan, mine: Bool) -> some View {
         ScenePage(tall: 380, words: 240) { Melt { Scenery(gem: plan.details.gem(photo), at: plan.details.moment) } } signs: {} content: {
             VStack(alignment: .leading, spacing: Spacing.x8) {
-                OpenName(name: plan.details.placeName)
+                OpenName(name: plan.details.placeName).frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topTrailing) { CreditMark(shot: plan.details.shot ?? photo).aside(CreditMark.room, y: -Spacing.x48) }
                 HStack(spacing: Spacing.x12) {
                     if let host = plan.host { Avatar(host, size: 40) }
                     VStack(alignment: .leading, spacing: 0) {

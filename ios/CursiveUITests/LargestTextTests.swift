@@ -33,6 +33,8 @@ import XCTest
     func testSecurity() { check("security", args: Self.account + ["-screen", "security"], ready: "Two-step sign-in") }
     func testFaceID() { check("faceid", args: Self.account + ["-asksby", "face", "-screen", "faceid"], ready: "Tap it once more to confirm") }
     func testFriends() { check("friends", args: Self.account + ["-screen", "friends"], ready: "Accept Noor Haddad") }
+    /// It lies over the app, whose own pages scroll too.
+    func testProtect() { check("protect", args: Self.home + ["-social", "-protect"], ready: "Protect your account") { _ in } }
     /// Both pages on which the second step is turned on.
     func testSecondStep() {
         let on: (XCUIApplication) -> Void = { app in app.switches["Two-step sign-in"].firstMatch.tap(); XCTAssertTrue(Trip.until(app.buttons["Add to Passwords"].firstMatch, "isHittable == true")) }

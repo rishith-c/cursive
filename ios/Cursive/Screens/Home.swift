@@ -50,6 +50,11 @@ struct HomePage: View {
             .wall($paywall)
             .kitSheet(isPresented: $filtering) { Filters(hidden: $hiddenKinds) }
             .kitSheet(isPresented: $choosing) { TownSheet(finder: finder) }
+            // Held on the Home Screen: "Search places" and "Best mornings" open here.
+            .onChange(of: QuickAction.asked, initial: true) {
+                if QuickAction.takes(.search) { searching = true }
+                if QuickAction.takes(.mornings) { mornings = .all }
+            }
             // A place is known now: the town typed, or the phone's.
             .onChange(of: finder.needTown) { was, need in if was, !need { Task { await finder.mornings.load() } } }
             .onChange(of: hiddenKinds) { Task { await finder.retry() } }

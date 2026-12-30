@@ -87,20 +87,24 @@ struct Wall: View {
     var body: some View {
         GeometryReader { g in
             // A small phone has less air, and everything on it is a size smaller.
-            let small = g.size.height < 680
+            let small = g.size.height < 680, air = small && leave == nil ? Spacing.x8 : Spacing.x16
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Spacer(minLength: Spacing.x8)
                     title(g.size.width, small)
                     if !member {
                         words
-                        Spacer(minLength: Spacing.x16)
+                        Spacer(minLength: air)
                         Offers(plans: plans, chosen: chosen, small: small || g.size.width < 390) { choice = $0 }
                     }
-                    Spacer(minLength: Spacing.x16)
+                    Spacer(minLength: air)
                     main
-                    if !member { foot.padding(.top, Spacing.x12) }
-                    links.padding(.top, Spacing.x8)
+                    if !member {
+                        foot.padding(.top, Spacing.x12)
+                        // A friend's plan needs no membership. From inside the app a code is typed on Plans.
+                        if leave == nil { Button { social.code = "" } label: { link(tr("Enter invite code"), lines: 2) }.frame(maxWidth: .infinity) }
+                        links.padding(.top, leave == nil ? 0 : Spacing.x8)
+                    }
                 }
                 .buttonStyle(Pressed()).foregroundStyle(Kit.ink)
                 .padding(.horizontal, Kit.margin)
@@ -219,20 +223,18 @@ struct Wall: View {
 
     private var links: some View {
         (large ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))) {
-            if !member {
-                Button(action: demo) { link(tr("Demo")) }.accessibilityIdentifier("seeDemo"); gap
-                Button { Task { await store.restore() } } label: { link(tr("Restore")) }; gap
-            }
+            Button(action: demo) { link(tr("Demo")) }.accessibilityIdentifier("seeDemo"); gap
+            Button { Task { await store.restore() } } label: { link(tr("Restore")) }; gap
             Link(destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) { link(tr("Terms")) }; gap
             Button { privacy = true } label: { link(tr("Privacy")) }
             // Reachable without paying (Apple guideline 5.1.1).
-            if social.signedIn, !member { gap; Button { leaving = true } label: { link(tr("Delete account")) } }
+            if social.signedIn { gap; Button { leaving = true } label: { link(tr("Delete account")) } }
         }
         .frame(maxWidth: .infinity)
     }
     @ViewBuilder private var gap: some View { if !large { Spacer(minLength: Spacing.x4) } }
-    private func link(_ text: String) -> some View {
-        Text(text).kitType(.secondary, 550).foregroundStyle(Kit.muted).lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: 44, minHeight: 44).contentShape([.interaction, .accessibility], .rect)
+    private func link(_ text: String, lines: Int = 1) -> some View {
+        Text(text).kitType(.secondary, 550).foregroundStyle(Kit.muted).multilineTextAlignment(.center).lineLimit(lines).minimumScaleFactor(0.7).frame(minWidth: 44, minHeight: 44).contentShape([.interaction, .accessibility], .rect)
     }
 }
 
